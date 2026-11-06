@@ -1,0 +1,6 @@
+@AydoganERP.WebAPI_HostAddress = http://localhost:5182
+
+GET {{AydoganERP.WebAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
