@@ -1,0 +1,96 @@
+namespace Finance.Contracts;
+
+/// <summary>Values match Finance.Domain's enums so they can be cast across.</summary>
+public enum EDocumentKind
+{
+    EInvoice = 1,
+    EArchive = 2
+}
+
+public enum DocumentScenario
+{
+    Basic = 1,
+    Commercial = 2,
+    PassengerAccompanied = 3,
+    Export = 4,
+    Public = 6,
+    EArchive = 7
+}
+
+public enum DocumentInvoiceKind
+{
+    Sale = 1,
+    Return = 2,
+    Withholding = 3,
+    Exception = 4,
+    SpecialBase = 5,
+    ExportRegistered = 6
+}
+
+public record InvoiceDocumentParty(
+    string TaxNumber,
+    string Name,
+    string? TaxOffice,
+    string Country,
+    string City,
+    string District,
+    string? AddressLine,
+    string? Email,
+    string? Phone,
+    string? PkAlias);
+
+public record InvoiceDocumentLine(
+    int LineNumber,
+    string? ProductCode,
+    string Description,
+    string UnitCode,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal DiscountRate,
+    decimal GrossAmount,
+    decimal DiscountAmount,
+    decimal NetAmount,
+    decimal VatRate,
+    decimal VatAmount,
+    string? VatExemptionCode,
+    string? VatExemptionReason,
+    string? WithholdingCode,
+    decimal? WithholdingRate,
+    decimal WithholdingAmount,
+    decimal LineTotal);
+
+/// <summary>
+/// An issued outgoing e-document as it must be sent: numbered, with its ETTN, the buyer copy taken at
+/// issue time and amounts already rounded per line. Integrators map it, they never recalculate it.
+/// </summary>
+public record InvoiceDocument(
+    Guid InvoiceId,
+    string DocumentNumber,
+    Guid Ettn,
+    EDocumentKind DocumentKind,
+    DocumentScenario Scenario,
+    DocumentInvoiceKind Kind,
+    DateTime IssueDateUtc,
+    string CurrencyCode,
+    decimal ExchangeRate,
+    InvoiceDocumentParty Buyer,
+    string? Notes,
+    string? ReturnInvoiceNumber,
+    DateTime? ReturnInvoiceDate,
+    decimal SubTotal,
+    decimal DiscountTotal,
+    decimal VatTotal,
+    decimal WithholdingTotal,
+    decimal Total,
+    decimal PayableTotal,
+    IReadOnlyList<InvoiceDocumentLine> Lines);
+
+/// <summary>Read access to issued e-documents for the module that sends them. Runs under the current company.</summary>
+public interface IInvoiceDocumentReader
+{
+    /// <summary>
+    /// Returns the invoice when it is an issued outgoing e-invoice or e-archive invoice of the current company,
+    /// otherwise null.
+    /// </summary>
+    Task<InvoiceDocument?> GetIssuedEDocumentAsync(Guid invoiceId, CancellationToken cancellationToken = default);
+}

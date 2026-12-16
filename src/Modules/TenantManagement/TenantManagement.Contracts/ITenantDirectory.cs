@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace TenantManagement.Contracts;
+
+public record CompanyInfo(Guid Id, string Name, bool IsDefault);
+
+/// <summary>A company's identity as it is printed on the documents it issues.</summary>
+public record CompanyProfile(
+    Guid Id,
+    string Name,
+    string? TaxNumber,
+    string? TaxOffice,
+    Guid? CityId,
+    Guid? DistrictId,
+    string? AddressLine,
+    string? Email,
+    string? Phone,
+    string? Website,
+    string? MersisNo,
+    string? TradeRegisterNo);
+
+/// <summary>Read access for modules that need a tenant's structure before a tenant context exists.</summary>
+public interface ITenantDirectory
+{
+    /// <summary>Returns the tenant's active companies.</summary>
+    Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns null when the tenant has no such company.</summary>
+    Task<CompanyProfile?> GetCompanyProfileAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default);
+}

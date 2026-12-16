@@ -1,0 +1,173 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import AppLayout from '@/layout/AppLayout.vue';
+import { useAuthStore } from '@/stores/auth';
+
+const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+        {
+            path: '/',
+            component: AppLayout,
+            meta: { requiresAuth: true },
+            children: [
+                {
+                    path: '/',
+                    name: 'dashboard',
+                    component: () => import('@/views/Dashboard.vue')
+                },
+                // Customers
+                {
+                    path: '/customers',
+                    name: 'customers',
+                    component: () => import('@/views/erp/customers/CustomerList.vue')
+                },
+                {
+                    path: '/customers/:id',
+                    name: 'customer-detail',
+                    component: () => import('@/views/erp/customers/CustomerDetail.vue')
+                },
+                // Inventory
+                {
+                    path: '/inventory/products',
+                    name: 'products',
+                    component: () => import('@/views/erp/inventory/ProductList.vue')
+                },
+                {
+                    path: '/inventory/stock-movements',
+                    name: 'stock-movements',
+                    component: () => import('@/views/erp/inventory/StockMovementList.vue')
+                },
+                {
+                    path: '/inventory/serial-inventory',
+                    name: 'serial-inventory',
+                    component: () => import('@/views/erp/inventory/SerialInventoryList.vue')
+                },
+                // Finance
+                {
+                    path: '/finance/invoices',
+                    name: 'invoices',
+                    component: () => import('@/views/erp/finance/InvoiceList.vue')
+                },
+                {
+                    path: '/finance/invoices/new',
+                    name: 'invoice-new',
+                    component: () => import('@/views/erp/finance/InvoiceForm.vue')
+                },
+                {
+                    path: '/finance/invoices/:id',
+                    name: 'invoice-detail',
+                    component: () => import('@/views/erp/finance/InvoiceForm.vue')
+                },
+                // Shared / Reference Data
+                {
+                    path: '/shared/categories',
+                    name: 'categories',
+                    component: () => import('@/views/erp/shared/CategoriesList.vue')
+                },
+                {
+                    path: '/shared/groups',
+                    name: 'groups',
+                    component: () => import('@/views/erp/shared/GroupsList.vue')
+                },
+                {
+                    path: '/shared/folders',
+                    name: 'folders',
+                    component: () => import('@/views/erp/shared/FoldersList.vue')
+                },
+                {
+                    path: '/shared/tag-groups',
+                    name: 'tag-groups',
+                    component: () => import('@/views/erp/shared/TagGroupsList.vue')
+                },
+                // Company Settings
+                {
+                    path: '/settings/company',
+                    name: 'company-settings',
+                    component: () => import('@/views/erp/settings/CompanySettings.vue')
+                },
+                {
+                    path: '/settings/bank-accounts',
+                    name: 'bank-accounts',
+                    component: () => import('@/views/erp/settings/BankAccounts.vue')
+                },
+                {
+                    path: '/settings/document-series',
+                    name: 'document-series',
+                    component: () => import('@/views/erp/settings/DocumentSeries.vue')
+                },
+                // Identity / Access
+                {
+                    path: '/settings/users',
+                    name: 'users',
+                    component: () => import('@/views/erp/access/Users.vue')
+                },
+                {
+                    path: '/settings/roles',
+                    name: 'roles',
+                    component: () => import('@/views/erp/access/Roles.vue')
+                },
+                // Pages
+                {
+                    path: '/pages/notfound',
+                    name: 'notfound',
+                    component: () => import('@/views/pages/NotFound.vue')
+                }
+            ]
+        },
+        // Auth - tenant selection (user logged in but no tenant token yet)
+        {
+            path: '/select-tenant',
+            name: 'select-tenant',
+            component: () => import('@/views/auth/SelectTenant.vue'),
+            meta: { requiresUserAuth: true }
+        },
+        {
+            path: '/auth/login',
+            name: 'login',
+            component: () => import('@/views/auth/Login.vue')
+        },
+        {
+            path: '/auth/register',
+            name: 'register',
+            component: () => import('@/views/auth/Register.vue')
+        },
+        {
+            path: '/auth/access',
+            name: 'accessDenied',
+            component: () => import('@/views/pages/auth/Access.vue')
+        },
+        {
+            path: '/auth/error',
+            name: 'error',
+            component: () => import('@/views/pages/auth/Error.vue')
+        },
+        {
+            path: '/:pathMatch(.*)*',
+            redirect: '/pages/notfound'
+        }
+    ]
+});
+
+router.beforeEach((to) => {
+    const auth = useAuthStore();
+
+    if (to.meta.requiresAuth && !auth.isAuthenticated) {
+        if (auth.isUserAuthenticated) {
+            return { name: 'select-tenant' };
+        }
+        return { name: 'login' };
+    }
+
+    if (to.meta.requiresUserAuth && !auth.isUserAuthenticated) {
+        return { name: 'login' };
+    }
+
+    // Already authenticated, redirect away from login
+    if (to.name === 'login' && auth.isAuthenticated) {
+        return { name: 'dashboard' };
+    }
+
+    return true;
+});
+
+export default router;

@@ -1,0 +1,57 @@
+using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Data;
+using CompanySettings.Application;
+using CompanySettings.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CompanySettings.Infrastructure.Data;
+
+public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbContext
+{
+    public const string Schema = "company_settings";
+
+    public DbSet<CompanyBankAccount> BankAccounts => Set<CompanyBankAccount>();
+    public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
+    public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
+
+    public CompanySettingsDbContext(DbContextOptions<CompanySettingsDbContext> options, ITenantContext tenantContext)
+        : base(options, tenantContext)
+    {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<CompanyBankAccount>(entity =>
+        {
+            entity.ToTable("bank_accounts", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.BankName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.BranchName).HasMaxLength(150);
+            entity.Property(e => e.AccountNo).HasMaxLength(50);
+            entity.Property(e => e.AccountName).HasMaxLength(150);
+            entity.Property(e => e.Iban).HasMaxLength(34).IsRequired();
+            entity.Property(e => e.SwiftCode).HasMaxLength(11);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Iban }).IsUnique();
+        });
+
+        modelBuilder.Entity<DocumentSeries>(entity =>
+        {
+            entity.ToTable("document_series", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Prefix).HasMaxLength(3).IsFixedLength().IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentType, e.Prefix }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentType }).IsUnique().HasFilter("\"IsDefault\"");
+        });
+
+        modelBuilder.Entity<DocumentSeriesCounter>(entity =>
+        {
+            entity.ToTable("document_series_counters", Schema);
+            entity.HasKey(e => new { e.SeriesId, e.Year });
+            entity.HasOne<DocumentSeries>().WithMany().HasForeignKey(e => e.SeriesId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

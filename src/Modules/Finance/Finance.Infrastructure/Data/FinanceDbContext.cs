@@ -1,0 +1,96 @@
+using System.Data.Common;
+using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Data;
+using Finance.Application.Abstractions;
+using Finance.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Finance.Infrastructure.Data;
+
+public class FinanceDbContext : TenantDbContext, IFinanceDbContext
+{
+    private const string Schema = "finance";
+
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
+
+    public FinanceDbContext(DbContextOptions<FinanceDbContext> options, ITenantContext tenantContext)
+        : base(options, tenantContext)
+    {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            entity.ToTable("invoices", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50);
+            entity.Property(e => e.CustomerName).HasMaxLength(250);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.Property(e => e.ReturnInvoiceNumber).HasMaxLength(50);
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            foreach (var amount in new[] { nameof(Invoice.SubTotal), nameof(Invoice.DiscountTotal), nameof(Invoice.VatTotal),
+                         nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal) })
+            {
+                entity.Property(amount).HasColumnType("numeric(18,2)");
+            }
+
+            entity.OwnsOne(e => e.Party, party =>
+            {
+                party.Property(p => p.TaxNumber).HasColumnName("PartyTaxNumber").HasMaxLength(11);
+                party.Property(p => p.Name).HasColumnName("PartyName").HasMaxLength(250);
+                party.Property(p => p.TaxOffice).HasColumnName("PartyTaxOffice").HasMaxLength(100);
+                party.Property(p => p.Country).HasColumnName("PartyCountry").HasMaxLength(100);
+                party.Property(p => p.City).HasColumnName("PartyCity").HasMaxLength(100);
+                party.Property(p => p.District).HasColumnName("PartyDistrict").HasMaxLength(100);
+                party.Property(p => p.AddressLine).HasColumnName("PartyAddressLine").HasMaxLength(500);
+                party.Property(p => p.Email).HasColumnName("PartyEmail").HasMaxLength(150);
+                party.Property(p => p.Phone).HasColumnName("PartyPhone").HasMaxLength(50);
+                party.Property(p => p.PkAlias).HasColumnName("PartyPkAlias").HasMaxLength(150);
+            });
+            entity.Navigation(e => e.Party).IsRequired();
+
+            // Unique per company, so an allocator bug can never print one number twice.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceType, e.DocumentNumber })
+                .IsUnique()
+                .HasFilter("\"DocumentNumber\" IS NOT NULL");
+            entity.HasIndex(e => e.Ettn).IsUnique().HasFilter("\"Ettn\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceDate });
+            entity.HasMany(e => e.Lines)
+                .WithOne()
+                .HasForeignKey(l => l.InvoiceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InvoiceLine>(entity =>
+        {
+            entity.ToTable("invoice_lines", Schema);
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.InvoiceId, e.LineNumber }).IsUnique();
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ProductCode).HasMaxLength(100);
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.VatExemptionCode).HasMaxLength(10);
+            entity.Property(e => e.VatExemptionReason).HasMaxLength(250);
+            entity.Property(e => e.WithholdingCode).HasMaxLength(10);
+            entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
+            entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
+            entity.Property(e => e.VatRate).HasColumnType("numeric(5,2)");
+            entity.Property(e => e.DiscountRate).HasColumnType("numeric(5,2)");
+            entity.Property(e => e.WithholdingRate).HasColumnType("numeric(5,2)");
+            foreach (var amount in new[] { nameof(InvoiceLine.GrossAmount), nameof(InvoiceLine.DiscountAmount), nameof(InvoiceLine.NetAmount),
+                         nameof(InvoiceLine.VatAmount), nameof(InvoiceLine.WithholdingAmount), nameof(InvoiceLine.LineTotal) })
+            {
+                entity.Property(amount).HasColumnType("numeric(18,2)");
+            }
+        });
+    }
+}

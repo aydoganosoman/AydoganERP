@@ -1,0 +1,99 @@
+using BuildingBlocks.Application.Common.Exceptions;
+using BuildingBlocks.Application.Messaging;
+using CompanySettings.Contracts;
+using Finance.Application.Abstractions;
+using Finance.Application.Models;
+using Finance.Domain.Entities;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.EntityFrameworkCore;
+using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
+
+namespace Finance.Application.Invoices;
+
+/// <summary>
+/// Outgoing invoices take the next number of the company's series for their document type.
+/// Incoming invoices keep the supplier's number, which the caller must give.
+/// </summary>
+public record IssueInvoiceCommand(Guid Id, string? DocumentNumber = null) : IRequest<InvoiceDto>, IFinanceRequest;
+
+public class IssueInvoiceValidator : AbstractValidator<IssueInvoiceCommand>
+{
+    public IssueInvoiceValidator()
+    {
+        RuleFor(c => c.DocumentNumber).MaximumLength(50);
+    }
+}
+
+public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceDto>
+{
+    private readonly IFinanceDbContext _db;
+    private readonly IDocumentNumberAllocator _numbers;
+
+    public IssueInvoiceHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers)
+    {
+        _db = db;
+        _numbers = numbers;
+    }
+
+    public async Task<InvoiceDto> Handle(IssueInvoiceCommand request, CancellationToken cancellationToken)
+    {
+        var invoice = await _db.Invoices
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Invoice), request.Id);
+
+        // Check the rules before taking a number, so a rejected invoice does not hold one.
+        var problems = invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : [];
+        if (problems.Count > 0)
+        {
+            throw new ValidationException(problems.Select(p => new ValidationFailure(nameof(Invoice), p)));
+        }
+
+        var number = invoice.InvoiceType == InvoiceType.Outgoing
+            ? await AllocateAsync(invoice, cancellationToken)
+            : request.DocumentNumber ?? throw new ValidationException(new[]
+            {
+                new ValidationFailure(nameof(request.DocumentNumber), "An incoming invoice needs the supplier's document number.")
+            });
+
+        invoice.Issue(number);
+        await _db.SaveChangesAsync(cancellationToken);
+        return InvoiceDto.From(invoice);
+    }
+
+    private Task<string> AllocateAsync(Invoice invoice, CancellationToken cancellationToken)
+    {
+        var documentType = invoice.DocumentType switch
+        {
+            EDocumentType.EInvoice => DocumentType.EInvoice,
+            EDocumentType.EArchive => DocumentType.EArchive,
+            _ => throw new InvalidOperationException("Only e-documents take a series number.")
+        };
+
+        var transaction = _db.CurrentDbTransaction
+            ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
+        var year = TurkeyTime.FromUtc(invoice.InvoiceDate).Year;
+        return _numbers.AllocateAsync(documentType, year, transaction, cancellationToken: cancellationToken);
+    }
+}
+
+public record CancelInvoiceCommand(Guid Id) : IRequest<bool>, IFinanceRequest;
+
+public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
+{
+    private readonly IFinanceDbContext _db;
+
+    public CancelInvoiceHandler(IFinanceDbContext db) => _db = db;
+
+    public async Task<bool> Handle(CancelInvoiceCommand request, CancellationToken cancellationToken)
+    {
+        var invoice = await _db.Invoices
+            .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Invoice), request.Id);
+
+        invoice.Cancel();
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}

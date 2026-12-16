@@ -1,0 +1,69 @@
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using Inventory.Application.Products;
+using Inventory.Application.SerialInventory;
+using Inventory.Application.StockMovements;
+using BuildingBlocks.Application.Messaging;
+using Inventory.Domain.Entities;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Inventory.Endpoints.Endpoints;
+
+public class InventoryModule : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        // ── Products ─────────────────────────────────────────────────
+        var products = app.MapGroup("/api/products");
+
+        products.MapGet("/", async (bool? isActive, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListProductsQuery(isActive), ct)))
+            .RequirePermission("product.read");
+
+        products.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
+            .RequirePermission("product.read");
+
+        products.MapPost("/", async (CreateProductCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var product = await sender.Send(command, ct);
+            return Results.Created($"/api/products/{product.Id}", product);
+        }).RequirePermission("product.create");
+
+        products.MapPut("/{id:guid}", async (Guid id, UpdateProductCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("product.update");
+
+        // ── Stock Movements ──────────────────────────────────────────
+        var movements = app.MapGroup("/api/stock-movements");
+
+        movements.MapGet("/", async (Guid? productId, int page, int pageSize, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListStockMovementsQuery(productId, page < 1 ? 1 : page, pageSize < 1 ? 50 : pageSize), ct)))
+            .RequirePermission("product.read");
+
+        movements.MapPost("/", async (CreateStockMovementCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(command, ct);
+            return Results.Created($"/api/stock-movements/{result.Id}", result);
+        }).RequirePermission("product.update");
+
+        // ── Serial Inventory ─────────────────────────────────────────
+        var serials = app.MapGroup("/api/serial-inventory");
+
+        serials.MapGet("/", async (Guid? productId, SerialStatus? status, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status), ct)))
+            .RequirePermission("product.read");
+
+        serials.MapPost("/", async (RegisterSerialCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(command, ct);
+            return Results.Created($"/api/serial-inventory/{result.Id}", result);
+        }).RequirePermission("product.update");
+
+        serials.MapPut("/{id:guid}/status", async (Guid id, UpdateSerialStatusCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("product.update");
+    }
+}

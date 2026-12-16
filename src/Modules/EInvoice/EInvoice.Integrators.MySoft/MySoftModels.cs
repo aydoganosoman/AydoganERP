@@ -1,0 +1,112 @@
+using System.Text.Json.Serialization;
+
+namespace EInvoice.Integrators.MySoft;
+
+// Wire models of MySoft's e-document REST API. Property names are the API's own.
+
+internal sealed record MySoftResult<T>(T? Data, bool Succeed, string? Message, string? ErrorCode);
+
+internal sealed record MySoftToken(
+    [property: JsonPropertyName("access_token")] string AccessToken,
+    [property: JsonPropertyName("expires_in")] int ExpiresIn);
+
+internal sealed record MySoftSendResult(string? InvoiceId, string? InvoiceETTN, string? DocNo);
+
+internal sealed record MySoftStatus(
+    long Id,
+    string? InvoiceETTN,
+    string? DocNo,
+    string? InvoiceStatusText,
+    string? DeclineReason,
+    string? EnvelopeIdentifier,
+    int GibEnvelopeStatusCode,
+    string? EnvelopeStatusText);
+
+internal sealed record MySoftGibAccount(string? GibAccountName, string? IdentifierNumber, List<MySoftGibAlias>? GibAccountAliasList);
+
+internal sealed record MySoftGibAlias(string? Alias, int AliasType, int GibDocumentType, DateTime? AliasDeleteDate);
+
+internal sealed class MySoftInvoiceRequest
+{
+    public bool IsCalculateByApi { get; init; }
+    public int Id { get; init; } = -1;
+    public string? ConnectorGuid { get; init; }
+    public required string EDocumentType { get; init; }
+    public required string Profile { get; init; }
+    public required string InvoiceType { get; init; }
+    public required string Ettn { get; init; }
+    public required string Prefix { get; init; }
+    public required string DocNo { get; init; }
+    public required string DocDate { get; init; }
+    public required string DocTime { get; init; }
+    public required string CurrencyCode { get; init; }
+    public decimal CurrencyRate { get; init; }
+    public string SenderType { get; init; } = "ELEKTRONIK";
+    public string? BillingRefInvoiceNo { get; init; }
+    public string? BillingRefInvoiceDate { get; init; }
+    public List<MySoftNote> Notes { get; init; } = [];
+    public string? PkAlias { get; init; }
+    public required string ReferanceKey { get; init; }
+    public required MySoftAccount InvoiceAccount { get; init; }
+    [JsonPropertyName("isAddPayableAmountString")]
+    public bool IsAddPayableAmountString { get; init; } = true;
+    public bool IsManuelCalculation { get; init; } = true;
+    public required MySoftCalculation InvoiceCalculation { get; init; }
+    public List<MySoftLine> InvoiceDetail { get; init; } = [];
+}
+
+internal sealed record MySoftNote(string Note);
+
+internal sealed class MySoftAccount
+{
+    public required string VknTckn { get; init; }
+    public required string AccountName { get; init; }
+    public string? TaxOfficeName { get; init; }
+    public required string CountryName { get; init; }
+    public required string CityName { get; init; }
+    public required string CitySubdivision { get; init; }
+    public string? StreetName { get; init; }
+    public string? Email1 { get; init; }
+    public string? Telephone1 { get; init; }
+    public MySoftPerson? PersonInfo { get; init; }
+}
+
+internal sealed record MySoftPerson(string FirstName, string FamilyName);
+
+internal sealed record MySoftCalculation(
+    decimal LineExtensionAmount,
+    decimal TaxExclusiveAmount,
+    decimal TaxInclusiveAmount,
+    decimal AllowanceTotalAmount,
+    decimal PayableAmount);
+
+internal sealed class MySoftLine
+{
+    public string? ProductCode { get; init; }
+    public required string ProductName { get; init; }
+    public required string UnitCode { get; init; }
+    public decimal Qty { get; init; }
+    public decimal UnitPriceTra { get; init; }
+    public decimal AmtTra { get; init; }
+    public decimal VatRate { get; init; }
+    public decimal AmtVatTra { get; init; }
+    public decimal TaxableAmtTra { get; init; }
+    public string? TaxExemptionReasonCode { get; init; }
+    public string? TaxExemptionReasonName { get; init; }
+    public string? WithholdingTaxTypeCode { get; init; }
+    public int? WithholdingTaxPercentage { get; init; }
+    public decimal? WithholdingTaxableAmount { get; init; }
+    public decimal? WithholdingTaxAmount { get; init; }
+
+    /// <summary>AmtTra is the gross amount; the discount below is taken off it.</summary>
+    public bool IsSubtractDiscountFromAmtTra { get; init; } = true;
+
+    public List<MySoftAllowance> AllowanceCharge { get; init; } = [];
+}
+
+internal sealed record MySoftAllowance(
+    bool ChargeIndicator,
+    decimal MultiplierFactorNumeric,
+    int SequenceNumeric,
+    decimal Amount,
+    decimal BaseAmount);

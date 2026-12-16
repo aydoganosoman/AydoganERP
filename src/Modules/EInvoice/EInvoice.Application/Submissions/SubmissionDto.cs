@@ -1,0 +1,25 @@
+using EInvoice.Domain;
+
+namespace EInvoice.Application.Submissions;
+
+public record SubmissionDto(
+    Guid Id,
+    Guid InvoiceId,
+    string DocumentNumber,
+    Guid Ettn,
+    string ProviderKey,
+    SubmissionStatus Status,
+    string? ProviderStatus,
+    string? Detail,
+    int SendAttempts,
+    DateTime QueuedAt,
+    DateTime? SentAt,
+    DateTime? LastCheckedAt,
+    DateTime? NextAttemptAt,
+    bool CanRetry)
+{
+    public static SubmissionDto From(EInvoiceSubmission s) =>
+        new(s.Id, s.InvoiceId, s.DocumentNumber, s.Ettn, s.ProviderKey, s.Status, s.ProviderStatus, s.Detail,
+            s.SendAttempts, s.QueuedAt, s.SentAt, s.LastCheckedAt, s.NextAttemptAt,
+            s.Status == SubmissionStatus.Failed && !s.IsSent);
+}

@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using System.Linq;
+using Identity.Domain.Entities;
+
+namespace Identity.Infrastructure.Data;
+
+public static class PermissionSeeder
+{
+    private static readonly (string Code, string Description)[] Permissions =
+    {
+        ("product.create", "Allows creating inventory products"),
+        ("product.read", "Allows reading inventory products"),
+        ("product.update", "Allows modifying inventory products"),
+        ("product.delete", "Allows deleting inventory products"),
+        ("user.invite", "Allows inviting new users to the tenant"),
+        ("user.read", "Allows reading the tenant's users and invitations"),
+        ("user.manage", "Allows changing users' roles and status"),
+        ("role.read", "Allows reading roles and permissions"),
+        ("role.manage", "Allows managing the tenant's custom roles"),
+        ("tenant.edit", "Allows modifying tenant details"),
+        ("customer.create", "Allows creating customers"),
+        ("customer.read", "Allows reading customers"),
+        ("customer.update", "Allows modifying customers"),
+        ("company.create", "Allows creating companies in the tenant"),
+        ("company.read", "Allows reading the tenant's companies"),
+        ("company.update", "Allows modifying the tenant's companies"),
+        ("einvoice.settings.manage", "Allows managing the company's e-invoice integrator account"),
+        ("einvoice.read", "Allows reading e-document status and PDFs, and looking up e-invoice taxpayers"),
+        ("einvoice.send", "Allows sending issued invoices as e-documents"),
+        ("finance.read", "Allows reading invoices"),
+        ("finance.create", "Allows creating invoices"),
+        ("finance.update", "Allows editing, issuing and cancelling invoices"),
+        ("shared.categories.read", "Allows reading categories"),
+        ("shared.categories.write", "Allows managing categories"),
+        ("shared.folders.read", "Allows reading folders"),
+        ("shared.folders.write", "Allows managing folders"),
+        ("shared.groups.read", "Allows reading groups"),
+        ("shared.groups.write", "Allows managing groups"),
+        ("shared.tags.read", "Allows reading tags and tag groups"),
+        ("shared.tags.write", "Allows managing tags and tag groups")
+    };
+
+    /// <summary>
+    /// Adds missing permissions and grants only those to existing TenantAdmin roles,
+    /// so a permission deliberately removed from a role stays removed.
+    /// </summary>
+    public static void Seed(IdentityDbContext db)
+    {
+        var existing = db.Permissions.Select(p => p.Code).ToHashSet();
+        var added = Permissions
+            .Where(p => !existing.Contains(p.Code))
+            .Select(p => new Permission(p.Code, p.Description))
+            .ToList();
+
+        db.Permissions.AddRange(added);
+
+        var tenantAdminRoles = db.Roles.Where(r => r.Name == "TenantAdmin").Select(r => r.Id).ToList();
+        db.RolePermissions.AddRange(tenantAdminRoles.SelectMany(roleId =>
+            added.Select(permission => new RolePermission(roleId, permission.Code))));
+
+        db.SaveChanges();
+    }
+}

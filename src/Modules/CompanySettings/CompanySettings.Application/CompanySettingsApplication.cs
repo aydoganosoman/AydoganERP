@@ -1,0 +1,327 @@
+using BuildingBlocks.Application.Common.Behaviours;
+using BuildingBlocks.Application.Common.Exceptions;
+using BuildingBlocks.Application.Common.Validation;
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
+using BuildingBlocks.Domain.Interfaces;
+using CompanySettings.Contracts;
+using CompanySettings.Domain.Entities;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
+
+namespace CompanySettings.Application;
+
+public interface ICompanySettingsDbContext
+{
+    DbSet<CompanyBankAccount> BankAccounts { get; }
+    DbSet<DocumentSeries> DocumentSeries { get; }
+    DbSet<DocumentSeriesCounter> DocumentSeriesCounters { get; }
+    DatabaseFacade Database { get; }
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Marks a request that runs inside a tenant- and company-scoped transaction.</summary>
+public interface ICompanySettingsRequest;
+
+public class CompanySettingsTransactionBehaviour<TRequest, TResponse> : TenantTransactionBehaviour<TRequest, TResponse>
+    where TRequest : notnull, ICompanySettingsRequest
+{
+    public CompanySettingsTransactionBehaviour(ICompanySettingsDbContext db, ITenantContext tenantContext)
+        : base(db.Database, tenantContext)
+    {
+    }
+}
+
+internal static class Rejection
+{
+    public static ValidationException Of(string field, string message) => new(new[] { new ValidationFailure(field, message) });
+}
+
+// ---------------- Bank accounts ----------------
+
+public record BankAccountDto(Guid Id, string BankName, string? BranchName, string? AccountNo, string? AccountName,
+    string Iban, string? SwiftCode, CurrencyCode Currency, bool IsActive)
+{
+    public static BankAccountDto From(CompanyBankAccount a) =>
+        new(a.Id, a.BankName, a.BranchName, a.AccountNo, a.AccountName, a.Iban, a.SwiftCode, a.Currency, a.IsActive);
+}
+
+public interface IBankAccountDetails
+{
+    string BankName { get; }
+    string Iban { get; }
+    CurrencyCode Currency { get; }
+    string? BranchName { get; }
+    string? AccountNo { get; }
+    string? AccountName { get; }
+    string? SwiftCode { get; }
+    bool IsActive { get; }
+}
+
+public abstract class BankAccountValidator<T> : AbstractValidator<T>
+    where T : IBankAccountDetails
+{
+    protected BankAccountValidator()
+    {
+        RuleFor(c => c.BankName).NotEmpty().MaximumLength(150);
+        RuleFor(c => c.Iban).Must(Iban.IsValid).WithMessage("IBAN is not valid.");
+        RuleFor(c => c.Currency).IsInEnum();
+        RuleFor(c => c.BranchName).MaximumLength(150);
+        RuleFor(c => c.AccountNo).MaximumLength(50);
+        RuleFor(c => c.AccountName).MaximumLength(150);
+        RuleFor(c => c.SwiftCode).Matches("^[A-Za-z0-9]{8}([A-Za-z0-9]{3})?$").When(c => !string.IsNullOrEmpty(c.SwiftCode))
+            .WithMessage("SWIFT code must have 8 or 11 letters and digits.");
+    }
+}
+
+internal static class BankAccountMapping
+{
+    public static void Apply(this CompanyBankAccount account, IBankAccountDetails d) =>
+        account.Update(d.BankName, Iban.Normalize(d.Iban), d.Currency, d.BranchName, d.AccountNo, d.AccountName, d.SwiftCode, d.IsActive);
+}
+
+public record ListBankAccountsQuery : IRequest<IReadOnlyList<BankAccountDto>>, ICompanySettingsRequest;
+
+public class ListBankAccountsHandler : IRequestHandler<ListBankAccountsQuery, IReadOnlyList<BankAccountDto>>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public ListBankAccountsHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<IReadOnlyList<BankAccountDto>> Handle(ListBankAccountsQuery request, CancellationToken cancellationToken) =>
+        (await _db.BankAccounts.AsNoTracking().OrderBy(a => a.BankName).ThenBy(a => a.Iban).ToListAsync(cancellationToken))
+        .Select(BankAccountDto.From).ToList();
+}
+
+public record CreateBankAccountCommand(string BankName, string Iban, CurrencyCode Currency = CurrencyCode.Try,
+    string? BranchName = null, string? AccountNo = null, string? AccountName = null, string? SwiftCode = null,
+    bool IsActive = true) : IRequest<BankAccountDto>, ICompanySettingsRequest, IBankAccountDetails;
+
+public class CreateBankAccountValidator : BankAccountValidator<CreateBankAccountCommand>;
+
+public class CreateBankAccountHandler : IRequestHandler<CreateBankAccountCommand, BankAccountDto>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public CreateBankAccountHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<BankAccountDto> Handle(CreateBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var account = new CompanyBankAccount(Guid.NewGuid());
+        account.Apply(request);
+
+        _db.BankAccounts.Add(account);
+        await _db.SaveChangesAsync(cancellationToken);
+        return BankAccountDto.From(account);
+    }
+}
+
+public record UpdateBankAccountCommand(Guid Id, string BankName, string Iban, CurrencyCode Currency = CurrencyCode.Try,
+    string? BranchName = null, string? AccountNo = null, string? AccountName = null, string? SwiftCode = null,
+    bool IsActive = true) : IRequest<BankAccountDto>, ICompanySettingsRequest, IBankAccountDetails;
+
+public class UpdateBankAccountValidator : BankAccountValidator<UpdateBankAccountCommand>;
+
+public class UpdateBankAccountHandler : IRequestHandler<UpdateBankAccountCommand, BankAccountDto>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public UpdateBankAccountHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<BankAccountDto> Handle(UpdateBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var account = await _db.BankAccounts.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(CompanyBankAccount), request.Id);
+
+        account.Apply(request);
+        await _db.SaveChangesAsync(cancellationToken);
+        return BankAccountDto.From(account);
+    }
+}
+
+public record DeleteBankAccountCommand(Guid Id) : IRequest<bool>, ICompanySettingsRequest;
+
+public class DeleteBankAccountHandler : IRequestHandler<DeleteBankAccountCommand, bool>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public DeleteBankAccountHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<bool> Handle(DeleteBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var account = await _db.BankAccounts.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(CompanyBankAccount), request.Id);
+
+        _db.BankAccounts.Remove(account);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
+// ---------------- Document series ----------------
+
+public record DocumentSeriesDto(Guid Id, DocumentType DocumentType, string Prefix, bool IsDefault, bool IsActive, bool IsUsed);
+
+public record ListDocumentSeriesQuery : IRequest<IReadOnlyList<DocumentSeriesDto>>, ICompanySettingsRequest;
+
+public class ListDocumentSeriesHandler : IRequestHandler<ListDocumentSeriesQuery, IReadOnlyList<DocumentSeriesDto>>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public ListDocumentSeriesHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<IReadOnlyList<DocumentSeriesDto>> Handle(ListDocumentSeriesQuery request, CancellationToken cancellationToken) =>
+        await _db.DocumentSeries.AsNoTracking()
+            .OrderBy(s => s.DocumentType).ThenBy(s => s.Prefix)
+            .Select(s => new DocumentSeriesDto(s.Id, s.DocumentType, s.Prefix, s.IsDefault, s.IsActive,
+                _db.DocumentSeriesCounters.Any(c => c.SeriesId == s.Id)))
+            .ToListAsync(cancellationToken);
+}
+
+public abstract class DocumentSeriesValidator<T> : AbstractValidator<T>
+{
+    protected void ValidatePrefix(Func<T, string> prefix) =>
+        RuleFor(c => prefix(c))
+            .Matches("^[A-Za-z0-9]{3}$").WithMessage("Prefix must be exactly three letters or digits.")
+            .OverridePropertyName("Prefix");
+}
+
+internal static class DefaultSeries
+{
+    /// <summary>A document type has one default series; choosing a new one clears the old.</summary>
+    public static async Task ClearOthersAsync(this ICompanySettingsDbContext db, DocumentSeries series, CancellationToken cancellationToken)
+    {
+        var others = await db.DocumentSeries
+            .Where(s => s.DocumentType == series.DocumentType && s.IsDefault && s.Id != series.Id)
+            .ToListAsync(cancellationToken);
+        others.ForEach(s => s.UnsetDefault());
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
+public record CreateDocumentSeriesCommand(DocumentType DocumentType, string Prefix, bool IsDefault = false)
+    : IRequest<DocumentSeriesDto>, ICompanySettingsRequest;
+
+public class CreateDocumentSeriesValidator : DocumentSeriesValidator<CreateDocumentSeriesCommand>
+{
+    public CreateDocumentSeriesValidator()
+    {
+        RuleFor(c => c.DocumentType).IsInEnum();
+        ValidatePrefix(c => c.Prefix);
+    }
+}
+
+public class CreateDocumentSeriesHandler : IRequestHandler<CreateDocumentSeriesCommand, DocumentSeriesDto>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public CreateDocumentSeriesHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<DocumentSeriesDto> Handle(CreateDocumentSeriesCommand request, CancellationToken cancellationToken)
+    {
+        var series = new DocumentSeries(Guid.NewGuid(), request.DocumentType, request.Prefix);
+        series.SetFlags(request.IsDefault, isActive: true);
+
+        if (series.IsDefault)
+        {
+            await _db.ClearOthersAsync(series, cancellationToken);
+        }
+
+        _db.DocumentSeries.Add(series);
+        await _db.SaveChangesAsync(cancellationToken);
+        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, false);
+    }
+}
+
+public record UpdateDocumentSeriesCommand(Guid Id, string Prefix, bool IsDefault, bool IsActive)
+    : IRequest<DocumentSeriesDto>, ICompanySettingsRequest;
+
+public class UpdateDocumentSeriesValidator : DocumentSeriesValidator<UpdateDocumentSeriesCommand>
+{
+    public UpdateDocumentSeriesValidator()
+    {
+        ValidatePrefix(c => c.Prefix);
+        RuleFor(c => c).Must(c => c.IsActive || !c.IsDefault).WithMessage("An inactive series cannot be the default.");
+    }
+}
+
+public class UpdateDocumentSeriesHandler : IRequestHandler<UpdateDocumentSeriesCommand, DocumentSeriesDto>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public UpdateDocumentSeriesHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<DocumentSeriesDto> Handle(UpdateDocumentSeriesCommand request, CancellationToken cancellationToken)
+    {
+        var series = await _db.DocumentSeries.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(DocumentSeries), request.Id);
+        var isUsed = await _db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == series.Id, cancellationToken);
+
+        // Issued numbers carry the prefix, so changing it would break the series' history.
+        if (isUsed && DocumentSeries.NormalizePrefix(request.Prefix) != series.Prefix)
+        {
+            throw Rejection.Of(nameof(request.Prefix), "The prefix of a series that issued numbers cannot change.");
+        }
+
+        series.ChangePrefix(request.Prefix);
+        series.SetFlags(request.IsDefault, request.IsActive);
+        if (series.IsDefault)
+        {
+            await _db.ClearOthersAsync(series, cancellationToken);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, isUsed);
+    }
+}
+
+public record DeleteDocumentSeriesCommand(Guid Id) : IRequest<bool>, ICompanySettingsRequest;
+
+public class DeleteDocumentSeriesHandler : IRequestHandler<DeleteDocumentSeriesCommand, bool>
+{
+    private readonly ICompanySettingsDbContext _db;
+
+    public DeleteDocumentSeriesHandler(ICompanySettingsDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<bool> Handle(DeleteDocumentSeriesCommand request, CancellationToken cancellationToken)
+    {
+        var series = await _db.DocumentSeries.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(DocumentSeries), request.Id);
+
+        if (await _db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == series.Id, cancellationToken))
+        {
+            throw Rejection.Of(nameof(request.Id), "A series that issued numbers cannot be deleted; deactivate it instead.");
+        }
+
+        _db.DocumentSeries.Remove(series);
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}

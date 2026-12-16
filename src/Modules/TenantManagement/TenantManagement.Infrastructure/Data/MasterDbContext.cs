@@ -1,0 +1,84 @@
+using BuildingBlocks.Infrastructure.Outbox;
+using Microsoft.EntityFrameworkCore;
+using TenantManagement.Application.Abstractions;
+using TenantManagement.Domain.Entities;
+
+namespace TenantManagement.Infrastructure.Data;
+
+public class MasterDbContext : DbContext, IOutboxDbContext, ITenantManagementDbContext
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<CompanyEInvoiceSettings> EInvoiceSettings => Set<CompanyEInvoiceSettings>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public MasterDbContext(DbContextOptions<MasterDbContext> options)
+        : base(options)
+    {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        const string schema = "master";
+
+        modelBuilder.ConfigureOutbox(schema);
+
+        modelBuilder.Entity<Company>(entity =>
+        {
+            entity.ToTable("companies", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(250).IsRequired();
+            entity.Property(e => e.ShortName).HasMaxLength(100);
+            entity.Property(e => e.TradeRegisterNo).HasMaxLength(50);
+            entity.Property(e => e.TradeRegisterTitle).HasMaxLength(250);
+            entity.Property(e => e.MersisNo).HasMaxLength(50);
+            entity.Property(e => e.TapdkNo).HasMaxLength(50);
+            entity.Property(e => e.HeadquartersAddress).HasMaxLength(500);
+            entity.Property(e => e.Capital).HasPrecision(18, 2);
+            entity.Property(e => e.TaxNumber).HasMaxLength(20);
+            entity.Property(e => e.TaxOffice).HasMaxLength(100);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.Phone).HasMaxLength(30);
+            entity.Property(e => e.Fax).HasMaxLength(30);
+            entity.Property(e => e.Website).HasMaxLength(250);
+            entity.Property(e => e.AddressLine).HasMaxLength(500);
+
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
+            entity.HasIndex(e => e.TenantId).IsUnique().HasFilter("\"IsDefault\"");
+        });
+
+        modelBuilder.Entity<CompanyEInvoiceSettings>(entity =>
+        {
+            entity.ToTable("company_einvoice_settings", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Username).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.EncryptedPassword).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.ConnectorGuid).HasMaxLength(100);
+            entity.HasIndex(e => e.CompanyId).IsUnique();
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Map Tenant
+        modelBuilder.Entity<Tenant>(entity =>
+        {
+            entity.ToTable("tenants", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Subdomain).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.CustomDomain).HasMaxLength(150);
+            entity.Property(e => e.Plan).HasMaxLength(50).IsRequired().HasDefaultValue("Basic");
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.CreatedAt).IsRequired().HasDefaultValueSql("now()");
+
+            entity.HasIndex(e => e.Subdomain).IsUnique();
+            entity.HasIndex(e => e.CustomDomain)
+                .IsUnique()
+                .HasFilter("\"CustomDomain\" IS NOT NULL");
+        });
+    }
+}
