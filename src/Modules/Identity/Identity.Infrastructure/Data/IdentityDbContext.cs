@@ -1,9 +1,13 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Identity.Application.Access;
 using Microsoft.EntityFrameworkCore;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Data;
 
-public class IdentityDbContext : DbContext
+public class IdentityDbContext : DbContext, IIdentityDbContext
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
@@ -12,10 +16,22 @@ public class IdentityDbContext : DbContext
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options)
         : base(options)
     {
+    }
+
+    public async Task RunExclusiveAsync(Guid tenantId, Func<Task> work, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({tenantId.ToString()}, 0))", cancellationToken);
+
+        await work();
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -24,10 +40,10 @@ public class IdentityDbContext : DbContext
 
         const string schema = "master";
 
-        // Map Tenant (Read-only view in Identity module context, but maps to same master.tenants table)
+        // master.tenants is owned and migrated by TenantManagement; Identity only maps it.
         modelBuilder.Entity<Tenant>(entity =>
         {
-            entity.ToTable("tenants", schema);
+            entity.ToTable("tenants", schema, t => t.ExcludeFromMigrations());
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
             entity.Property(e => e.Subdomain).HasMaxLength(100).IsRequired();
@@ -84,6 +100,24 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => new { e.Name, e.TenantId }).IsUnique();
         });
 
+        // Map Invitation
+        modelBuilder.Entity<Invitation>(entity =>
+        {
+            entity.ToTable("invitations", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Email).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.Email })
+                .IsUnique()
+                .HasFilter("\"AcceptedAt\" IS NULL AND \"RevokedAt\" IS NULL");
+            entity.Ignore(e => e.IsUsable);
+            entity.OwnsMany(e => e.Assignments, assignment => assignment.ToJson());
+
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // Map Permission
         modelBuilder.Entity<Permission>(entity =>
         {
@@ -114,7 +148,13 @@ public class IdentityDbContext : DbContext
         modelBuilder.Entity<UserRole>(entity =>
         {
             entity.ToTable("user_roles", schema);
-            entity.HasKey(e => new { e.UserId, e.RoleId, e.TenantId });
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+
+            // A null company means tenant-wide, and that assignment must be unique too.
+            entity.HasIndex(e => new { e.UserId, e.RoleId, e.TenantId, e.CompanyId })
+                .IsUnique()
+                .AreNullsDistinct(false);
 
             entity.HasOne(e => e.User)
                 .WithMany()

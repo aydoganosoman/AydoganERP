@@ -13,9 +13,17 @@ public class FakeTenantContext : ITenantContext
 {
     public Guid? TenantId { get; private set; }
 
+    public Guid? CompanyId { get; private set; }
+
+    public void SetCompany(Guid companyId)
+    {
+        CompanyId = companyId;
+    }
+
     public void SetTenant(Guid tenantId)
     {
         TenantId = tenantId;
+        CompanyId = tenantId;
     }
 }
 
@@ -66,6 +74,39 @@ public class MultiTenantFilterTests
 
             Assert.Single(tenantBProducts);
             Assert.Equal(tenantB, tenantBProducts[0].TenantId);
+        }
+    }
+
+    [Fact]
+    public async Task EFCore_QueryFilter_Isolates_CompaniesInsideTenant()
+    {
+        var tenantContext = new FakeTenantContext();
+        var tenantId = Guid.NewGuid();
+        var companyA = Guid.NewGuid();
+        var companyB = Guid.NewGuid();
+        var options = new DbContextOptionsBuilder<InventoryDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        tenantContext.SetTenant(tenantId);
+        tenantContext.SetCompany(companyA);
+        await using (var seed = new InventoryDbContext(options, tenantContext))
+        {
+            seed.Products.Add(new Product(Guid.NewGuid(), "Company A Item", "C_A_1", 100m, 10));
+            await seed.SaveChangesAsync();
+        }
+
+        tenantContext.SetCompany(companyB);
+        await using (var other = new InventoryDbContext(options, tenantContext))
+        {
+            Assert.Empty(await other.Products.ToListAsync());
+        }
+
+        tenantContext.SetCompany(companyA);
+        await using (var owner = new InventoryDbContext(options, tenantContext))
+        {
+            var product = Assert.Single(await owner.Products.ToListAsync());
+            Assert.Equal(companyA, product.CompanyId);
         }
     }
 

@@ -1,0 +1,76 @@
+using System.Data.Common;
+using BuildingBlocks.Application.Common.Exceptions;
+using CompanySettings.Contracts;
+using FluentValidation.Results;
+using Npgsql;
+using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
+
+namespace CompanySettings.Infrastructure.Services;
+
+public class DocumentNumberAllocator : IDocumentNumberAllocator
+{
+    private const long MaxSequence = 999_999_999;
+
+    // RLS limits both statements to the caller's company; the counter row takes its tenant and
+    // company from the same settings, so it can never be written for another company.
+    private const string FindSeriesSql = """
+        SELECT "Id", "Prefix" FROM company_settings.document_series
+        WHERE "DocumentType" = @type AND "IsActive"
+          AND ((@series::uuid IS NULL AND "IsDefault") OR "Id" = @series::uuid)
+        LIMIT 1
+        """;
+
+    // A single UPSERT takes the row lock, so concurrent callers queue instead of sharing a number.
+    private const string NextNumberSql = """
+        INSERT INTO company_settings.document_series_counters ("SeriesId", "Year", "LastNumber", "TenantId", "CompanyId")
+        VALUES (@series, @year, 1,
+                NULLIF(current_setting('app.current_tenant_id', true), '')::uuid,
+                NULLIF(current_setting('app.current_company_id', true), '')::uuid)
+        ON CONFLICT ("SeriesId", "Year")
+        DO UPDATE SET "LastNumber" = company_settings.document_series_counters."LastNumber" + 1
+        RETURNING "LastNumber"
+        """;
+
+    public async Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
+        Guid? seriesId = null, CancellationToken cancellationToken = default)
+    {
+        if (year is < 2000 or > 9999)
+        {
+            throw Rejected(nameof(year), "The year must have four digits.");
+        }
+
+        var connection = (NpgsqlConnection)(transaction.Connection
+            ?? throw new InvalidOperationException("The transaction has no open connection."));
+
+        Guid id;
+        string prefix;
+        await using (var find = new NpgsqlCommand(FindSeriesSql, connection, (NpgsqlTransaction)transaction))
+        {
+            find.Parameters.AddWithValue("type", (int)documentType);
+            find.Parameters.AddWithValue("series", (object?)seriesId ?? DBNull.Value);
+            await using var reader = await find.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+            {
+                throw Rejected(nameof(documentType), "No active document series is set up for this document type.");
+            }
+
+            id = reader.GetGuid(0);
+            prefix = reader.GetString(1);
+        }
+
+        await using var next = new NpgsqlCommand(NextNumberSql, connection, (NpgsqlTransaction)transaction);
+        next.Parameters.AddWithValue("series", id);
+        next.Parameters.AddWithValue("year", year);
+        var number = (long)(await next.ExecuteScalarAsync(cancellationToken))!;
+
+        if (number > MaxSequence)
+        {
+            throw Rejected(nameof(documentType), "The series has used all numbers for this year.");
+        }
+
+        return $"{prefix}{year:D4}{number:D9}";
+    }
+
+    private static ValidationException Rejected(string field, string message) =>
+        new(new[] { new ValidationFailure(field, message) });
+}

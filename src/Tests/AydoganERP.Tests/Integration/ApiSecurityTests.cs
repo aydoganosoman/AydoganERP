@@ -1,0 +1,300 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.IdentityModel.Tokens;
+
+namespace AydoganERP.Tests.Integration;
+
+[Collection(PostgresCollection.Name)]
+public class ApiSecurityTests
+{
+    private const string Password = "Test-Pass-1";
+
+    private readonly PostgresFixture _fixture;
+    private readonly HttpClient _client;
+
+    public ApiSecurityTests(PostgresFixture fixture)
+    {
+        _fixture = fixture;
+        _client = fixture.Factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Health_IsAnonymous()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/health")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/products/")]
+    [InlineData("/api/system-reference/cities")]
+    public async Task ProtectedEndpoints_RequireToken(string path)
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_IgnoresSuperAdminFlag()
+    {
+        var account = await RegisterAsync(new { isGlobalSuperAdmin = true });
+
+        Assert.False(account.IsSuperAdmin);
+    }
+
+    [Fact]
+    public async Task TenantHeader_WithoutToken_IsRejected()
+    {
+        var account = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Get, "/api/products/", tenantHeader: account.TenantId);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TenantHeader_WithUserToken_IsForbidden()
+    {
+        var account = await RegisterAsync();
+        var victim = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Get, "/api/products/", account.UserToken, tenantHeader: victim.TenantId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TenantHeader_CannotOverrideTokenTenant()
+    {
+        var owner = await RegisterAsync();
+        var other = await RegisterAsync();
+        await CreateProductAsync(owner.TenantToken);
+
+        var response = await SendAsync(HttpMethod.Get, "/api/products/", other.TenantToken, tenantHeader: owner.TenantId);
+
+        Assert.Equal(0, await CountProductsAsync(response));
+    }
+
+    [Fact]
+    public async Task Products_AreIsolatedBetweenTenants()
+    {
+        var owner = await RegisterAsync();
+        var other = await RegisterAsync();
+        await CreateProductAsync(owner.TenantToken);
+
+        Assert.Equal(1, await CountProductsAsync(await SendAsync(HttpMethod.Get, "/api/products/", owner.TenantToken)));
+        Assert.Equal(0, await CountProductsAsync(await SendAsync(HttpMethod.Get, "/api/products/", other.TenantToken)));
+    }
+
+    [Fact]
+    public async Task TokenExchange_ForForeignTenant_IsForbidden()
+    {
+        var account = await RegisterAsync();
+        var victim = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Post, "/api/identity/token", account.UserToken, new { tenantId = victim.TenantId });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Token_SignedWithRemovedDefaultSecret_IsRejected()
+    {
+        var account = await RegisterAsync();
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("a_very_long_and_extremely_secure_secret_key_1234567890!"));
+        var forged = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            "AydoganERP",
+            "AydoganERP.Client",
+            new[] { new Claim("tenant_id", account.TenantId), new Claim("permission", "product.read") },
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/products/", forged)).StatusCode);
+    }
+
+    [Fact]
+    public async Task MissingPermission_BlocksWriteButNotRead()
+    {
+        var account = await RegisterAsync();
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection, $"""
+            DELETE FROM master.role_permissions
+            WHERE "PermissionCode" = 'product.create'
+              AND "RoleId" IN (SELECT "RoleId" FROM master.user_roles WHERE "TenantId" = '{account.TenantId}')
+            """);
+        var token = await ExchangeTokenAsync(account.UserToken, account.TenantId);
+
+        var write = await SendAsync(HttpMethod.Post, "/api/products/", token, NewProduct());
+        var read = await SendAsync(HttpMethod.Get, "/api/products/", token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, write.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateTenant_RequiresSuperAdmin()
+    {
+        var account = await RegisterAsync();
+        var superAdmin = await LoginAsync(PostgresFixture.SuperAdminEmail, PostgresFixture.SuperAdminPassword);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Post, "/api/tenants", body: NewTenant())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, "/api/tenants", account.TenantToken, NewTenant())).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/tenants", superAdmin.GetProperty("userToken").GetString(), NewTenant())).StatusCode);
+    }
+
+    [Fact]
+    public async Task RemovedDefaultSuperAdminPassword_IsRejected()
+    {
+        var response = await SendAsync(HttpMethod.Post, "/api/identity/login",
+            body: new { email = PostgresFixture.SuperAdminEmail, password = "SuperAdminPassword123!" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("", "SKU", 1, 1)]
+    [InlineData("Urun", "", 1, 1)]
+    [InlineData("Urun", "SKU", -1, 1)]
+    [InlineData("Urun", "SKU", 1, -1)]
+    public async Task CreateProduct_WithInvalidData_ReturnsValidationProblem(string name, string sku, decimal price, int stock)
+    {
+        var account = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+            new { name, sku, price, stockQuantity = stock });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.TryGetProperty("errors", out _));
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithDuplicateSku_ReturnsConflict()
+    {
+        var account = await RegisterAsync();
+        var product = new { name = "Urun", sku = "AYNI-SKU", price = 1, stockQuantity = 1 };
+
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, product)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, product)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SameSku_IsAllowedForDifferentTenants()
+    {
+        var first = await RegisterAsync();
+        var second = await RegisterAsync();
+        var product = new { name = "Urun", sku = "ORTAK-SKU", price = 1, stockQuantity = 1 };
+
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", first.TenantToken, product)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", second.TenantToken, product)).StatusCode);
+    }
+
+    [Fact]
+    public void Startup_WithRlsBypassingRole_Fails()
+    {
+        var original = Environment.GetEnvironmentVariable("ConnectionStrings__AppDb");
+        Environment.SetEnvironmentVariable("ConnectionStrings__AppDb", _fixture.AppAdminConnection);
+        try
+        {
+            using var factory = new WebApplicationFactory<Program>();
+            var exception = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+            Assert.Contains("row-level security", exception.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ConnectionStrings__AppDb", original);
+        }
+    }
+
+    private static object NewProduct() => new { name = "Urun", sku = Guid.NewGuid().ToString("N"), price = 10.5, stockQuantity = 3 };
+
+    private static object NewTenant() => new { name = "Firma", subdomain = Unique("t"), customDomain = (string?)null, plan = "Standard" };
+
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N");
+
+    private async Task CreateProductAsync(string token)
+    {
+        var response = await SendAsync(HttpMethod.Post, "/api/products/", token, NewProduct());
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    private static async Task<int> CountProductsAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("products").GetArrayLength();
+    }
+
+    private async Task<Account> RegisterAsync(object? extra = null)
+    {
+        var email = Unique("u") + "@test.local";
+        var fields = new Dictionary<string, object?>
+        {
+            ["email"] = email,
+            ["password"] = Password,
+            ["tenantName"] = "Firma",
+            ["subdomain"] = Unique("s")
+        };
+        foreach (var property in extra?.GetType().GetProperties() ?? [])
+        {
+            fields[property.Name] = property.GetValue(extra);
+        }
+
+        var register = await SendAsync(HttpMethod.Post, "/api/identity/register", body: fields);
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+
+        // Membership is provisioned asynchronously through the outbox.
+        var login = default(JsonElement);
+        await PostgresFixture.WaitUntilAsync(async () =>
+        {
+            login = await LoginAsync(email, Password);
+            return login.GetProperty("tenantMemberships").GetArrayLength() > 0;
+        }, "tenant membership");
+
+        var userToken = login.GetProperty("userToken").GetString()!;
+        var tenantId = login.GetProperty("tenantMemberships")[0].GetProperty("tenantId").GetString()!;
+
+        return new Account(userToken, tenantId, await ExchangeTokenAsync(userToken, tenantId),
+            login.GetProperty("isGlobalSuperAdmin").GetBoolean());
+    }
+
+    private async Task<JsonElement> LoginAsync(string email, string password)
+    {
+        var response = await SendAsync(HttpMethod.Post, "/api/identity/login", body: new { email, password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private async Task<string> ExchangeTokenAsync(string userToken, string tenantId)
+    {
+        var response = await SendAsync(HttpMethod.Post, "/api/identity/token", userToken, new { tenantId });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("accessToken").GetString()!;
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token = null,
+        object? body = null, string? tenantHeader = null)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (token != null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+        if (tenantHeader != null)
+        {
+            request.Headers.Add("X-Tenant-Id", tenantHeader);
+        }
+        if (body != null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return _client.SendAsync(request);
+    }
+
+    private sealed record Account(string UserToken, string TenantId, string TenantToken, bool IsSuperAdmin);
+}

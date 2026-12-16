@@ -2,6 +2,10 @@
 
 Bu doküman; **.NET (C#)**, **PostgreSQL (RLS)**, **Modular Monolith** ve **Clean Architecture** prensipleri kullanılarak binlerce tenant (kiracı) ölçeği için tasarlanmış uçtan uca mimari kararları ve teknik detayları içerir.
 
+> **Uygulama Notu:** Koddaki örneklerde geçen MediatR kaldırılmıştır. İstek hattı `BuildingBlocks.Application.Messaging` altındaki kendi dispatcher'ımızla çalışır (`ISender`, `IRequestHandler`, `IPipelineBehavior`). Integration event'ler outbox'tan RabbitMQ'ya MassTransit 8.x ile gider; lokal broker kurulumu için `scripts/setup-rabbitmq-dev.sh` çalıştırılır. MassTransit 9 ticari lisanslı olduğundan 8.x sürümünde kalınır.
+
+> **Şirket Notu:** Bir tenant birden fazla şirket içerebilir. Şirketler `master.companies` tablosundadır ve TenantManagement modülüne aittir. İş verileri `ICompanyEntity` ile şirkete bağlanır; RLS ve EF filtresi `TenantId` + `CompanyId` düzeyinde çalışır. Aktif şirket imzalı token'daki `company_id` claim'inden okunur; şirket değiştirmek için `/api/identity/token` yeniden çağrılır.
+
 > **v2 Notu:** Bu sürüm, orijinal dokümana ek olarak production'a çıkmadan önce mutlaka çözülmesi gereken kritik boşlukları (RLS+pooling, tenant resolution, migration stratejisi, gözlemlenebilirlik, provisioning, vb.) içerir. Yeni bölümler **9. bölümden itibaren** eklenmiştir.
 
 ---

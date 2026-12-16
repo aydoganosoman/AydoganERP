@@ -16,10 +16,14 @@ public class Role
 
     public Role(Guid id, string name, Guid? tenantId = null)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Role name cannot be empty.", nameof(name));
-
         Id = id;
-        Name = name.Trim();
         TenantId = tenantId;
+        Rename(name);
+    }
+
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Role name cannot be empty.", nameof(name));
+        Name = name.Trim();
     }
 }

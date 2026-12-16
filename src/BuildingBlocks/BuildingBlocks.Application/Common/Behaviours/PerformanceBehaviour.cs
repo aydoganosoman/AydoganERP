@@ -1,11 +1,12 @@
 ﻿using System.Diagnostics;
 using BuildingBlocks.Application.Common.Interfaces;
-using MediatR;
+using BuildingBlocks.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace BuildingBlocks.Application.Common.Behaviours;
 
 public class PerformanceBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
 {
     private readonly Stopwatch _timer;
     private readonly ILogger<TRequest> _logger;
@@ -35,15 +36,9 @@ public class PerformanceBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequ
         {
             var requestName = typeof(TRequest).Name;
             var userEmail = _currentUserService.UserEmail ?? string.Empty;
-            var userName = string.Empty;
 
-            //if (!string.IsNullOrEmpty(userId))
-            //{
-            //    userName = await _identityService.GetUserNameAsync(userId);
-            //}
-
-            _logger.LogWarning("Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds) {@UserEmail} {@UserName} {@Request}",
-                requestName, elapsedMilliseconds, userEmail, userName, request);
+            _logger.LogWarning("Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds) {UserEmail}",
+                requestName, elapsedMilliseconds, userEmail);
         }
 
         return response;

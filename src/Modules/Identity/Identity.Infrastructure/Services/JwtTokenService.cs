@@ -31,7 +31,8 @@ public class JwtTokenService : IJwtTokenService
         return CreateToken(claims, 60); // 1 hour for user login token
     }
 
-    public string GenerateTenantToken(User user, Tenant tenant, List<string> roles, List<string> permissions)
+    public string GenerateTenantToken(User user, Tenant tenant, List<string> roles, List<string> permissions, Guid? companyId = null,
+        IEnumerable<string>? tenantPermissions = null)
     {
         var claims = new List<Claim>
         {
@@ -40,6 +41,11 @@ public class JwtTokenService : IJwtTokenService
             new("tenant_id", tenant.Id.ToString()),
             new("is_global_superadmin", user.IsGlobalSuperAdmin.ToString().ToLowerInvariant())
         };
+
+        if (companyId.HasValue)
+        {
+            claims.Add(new Claim("company_id", companyId.Value.ToString()));
+        }
 
         // Add Role claims (standard ASP.NET Core Roles claim type)
         foreach (var role in roles)
@@ -53,13 +59,19 @@ public class JwtTokenService : IJwtTokenService
             claims.Add(new Claim("permission", permission));
         }
 
+        foreach (var permission in tenantPermissions ?? Enumerable.Empty<string>())
+        {
+            claims.Add(new Claim("tenant_permission", permission));
+        }
+
         var expiryMinutes = _configuration.GetValue("Jwt:ExpiryMinutes", 60);
         return CreateToken(claims, expiryMinutes);
     }
 
     private string CreateToken(List<Claim> claims, int expiryMinutes)
     {
-        var secretKey = _configuration["Jwt:Secret"] ?? "a_very_long_and_extremely_secure_secret_key_1234567890!";
+        var secretKey = _configuration["Jwt:Secret"]
+            ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 

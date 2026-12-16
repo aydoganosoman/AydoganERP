@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Carter;
 using Microsoft.AspNetCore.Authorization;
@@ -9,10 +10,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Data;
 using Identity.Infrastructure.Services;
+using TenantManagement.Contracts;
 
 namespace Identity.Endpoints.Endpoints;
 
@@ -23,64 +26,59 @@ public class IdentityModule : ICarterModule
         var group = app.MapGroup("/api/identity");
 
         // 1. User Registration (Optional: Create Tenant in same request)
-        group.MapPost("/register", async (RegisterRequest request, IdentityDbContext db, IPasswordHasher passwordHasher) =>
+        group.MapPost("/register", async (RegisterRequest request, IdentityDbContext db, IPasswordHasher passwordHasher, ITenantProvisioningService tenants, CancellationToken cancellationToken) =>
         {
             var email = request.Email.ToLowerInvariant().Trim();
-            if (await db.Users.AnyAsync(u => u.Email == email))
+            if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
             {
                 return Results.BadRequest("User with this email already exists.");
             }
 
-            var passwordHash = passwordHasher.HashPassword(request.Password);
-            var user = new User(Guid.NewGuid(), email, passwordHash, request.IsGlobalSuperAdmin);
-            db.Users.Add(user);
-
-            Tenant? tenant = null;
-            if (!string.IsNullOrWhiteSpace(request.TenantName) && !string.IsNullOrWhiteSpace(request.Subdomain))
+            if (request.Password is not { Length: >= 8 and <= 72 })
             {
-                var subdomain = request.Subdomain.ToLowerInvariant().Trim();
-                if (await db.Tenants.AnyAsync(t => t.Subdomain == subdomain))
-                {
-                    return Results.BadRequest("Subdomain is already taken.");
-                }
-
-                tenant = new Tenant(Guid.NewGuid(), request.TenantName, subdomain, request.CustomDomain);
-                db.Tenants.Add(tenant);
-
-                // Create User membership in the Tenant
-                var tenantUser = new TenantUser(tenant.Id, user.Id, "Active");
-                db.TenantUsers.Add(tenantUser);
-
-                // Look up or create TenantAdmin role for this tenant
-                var adminRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == "TenantAdmin" && r.TenantId == tenant.Id);
-                if (adminRole == null)
-                {
-                    adminRole = new Role(Guid.NewGuid(), "TenantAdmin", tenant.Id);
-                    db.Roles.Add(adminRole);
-                    
-                    // Assign all system-wide permissions to the new TenantAdmin
-                    var allPermissions = await db.Permissions.ToListAsync();
-                    foreach (var perm in allPermissions)
-                    {
-                        db.RolePermissions.Add(new RolePermission(adminRole.Id, perm.Code));
-                    }
-                }
-
-                // Map User to the Role in this Tenant
-                db.UserRoles.Add(new UserRole(user.Id, adminRole.Id, tenant.Id));
+                return Results.BadRequest("Password must be between 8 and 72 characters.");
             }
 
-            await db.SaveChangesAsync();
+            var wantsTenant = !string.IsNullOrWhiteSpace(request.TenantName) && !string.IsNullOrWhiteSpace(request.Subdomain);
+            if (wantsTenant && !await tenants.IsSubdomainAvailableAsync(request.Subdomain!, cancellationToken))
+            {
+                return Results.BadRequest("Subdomain is already taken.");
+            }
+
+            var user = new User(Guid.NewGuid(), email, passwordHasher.HashPassword(request.Password));
+
+            // User, tenant and event share one transaction: a failure leaves nothing behind.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            db.Users.Add(user);
+            await db.SaveChangesAsync(cancellationToken);
+
+            Guid? tenantId = null;
+            if (wantsTenant)
+            {
+                // Membership and the TenantAdmin role follow asynchronously from TenantCreatedConsumer.
+                tenantId = await tenants.CreateTenantAsync(
+                    new NewTenant(request.TenantName!, request.Subdomain!, request.CustomDomain, request.Plan ?? "Basic", user.Id),
+                    transaction.GetDbTransaction(),
+                    cancellationToken);
+
+                if (tenantId is null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Results.Conflict("Subdomain or custom domain is already taken.");
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
 
             return Results.Ok(new
             {
                 UserId = user.Id,
                 Email = user.Email,
-                TenantId = tenant?.Id,
-                TenantName = tenant?.Name,
-                Subdomain = tenant?.Subdomain
+                TenantId = tenantId,
+                TenantProvisioning = tenantId.HasValue
             });
-        });
+        }).AllowAnonymous();
 
         // 2. Global Login (returns user-scoped token and tenant list)
         group.MapPost("/login", async (LoginRequest request, IdentityDbContext db, IPasswordHasher passwordHasher, IJwtTokenService tokenService) =>
@@ -111,11 +109,11 @@ public class IdentityModule : ICarterModule
                 userToken,
                 memberships
             ));
-        });
+        }).AllowAnonymous();
 
         // 3. Tenant Token Exchange (Exchange User JWT -> Tenant JWT)
         // Requires Authorize (Authentication header containing User JWT)
-        group.MapPost("/token", [Authorize] async (TokenExchangeRequest request, HttpContext context, IdentityDbContext db, IJwtTokenService tokenService) =>
+        group.MapPost("/token", [Authorize] async (TokenExchangeRequest request, HttpContext context, IdentityDbContext db, IJwtTokenService tokenService, ITenantDirectory directory, CancellationToken cancellationToken) =>
         {
             var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
@@ -144,37 +142,65 @@ public class IdentityModule : ICarterModule
                 return Results.BadRequest("Tenant not found.");
             }
 
+            var activeCompanies = await directory.GetActiveCompaniesAsync(request.TenantId, cancellationToken);
+
+            // A company-scoped role opens only that company; a tenant-wide role opens all of them.
+            var isVisitingSuperAdmin = user.IsGlobalSuperAdmin && membership == null;
+            var assignments = await db.UserRoles
+                .Where(ur => ur.UserId == userId && ur.TenantId == request.TenantId)
+                .Select(ur => new { ur.RoleId, ur.Role.Name, ur.CompanyId })
+                .ToListAsync(cancellationToken);
+
+            var companies = isVisitingSuperAdmin || assignments.Any(a => a.CompanyId == null)
+                ? activeCompanies
+                : activeCompanies.Where(c => assignments.Any(a => a.CompanyId == c.Id)).ToList();
+
+            // The company in the token is the only one this session can reach; switching means a new token.
+            var company = request.CompanyId.HasValue
+                ? companies.FirstOrDefault(c => c.Id == request.CompanyId.Value)
+                : companies.FirstOrDefault(c => c.IsDefault) ?? companies.FirstOrDefault();
+
+            if (company == null)
+            {
+                return Results.Forbid();
+            }
+
             List<string> roles;
             List<string> permissions;
+            List<string> tenantPermissions;
 
-            if (user.IsGlobalSuperAdmin && membership == null)
+            if (isVisitingSuperAdmin)
             {
                 // Global SuperAdmin accessing a tenant they aren't explicitly assigned to:
                 // Grant temporary "SuperAdmin" roles with full permissions
                 roles = new List<string> { "SuperAdmin" };
-                permissions = await db.Permissions.Select(p => p.Code).ToListAsync();
+                permissions = await db.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
+                tenantPermissions = permissions;
             }
             else
             {
-                // Fetch assigned roles for this tenant
-                var roleEntities = await db.UserRoles
-                    .Where(ur => ur.UserId == userId && ur.TenantId == request.TenantId)
-                    .Select(ur => ur.Role)
-                    .ToListAsync();
+                var effective = assignments.Where(a => a.CompanyId == null || a.CompanyId == company.Id).ToList();
+                var roleIds = effective.Select(a => a.RoleId).ToList();
 
-                roles = roleEntities.Select(r => r.Name).ToList();
-
-                var roleIds = roleEntities.Select(r => r.Id).ToList();
+                roles = effective.Select(a => a.Name).Distinct().ToList();
                 permissions = await db.RolePermissions
                     .Where(rp => roleIds.Contains(rp.RoleId))
                     .Select(rp => rp.PermissionCode)
                     .Distinct()
-                    .ToListAsync();
+                    .ToListAsync(cancellationToken);
+
+                // Only tenant-wide roles may act beyond the active company.
+                var tenantRoleIds = effective.Where(a => a.CompanyId == null).Select(a => a.RoleId).ToList();
+                tenantPermissions = await db.RolePermissions
+                    .Where(rp => tenantRoleIds.Contains(rp.RoleId))
+                    .Select(rp => rp.PermissionCode)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
             }
 
-            var token = tokenService.GenerateTenantToken(user, tenant, roles, permissions);
+            var token = tokenService.GenerateTenantToken(user, tenant, roles, permissions, company.Id, tenantPermissions);
 
-            return Results.Ok(new TokenExchangeResponse(token, request.TenantId, tenant.Name, roles, permissions));
+            return Results.Ok(new TokenExchangeResponse(token, request.TenantId, tenant.Name, company.Id, company.Name, companies, roles, permissions));
         });
     }
 }
@@ -182,7 +208,6 @@ public class IdentityModule : ICarterModule
 public record RegisterRequest(
     string Email, 
     string Password, 
-    bool IsGlobalSuperAdmin = false,
     string? TenantName = null,
     string? Subdomain = null,
     string? CustomDomain = null,
@@ -201,12 +226,15 @@ public record LoginResponse(
     List<TenantMembershipDto> TenantMemberships
 );
 
-public record TokenExchangeRequest(Guid TenantId);
+public record TokenExchangeRequest(Guid TenantId, Guid? CompanyId = null);
 
 public record TokenExchangeResponse(
     string AccessToken, 
     Guid TenantId, 
     string TenantName, 
+    Guid CompanyId,
+    string CompanyName,
+    IReadOnlyList<CompanyInfo> Companies,
     List<string> Roles, 
     List<string> Permissions
 );

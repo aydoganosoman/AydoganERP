@@ -1,0 +1,28 @@
+using System.Data.Common;
+
+namespace CompanySettings.Contracts;
+
+public enum DocumentType
+{
+    EInvoice = 0,
+    EArchive = 1,
+    EWaybill = 2,
+    EProducer = 3,
+    ESelfEmployment = 4
+}
+
+/// <summary>
+/// Issues document numbers in the GİB layout: three-character series, four-digit year and a
+/// nine-digit sequence that restarts every year (ABC2026000000001).
+/// </summary>
+public interface IDocumentNumberAllocator
+{
+    /// <summary>
+    /// Takes the next number inside the caller's transaction, so a rolled-back document gives
+    /// its number back and no gap appears. The transaction must belong to a tenant- and
+    /// company-scoped context on the business database. Uses the type's default series unless
+    /// a series is named.
+    /// </summary>
+    Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
+        Guid? seriesId = null, CancellationToken cancellationToken = default);
+}

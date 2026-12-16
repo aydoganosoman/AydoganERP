@@ -2,6 +2,12 @@ using System;
 
 namespace Identity.Domain.Entities;
 
+public static class TenantUserStatus
+{
+    public const string Active = "Active";
+    public const string Suspended = "Suspended";
+}
+
 public class TenantUser
 {
     public Guid TenantId { get; private set; }

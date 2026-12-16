@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,8 +8,17 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace BuildingBlocks.Infrastructure.Data;
 
+/// <summary>
+/// Publishes the current tenant to PostgreSQL for row-level security.
+/// The setting is transaction-local, so it must run after BEGIN (TransactionStarted, not
+/// TransactionStarting) and it never leaks through pooled connections. Queries that run outside
+/// a transaction have no tenant and return no rows from RLS-protected tables.
+/// </summary>
 public class TenantRlsInterceptor : DbTransactionInterceptor
 {
+    private const string SetTenantSql =
+        "SELECT set_config('app.current_tenant_id', @tenantId, true), set_config('app.current_company_id', @companyId, true);";
+
     private readonly ITenantContext _tenantContext;
 
     public TenantRlsInterceptor(ITenantContext tenantContext)
@@ -16,48 +26,45 @@ public class TenantRlsInterceptor : DbTransactionInterceptor
         _tenantContext = tenantContext;
     }
 
-    public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+    public override async ValueTask<DbTransaction> TransactionStartedAsync(
         DbConnection connection,
-        TransactionStartingEventData eventData,
-        InterceptionResult<DbTransaction> result,
+        TransactionEndEventData eventData,
+        DbTransaction result,
         CancellationToken cancellationToken = default)
     {
-        await SetTenantIdAsync(connection, cancellationToken);
-        return await base.TransactionStartingAsync(connection, eventData, result, cancellationToken);
+        await using var command = CreateSetTenantCommand(connection, result);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        return result;
     }
 
-    public override InterceptionResult<DbTransaction> TransactionStarting(
+    public override DbTransaction TransactionStarted(
         DbConnection connection,
-        TransactionStartingEventData eventData,
-        InterceptionResult<DbTransaction> result)
+        TransactionEndEventData eventData,
+        DbTransaction result)
     {
-        SetTenantId(connection);
-        return base.TransactionStarting(connection, eventData, result);
+        using var command = CreateSetTenantCommand(connection, result);
+        command.ExecuteNonQuery();
+        return result;
     }
 
-    private async Task SetTenantIdAsync(DbConnection connection, CancellationToken cancellationToken)
+    private DbCommand CreateSetTenantCommand(DbConnection connection, DbTransaction transaction)
     {
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT set_config('app.current_tenant_id', @tenantId, true);";
-        
-        var param = cmd.CreateParameter();
-        param.ParameterName = "tenantId";
-        param.Value = _tenantContext.TenantId?.ToString() ?? (object)DBNull.Value;
-        cmd.Parameters.Add(param);
-        
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = SetTenantSql;
+
+        AddParameter(command, "tenantId", _tenantContext.TenantId);
+        AddParameter(command, "companyId", _tenantContext.CompanyId);
+
+        return command;
     }
 
-    private void SetTenantId(DbConnection connection)
+    private static void AddParameter(DbCommand command, string name, Guid? value)
     {
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT set_config('app.current_tenant_id', @tenantId, true);";
-        
-        var param = cmd.CreateParameter();
-        param.ParameterName = "tenantId";
-        param.Value = _tenantContext.TenantId?.ToString() ?? (object)DBNull.Value;
-        cmd.Parameters.Add(param);
-        
-        cmd.ExecuteNonQuery();
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.DbType = DbType.String;
+        parameter.Value = value?.ToString() ?? string.Empty;
+        command.Parameters.Add(parameter);
     }
 }

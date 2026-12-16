@@ -1,5 +1,5 @@
 ﻿using FluentValidation;
-using MediatR;
+using BuildingBlocks.Application.Messaging;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace BuildingBlocks.Application.Common.Behaviours;

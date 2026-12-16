@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TenantManagement.Application\TenantManagement.Application.csproj" />
+    <ProjectReference Include="..\TenantManagement.Contracts\TenantManagement.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Infrastructure\BuildingBlocks.Infrastructure.csproj" />
   </ItemGroup>
 

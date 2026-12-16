@@ -1,14 +1,42 @@
 using System.Text;
 using AydoganERP.WebAPI.Middleware;
+using AydoganERP.WebAPI.Services;
+using BuildingBlocks.Application.Common.Behaviours;
+using BuildingBlocks.Application.Common.Interfaces;
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Infrastructure.Security;
+using CompanySettings.Application;
+using CompanySettings.Contracts;
+using CompanySettings.Infrastructure.Data;
+using CompanySettings.Infrastructure.Services;
+using Customers.Application.Abstractions;
+using Customers.Application.Behaviours;
+using Customers.Application.Commands;
+using Customers.Infrastructure.Data;
+using Finance.Application.Abstractions;
+using Finance.Application.Invoices;
+using Finance.Infrastructure.Data;
+using FluentValidation;
+using Inventory.Application.Abstractions;
+using Inventory.Application.Behaviours;
+using Inventory.Application.Products;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Services;
-using BuildingBlocks.Application.Interfaces;
 using Inventory.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using TenantManagement.Domain.Entities;
+using Shared.Application.Abstractions;
+using Shared.Application.Categories;
+using Shared.Infrastructure.Data;
+using TenantManagement.Application.Abstractions;
+using TenantManagement.Application.Companies;
+using TenantManagement.Contracts;
 using TenantManagement.Infrastructure.Data;
+using TenantManagement.Infrastructure.Services;
+using Identity.Application.Access;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Data;
@@ -31,23 +59,76 @@ builder.Host.UseSerilog();
 // Add services to the container.
 builder.Services.AddOpenApi();
 
+// Application pipeline. Order matters: logging wraps validation, which runs before any transaction.
+builder.Services.AddRequestPipeline(
+    typeof(UnhandledExceptionBehaviour<,>),
+    typeof(LoggingBehaviour<,>),
+    typeof(ValidationBehaviour<,>),
+    typeof(PerformanceBehaviour<,>),
+    typeof(InventoryTransactionBehaviour<,>),
+    typeof(CustomerTransactionBehaviour<,>),
+    typeof(CompanySettingsTransactionBehaviour<,>),
+    typeof(FinanceTransactionBehaviour<,>),
+    typeof(SharedTransactionBehaviour<,>));
+
+builder.Services.AddRequestHandlers(typeof(CreateProductCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(CreateCustomerCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(CreateCompanyCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(InviteUserCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(CreateBankAccountCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(CreateInvoiceCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(CreateCategoryCommand).Assembly);
+
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProductCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateCustomerCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateCompanyCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<InviteUserCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateBankAccountCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateInvoiceCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateCategoryCommand>();
+
+// Encrypts integrator credentials; a missing or malformed key stops startup below.
+builder.Services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
 // Register Carter services
 builder.Services.AddCarter();
 
-// Register MassTransit (In-Memory provider for modular monolith)
+// Register MassTransit. Messages are durable in RabbitMQ, and publish confirms make the outbox
+// mark a message as processed only after the broker has accepted it.
+var rabbitMq = builder.Configuration.GetSection("RabbitMq");
+string RequiredRabbitMqSetting(string key) => rabbitMq[key]
+    ?? throw new InvalidOperationException($"RabbitMq:{key} is not configured.");
+
 builder.Services.AddMassTransit(x =>
 {
-    // Register consumer for TenantCreated event from Identity.Infrastructure
+    x.SetKebabCaseEndpointNameFormatter();
     x.AddConsumers(typeof(Identity.Infrastructure.Consumers.TenantCreatedConsumer).Assembly);
 
-    x.UsingInMemory((context, cfg) =>
+    x.UsingRabbitMq((context, cfg) =>
     {
+        cfg.Host(RequiredRabbitMqSetting("Host"), rabbitMq.GetValue<ushort>("Port", 5672), RequiredRabbitMqSetting("VirtualHost"), host =>
+        {
+            host.Username(RequiredRabbitMqSetting("Username"));
+            host.Password(RequiredRabbitMqSetting("Password"));
+        });
+
+        cfg.UseMessageRetry(retry => retry.Interval(5, TimeSpan.FromSeconds(1)));
         cfg.ConfigureEndpoints(context);
     });
 });
 
-// Register EventBus implementation
-builder.Services.AddScoped<IEventBus, EventBus>();
+// Integration events leave through the outbox only, so they commit with the data that raised them.
+builder.Services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
+builder.Services.AddScoped<ITenantDirectory, TenantDirectory>();
+builder.Services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();
+builder.Services.AddScoped<ITenantManagementDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
+builder.Services.AddHostedService<OutboxProcessor<MasterDbContext>>();
 
 // Register Scoped TenantContext
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -64,16 +145,48 @@ builder.Services.AddDbContext<MasterDbContext>(options =>
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("MasterDb")));
 
+builder.Services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
+builder.Services.AddScoped<AccessGuard>();
+
 // Register Inventory DbContext (with RLS)
 builder.Services.AddDbContext<InventoryDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
+
+builder.Services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
+
+// Register Customers DbContext (with RLS)
+builder.Services.AddDbContext<CustomerDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb"),
+        npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+builder.Services.AddScoped<ICustomerDbContext>(provider => provider.GetRequiredService<CustomerDbContext>());
+
+// Register Company Settings DbContext (with RLS)
+builder.Services.AddDbContext<CompanySettingsDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
+builder.Services.AddScoped<ICompanySettingsDbContext>(provider => provider.GetRequiredService<CompanySettingsDbContext>());
+builder.Services.AddScoped<IDocumentNumberAllocator, DocumentNumberAllocator>();
 
 // Register SystemReference DbContext (no RLS)
 builder.Services.AddDbContext<SystemReferenceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 
+// Register Finance DbContext (with RLS)
+builder.Services.AddDbContext<FinanceDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
+builder.Services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredService<FinanceDbContext>());
+
+// Register Shared DbContext (with RLS)
+builder.Services.AddDbContext<SharedDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
+builder.Services.AddScoped<ISharedDbContext>(provider => provider.GetRequiredService<SharedDbContext>());
+
 // Configure JWT Authentication
-var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "a_very_long_and_extremely_secure_secret_key_1234567890!";
+var jwtSecret = builder.Configuration["Jwt:Secret"];
+if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret) < 32)
+{
+    throw new InvalidOperationException("Jwt:Secret must be configured with at least 32 bytes.");
+}
+
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -93,15 +206,26 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+// Secure by default: every endpoint requires a token unless it explicitly allows anonymous access.
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 var app = builder.Build();
+
+// Fail at startup, not at the first save, when the encryption keys are wrong.
+app.Services.GetRequiredService<ISecretProtector>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
+
+app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 
@@ -109,116 +233,122 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Tenant resolution middleware (seeds active tenant from custom header or JWT claims)
+// Tenant resolution middleware (seeds active tenant from the JWT claim)
 app.UseMiddleware<TenantResolutionMiddleware>();
 
 // Basic health check
-app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" }));
+app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" })).AllowAnonymous();
 
 // Map Carter Routes automatically (scans all referenced assembly modules implementing ICarterModule)
 app.MapCarter();
 
-// Apply Migrations and Seed Default Data on Startup
+// Apply Migrations and Seed Default Data on Startup. Any failure must stop the host.
+// Schema changes and seeds use the privileged connections; requests use the restricted app role.
+var masterMigrationsConnection = builder.Configuration.GetConnectionString("MasterDbMigrations")
+    ?? throw new InvalidOperationException("ConnectionStrings:MasterDbMigrations is not configured.");
+var appMigrationsConnection = builder.Configuration.GetConnectionString("AppDbMigrations")
+    ?? throw new InvalidOperationException("ConnectionStrings:AppDbMigrations is not configured.");
+
 using (var scope = app.Services.CreateScope())
 {
     // 1. Master DB (Tenants)
     var masterDb = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-    try
-    {
-        masterDb.Database.Migrate();
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[Migration Error] Master DB: {ex.Message}");
-    }
+    masterDb.Database.SetConnectionString(masterMigrationsConnection);
+    masterDb.Database.Migrate();
 
     // 2. Identity DB (Users/Roles)
     var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
     var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-    try
+    identityDb.Database.SetConnectionString(masterMigrationsConnection);
+    identityDb.Database.Migrate();
+
+    PermissionSeeder.Seed(identityDb);
+
+    // Seed the SuperAdmin only when credentials are supplied through configuration.
+    var superAdminEmail = builder.Configuration["Seed:SuperAdminEmail"];
+    var superAdminPassword = builder.Configuration["Seed:SuperAdminPassword"];
+    if (string.IsNullOrWhiteSpace(superAdminEmail) || string.IsNullOrWhiteSpace(superAdminPassword))
     {
-        identityDb.Database.Migrate();
-
-        // Seed default system permissions
-        var defaultPermissions = new List<Identity.Domain.Entities.Permission>
-        {
-            new("product.create", "Allows creating inventory products"),
-            new("product.read", "Allows reading inventory products"),
-            new("product.update", "Allows modifying inventory products"),
-            new("product.delete", "Allows deleting inventory products"),
-            new("user.invite", "Allows inviting new users to the tenant"),
-            new("tenant.edit", "Allows modifying tenant details")
-        };
-
-        foreach (var perm in defaultPermissions)
-        {
-            if (!identityDb.Permissions.Any(p => p.Code == perm.Code))
-            {
-                identityDb.Permissions.Add(perm);
-            }
-        }
-        identityDb.SaveChanges();
-
-        // Seed default SuperAdmin user
-        var superAdminEmail = "superadmin@aydoganerp.com";
-        if (!identityDb.Users.Any(u => u.Email == superAdminEmail))
-        {
-            var defaultPasswordHash = passwordHasher.HashPassword("SuperAdminPassword123!");
-            var superAdminUser = new User(Guid.NewGuid(), superAdminEmail, defaultPasswordHash, isGlobalSuperAdmin: true);
-            identityDb.Users.Add(superAdminUser);
-            identityDb.SaveChanges();
-            Console.WriteLine($"[Seed] Seeded default SuperAdmin user: {superAdminEmail}");
-        }
+        Console.WriteLine("[Seed] SuperAdmin skipped: Seed:SuperAdminEmail/Seed:SuperAdminPassword are not configured.");
     }
-    catch (Exception ex)
+    else if (!identityDb.Users.Any(u => u.Email == superAdminEmail))
     {
-        Console.WriteLine($"[Migration/Seed Error] Identity DB: {ex.Message}");
+        var superAdminUser = new User(Guid.NewGuid(), superAdminEmail, passwordHasher.HashPassword(superAdminPassword), isGlobalSuperAdmin: true);
+        identityDb.Users.Add(superAdminUser);
+        identityDb.SaveChanges();
+        Console.WriteLine($"[Seed] Seeded SuperAdmin user: {superAdminEmail}");
     }
 
     // 3. SystemReference DB (Cities/Districts lookups in App DB)
     var referenceDb = scope.ServiceProvider.GetRequiredService<SystemReferenceDbContext>();
-    try
-    {
-        referenceDb.Database.Migrate();
+    referenceDb.Database.SetConnectionString(appMigrationsConnection);
+    referenceDb.Database.Migrate();
 
-        if (!referenceDb.Cities.Any())
+    if (!referenceDb.Cities.Any())
+    {
+        var istanbul = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İstanbul", "34");
+        var ankara = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "Ankara", "06");
+        var izmir = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İzmir", "35");
+
+        referenceDb.Cities.AddRange(istanbul, ankara, izmir);
+        referenceDb.SaveChanges();
+
+        var districts = new List<SystemReference.Domain.Entities.District>
         {
-            var istanbul = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İstanbul", "34");
-            var ankara = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "Ankara", "06");
-            var izmir = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İzmir", "35");
-
-            referenceDb.Cities.AddRange(istanbul, ankara, izmir);
-            referenceDb.SaveChanges();
-
-            var districts = new List<SystemReference.Domain.Entities.District>
-            {
-                new(Guid.NewGuid(), istanbul.Id, "Kadıköy"),
-                new(Guid.NewGuid(), istanbul.Id, "Beşiktaş"),
-                new(Guid.NewGuid(), ankara.Id, "Çankaya"),
-                new(Guid.NewGuid(), ankara.Id, "Kızılay"),
-                new(Guid.NewGuid(), izmir.Id, "Konak"),
-                new(Guid.NewGuid(), izmir.Id, "Karşıyaka")
-            };
-            referenceDb.Districts.AddRange(districts);
-            referenceDb.SaveChanges();
-            Console.WriteLine("[Seed] Seeded lookup data (Cities & Districts)");
-        }
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[Migration Error] Reference DB: {ex.Message}");
+            new(Guid.NewGuid(), istanbul.Id, "Kadıköy"),
+            new(Guid.NewGuid(), istanbul.Id, "Beşiktaş"),
+            new(Guid.NewGuid(), ankara.Id, "Çankaya"),
+            new(Guid.NewGuid(), ankara.Id, "Kızılay"),
+            new(Guid.NewGuid(), izmir.Id, "Konak"),
+            new(Guid.NewGuid(), izmir.Id, "Karşıyaka")
+        };
+        referenceDb.Districts.AddRange(districts);
+        referenceDb.SaveChanges();
+        Console.WriteLine("[Seed] Seeded lookup data (Cities & Districts)");
     }
 
-    // 4. App DB (Inventory)
-    var appDb = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
-    try
+    // 4. App DB (Customers)
+    var customerDb = scope.ServiceProvider.GetRequiredService<CustomerDbContext>();
+    customerDb.Database.SetConnectionString(appMigrationsConnection);
+    customerDb.Database.Migrate();
+
+    // 5. App DB (Company Settings)
+    var companySettingsDb = scope.ServiceProvider.GetRequiredService<CompanySettingsDbContext>();
+    companySettingsDb.Database.SetConnectionString(appMigrationsConnection);
+    companySettingsDb.Database.Migrate();
+
+    // 6. App DB (Inventory)
+    var inventoryDb = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+    inventoryDb.Database.SetConnectionString(appMigrationsConnection);
+    inventoryDb.Database.Migrate();
+
+    // 7. App DB (Finance)
+    var financeDb = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
+    financeDb.Database.SetConnectionString(appMigrationsConnection);
+    financeDb.Database.Migrate();
+
+    // 8. App DB (Shared)
+    var sharedDb = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
+    sharedDb.Database.SetConnectionString(appMigrationsConnection);
+    sharedDb.Database.Migrate();
+}
+
+// RLS does not apply to superusers or BYPASSRLS roles, so refuse to serve requests with one.
+using (var scope = app.Services.CreateScope())
+{
+    var runtimeDb = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+    var bypassesRls = runtimeDb.Database
+        .SqlQueryRaw<bool>("SELECT (rolsuper OR rolbypassrls) AS \"Value\" FROM pg_roles WHERE rolname = current_user")
+        .AsEnumerable()
+        .Single();
+
+    if (bypassesRls)
     {
-        appDb.Database.Migrate();
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[Migration Error] App DB: {ex.Message}");
+        throw new InvalidOperationException("ConnectionStrings:AppDb must use a role that cannot bypass row-level security.");
     }
 }
 
 app.Run();
+
+// Exposes the entry point to integration tests.
+public partial class Program;

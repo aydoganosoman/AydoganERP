@@ -1,0 +1,48 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using Finance.Application.Invoices;
+using Finance.Domain.Entities;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Finance.Endpoints.Endpoints;
+
+public class FinanceModule : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/finance/invoices");
+
+        group.MapGet("/", async (ISender sender, CancellationToken ct,
+            int page = 1, int pageSize = 20,
+            InvoiceType? type = null, InvoiceStatus? status = null) =>
+            Results.Ok(await sender.Send(new ListInvoicesQuery(page, pageSize, type, status), ct)))
+            .RequirePermission("finance.read");
+
+        group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
+            .RequirePermission("finance.read");
+
+        group.MapPost("/", async (CreateInvoiceCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var invoice = await sender.Send(command, ct);
+            return Results.Created($"/api/finance/invoices/{invoice.Id}", invoice);
+        }).RequirePermission("finance.create");
+
+        group.MapPut("/{id:guid}", async (Guid id, UpdateInvoiceCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("finance.update");
+
+        group.MapPost("/{id:guid}/issue", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new IssueInvoiceCommand(id), ct)))
+            .RequirePermission("finance.update");
+
+        group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new CancelInvoiceCommand(id), ct);
+            return Results.NoContent();
+        }).RequirePermission("finance.update");
+    }
+}

@@ -1,9 +1,10 @@
-﻿using MediatR;
+﻿using BuildingBlocks.Application.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace BuildingBlocks.Application.Common.Behaviours;
 
 public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
 {
     private readonly ILogger<TRequest> _logger;
 
@@ -22,7 +23,7 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
         {
             var requestName = typeof(TRequest).Name;
 
-            _logger.LogError(ex, "Request: Unhandled Exception for Request {Name} {@Request}", requestName, request);
+            _logger.LogError(ex, "Request: Unhandled Exception for Request {Name}", requestName);
 
             throw;
         }
