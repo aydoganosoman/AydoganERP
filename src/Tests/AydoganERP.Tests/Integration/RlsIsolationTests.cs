@@ -39,6 +39,37 @@ public class RlsIsolationTests
         Assert.True((bool)(await command.ExecuteScalarAsync())!);
     }
 
+    /// <summary>Catches a module whose migration forgets the policy: every tenant-scoped table must be isolated.</summary>
+    [Fact]
+    public async Task EveryTenantScopedTable_HasForcedRlsAndPolicy()
+    {
+        await using var connection = new NpgsqlConnection(_fixture.AppAdminConnection);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT n.nspname || '.' || c.relname
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind = 'r'
+              AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND EXISTS (SELECT 1 FROM pg_attribute a
+                          WHERE a.attrelid = c.oid AND a.attname = 'TenantId' AND NOT a.attisdropped)
+              AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+                       AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))
+            ORDER BY 1
+            """, connection);
+
+        var unprotected = new List<string>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                unprotected.Add(reader.GetString(0));
+            }
+        }
+
+        Assert.Empty(unprotected);
+    }
+
     [Fact]
     public async Task RawSql_WithoutTenant_ReturnsNoRows()
     {

@@ -1,4 +1,5 @@
 ﻿using System;
+using BuildingBlocks.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -102,7 +103,7 @@ namespace Inventory.Infrastructure.Data.Migrations
                 table: "products",
                 columns: new[] { "TenantId", "CompanyId", "Barcode" },
                 unique: true,
-                filter: "barcode IS NOT NULL");
+                filter: "\"Barcode\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_serial_inventories_TenantId_CompanyId_Id",
@@ -122,6 +123,9 @@ namespace Inventory.Infrastructure.Data.Migrations
                 schema: "inventory",
                 table: "stock_movements",
                 columns: new[] { "TenantId", "CompanyId", "Id" });
+
+            migrationBuilder.EnableCompanyRls("inventory", "serial_inventories");
+            migrationBuilder.EnableCompanyRls("inventory", "stock_movements");
         }
 
         /// <inheritdoc />

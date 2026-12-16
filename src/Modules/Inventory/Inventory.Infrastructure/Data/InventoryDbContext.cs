@@ -39,7 +39,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Sku }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Barcode })
                 .IsUnique()
-                .HasFilter("barcode IS NOT NULL");
+                .HasFilter("\"Barcode\" IS NOT NULL");
         });
 
         modelBuilder.Entity<StockMovement>(entity =>

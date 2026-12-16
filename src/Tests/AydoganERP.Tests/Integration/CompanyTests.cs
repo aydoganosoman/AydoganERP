@@ -79,7 +79,7 @@ public class CompanyTests
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.Token, product)).StatusCode);
 
         var list = await (await SendAsync(HttpMethod.Get, "/api/products/", secondToken)).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(0, list.GetProperty("products").GetArrayLength());
+        Assert.Equal(0, list.GetArrayLength());
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", secondToken, product)).StatusCode);
     }
 

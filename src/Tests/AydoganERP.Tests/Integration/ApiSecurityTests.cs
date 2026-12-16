@@ -225,7 +225,7 @@ public class ApiSecurityTests
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetProperty("products").GetArrayLength();
+        return body.GetArrayLength();
     }
 
     private async Task<Account> RegisterAsync(object? extra = null)

@@ -76,7 +76,7 @@ namespace Inventory.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Barcode")
                         .IsUnique()
-                        .HasFilter("barcode IS NOT NULL");
+                        .HasFilter("\"Barcode\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 

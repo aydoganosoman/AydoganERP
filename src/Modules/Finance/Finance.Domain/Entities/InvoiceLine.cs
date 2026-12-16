@@ -1,8 +1,13 @@
+using BuildingBlocks.Domain.Interfaces;
+
 namespace Finance.Domain.Entities;
 
-public class InvoiceLine
+/// <summary>Carries its own tenant and company so row-level security can isolate it like its invoice.</summary>
+public class InvoiceLine : ICompanyEntity
 {
     public Guid Id { get; private set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
     public Guid InvoiceId { get; private set; }
     public Guid? ProductId { get; private set; }
     public string Description { get; private set; } = null!;
