@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EInvoice.Domain\EInvoice.Domain.csproj" />
     <ProjectReference Include="..\EInvoice.Abstractions\EInvoice.Abstractions.csproj" />
+    <ProjectReference Include="..\..\SystemReference\SystemReference.Contracts\SystemReference.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
   </ItemGroup>
 

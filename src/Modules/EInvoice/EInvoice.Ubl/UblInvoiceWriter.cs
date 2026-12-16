@@ -1,0 +1,267 @@
+using System.Globalization;
+using System.Xml.Linq;
+using EInvoice.Abstractions;
+using Finance.Contracts;
+
+namespace EInvoice.Ubl;
+
+/// <summary>
+/// Writes an issued document as a UBL-TR 1.2 invoice, for integrators that take the invoice itself rather than
+/// their own request format. Amounts are written as Finance calculated them, never recalculated. Elements follow
+/// the schema's order, because integrators read the invoice with strict serializers that drop anything out of
+/// place. The integrator adds the signature and the extensions.
+/// </summary>
+public static class UblInvoiceWriter
+{
+    public static readonly XNamespace Invoice = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+    public static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    public static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+
+    /// <summary>Turkey has no daylight saving since 2016; GİB dates are local.</summary>
+    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
+
+    private const string LocalCurrency = "TRY";
+    private const string SellerCountry = "Türkiye";
+    private const string VatCode = "0015";
+
+    /// <summary>
+    /// Returns the Invoice element. Throws <see cref="IntegratorRejectedException"/> when the seller lacks what GİB
+    /// requires, so the person sending it learns what to fill in.
+    /// </summary>
+    public static XElement Write(InvoiceDocument document, SellerParty seller)
+    {
+        var sellerTaxNumber = RequireSeller(seller);
+        var local = document.IssueDateUtc + TurkeyOffset;
+        var currency = document.CurrencyCode;
+        var foreign = !string.Equals(currency, LocalCurrency, StringComparison.OrdinalIgnoreCase);
+        var lines = document.Lines.OrderBy(l => l.LineNumber).ToList();
+        var buyer = document.Buyer;
+
+        return new XElement(Invoice + "Invoice",
+            new XAttribute(XNamespace.Xmlns + "cac", Cac),
+            new XAttribute(XNamespace.Xmlns + "cbc", Cbc),
+            Basic("UBLVersionID", "2.1"),
+            Basic("CustomizationID", "TR1.2"),
+            Basic("ProfileID", Profile(document)),
+            Basic("ID", document.DocumentNumber),
+            Basic("CopyIndicator", "false"),
+            Basic("UUID", document.Ettn.ToString()),
+            Basic("IssueDate", Date(local)),
+            Basic("IssueTime", local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
+            Basic("InvoiceTypeCode", InvoiceTypeCode(document.Kind)),
+            string.IsNullOrWhiteSpace(document.Notes) ? null : Basic("Note", document.Notes.Trim()),
+            Basic("DocumentCurrencyCode", currency),
+            Basic("LineCountNumeric", lines.Count.ToString(CultureInfo.InvariantCulture)),
+            BillingReference(document),
+            Signature(sellerTaxNumber, seller),
+            new XElement(Cac + "AccountingSupplierParty",
+                Party(sellerTaxNumber, seller.Name, seller.TaxOffice, SellerCountry, seller.City!, seller.District!,
+                    seller.AddressLine, seller.Email, seller.Phone, seller.Website,
+                    Identification("MERSISNO", seller.MersisNo), Identification("TICARETSICILNO", seller.TradeRegisterNo))),
+            new XElement(Cac + "AccountingCustomerParty",
+                Party(buyer.TaxNumber, buyer.Name, buyer.TaxOffice, buyer.Country, buyer.City, buyer.District,
+                    buyer.AddressLine, buyer.Email, buyer.Phone, null)),
+            foreign
+                ? new XElement(Cac + "PricingExchangeRate",
+                    Basic("SourceCurrencyCode", currency),
+                    Basic("TargetCurrencyCode", LocalCurrency),
+                    Basic("CalculationRate", Number(document.ExchangeRate)))
+                : null,
+            VatTotal(document.VatTotal, lines, currency),
+            WithholdingTotal(document.WithholdingTotal, lines, currency),
+            new XElement(Cac + "LegalMonetaryTotal",
+                Amount("LineExtensionAmount", document.SubTotal, currency),
+                Amount("TaxExclusiveAmount", document.SubTotal - document.DiscountTotal, currency),
+                Amount("TaxInclusiveAmount", document.Total, currency),
+                Amount("AllowanceTotalAmount", document.DiscountTotal, currency),
+                Amount("PayableAmount", document.PayableTotal, currency)),
+            lines.Select(line => Line(line, currency)));
+    }
+
+    /// <summary>GİB requires the seller's tax number and where it is; the rest is printed when present.</summary>
+    private static string RequireSeller(SellerParty seller)
+    {
+        var taxNumber = seller.TaxNumber?.Trim();
+        var missing = new List<string>();
+        if (taxNumber is null || taxNumber.Length is not (10 or 11) || !taxNumber.All(char.IsAsciiDigit))
+        {
+            missing.Add("tax number (10-digit VKN or 11-digit TCKN)");
+        }
+        if (string.IsNullOrWhiteSpace(seller.City))
+        {
+            missing.Add("city");
+        }
+        if (string.IsNullOrWhiteSpace(seller.District))
+        {
+            missing.Add("district");
+        }
+
+        return missing.Count == 0
+            ? taxNumber!
+            : throw new IntegratorRejectedException(
+                $"The company's {string.Join(", ", missing)} must be filled in before e-documents are sent.");
+    }
+
+    private static string Profile(InvoiceDocument document) => document.DocumentKind == EDocumentKind.EArchive
+        ? "EARSIVFATURA"
+        : document.Scenario switch
+        {
+            DocumentScenario.Basic => "TEMELFATURA",
+            DocumentScenario.Commercial => "TICARIFATURA",
+            DocumentScenario.PassengerAccompanied => "YOLCUBERABERFATURA",
+            DocumentScenario.Export => "IHRACAT",
+            DocumentScenario.Public => "KAMU",
+            _ => throw new IntegratorRejectedException($"The scenario {document.Scenario} is not an e-invoice scenario.")
+        };
+
+    private static string InvoiceTypeCode(DocumentInvoiceKind kind) => kind switch
+    {
+        DocumentInvoiceKind.Sale => "SATIS",
+        DocumentInvoiceKind.Return => "IADE",
+        DocumentInvoiceKind.Withholding => "TEVKIFAT",
+        DocumentInvoiceKind.Exception => "ISTISNA",
+        DocumentInvoiceKind.SpecialBase => "OZELMATRAH",
+        DocumentInvoiceKind.ExportRegistered => "IHRACKAYITLI",
+        _ => throw new IntegratorRejectedException($"The invoice kind {kind} has no UBL-TR type.")
+    };
+
+    /// <summary>A return names the invoice it returns.</summary>
+    private static XElement? BillingReference(InvoiceDocument document) =>
+        document is { Kind: DocumentInvoiceKind.Return, ReturnInvoiceNumber: { } number }
+            ? new XElement(Cac + "BillingReference",
+                new XElement(Cac + "InvoiceDocumentReference",
+                    Basic("ID", number),
+                    document.ReturnInvoiceDate is { } date ? Basic("IssueDate", Date(date + TurkeyOffset)) : null))
+            : null;
+
+    /// <summary>Says who signs; the integrator puts the signature itself in the extensions.</summary>
+    private static XElement Signature(string taxNumber, SellerParty seller) =>
+        new(Cac + "Signature",
+            new XElement(Cbc + "ID", new XAttribute("schemeID", "VKN_TCKN"), taxNumber),
+            new XElement(Cac + "SignatoryParty",
+                Identification(taxNumber.Length == 11 ? "TCKN" : "VKN", taxNumber),
+                Address(null, seller.District!, seller.City!, SellerCountry)),
+            new XElement(Cac + "DigitalSignatureAttachment",
+                new XElement(Cac + "ExternalReference", Basic("URI", "#Signature"))));
+
+    /// <summary>An 11-digit TCKN is a person, whose name GİB wants split; a VKN is a company with a name.</summary>
+    private static XElement Party(string taxNumber, string name, string? taxOffice, string country, string city,
+        string district, string? addressLine, string? email, string? phone, string? website,
+        params XElement?[] otherIdentifications)
+    {
+        var person = taxNumber.Length == 11;
+        return new XElement(Cac + "Party",
+            string.IsNullOrWhiteSpace(website) ? null : Basic("WebsiteURI", website.Trim()),
+            Identification(person ? "TCKN" : "VKN", taxNumber),
+            otherIdentifications,
+            person ? null : new XElement(Cac + "PartyName", Basic("Name", name)),
+            Address(addressLine, district, city, country),
+            string.IsNullOrWhiteSpace(taxOffice)
+                ? null
+                : new XElement(Cac + "PartyTaxScheme", new XElement(Cac + "TaxScheme", Basic("Name", taxOffice.Trim()))),
+            string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(email)
+                ? null
+                : new XElement(Cac + "Contact",
+                    string.IsNullOrWhiteSpace(phone) ? null : Basic("Telephone", phone.Trim()),
+                    string.IsNullOrWhiteSpace(email) ? null : Basic("ElectronicMail", email.Trim())),
+            person ? Person(name) : null);
+    }
+
+    private static XElement? Identification(string scheme, string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? null
+            : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", scheme), value.Trim()));
+
+    private static XElement Address(string? addressLine, string district, string city, string country) =>
+        new(Cac + "PostalAddress",
+            string.IsNullOrWhiteSpace(addressLine) ? null : Basic("StreetName", addressLine.Trim()),
+            Basic("CitySubdivisionName", district),
+            Basic("CityName", city),
+            new XElement(Cac + "Country", Basic("Name", country)));
+
+    /// <summary>The family name is taken as the last word, as the buyer copy keeps one name.</summary>
+    private static XElement Person(string name)
+    {
+        var trimmed = name.Trim();
+        var cut = trimmed.LastIndexOf(' ');
+        return new XElement(Cac + "Person",
+            Basic("FirstName", cut < 0 ? trimmed : trimmed[..cut].Trim()),
+            Basic("FamilyName", cut < 0 ? trimmed : trimmed[(cut + 1)..]));
+    }
+
+    /// <summary>VAT is grouped by rate and exemption, as GİB prints one row per group.</summary>
+    private static XElement VatTotal(decimal total, IReadOnlyList<InvoiceDocumentLine> lines, string currency) =>
+        new(Cac + "TaxTotal",
+            Amount("TaxAmount", total, currency),
+            lines.GroupBy(l => (l.VatRate, Code: l.VatExemptionCode, Reason: l.VatExemptionReason))
+                .OrderByDescending(g => g.Key.VatRate)
+                .Select(g => TaxSubtotal(g.Sum(l => l.NetAmount), g.Sum(l => l.VatAmount), g.Key.VatRate,
+                    VatCategory(g.Key.Code, g.Key.Reason), currency)));
+
+    private static XElement? WithholdingTotal(decimal total, IReadOnlyList<InvoiceDocumentLine> lines, string currency)
+    {
+        var withheld = lines.Where(l => l.WithholdingCode is not null).ToList();
+        return withheld.Count == 0
+            ? null
+            : new XElement(Cac + "WithholdingTaxTotal",
+                Amount("TaxAmount", total, currency),
+                withheld.GroupBy(l => (Code: l.WithholdingCode!, Rate: l.WithholdingRate ?? 0))
+                    .Select(g => TaxSubtotal(g.Sum(l => l.VatAmount), g.Sum(l => l.WithholdingAmount), g.Key.Rate,
+                        WithholdingCategory(g.Key.Code), currency)));
+    }
+
+    private static XElement TaxSubtotal(decimal taxable, decimal tax, decimal percent, XElement category, string currency) =>
+        new(Cac + "TaxSubtotal",
+            Amount("TaxableAmount", taxable, currency),
+            Amount("TaxAmount", tax, currency),
+            Basic("Percent", Number(percent)),
+            category);
+
+    private static XElement VatCategory(string? exemptionCode, string? exemptionReason) =>
+        new(Cac + "TaxCategory",
+            string.IsNullOrWhiteSpace(exemptionCode) ? null : Basic("TaxExemptionReasonCode", exemptionCode.Trim()),
+            string.IsNullOrWhiteSpace(exemptionReason) ? null : Basic("TaxExemptionReason", exemptionReason.Trim()),
+            new XElement(Cac + "TaxScheme", Basic("Name", "KDV"), Basic("TaxTypeCode", VatCode)));
+
+    private static XElement WithholdingCategory(string code) =>
+        new(Cac + "TaxCategory", new XElement(Cac + "TaxScheme", Basic("TaxTypeCode", code)));
+
+    private static XElement Line(InvoiceDocumentLine line, string currency) =>
+        new(Cac + "InvoiceLine",
+            Basic("ID", line.LineNumber.ToString(CultureInfo.InvariantCulture)),
+            new XElement(Cbc + "InvoicedQuantity", new XAttribute("unitCode", line.UnitCode), Number(line.Quantity)),
+            Amount("LineExtensionAmount", line.NetAmount, currency),
+            line.DiscountAmount > 0
+                ? new XElement(Cac + "AllowanceCharge",
+                    Basic("ChargeIndicator", "false"),
+                    Basic("MultiplierFactorNumeric", Number(line.DiscountRate / 100)),
+                    Amount("Amount", line.DiscountAmount, currency),
+                    Amount("BaseAmount", line.GrossAmount, currency))
+                : null,
+            new XElement(Cac + "TaxTotal",
+                Amount("TaxAmount", line.VatAmount, currency),
+                TaxSubtotal(line.NetAmount, line.VatAmount, line.VatRate,
+                    VatCategory(line.VatExemptionCode, line.VatExemptionReason), currency)),
+            line.WithholdingCode is null
+                ? null
+                : new XElement(Cac + "WithholdingTaxTotal",
+                    Amount("TaxAmount", line.WithholdingAmount, currency),
+                    TaxSubtotal(line.VatAmount, line.WithholdingAmount, line.WithholdingRate ?? 0,
+                        WithholdingCategory(line.WithholdingCode), currency)),
+            new XElement(Cac + "Item",
+                Basic("Name", line.Description),
+                string.IsNullOrWhiteSpace(line.ProductCode)
+                    ? null
+                    : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim()))),
+            new XElement(Cac + "Price",
+                new XElement(Cbc + "PriceAmount", new XAttribute("currencyID", currency), Number(line.UnitPrice))));
+
+    private static XElement Basic(string name, string value) => new(Cbc + name, value);
+
+    private static XElement Amount(string name, decimal value, string currency) =>
+        new(Cbc + name, new XAttribute("currencyID", currency), value.ToString("0.00", CultureInfo.InvariantCulture));
+
+    private static string Number(decimal value) => value.ToString("0.########", CultureInfo.InvariantCulture);
+
+    private static string Date(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

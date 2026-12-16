@@ -6,6 +6,7 @@ using EInvoice.Domain;
 using Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SystemReference.Contracts;
 using TenantManagement.Contracts;
 
 namespace EInvoice.Application.Submissions;
@@ -20,13 +21,18 @@ public class SubmissionProcessor
     private readonly IInvoiceDocumentReader _documents;
     private readonly IEInvoiceCredentialStore _credentials;
     private readonly IntegratorRegistry _integrators;
+    private readonly ITenantDirectory _companies;
+    private readonly IPlaceDirectory _places;
     private readonly ITenantContext _tenant;
     private readonly TimeProvider _time;
     private readonly ILogger<SubmissionProcessor> _logger;
 
     public SubmissionProcessor(IEInvoiceDbContext db, IInvoiceDocumentReader documents, IEInvoiceCredentialStore credentials,
-        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time, ILogger<SubmissionProcessor> logger)
+        IntegratorRegistry integrators, ITenantDirectory companies, IPlaceDirectory places, ITenantContext tenant,
+        TimeProvider time, ILogger<SubmissionProcessor> logger)
     {
+        _companies = companies;
+        _places = places;
         _db = db;
         _documents = documents;
         _credentials = credentials;
@@ -141,7 +147,8 @@ public class SubmissionProcessor
 
             if (existing is null)
             {
-                var result = await integrator.SendAsync(account, document, cancellationToken);
+                var seller = await LoadSellerAsync(cancellationToken);
+                var result = await integrator.SendAsync(account, document, seller, cancellationToken);
                 submission.MarkSent(result.ProviderReference, Now);
             }
             else
@@ -162,6 +169,16 @@ public class SubmissionProcessor
         }
 
         await SaveAsync(cancellationToken);
+    }
+
+    /// <summary>The company as it stands now; documents are sent soon after they are issued.</summary>
+    private async Task<SellerParty> LoadSellerAsync(CancellationToken cancellationToken)
+    {
+        var company = await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken)
+                      ?? throw new IntegratorRejectedException("The issuing company was not found.");
+        var places = await _places.GetNamesAsync(company.CityId, company.DistrictId, cancellationToken);
+        return new SellerParty(company.Name, company.TaxNumber, company.TaxOffice, places.City, places.District,
+            company.AddressLine, company.Email, company.Phone, company.Website, company.MersisNo, company.TradeRegisterNo);
     }
 
     private async Task CheckStatusAsync(EInvoiceSubmission submission, CancellationToken cancellationToken)

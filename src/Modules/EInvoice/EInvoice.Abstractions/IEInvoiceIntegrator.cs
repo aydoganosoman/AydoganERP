@@ -16,8 +16,9 @@ public interface IEInvoiceIntegrator
     /// <summary>Matches <see cref="EInvoiceCredentials.ProviderKey"/>, e.g. "mysoft".</summary>
     string ProviderKey { get; }
 
-    /// <summary>Sends the document under its own number and ETTN.</summary>
-    Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, CancellationToken cancellationToken);
+    /// <summary>Sends the document under its own number and ETTN, issued by <paramref name="seller"/>.</summary>
+    Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
+        CancellationToken cancellationToken);
 
     /// <summary>Returns null when the integrator does not know the ETTN.</summary>
     Task<DocumentStatus?> GetStatusAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
@@ -30,6 +31,23 @@ public interface IEInvoiceIntegrator
     /// <summary>GİB's registry entry for a tax number; null when it is not an e-invoice taxpayer.</summary>
     Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// The issuing company as it is printed on the document. Read when the document is sent; fields the company
+/// has not filled in are null, and integrators that need them refuse the document with a message that says so.
+/// </summary>
+public record SellerParty(
+    string Name,
+    string? TaxNumber,
+    string? TaxOffice,
+    string? City,
+    string? District,
+    string? AddressLine,
+    string? Email,
+    string? Phone,
+    string? Website,
+    string? MersisNo,
+    string? TradeRegisterNo);
 
 /// <param name="ProviderReference">The integrator's own id for the document, when it gives one.</param>
 public record SendResult(string? ProviderReference, string? Message);

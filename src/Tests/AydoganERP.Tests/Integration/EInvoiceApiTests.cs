@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Xml.Linq;
 using AydoganERP.Tests.EInvoice;
+using AydoganERP.Tests.EInvoice.Bien;
 
 namespace AydoganERP.Tests.Integration;
 
@@ -11,6 +13,9 @@ public class EInvoiceApiTests
 {
     // Values of EInvoice.Domain.SubmissionStatus.
     private const int Queued = 1, Processing = 2, Delivered = 3, Failed = 6;
+
+    // Values of TenantManagement.Domain.Entities.EInvoiceProvider.
+    private const int MySoftProvider = 1, BienProvider = 2;
 
     private readonly PostgresFixture _fixture;
     private readonly HttpClient _client;
@@ -51,6 +56,54 @@ public class EInvoiceApiTests
         var pdf = await SendAsync(HttpMethod.Get, $"/api/einvoice/invoices/{invoice.Id}/pdf", account.Token);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
         Assert.Equal(FakeMySoftServer.Pdf(invoice.Ettn.ToString()), await pdf.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Bien_ReceivesUbl_WithTheCompanyAsSeller()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        var (city, district) = await FillInCompanyAsync(account.Token);
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
+        await WaitForStatusAsync(account.Token, invoice.Id, Processing);
+
+        XNamespace cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+        XNamespace cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+        var ubl = FakeBienServer.Ubl(_fixture.Bien.SentInvoices.Single(i =>
+            i.Descendants(cbc + "UUID").First().Value == invoice.Ettn.ToString()));
+        Assert.Equal(invoice.Number, ubl.Element(cbc + "ID")!.Value);
+        Assert.Equal("EARSIVFATURA", ubl.Element(cbc + "ProfileID")!.Value);
+        var seller = ubl.Element(cac + "AccountingSupplierParty")!.Element(cac + "Party")!;
+        Assert.Equal("9876543210", seller.Element(cac + "PartyIdentification")!.Element(cbc + "ID")!.Value);
+        Assert.Equal(city, seller.Element(cac + "PostalAddress")!.Element(cbc + "CityName")!.Value);
+        Assert.Equal(district, seller.Element(cac + "PostalAddress")!.Element(cbc + "CitySubdivisionName")!.Value);
+        Assert.Empty(_fixture.Bien.SchemaErrors);
+
+        _fixture.Bien.SetStatus(invoice.Ettn, "SentToGib");
+        var refreshed = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/refresh", account.Token);
+        Assert.Equal(Delivered, (await refreshed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetInt32());
+
+        var pdf = await SendAsync(HttpMethod.Get, $"/api/einvoice/invoices/{invoice.Id}/pdf", account.Token);
+        Assert.Equal(FakeBienServer.Pdf(invoice.Ettn), await pdf.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Bien_CompanyWithoutTaxNumber_FailsWithWhatToFillIn()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
+
+        var failed = await WaitForStatusAsync(account.Token, invoice.Id, Failed);
+        Assert.Contains("tax number", failed.GetProperty("detail").GetString());
+        Assert.True(failed.GetProperty("canRetry").GetBoolean());
+        Assert.Equal(0, _fixture.Bien.SendCount(invoice.Ettn));
     }
 
     [Fact]
@@ -217,11 +270,29 @@ public class EInvoiceApiTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
-    private async Task SaveSettingsAsync(string token, string password)
+    private async Task SaveSettingsAsync(string token, string password, int provider = MySoftProvider)
     {
         var response = await SendAsync(HttpMethod.Put, "/api/company-settings/einvoice/", token,
-            new { provider = 1, username = "entegrator", password, isTestMode = true });
+            new { provider, username = "entegrator", password, isTestMode = true });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    /// <summary>Gives the company what GİB prints for a seller; returns the city and district names chosen.</summary>
+    private async Task<(string City, string District)> FillInCompanyAsync(string token)
+    {
+        var company = (await (await SendAsync(HttpMethod.Get, "/api/companies/", token)).Content.ReadFromJsonAsync<JsonElement>())[0];
+        var city = (await (await SendAsync(HttpMethod.Get, "/api/system-reference/cities", token)).Content.ReadFromJsonAsync<JsonElement>())
+            .EnumerateArray().First(c => c.GetProperty("name").GetString() == "İstanbul");
+        var district = (await (await SendAsync(HttpMethod.Get, $"/api/system-reference/cities/{city.GetProperty("id").GetGuid()}/districts", token))
+            .Content.ReadFromJsonAsync<JsonElement>())[0];
+
+        var response = await SendAsync(HttpMethod.Put, $"/api/companies/{company.GetProperty("id").GetGuid()}", token, new
+        {
+            name = company.GetProperty("name").GetString(), taxNumber = "9876543210", taxOffice = "Beşiktaş",
+            cityId = city.GetProperty("id").GetGuid(), districtId = district.GetProperty("id").GetGuid(), addressLine = "Barbaros Blv. 10"
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (city.GetProperty("name").GetString()!, district.GetProperty("name").GetString()!);
     }
 
     private async Task<Account> RegisterAsync()

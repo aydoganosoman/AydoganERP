@@ -29,4 +29,9 @@
     <ProjectReference Include="..\..\WebAPI\AydoganERP.WebAPI\AydoganERP.WebAPI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Bien's published service description: sent requests are validated against its schemas. -->
+    <None Include="EInvoice\Bien\BienIntegration.wsdl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

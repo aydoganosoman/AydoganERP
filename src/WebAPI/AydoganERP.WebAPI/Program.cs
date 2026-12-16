@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using AydoganERP.WebAPI.Middleware;
 using AydoganERP.WebAPI.Services;
 using BuildingBlocks.Application.Common.Behaviours;
@@ -17,6 +17,7 @@ using EInvoice.Application;
 using EInvoice.Application.Submissions;
 using EInvoice.Infrastructure;
 using EInvoice.Infrastructure.Data;
+using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Finance.Application.Abstractions;
 using Finance.Contracts;
@@ -48,7 +49,9 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Data;
 using Identity.Infrastructure.Services;
+using SystemReference.Contracts;
 using SystemReference.Infrastructure.Data;
+using SystemReference.Infrastructure.Services;
 using Serilog;
 using Carter;
 using MassTransit;
@@ -179,6 +182,7 @@ builder.Services.AddScoped<IDocumentNumberAllocator, DocumentNumberAllocator>();
 // Register SystemReference DbContext (no RLS)
 builder.Services.AddDbContext<SystemReferenceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
+builder.Services.AddScoped<IPlaceDirectory, PlaceDirectory>();
 
 // Register Finance DbContext (with RLS)
 builder.Services.AddDbContext<FinanceDbContext>(options =>
@@ -189,6 +193,7 @@ builder.Services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
 // E-documents: the module, its background sender, and one registration per supported integrator.
 builder.Services.AddEInvoiceModule(builder.Configuration);
 builder.Services.AddMySoftIntegrator(builder.Configuration);
+builder.Services.AddBienIntegrator(builder.Configuration);
 
 // Register Shared DbContext (with RLS)
 builder.Services.AddDbContext<SharedDbContext>(options =>

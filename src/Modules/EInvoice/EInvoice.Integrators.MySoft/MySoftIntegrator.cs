@@ -51,7 +51,8 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
     public string ProviderKey => Key;
 
-    public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, CancellationToken cancellationToken)
+    public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
+        CancellationToken cancellationToken)
     {
         var request = MySoftMapper.ToRequest(document, account.ConnectorGuid);
         var result = await SendAsync<MySoftSendResult>(account,

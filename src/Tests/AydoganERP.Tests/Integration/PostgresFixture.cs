@@ -1,4 +1,6 @@
 using AydoganERP.Tests.EInvoice;
+using AydoganERP.Tests.EInvoice.Bien;
+using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -35,6 +37,9 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>MySoft as the API sees it: every MySoft call of the test host goes here.</summary>
     public FakeMySoftServer MySoft { get; } = new();
 
+    /// <summary>Bien as the API sees it.</summary>
+    public FakeBienServer Bien { get; } = new();
+
     private string MasterDatabase => _runId + "_master";
     private string AppDatabase => _runId + "_app";
 
@@ -69,7 +74,10 @@ public sealed class PostgresFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("EInvoice__Dispatcher__IdleDelay", "00:00:00.200");
 
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddHttpClient(MySoftIntegrator.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => MySoft)));
+        {
+            services.AddHttpClient(MySoftIntegrator.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => MySoft);
+            services.AddHttpClient(BienIntegrator.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Bien);
+        }));
         Factory.CreateClient().Dispose();
     }
 

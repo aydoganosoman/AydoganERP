@@ -27,4 +27,13 @@ public class TenantDirectory : ITenantDirectory
             .Select(c => new CompanyInfo(c.Id, c.Name, c.IsDefault))
             .ToListAsync(cancellationToken);
     }
+
+    public Task<CompanyProfile?> GetCompanyProfileAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default)
+    {
+        return _db.Companies.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.Id == companyId)
+            .Select(c => new CompanyProfile(c.Id, c.Name, c.TaxNumber, c.TaxOffice, c.CityId, c.DistrictId, c.AddressLine,
+                c.Email, c.Phone, c.Website, c.MersisNo, c.TradeRegisterNo))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

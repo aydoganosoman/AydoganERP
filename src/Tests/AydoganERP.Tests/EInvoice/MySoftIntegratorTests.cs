@@ -4,6 +4,8 @@ using Finance.Contracts;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
 
+using static AydoganERP.Tests.EInvoice.EDocumentSamples;
+
 namespace AydoganERP.Tests.EInvoice;
 
 public class MySoftIntegratorTests
@@ -20,21 +22,12 @@ public class MySoftIntegratorTests
     private static EInvoiceCredentials Account(bool testMode = true, string password = FakeMySoftServer.Password) =>
         new("mysoft", "entegrator", password, "connector-1", testMode);
 
-    private static InvoiceDocument Document(string buyerName = "Alıcı A.Ş.", string taxNumber = "1234567890",
-        EDocumentKind kind = EDocumentKind.EInvoice, DocumentScenario scenario = DocumentScenario.Basic) =>
-        new(Guid.NewGuid(), "ABC2026000000001", Guid.NewGuid(), kind, scenario, DocumentInvoiceKind.Sale,
-            new DateTime(2026, 12, 31, 22, 30, 0, DateTimeKind.Utc), "TRY", 1,
-            new InvoiceDocumentParty(taxNumber, buyerName, "Kadıköy", "Türkiye", "İstanbul", "Kadıköy", "Moda Cd. 1",
-                "alici@test.local", null, "urn:mail:defaultpk@alici.com"),
-            "Teşekkürler", null, null, 99.99m, 10m, 18m, 0m, 107.99m, 107.99m,
-            [new InvoiceDocumentLine(1, "P-1", "Ürün", "C62", 3, 33.33m, 10, 99.99m, 10m, 89.99m, 20, 18m, null, null, null, null, 0, 107.99m)]);
-
     [Fact]
     public async Task Send_MapsTheDocument_InTurkishTime_WithOurNumberAndEttn()
     {
         var document = Document();
 
-        await _integrator.SendAsync(Account(), document, CancellationToken.None);
+        await _integrator.SendAsync(Account(), document, Seller, CancellationToken.None);
 
         var sent = Assert.Single(_server.SentDocuments);
         Assert.Equal("EFATURA", sent["EDocumentType"]!.GetValue<string>());
@@ -63,7 +56,7 @@ public class MySoftIntegratorTests
     public async Task EArchive_CarriesNoAlias_AndAPersonBuyerIsSplit()
     {
         await _integrator.SendAsync(Account(), Document("Ayşe Nur Yılmaz", "12345678901", EDocumentKind.EArchive,
-            DocumentScenario.EArchive), CancellationToken.None);
+            DocumentScenario.EArchive), Seller, CancellationToken.None);
 
         var sent = Assert.Single(_server.SentDocuments);
         Assert.Equal("EARSIVFATURA", sent["EDocumentType"]!.GetValue<string>());
@@ -75,12 +68,12 @@ public class MySoftIntegratorTests
     [Fact]
     public async Task Token_IsReused_AndRenewedOnceWhenRevoked()
     {
-        await _integrator.SendAsync(Account(), Document(), CancellationToken.None);
-        await _integrator.SendAsync(Account(), Document(), CancellationToken.None);
+        await _integrator.SendAsync(Account(), Document(), Seller, CancellationToken.None);
+        await _integrator.SendAsync(Account(), Document(), Seller, CancellationToken.None);
         Assert.Equal(1, _server.Logins);
 
         _server.RevokeTokenOnce = true;
-        await _integrator.SendAsync(Account(), Document(), CancellationToken.None);
+        await _integrator.SendAsync(Account(), Document(), Seller, CancellationToken.None);
 
         Assert.Equal(2, _server.Logins);
         Assert.Equal(3, _server.SentDocuments.Count);
@@ -90,7 +83,7 @@ public class MySoftIntegratorTests
     public async Task WrongPassword_IsARefusal_ThatNeverEchoesThePassword()
     {
         var error = await Assert.ThrowsAsync<IntegratorRejectedException>(() =>
-            _integrator.SendAsync(Account(password: "Yanlis-Sifre-9"), Document(), CancellationToken.None));
+            _integrator.SendAsync(Account(password: "Yanlis-Sifre-9"), Document(), Seller, CancellationToken.None));
 
         Assert.DoesNotContain("Yanlis-Sifre-9", error.ToString());
     }
@@ -98,10 +91,10 @@ public class MySoftIntegratorTests
     [Fact]
     public async Task WrongPassword_DoesNotReuseAnotherCallersToken()
     {
-        await _integrator.SendAsync(Account(), Document(), CancellationToken.None);
+        await _integrator.SendAsync(Account(), Document(), Seller, CancellationToken.None);
 
         await Assert.ThrowsAsync<IntegratorRejectedException>(() =>
-            _integrator.SendAsync(Account(password: "Yanlis-Sifre-9"), Document(), CancellationToken.None));
+            _integrator.SendAsync(Account(password: "Yanlis-Sifre-9"), Document(), Seller, CancellationToken.None));
         Assert.Single(_server.SentDocuments);
     }
 
@@ -109,7 +102,7 @@ public class MySoftIntegratorTests
     public async Task RefusedDocument_CarriesMySoftsReason()
     {
         var error = await Assert.ThrowsAsync<IntegratorRejectedException>(() =>
-            _integrator.SendAsync(Account(), Document("REDDET Ltd."), CancellationToken.None));
+            _integrator.SendAsync(Account(), Document("REDDET Ltd."), Seller, CancellationToken.None));
 
         Assert.Equal("Alıcı adresi hatalı. (E101)", error.Message);
     }
@@ -118,7 +111,7 @@ public class MySoftIntegratorTests
     public async Task ServerError_IsTemporary()
     {
         await Assert.ThrowsAsync<IntegratorUnavailableException>(() =>
-            _integrator.SendAsync(Account(), Document("MESGUL Ltd."), CancellationToken.None));
+            _integrator.SendAsync(Account(), Document("MESGUL Ltd."), Seller, CancellationToken.None));
     }
 
     [Theory]
@@ -171,7 +164,7 @@ public class MySoftIntegratorTests
     [Fact]
     public async Task ProductionAccount_UsesTheProductionAddress()
     {
-        await _integrator.SendAsync(Account(testMode: false), Document(), CancellationToken.None);
+        await _integrator.SendAsync(Account(testMode: false), Document(), Seller, CancellationToken.None);
 
         Assert.All(_server.Requests, uri => Assert.Equal("prod.mysoft.test", uri.Host));
     }
