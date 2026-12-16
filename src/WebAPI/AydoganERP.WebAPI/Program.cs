@@ -13,9 +13,16 @@ using Customers.Application.Abstractions;
 using Customers.Application.Behaviours;
 using Customers.Application.Commands;
 using Customers.Infrastructure.Data;
+using EInvoice.Application;
+using EInvoice.Application.Submissions;
+using EInvoice.Infrastructure;
+using EInvoice.Infrastructure.Data;
+using EInvoice.Integrators.MySoft;
 using Finance.Application.Abstractions;
+using Finance.Contracts;
 using Finance.Application.Invoices;
 using Finance.Infrastructure.Data;
+using Finance.Infrastructure.Services;
 using FluentValidation;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Behaviours;
@@ -69,7 +76,8 @@ builder.Services.AddRequestPipeline(
     typeof(CustomerTransactionBehaviour<,>),
     typeof(CompanySettingsTransactionBehaviour<,>),
     typeof(FinanceTransactionBehaviour<,>),
-    typeof(SharedTransactionBehaviour<,>));
+    typeof(SharedTransactionBehaviour<,>),
+    typeof(EInvoiceTransactionBehaviour<,>));
 
 builder.Services.AddRequestHandlers(typeof(CreateProductCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateCustomerCommand).Assembly);
@@ -78,6 +86,7 @@ builder.Services.AddRequestHandlers(typeof(InviteUserCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateBankAccountCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateInvoiceCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateCategoryCommand).Assembly);
+builder.Services.AddRequestHandlers(typeof(SendInvoiceCommand).Assembly);
 
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProductCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCustomerCommand>();
@@ -86,6 +95,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<InviteUserCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateBankAccountCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateInvoiceCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCategoryCommand>();
+builder.Services.AddValidatorsFromAssemblyContaining<SendInvoiceCommand>();
 
 // Encrypts integrator credentials; a missing or malformed key stops startup below.
 builder.Services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
@@ -174,6 +184,11 @@ builder.Services.AddDbContext<SystemReferenceDbContext>(options =>
 builder.Services.AddDbContext<FinanceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredService<FinanceDbContext>());
+builder.Services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
+
+// E-documents: the module, its background sender, and one registration per supported integrator.
+builder.Services.AddEInvoiceModule(builder.Configuration);
+builder.Services.AddMySoftIntegrator(builder.Configuration);
 
 // Register Shared DbContext (with RLS)
 builder.Services.AddDbContext<SharedDbContext>(options =>
@@ -331,6 +346,11 @@ using (var scope = app.Services.CreateScope())
     var sharedDb = scope.ServiceProvider.GetRequiredService<SharedDbContext>();
     sharedDb.Database.SetConnectionString(appMigrationsConnection);
     sharedDb.Database.Migrate();
+
+    // 9. App DB (E-documents)
+    var einvoiceDb = scope.ServiceProvider.GetRequiredService<EInvoiceDbContext>();
+    einvoiceDb.Database.SetConnectionString(appMigrationsConnection);
+    einvoiceDb.Database.Migrate();
 }
 
 // RLS does not apply to superusers or BYPASSRLS roles, so refuse to serve requests with one.

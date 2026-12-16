@@ -145,6 +145,9 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("LineTotal")
                         .HasColumnType("numeric(18,2)");
 
@@ -198,7 +201,8 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("InvoiceId");
+                    b.HasIndex("InvoiceId", "LineNumber")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 

@@ -28,6 +28,9 @@ public class InvoiceLine : ICompanyEntity
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid InvoiceId { get; private set; }
+
+    /// <summary>1-based position on the invoice; e-documents print lines in this order.</summary>
+    public int LineNumber { get; private set; }
     public Guid? ProductId { get; private set; }
     public string? ProductCode { get; private set; }
     public string Description { get; private set; } = null!;
@@ -54,10 +57,12 @@ public class InvoiceLine : ICompanyEntity
 
     private InvoiceLine() { }
 
-    public InvoiceLine(Guid id, Guid invoiceId, InvoiceLineData data)
+    public InvoiceLine(Guid id, Guid invoiceId, int lineNumber, InvoiceLineData data)
     {
+        Guard.Against(lineNumber < 1, "Line number must be positive.");
         Id = id;
         InvoiceId = invoiceId;
+        LineNumber = lineNumber;
         Apply(data);
     }
 

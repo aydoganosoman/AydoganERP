@@ -1,0 +1,29 @@
+using EInvoice.Application;
+using EInvoice.Application.Submissions;
+using EInvoice.Infrastructure.Data;
+using EInvoice.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace EInvoice.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers the module. Integrators register themselves separately.</summary>
+    public static IServiceCollection AddEInvoiceModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDbContext<EInvoiceDbContext>(options =>
+            options.UseNpgsql(configuration.GetConnectionString("AppDb")));
+        services.AddScoped<IEInvoiceDbContext>(provider => provider.GetRequiredService<EInvoiceDbContext>());
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IntegratorRegistry>();
+        services.AddScoped<SubmissionProcessor>();
+
+        services.Configure<SubmissionDispatcherOptions>(configuration.GetSection("EInvoice:Dispatcher"));
+        services.AddHostedService<SubmissionDispatcher>();
+        return services;
+    }
+}

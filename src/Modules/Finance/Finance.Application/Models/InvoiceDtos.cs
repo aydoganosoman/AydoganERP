@@ -22,6 +22,7 @@ public record InvoicePartyDto(
 
 public record InvoiceLineDto(
     Guid Id,
+    int LineNumber,
     Guid? ProductId,
     string? ProductCode,
     string Description,
@@ -42,7 +43,7 @@ public record InvoiceLineDto(
     decimal LineTotal)
 {
     public static InvoiceLineDto From(InvoiceLine line) =>
-        new(line.Id, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
+        new(line.Id, line.LineNumber, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
             line.UnitPrice, line.DiscountRate, line.VatRate, line.VatExemptionCode, line.VatExemptionReason,
             line.WithholdingCode, line.WithholdingRate, line.GrossAmount, line.DiscountAmount, line.NetAmount,
             line.VatAmount, line.WithholdingAmount, line.LineTotal);
@@ -83,7 +84,7 @@ public record InvoiceDto(
             InvoicePartyDto.From(invoice.Party), invoice.InvoiceDate, invoice.DueDate, invoice.Currency,
             invoice.ExchangeRate, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate, invoice.SubTotal,
             invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total, invoice.PayableTotal,
-            invoice.Notes, invoice.Lines.Select(InvoiceLineDto.From).ToList(),
+            invoice.Notes, invoice.Lines.OrderBy(l => l.LineNumber).Select(InvoiceLineDto.From).ToList(),
             invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : []);
 }
 

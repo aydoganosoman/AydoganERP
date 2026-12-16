@@ -1,0 +1,257 @@
+using System.Collections.Concurrent;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using EInvoice.Abstractions;
+using Finance.Contracts;
+using Microsoft.Extensions.Options;
+using TenantManagement.Contracts;
+
+namespace EInvoice.Integrators.MySoft;
+
+public class MySoftOptions
+{
+    public const string Section = "EInvoice:Integrators:MySoft";
+
+    public string ProductionUrl { get; set; } = "https://edocumentapi.mysoft.com.tr/";
+    public string TestUrl { get; set; } = "https://edocumentapi.mytest.tr/";
+}
+
+/// <summary>
+/// MySoft's e-document REST API. Tokens are cached per account and password until shortly before they expire.
+/// Neither the password nor the token is ever put in an exception message or a log.
+/// </summary>
+public class MySoftIntegrator : IEInvoiceIntegrator
+{
+    public const string Key = "mysoft";
+    public const string HttpClientName = "mysoft";
+
+    private static readonly TimeSpan TokenSafetyMargin = TimeSpan.FromMinutes(1);
+    /// <summary>Answers are read without regard to case.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Requests keep the API's own property names, as its documentation shows them.</summary>
+    private static readonly JsonSerializerOptions RequestJson = new();
+
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly MySoftOptions _options;
+    private readonly TimeProvider _time;
+    private readonly ConcurrentDictionary<string, (string Token, DateTimeOffset ExpiresAt)> _tokens = new();
+
+    public MySoftIntegrator(IHttpClientFactory httpClientFactory, IOptions<MySoftOptions> options, TimeProvider time)
+    {
+        _httpClientFactory = httpClientFactory;
+        _options = options.Value;
+        _time = time;
+    }
+
+    public string ProviderKey => Key;
+
+    public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, CancellationToken cancellationToken)
+    {
+        var request = MySoftMapper.ToRequest(document, account.ConnectorGuid);
+        var result = await SendAsync<MySoftSendResult>(account,
+            () => new HttpRequestMessage(HttpMethod.Post, "api/InvoiceOutbox/invoiceOutbox") { Content = JsonContent.Create(request, options: RequestJson) },
+            cancellationToken);
+
+        if (!result.Succeed)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft refused the document."));
+        }
+
+        // The number and ETTN are ours; an integrator that answers with others has not sent this document.
+        if (result.Data?.InvoiceETTN is { } ettn && Guid.TryParse(ettn, out var returned) && returned != document.Ettn)
+        {
+            throw new IntegratorRejectedException($"MySoft answered with another ETTN ({ettn}).");
+        }
+
+        return new SendResult(result.Data?.InvoiceId, result.Message);
+    }
+
+    public async Task<DocumentStatus?> GetStatusAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
+        CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<MySoftStatus>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceOutbox/getInvoiceOutboxStatus?invoiceETTN={ettn}"),
+            cancellationToken);
+
+        return result is { Succeed: true, Data: { } status } ? MySoftMapper.ToStatus(status) : null;
+    }
+
+    public async Task<DocumentFile> GetPdfAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
+        CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<byte[]>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceOutbox/getInvoiceOutboxPdfAsZip?invoiceETTN={ettn}"),
+            cancellationToken);
+
+        if (result is not { Succeed: true, Data.Length: > 0 })
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this document."));
+        }
+
+        return new DocumentFile(ExtractPdf(result.Data), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<MySoftGibAccount>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/GeneralCard/getGibAccountModel?vknTckn={Uri.EscapeDataString(taxNumber)}"),
+            cancellationToken);
+
+        if (result is not { Succeed: true, Data.IdentifierNumber: not null })
+        {
+            return null;
+        }
+
+        var aliases = (result.Data.GibAccountAliasList ?? [])
+            .Where(a => a.AliasDeleteDate is null && !string.IsNullOrWhiteSpace(a.Alias))
+            .Select(a => a.Alias!)
+            .Distinct()
+            .ToList();
+        return new TaxpayerInfo(result.Data.IdentifierNumber, result.Data.GibAccountName ?? "", aliases);
+    }
+
+    /// <summary>Calls the API with a cached token, logging in again once if the token was refused.</summary>
+    private async Task<MySoftResult<T>> SendAsync<T>(EInvoiceCredentials account, Func<HttpRequestMessage> createRequest,
+        CancellationToken cancellationToken)
+    {
+        var client = CreateClient(account);
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await GetTokenAsync(client, account, cancellationToken);
+            using var request = createRequest();
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await SendOrThrowAsync(client, request, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
+            {
+                _tokens.TryRemove(TokenKey(client, account), out _);
+                continue;
+            }
+
+            return await ReadResultAsync<T>(response, cancellationToken);
+        }
+    }
+
+    private async Task<string> GetTokenAsync(HttpClient client, EInvoiceCredentials account, CancellationToken cancellationToken)
+    {
+        var key = TokenKey(client, account);
+        if (_tokens.TryGetValue(key, out var cached) && cached.ExpiresAt > _time.GetUtcNow())
+        {
+            return cached.Token;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "oauth/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["username"] = account.Username,
+                ["password"] = account.Password,
+                ["grant_type"] = "password"
+            })
+        };
+
+        using var response = await SendOrThrowAsync(client, request, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new IntegratorRejectedException("MySoft refused the company's e-invoice username or password.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new IntegratorUnavailableException($"MySoft login answered {(int)response.StatusCode}.");
+        }
+
+        var token = await response.Content.ReadFromJsonAsync<MySoftToken>(Json, cancellationToken);
+        if (string.IsNullOrEmpty(token?.AccessToken))
+        {
+            throw new IntegratorUnavailableException("MySoft login answered without a token.");
+        }
+
+        var expiresAt = _time.GetUtcNow() + TimeSpan.FromSeconds(Math.Max(token.ExpiresIn, 0)) - TokenSafetyMargin;
+        _tokens[key] = (token.AccessToken, expiresAt);
+        return token.AccessToken;
+    }
+
+    private static async Task<HttpResponseMessage> SendOrThrowAsync(HttpClient client, HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.SendAsync(request, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            throw new IntegratorUnavailableException("MySoft could not be reached.", exception);
+        }
+    }
+
+    /// <summary>MySoft wraps answers, including refusals, in its result envelope; server errors have none.</summary>
+    private static async Task<MySoftResult<T>> ReadResultAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            throw new IntegratorUnavailableException($"MySoft answered {(int)response.StatusCode}.");
+        }
+
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<MySoftResult<T>>(Json, cancellationToken)
+                   ?? throw new JsonException("Empty answer.");
+        }
+        catch (JsonException exception)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new IntegratorRejectedException($"MySoft answered {(int)response.StatusCode}.");
+            }
+
+            throw new IntegratorUnavailableException("MySoft's answer could not be read.", exception);
+        }
+    }
+
+    /// <summary>The PDF comes zipped; an unzipped answer is taken as it is.</summary>
+    private static byte[] ExtractPdf(byte[] content)
+    {
+        if (content.Length < 4 || content[0] != 'P' || content[1] != 'K')
+        {
+            return content;
+        }
+
+        using var archive = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+        var entry = archive.Entries.FirstOrDefault(e => e.FullName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            ?? throw new IntegratorRejectedException("MySoft's archive holds no PDF.");
+        using var stream = entry.Open();
+        using var pdf = new MemoryStream();
+        stream.CopyTo(pdf);
+        return pdf.ToArray();
+    }
+
+    private HttpClient CreateClient(EInvoiceCredentials account)
+    {
+        var client = _httpClientFactory.CreateClient(HttpClientName);
+        client.BaseAddress = new Uri(account.IsTestMode ? _options.TestUrl : _options.ProductionUrl);
+        return client;
+    }
+
+    /// <summary>
+    /// A token is only reused by a caller that could have obtained it: the key holds the password's hash,
+    /// so a wrong password never rides on another company's login.
+    /// </summary>
+    private static string TokenKey(HttpClient client, EInvoiceCredentials account)
+    {
+        var secret = SHA256.HashData(Encoding.UTF8.GetBytes(account.Username + "\n" + account.Password));
+        return $"{client.BaseAddress}|{account.Username}|{Convert.ToHexString(secret)}";
+    }
+
+    private static string Describe<T>(MySoftResult<T> result, string fallback) =>
+        string.IsNullOrWhiteSpace(result.Message)
+            ? fallback
+            : string.IsNullOrWhiteSpace(result.ErrorCode) ? result.Message : $"{result.Message} ({result.ErrorCode})";
+}

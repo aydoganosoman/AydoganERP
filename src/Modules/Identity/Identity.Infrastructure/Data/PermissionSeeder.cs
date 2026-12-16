@@ -25,6 +25,8 @@ public static class PermissionSeeder
         ("company.read", "Allows reading the tenant's companies"),
         ("company.update", "Allows modifying the tenant's companies"),
         ("einvoice.settings.manage", "Allows managing the company's e-invoice integrator account"),
+        ("einvoice.read", "Allows reading e-document status and PDFs, and looking up e-invoice taxpayers"),
+        ("einvoice.send", "Allows sending issued invoices as e-documents"),
         ("finance.read", "Allows reading invoices"),
         ("finance.create", "Allows creating invoices"),
         ("finance.update", "Allows editing, issuing and cancelling invoices"),

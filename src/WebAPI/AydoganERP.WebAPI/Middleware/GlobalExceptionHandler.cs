@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Domain.Common;
+using EInvoice.Abstractions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,18 @@ public class GlobalExceptionHandler : IExceptionHandler
                 Status = StatusCodes.Status400BadRequest,
                 Title = "The request breaks a business rule.",
                 Detail = domain.Message
+            },
+            // The integrator's own reason, so the user can correct the document or the account.
+            IntegratorRejectedException rejected => new ProblemDetails
+            {
+                Status = StatusCodes.Status422UnprocessableEntity,
+                Title = "The e-document integrator refused the request.",
+                Detail = rejected.Message
+            },
+            IntegratorUnavailableException => new ProblemDetails
+            {
+                Status = StatusCodes.Status502BadGateway,
+                Title = "The e-document integrator is not available. Try again later."
             },
             NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "The resource was not found." },
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>

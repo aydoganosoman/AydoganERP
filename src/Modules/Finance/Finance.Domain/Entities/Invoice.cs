@@ -116,7 +116,7 @@ public class Invoice : ICompanyEntity
     public void AddLine(Guid id, InvoiceLineData data)
     {
         EnsureDraft();
-        Lines.Add(new InvoiceLine(id, Id, data));
+        Lines.Add(new InvoiceLine(id, Id, NextLineNumber(), data));
         RecalculateTotals();
     }
 
@@ -129,13 +129,15 @@ public class Invoice : ICompanyEntity
         RecalculateTotals();
     }
 
+    private int NextLineNumber() => Lines.Count == 0 ? 1 : Lines.Max(l => l.LineNumber) + 1;
+
     public void ReplaceLines(IEnumerable<InvoiceLineData> lines)
     {
         EnsureDraft();
         Lines.Clear();
         foreach (var data in lines)
         {
-            Lines.Add(new InvoiceLine(Guid.NewGuid(), Id, data));
+            Lines.Add(new InvoiceLine(Guid.NewGuid(), Id, NextLineNumber(), data));
         }
 
         RecalculateTotals();

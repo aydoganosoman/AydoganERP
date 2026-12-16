@@ -103,6 +103,29 @@ public class FinanceApiTests
     }
 
     [Fact]
+    public async Task DraftLines_CanBeReplaced_AndKeepTheirOrder()
+    {
+        var account = await RegisterAsync();
+        var id = (await CreateAsync(account.Token, EArchiveInvoice())).GetProperty("id").GetString()!;
+
+        var update = await SendAsync(HttpMethod.Put, $"/api/finance/invoices/{id}", account.Token, new
+        {
+            invoiceType = 0,
+            invoiceDate = "2026-12-17T09:00:00Z",
+            documentType = 2,
+            party = Party(),
+            lines = new[] { "Birinci", "İkinci", "Üçüncü" }
+                .Select(d => new { description = d, quantity = 1m, unitPrice = 10m, vatRate = 20m })
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var invoice = await (await SendAsync(HttpMethod.Get, $"/api/finance/invoices/{id}", account.Token)).Content.ReadFromJsonAsync<JsonElement>();
+        var lines = invoice.GetProperty("lines").EnumerateArray().ToList();
+        Assert.Equal(["Birinci", "İkinci", "Üçüncü"], lines.Select(l => l.GetProperty("description").GetString()));
+        Assert.Equal([1, 2, 3], lines.Select(l => l.GetProperty("lineNumber").GetInt32()));
+    }
+
+    [Fact]
     public async Task IncomingInvoice_KeepsTheSuppliersNumber()
     {
         var account = await RegisterAsync();

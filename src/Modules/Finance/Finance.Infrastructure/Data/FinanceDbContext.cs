@@ -73,6 +73,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
         {
             entity.ToTable("invoice_lines", Schema);
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.InvoiceId, e.LineNumber }).IsUnique();
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
             entity.Property(e => e.ProductCode).HasMaxLength(100);
