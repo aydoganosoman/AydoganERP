@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Common.Exceptions;
+using BuildingBlocks.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,13 @@ public class GlobalExceptionHandler : IExceptionHandler
             },
             BadHttpRequestException badRequest => new ProblemDetails { Status = badRequest.StatusCode, Title = "The request is invalid." },
             ForbiddenAccessException => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "Access is forbidden." },
+            // Domain messages are written by us for callers, so they are safe to return.
+            DomainException domain => new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "The request breaks a business rule.",
+                Detail = domain.Message
+            },
             NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "The resource was not found." },
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
                 new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "The record already exists." },

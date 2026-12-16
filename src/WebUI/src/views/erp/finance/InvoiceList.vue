@@ -74,7 +74,7 @@ function goToDetail(id: string) {
                 <template #body="{ data }">{{ formatDate(data.dueDate) }}</template>
             </Column>
             <Column header="Toplam" class="text-right">
-                <template #body="{ data }">{{ data.totalAmount?.toFixed(2) }} ₺</template>
+                <template #body="{ data }">{{ data.total?.toFixed(2) }} ₺</template>
             </Column>
             <Column header="Durum">
                 <template #body="{ data }">

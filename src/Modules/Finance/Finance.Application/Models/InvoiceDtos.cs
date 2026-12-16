@@ -1,18 +1,51 @@
+using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 
 namespace Finance.Application.Models;
 
+public record InvoicePartyDto(
+    string? TaxNumber,
+    string? Name,
+    string? TaxOffice,
+    string? Country,
+    string? City,
+    string? District,
+    string? AddressLine,
+    string? Email,
+    string? Phone,
+    string? PkAlias)
+{
+    public static InvoicePartyDto From(InvoiceParty party) =>
+        new(party.TaxNumber, party.Name, party.TaxOffice, party.Country, party.City, party.District,
+            party.AddressLine, party.Email, party.Phone, party.PkAlias);
+}
+
 public record InvoiceLineDto(
     Guid Id,
     Guid? ProductId,
+    string? ProductCode,
     string Description,
+    string UnitCode,
     decimal Quantity,
     decimal UnitPrice,
+    decimal DiscountRate,
     decimal VatRate,
+    string? VatExemptionCode,
+    string? VatExemptionReason,
+    string? WithholdingCode,
+    decimal? WithholdingRate,
+    decimal GrossAmount,
+    decimal DiscountAmount,
+    decimal NetAmount,
+    decimal VatAmount,
+    decimal WithholdingAmount,
     decimal LineTotal)
 {
     public static InvoiceLineDto From(InvoiceLine line) =>
-        new(line.Id, line.ProductId, line.Description, line.Quantity, line.UnitPrice, line.VatRate, line.LineTotal);
+        new(line.Id, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
+            line.UnitPrice, line.DiscountRate, line.VatRate, line.VatExemptionCode, line.VatExemptionReason,
+            line.WithholdingCode, line.WithholdingRate, line.GrossAmount, line.DiscountAmount, line.NetAmount,
+            line.VatAmount, line.WithholdingAmount, line.LineTotal);
 }
 
 public record InvoiceDto(
@@ -20,21 +53,38 @@ public record InvoiceDto(
     string? DocumentNumber,
     InvoiceType InvoiceType,
     InvoiceStatus Status,
+    EDocumentType DocumentType,
+    InvoiceScenario? Scenario,
+    InvoiceKind Kind,
+    Guid? Ettn,
     Guid? CustomerId,
     string? CustomerName,
+    InvoicePartyDto Party,
     DateTime InvoiceDate,
     DateTime? DueDate,
+    CurrencyCode Currency,
+    decimal ExchangeRate,
+    string? ReturnInvoiceNumber,
+    DateTime? ReturnInvoiceDate,
     decimal SubTotal,
+    decimal DiscountTotal,
     decimal VatTotal,
+    decimal WithholdingTotal,
     decimal Total,
+    decimal PayableTotal,
     string? Notes,
-    IReadOnlyList<InvoiceLineDto> Lines)
+    IReadOnlyList<InvoiceLineDto> Lines,
+    IReadOnlyList<string> IssueProblems)
 {
+    /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
     public static InvoiceDto From(Invoice invoice) =>
-        new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status,
-            invoice.CustomerId, invoice.CustomerName, invoice.InvoiceDate, invoice.DueDate,
-            invoice.SubTotal, invoice.VatTotal, invoice.Total, invoice.Notes,
-            invoice.Lines.Select(InvoiceLineDto.From).ToList());
+        new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status, invoice.DocumentType,
+            invoice.Scenario, invoice.Kind, invoice.Ettn, invoice.CustomerId, invoice.CustomerName,
+            InvoicePartyDto.From(invoice.Party), invoice.InvoiceDate, invoice.DueDate, invoice.Currency,
+            invoice.ExchangeRate, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate, invoice.SubTotal,
+            invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total, invoice.PayableTotal,
+            invoice.Notes, invoice.Lines.Select(InvoiceLineDto.From).ToList(),
+            invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : []);
 }
 
 public record InvoiceSummaryDto(
@@ -42,14 +92,17 @@ public record InvoiceSummaryDto(
     string? DocumentNumber,
     InvoiceType InvoiceType,
     InvoiceStatus Status,
+    EDocumentType DocumentType,
     Guid? CustomerId,
     string? CustomerName,
     DateTime InvoiceDate,
     DateTime? DueDate,
-    decimal Total)
+    CurrencyCode Currency,
+    decimal Total,
+    decimal PayableTotal)
 {
     public static InvoiceSummaryDto From(Invoice invoice) =>
-        new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status,
-            invoice.CustomerId, invoice.CustomerName, invoice.InvoiceDate, invoice.DueDate,
-            invoice.Total);
+        new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status, invoice.DocumentType,
+            invoice.CustomerId, invoice.CustomerName, invoice.InvoiceDate, invoice.DueDate, invoice.Currency,
+            invoice.Total, invoice.PayableTotal);
 }

@@ -5,6 +5,7 @@ using Finance.Application.Invoices;
 using Finance.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace Finance.Endpoints.Endpoints;
@@ -35,8 +36,9 @@ public class FinanceModule : ICarterModule
             Results.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.update");
 
-        group.MapPost("/{id:guid}/issue", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new IssueInvoiceCommand(id), ct)))
+        // The body is optional: only incoming invoices carry the supplier's number.
+        group.MapPost("/{id:guid}/issue", async (Guid id, [FromBody] IssueInvoiceRequest? body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
             .RequirePermission("finance.update");
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -46,3 +48,5 @@ public class FinanceModule : ICarterModule
         }).RequirePermission("finance.update");
     }
 }
+
+public record IssueInvoiceRequest(string? DocumentNumber);

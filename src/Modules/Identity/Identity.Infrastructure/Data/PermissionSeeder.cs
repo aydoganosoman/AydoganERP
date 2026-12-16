@@ -24,7 +24,18 @@ public static class PermissionSeeder
         ("company.create", "Allows creating companies in the tenant"),
         ("company.read", "Allows reading the tenant's companies"),
         ("company.update", "Allows modifying the tenant's companies"),
-        ("einvoice.settings.manage", "Allows managing the company's e-invoice integrator account")
+        ("einvoice.settings.manage", "Allows managing the company's e-invoice integrator account"),
+        ("finance.read", "Allows reading invoices"),
+        ("finance.create", "Allows creating invoices"),
+        ("finance.update", "Allows editing, issuing and cancelling invoices"),
+        ("shared.categories.read", "Allows reading categories"),
+        ("shared.categories.write", "Allows managing categories"),
+        ("shared.folders.read", "Allows reading folders"),
+        ("shared.folders.write", "Allows managing folders"),
+        ("shared.groups.read", "Allows reading groups"),
+        ("shared.groups.write", "Allows managing groups"),
+        ("shared.tags.read", "Allows reading tags and tag groups"),
+        ("shared.tags.write", "Allows managing tags and tag groups")
     };
 
     /// <summary>
