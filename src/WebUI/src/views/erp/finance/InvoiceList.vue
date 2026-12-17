@@ -27,8 +27,8 @@ async function fetchInvoices() {
     }
 }
 
-async function onTabChange(index: number) {
-    activeTab.value = index;
+async function onTabChange(index: string | number) {
+    activeTab.value = Number(index);
     await fetchInvoices();
 }
 
