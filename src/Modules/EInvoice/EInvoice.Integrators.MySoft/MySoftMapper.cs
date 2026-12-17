@@ -19,7 +19,7 @@ internal static class MySoftMapper
         var publicSector = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Public };
         if (publicSector && document.PaymentIban is null)
         {
-            throw new IntegratorRejectedException("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
+            throw new IntegratorRejectedException("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
         }
 
         return new MySoftInvoiceRequest
@@ -112,7 +112,7 @@ internal static class MySoftMapper
         DocumentScenario.Export => "IHRACAT",
         DocumentScenario.Public => "KAMU",
         DocumentScenario.EArchive => "EARSIVFATURA",
-        _ => throw new IntegratorRejectedException($"MySoft does not support the scenario {scenario}.")
+        _ => throw new IntegratorRejectedException($"MySoft {scenario} senaryosunu desteklemiyor.")
     };
 
     private static string InvoiceType(DocumentInvoiceKind kind) => kind switch
@@ -123,7 +123,7 @@ internal static class MySoftMapper
         DocumentInvoiceKind.Exception => "ISTISNA",
         DocumentInvoiceKind.SpecialBase => "OZELMATRAH",
         DocumentInvoiceKind.ExportRegistered => "IHRACKAYITLI",
-        _ => throw new IntegratorRejectedException($"MySoft does not support the invoice kind {kind}.")
+        _ => throw new IntegratorRejectedException($"MySoft {kind} fatura tipini desteklemiyor.")
     };
 
     public static MySoftDespatchRequest ToDespatchRequest(DespatchDocument document, string? connectorGuid, string? sellerTaxNumber)
@@ -229,7 +229,7 @@ internal static class MySoftMapper
     {
         if (!Guid.TryParse(item.Ettn, out var ettn))
         {
-            throw new IntegratorUnavailableException($"MySoft listed an invoice without a valid ETTN ({item.Ettn ?? "none"}).");
+            throw new IntegratorUnavailableException($"MySoft geçerli ETTN'si olmayan bir fatura listeledi ({item.Ettn ?? "yok"}).");
         }
 
         var issued = DateTime.TryParse(item.DocDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var docDate)
@@ -246,7 +246,7 @@ internal static class MySoftMapper
     {
         if (!Guid.TryParse(item.Ettn, out var ettn))
         {
-            throw new IntegratorUnavailableException($"MySoft listed a despatch without a valid ETTN ({item.Ettn ?? "none"}).");
+            throw new IntegratorUnavailableException($"MySoft geçerli ETTN'si olmayan bir irsaliye listeledi ({item.Ettn ?? "yok"}).");
         }
 
         var issued = DateTime.TryParse(item.DocDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var docDate)

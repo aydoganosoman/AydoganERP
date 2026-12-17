@@ -83,14 +83,14 @@ public class InboxService
         {
             if (force)
             {
-                throw new DomainException("The company has no active e-invoice account.");
+                throw new DomainException("Firmanın aktif bir e-fatura hesabı yok.");
             }
 
             return new InboxSyncResult(0, 0, false);
         }
 
         var integrator = _integrators.Find(account.ProviderKey)
-            ?? throw new DomainException($"The integrator '{account.ProviderKey}' is not supported.");
+            ?? throw new DomainException($"'{account.ProviderKey}' entegratörü desteklenmiyor.");
 
         var sync = await LeaseAsync(force, cancellationToken);
         if (sync is null)
@@ -112,7 +112,7 @@ public class InboxService
             {
                 if (page == MaxPages)
                 {
-                    throw new IntegratorUnavailableException($"The integrator listed more than {MaxPages} pages.");
+                    throw new IntegratorUnavailableException($"Entegratör {MaxPages} sayfadan fazla listeledi.");
                 }
 
                 var result = await integrator.ListInboxAsync(account, new InboxQuery(from, to, cursor, taxNumber), cancellationToken);
@@ -164,7 +164,7 @@ public class InboxService
             {
                 if (page == MaxPages)
                 {
-                    throw new IntegratorUnavailableException($"The integrator listed more than {MaxPages} pages of despatches.");
+                    throw new IntegratorUnavailableException($"Entegratör {MaxPages} sayfadan fazla irsaliye listeledi.");
                 }
 
                 var result = await integrator.ListDespatchInboxAsync(account,
@@ -262,7 +262,7 @@ public class InboxService
         var unknown = given.Keys.Except(received.Lines.Select(l => l.LineId)).ToList();
         if (unknown.Count > 0)
         {
-            throw new DomainException($"The despatch has no line {string.Join(", ", unknown)}.");
+            throw new DomainException($"İrsaliyede şu satır yok: {string.Join(", ", unknown)}.");
         }
 
         var adviceLines = received.Lines.Select(line => given.TryGetValue(line.LineId, out var answer)
@@ -272,9 +272,9 @@ public class InboxService
             .ToList();
         foreach (var line in adviceLines)
         {
-            Guard.Against(line.RejectedQuantity > 0 && line.RejectReason is null, $"Line {line.LineId}: a rejection needs a reason.");
+            Guard.Against(line.RejectedQuantity > 0 && line.RejectReason is null, $"Satır {line.LineId}: ret için bir gerekçe gerekli.");
             Guard.Against(line.ReceivedQuantity + line.RejectedQuantity + line.ShortQuantity == 0,
-                $"Line {line.LineId}: say how much was received, rejected or missing.");
+                $"Satır {line.LineId}: ne kadarının teslim alındığını, reddedildiğini ya da eksik geldiğini belirtin.");
         }
 
         var taxNumber = (await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken))?.TaxNumber;
@@ -294,7 +294,7 @@ public class InboxService
         var received = UblDespatchReader.Read(ubl.Content);
         if (received.Ettn != despatch.Ettn)
         {
-            throw new IntegratorRejectedException($"The integrator gave the XML of another despatch ({received.Ettn}).");
+            throw new IntegratorRejectedException($"Entegratör başka bir irsaliyenin XML'ini verdi ({received.Ettn}).");
         }
 
         return received;
@@ -360,7 +360,7 @@ public class InboxService
         var draft = UblInvoiceReader.Read(ubl.Content);
         if (draft.Ettn != invoice.Ettn)
         {
-            throw new IntegratorRejectedException($"The integrator gave the XML of another invoice ({draft.Ettn}).");
+            throw new IntegratorRejectedException($"Entegratör başka bir faturanın XML'ini verdi ({draft.Ettn}).");
         }
 
         var result = await _purchases.ImportAsync(draft, cancellationToken);
@@ -503,15 +503,15 @@ public class InboxService
         CancellationToken cancellationToken)
     {
         var account = await _credentials.GetActiveAsync(RequireTenant(), RequireCompany(), cancellationToken)
-            ?? throw new DomainException("The company has no active e-invoice account.");
+            ?? throw new DomainException("Firmanın aktif bir e-fatura hesabı yok.");
         if (!string.Equals(account.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase))
         {
             throw new DomainException(
-                $"This document arrived through '{providerKey}', but the company's account is now with '{account.ProviderKey}'.");
+                $"Bu belge '{providerKey}' üzerinden geldi, ancak firmanın hesabı artık '{account.ProviderKey}' entegratöründe.");
         }
 
         var integrator = _integrators.Find(account.ProviderKey)
-            ?? throw new DomainException($"The integrator '{account.ProviderKey}' is not supported.");
+            ?? throw new DomainException($"'{account.ProviderKey}' entegratörü desteklenmiyor.");
         return (account, integrator);
     }
 
@@ -526,7 +526,7 @@ public class InboxService
                                           && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "E-invoice inbox call failed");
-            throw new IntegratorUnavailableException("The integrator could not be reached.", exception);
+            throw new IntegratorUnavailableException("Entegratöre ulaşılamadı.", exception);
         }
     }
 

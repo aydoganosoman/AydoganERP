@@ -26,7 +26,7 @@ public class GetFolderByIdHandler(ISharedDbContext db) : IRequestHandler<GetFold
     {
         var entity = await db.Folders.AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Folder {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı klasör bulunamadı.");
         return FolderDto.From(entity);
     }
 }

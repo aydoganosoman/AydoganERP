@@ -18,7 +18,7 @@ public class CreateStockMovementValidator : AbstractValidator<CreateStockMovemen
     public CreateStockMovementValidator()
     {
         RuleFor(c => c.ProductId).NotEmpty();
-        RuleFor(c => c.Quantity).NotEqual(0).WithMessage("Quantity cannot be zero.");
+        RuleFor(c => c.Quantity).NotEqual(0).WithMessage("Miktar sıfır olamaz.");
         RuleFor(c => c.ReferenceDocument).MaximumLength(100).When(c => c.ReferenceDocument != null);
         RuleFor(c => c.Notes).MaximumLength(500).When(c => c.Notes != null);
     }
@@ -29,7 +29,7 @@ public class CreateStockMovementHandler(IInventoryDbContext db) : IRequestHandle
     public async Task<StockMovementDto> Handle(CreateStockMovementCommand request, CancellationToken cancellationToken)
     {
         var product = await db.Products.FindAsync([request.ProductId], cancellationToken)
-            ?? throw new KeyNotFoundException($"Product {request.ProductId} not found.");
+            ?? throw new KeyNotFoundException($"{request.ProductId} numaralı ürün bulunamadı.");
 
         product.AdjustStock(request.Quantity);
 

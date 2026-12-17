@@ -5,7 +5,7 @@ namespace BuildingBlocks.Application.Common.Exceptions;
 public class ValidationException : Exception
 {
     public ValidationException()
-        : base("One or more validation failures have occurred.")
+        : base("Bir veya daha fazla doğrulama hatası var.")
     {
         Errors = new Dictionary<string, string[]>();
     }

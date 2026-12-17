@@ -84,7 +84,7 @@ public abstract class DespatchInputValidator<T> : AbstractValidator<T> where T :
         RuleFor(c => c.Party!).ChildRules(party =>
         {
             party.RuleFor(p => p.TaxNumber).Matches("^[0-9]{10,11}$").When(p => !string.IsNullOrWhiteSpace(p.TaxNumber))
-                .WithMessage("The tax number must have 10 or 11 digits.");
+                .WithMessage("Vergi numarası 10 ya da 11 haneli olmalı.");
             party.RuleFor(p => p.Name).MaximumLength(250);
             party.RuleFor(p => p.TaxOffice).MaximumLength(100);
             party.RuleFor(p => p.Country).MaximumLength(100);
@@ -100,13 +100,13 @@ public abstract class DespatchInputValidator<T> : AbstractValidator<T> where T :
         {
             transport.RuleFor(t => t.CarrierTaxNumber).Matches("^[0-9]{10,11}$")
                 .When(t => !string.IsNullOrWhiteSpace(t.CarrierTaxNumber))
-                .WithMessage("The carrier's tax number must have 10 or 11 digits.");
+                .WithMessage("Taşıyıcının vergi numarası 10 ya da 11 haneli olmalı.");
             transport.RuleFor(t => t.CarrierName).MaximumLength(250);
             transport.RuleFor(t => t.DriverName).MaximumLength(100);
             transport.RuleFor(t => t.DriverSurname).MaximumLength(100);
             transport.RuleFor(t => t.DriverIdNumber).Matches("^[0-9]{11}$")
                 .When(t => !string.IsNullOrWhiteSpace(t.DriverIdNumber))
-                .WithMessage("The driver's TCKN must have 11 digits.");
+                .WithMessage("Şoförün TCKN'si 11 haneli olmalı.");
             transport.RuleFor(t => t.VehiclePlate).MaximumLength(20);
             transport.RuleFor(t => t.TrailerPlate).MaximumLength(20);
             transport.RuleFor(t => t.CarrierCity).MaximumLength(100);

@@ -46,7 +46,7 @@ public class UpdateCategoryHandler(ISharedDbContext db) : IRequestHandler<Update
     public async Task<CategoryDto> Handle(UpdateCategoryCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Categories.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Category {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı kategori bulunamadı.");
         entity.Update(request.Name, request.Description, request.ParentId);
         await db.SaveChangesAsync(cancellationToken);
         return CategoryDto.From(entity);
@@ -58,7 +58,7 @@ public class DeleteCategoryHandler(ISharedDbContext db) : IRequestHandler<Delete
     public async Task<bool> Handle(DeleteCategoryCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Categories.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Category {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı kategori bulunamadı.");
         db.Categories.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         return true;

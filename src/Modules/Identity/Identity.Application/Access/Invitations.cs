@@ -45,7 +45,7 @@ public class InviteUserHandler : IRequestHandler<InviteUserCommand, CreatedInvit
 
         if (await _db.TenantUsers.AnyAsync(tu => tu.TenantId == tenantId && tu.User.Email == email, cancellationToken))
         {
-            throw AccessGuard.Rejected(nameof(request.Email), "This user is already a member.");
+            throw AccessGuard.Rejected(nameof(request.Email), "Bu kullanıcı zaten üye.");
         }
 
         // A new invitation replaces any earlier one for the same address.
@@ -202,5 +202,5 @@ public class AcceptInvitationHandler : IRequestHandler<AcceptInvitationCommand, 
             .ToList();
     }
 
-    private static Exception Invalid() => AccessGuard.Rejected("Token", "The invitation is invalid or has expired.");
+    private static Exception Invalid() => AccessGuard.Rejected("Token", "Davet geçersiz ya da süresi dolmuş.");
 }

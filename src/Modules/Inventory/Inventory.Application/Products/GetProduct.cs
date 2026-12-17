@@ -12,7 +12,7 @@ public class GetProductByIdHandler(IInventoryDbContext db) : IRequestHandler<Get
     {
         var product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Product {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı ürün bulunamadı.");
 
         return ProductDto.From(product);
     }

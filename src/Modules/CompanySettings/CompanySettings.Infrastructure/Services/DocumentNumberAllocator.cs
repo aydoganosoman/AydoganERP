@@ -36,7 +36,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
     {
         if (year is < 2000 or > 9999)
         {
-            throw Rejected(nameof(year), "The year must have four digits.");
+            throw Rejected(nameof(year), "Yıl dört haneli olmalı.");
         }
 
         var connection = (NpgsqlConnection)(transaction.Connection
@@ -51,7 +51,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
             await using var reader = await find.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken))
             {
-                throw Rejected(nameof(documentType), "No active document series is set up for this document type.");
+                throw Rejected(nameof(documentType), "Bu belge türü için tanımlı aktif bir belge serisi yok.");
             }
 
             id = reader.GetGuid(0);
@@ -65,7 +65,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
 
         if (number > MaxSequence)
         {
-            throw Rejected(nameof(documentType), "The series has used all numbers for this year.");
+            throw Rejected(nameof(documentType), "Seri bu yılın tüm numaralarını kullandı.");
         }
 
         return $"{prefix}{year:D4}{number:D9}";

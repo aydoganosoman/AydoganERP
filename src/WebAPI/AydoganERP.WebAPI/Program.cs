@@ -91,6 +91,9 @@ builder.Services.AddRequestHandlers(typeof(CreateInvoiceCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateCategoryCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(SendInvoiceCommand).Assembly);
 
+// Users read the validation messages; FluentValidation ships Turkish ones.
+FluentValidation.ValidatorOptions.Global.LanguageManager.Culture = new System.Globalization.CultureInfo("tr");
+FluentValidation.ValidatorOptions.Global.DisplayNameResolver = AydoganERP.WebAPI.Validation.TurkishDisplayNames.Resolve;
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProductCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCustomerCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCompanyCommand>();

@@ -38,7 +38,7 @@ public class UpdateTagGroupHandler(ISharedDbContext db) : IRequestHandler<Update
     public async Task<TagGroupDto> Handle(UpdateTagGroupCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.TagGroups.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"TagGroup {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı etiket grubu bulunamadı.");
         entity.Update(request.Name);
         await db.SaveChangesAsync(cancellationToken);
         return TagGroupDto.From(entity);
@@ -50,7 +50,7 @@ public class DeleteTagGroupHandler(ISharedDbContext db) : IRequestHandler<Delete
     public async Task<bool> Handle(DeleteTagGroupCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.TagGroups.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"TagGroup {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı etiket grubu bulunamadı.");
         db.TagGroups.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         return true;

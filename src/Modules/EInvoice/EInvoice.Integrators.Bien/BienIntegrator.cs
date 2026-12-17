@@ -48,7 +48,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             new XElement(Service + "invoices", invoice), cancellationToken);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien refused the document without a reason.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien belgeyi gerekçe belirtmeden reddetti.");
         }
 
         // The number and ETTN are ours; an integrator that answers with others has not sent this document.
@@ -56,12 +56,12 @@ public class BienIntegrator : IEInvoiceIntegrator
         var id = identity?.Attribute("Id")?.Value;
         if (!Guid.TryParse(id, out var ettn) || ettn != document.Ettn)
         {
-            throw new IntegratorRejectedException($"Bien answered with another ETTN ({id ?? "none"}).");
+            throw new IntegratorRejectedException($"Bien başka bir ETTN ile yanıt verdi ({id ?? "yok"}).");
         }
 
         var number = identity!.Attribute("Number")?.Value;
         return new SendResult(id, number is { Length: > 0 } && number != document.DocumentNumber
-            ? $"Bien numbered the document {number}."
+            ? $"Bien belgeye {number} numarasını verdi."
             : Clean(Message(result), account));
     }
 
@@ -82,19 +82,19 @@ public class BienIntegrator : IEInvoiceIntegrator
             new XElement(Service + "despatches", info), cancellationToken, DespatchContract);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien refused the despatch without a reason.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien irsaliyeyi gerekçe belirtmeden reddetti.");
         }
 
         var identity = result.Element(Service + "Value");
         var id = identity?.Attribute("Id")?.Value;
         if (!Guid.TryParse(id, out var ettn) || ettn != document.Ettn)
         {
-            throw new IntegratorRejectedException($"Bien answered with another ETTN ({id ?? "none"}).");
+            throw new IntegratorRejectedException($"Bien başka bir ETTN ile yanıt verdi ({id ?? "yok"}).");
         }
 
         var number = identity!.Attribute("Number")?.Value;
         return new SendResult(id, number is { Length: > 0 } && number != document.DocumentNumber
-            ? $"Bien numbered the despatch {number}."
+            ? $"Bien irsaliyeye {number} numarasını verdi."
             : Clean(Message(result), account));
     }
 
@@ -130,7 +130,7 @@ public class BienIntegrator : IEInvoiceIntegrator
         var data = (kind == EDocumentKind.EDespatch ? value?.Element(Service + "Items") : value)?.Element(Service + "Data")?.Value;
         if (string.IsNullOrWhiteSpace(data))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no PDF for this document.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien'de bu belgenin PDF'i yok.");
         }
 
         return new DocumentFile(Convert.FromBase64String(data), "application/pdf", $"{ettn}.pdf");
@@ -189,7 +189,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not list the inbox.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien gelen kutusunu listelemedi.");
         }
 
         var page = result.Element(Service + "Value");
@@ -226,7 +226,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             cancellationToken, DespatchContract);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not list the despatch inbox.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien gelen irsaliye kutusunu listelemedi.");
         }
 
         var page = result.Element(Service + "Value");
@@ -241,7 +241,7 @@ public class BienIntegrator : IEInvoiceIntegrator
     {
         var result = await _soap.CallAsync(DespatchEndpoint(account), account, "GetInboxDespatchPdf",
             new XElement(Service + "despatchId", ettn.ToString()), cancellationToken, DespatchContract);
-        return new DocumentFile(DespatchData(result, account, "Bien has no PDF for this despatch."), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(DespatchData(result, account, "Bien'de bu irsaliyenin PDF'i yok."), "application/pdf", $"{ettn}.pdf");
     }
 
     public async Task<DocumentFile> GetDespatchInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
@@ -261,7 +261,7 @@ public class BienIntegrator : IEInvoiceIntegrator
                 Nil("CreateEndDate"),
                 new XElement(Service + "DespatchIds", ettn.ToString())),
             cancellationToken, DespatchContract);
-        return new DocumentFile(DespatchData(result, account, "Bien has no XML for this despatch."), "application/xml", $"{ettn}.xml");
+        return new DocumentFile(DespatchData(result, account, "Bien'de bu irsaliyenin XML'i yok."), "application/xml", $"{ettn}.xml");
     }
 
     /// <summary>Bien writes the receipt advice's UBL and number itself from what it is told per line.</summary>
@@ -285,7 +285,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             new XElement(Service + "receiptAdvices", info), cancellationToken, DespatchContract);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien refused the receipt advice.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien irsaliye yanıtını reddetti.");
         }
 
         return advice.LocalId.ToString();
@@ -303,7 +303,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             new XElement(Service + "invoice", ubl.Attributes(), ubl.Elements()), cancellationToken);
         return Succeeded(result) && IsTrue(result.Attribute("Value"))
             ? null
-            : Clean(Message(result), account) ?? "Bien found the invoice invalid.";
+            : Clean(Message(result), account) ?? "Bien faturayı geçersiz buldu.";
     }
 
     /// <summary>Like <see cref="ValidateInvoiceAsync"/>, for a despatch advice.</summary>
@@ -315,7 +315,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             new XElement(Service + "despatch", ubl.Attributes(), ubl.Elements()), cancellationToken, DespatchContract);
         return Succeeded(result) && IsTrue(result.Attribute("Value"))
             ? null
-            : Clean(Message(result), account) ?? "Bien found the despatch invalid.";
+            : Clean(Message(result), account) ?? "Bien irsaliyeyi geçersiz buldu.";
     }
 
     /// <summary>The despatch service's files come paged: Value/Items/Data.</summary>
@@ -336,7 +336,7 @@ public class BienIntegrator : IEInvoiceIntegrator
     {
         string? Text(string name) => item.Element(Service + name)?.Value is { Length: > 0 } value ? value.Trim() : null;
 
-        var ettn = Guid.Parse(Text("DespatchId") ?? throw new IntegratorUnavailableException("Bien listed a despatch without an ETTN."));
+        var ettn = Guid.Parse(Text("DespatchId") ?? throw new IntegratorUnavailableException("Bien ETTN'si olmayan bir irsaliye listeledi."));
         var issued = DateTime.TryParse(Text("IssueDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var issue)
             ? DateOnly.FromDateTime(issue)
             : DateOnly.MinValue;
@@ -374,7 +374,7 @@ public class BienIntegrator : IEInvoiceIntegrator
         var data = Succeeded(result) ? result.Element(Service + "Value")?.Element(Service + "Data")?.Value : null;
         if (string.IsNullOrWhiteSpace(data))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no PDF for this invoice.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien'de bu faturanın PDF'i yok.");
         }
 
         return new DocumentFile(Convert.FromBase64String(data), "application/pdf", $"{ettn}.pdf");
@@ -388,7 +388,7 @@ public class BienIntegrator : IEInvoiceIntegrator
         var data = Succeeded(result) ? result.Element(Service + "Value")?.Element(Service + "Data")?.Value : null;
         if (string.IsNullOrWhiteSpace(data))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no XML for this invoice.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien'de bu faturanın XML'i yok.");
         }
 
         return new DocumentFile(Convert.FromBase64String(data), "application/xml", $"{ettn}.xml");
@@ -406,7 +406,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!Succeeded(result) || !IsTrue(result.Attribute("Value")))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not take the answer.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien yanıtı almadı.");
         }
     }
 
@@ -423,7 +423,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!Succeeded(result))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not mark the invoices taken.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien faturaları alındı olarak işaretlemedi.");
         }
     }
 
@@ -438,7 +438,7 @@ public class BienIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!Succeeded(result) || string.Equals(result.Attribute("Value")?.Value, "false", StringComparison.OrdinalIgnoreCase))
         {
-            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not cancel the e-archive invoice.");
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien e-arşiv faturayı iptal etmedi.");
         }
     }
 
@@ -455,7 +455,7 @@ public class BienIntegrator : IEInvoiceIntegrator
         decimal Amount(string name) =>
             decimal.TryParse(Text(name), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? amount : 0m;
 
-        var ettn = Guid.Parse(Text("DocumentId") ?? throw new IntegratorUnavailableException("Bien listed an invoice without an ETTN."));
+        var ettn = Guid.Parse(Text("DocumentId") ?? throw new IntegratorUnavailableException("Bien ETTN'si olmayan bir fatura listeledi."));
         var issued = DateTime.TryParse(Text("ExecutionDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var execution)
             ? DateOnly.FromDateTime(execution)
             : DateOnly.MinValue;

@@ -23,7 +23,7 @@ public class TenantModule : ICarterModule
                 cancellationToken: cancellationToken);
 
             return tenantId is null
-                ? Results.Conflict("Subdomain or custom domain is already taken.")
+                ? Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.")
                 : Results.Created($"/api/tenants/{tenantId}", new { Id = tenantId });
         }).RequireSuperAdmin();
 

@@ -85,12 +85,12 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
         RuleFor(c => c.ReturnInvoiceNumber).MaximumLength(50);
         RuleFor(c => c.PaymentIban)
             .Must(iban => Iban.Normalize(iban) is not { } value || Iban.IsValid(value))
-            .WithMessage("The payment IBAN is not valid.");
+            .WithMessage("Ödeme IBAN'ı geçerli değil.");
 
         RuleFor(c => c.Party!).ChildRules(party =>
         {
             party.RuleFor(p => p.TaxNumber).Matches("^[0-9]{10,11}$").When(p => !string.IsNullOrWhiteSpace(p.TaxNumber))
-                .WithMessage("The tax number must have 10 or 11 digits.");
+                .WithMessage("Vergi numarası 10 ya da 11 haneli olmalı.");
             party.RuleFor(p => p.Name).MaximumLength(250);
             party.RuleFor(p => p.TaxOffice).MaximumLength(100);
             party.RuleFor(p => p.Country).MaximumLength(100);

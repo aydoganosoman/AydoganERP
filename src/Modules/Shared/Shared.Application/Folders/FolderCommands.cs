@@ -40,7 +40,7 @@ public class UpdateFolderHandler(ISharedDbContext db) : IRequestHandler<UpdateFo
     public async Task<FolderDto> Handle(UpdateFolderCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Folders.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Folder {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı klasör bulunamadı.");
         entity.Update(request.Name, request.ParentId);
         await db.SaveChangesAsync(cancellationToken);
         return FolderDto.From(entity);
@@ -52,7 +52,7 @@ public class DeleteFolderHandler(ISharedDbContext db) : IRequestHandler<DeleteFo
     public async Task<bool> Handle(DeleteFolderCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Folders.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Folder {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı klasör bulunamadı.");
         db.Folders.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         return true;

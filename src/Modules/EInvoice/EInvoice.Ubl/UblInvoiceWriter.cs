@@ -87,21 +87,21 @@ public static class UblInvoiceWriter
         var missing = new List<string>();
         if (taxNumber is null || taxNumber.Length is not (10 or 11) || !taxNumber.All(char.IsAsciiDigit))
         {
-            missing.Add("tax number (10-digit VKN or 11-digit TCKN)");
+            missing.Add("vergi numarası (10 haneli VKN ya da 11 haneli TCKN)");
         }
         if (string.IsNullOrWhiteSpace(seller.City))
         {
-            missing.Add("city");
+            missing.Add("il");
         }
         if (string.IsNullOrWhiteSpace(seller.District))
         {
-            missing.Add("district");
+            missing.Add("ilçe");
         }
 
         return missing.Count == 0
             ? taxNumber!
             : throw new IntegratorRejectedException(
-                $"The company's {string.Join(", ", missing)} must be filled in before e-documents are sent.");
+                $"E-belge göndermeden önce firmanın şu bilgileri doldurulmalı: {string.Join(", ", missing)}.");
     }
 
     private static string Profile(InvoiceDocument document) => document.DocumentKind == EDocumentKind.EArchive
@@ -113,7 +113,7 @@ public static class UblInvoiceWriter
             DocumentScenario.PassengerAccompanied => "YOLCUBERABERFATURA",
             DocumentScenario.Export => "IHRACAT",
             DocumentScenario.Public => "KAMU",
-            _ => throw new IntegratorRejectedException($"The scenario {document.Scenario} is not an e-invoice scenario.")
+            _ => throw new IntegratorRejectedException($"{document.Scenario} senaryosu bir e-fatura senaryosu değil.")
         };
 
     private static string InvoiceTypeCode(DocumentInvoiceKind kind) => kind switch
@@ -124,7 +124,7 @@ public static class UblInvoiceWriter
         DocumentInvoiceKind.Exception => "ISTISNA",
         DocumentInvoiceKind.SpecialBase => "OZELMATRAH",
         DocumentInvoiceKind.ExportRegistered => "IHRACKAYITLI",
-        _ => throw new IntegratorRejectedException($"The invoice kind {kind} has no UBL-TR type.")
+        _ => throw new IntegratorRejectedException($"{kind} fatura tipinin UBL-TR karşılığı yok.")
     };
 
     /// <summary>
@@ -139,7 +139,7 @@ public static class UblInvoiceWriter
         }
 
         var iban = document.PaymentIban
-                   ?? throw new IntegratorRejectedException("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
+                   ?? throw new IntegratorRejectedException("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
         return new XElement(Cac + "PaymentMeans",
             Basic("PaymentMeansCode", "42"),
             Basic("PaymentChannelCode", "BANKA"),

@@ -79,13 +79,13 @@ public class AccessGuard
 
         if (knownRoles != roleIds.Count)
         {
-            throw Rejected("Assignments", "One or more roles do not belong to this tenant.");
+            throw Rejected("Assignments", "Rollerden bir veya birkaçı bu kiracıya ait değil.");
         }
 
         var companies = (await _directory.GetActiveCompaniesAsync(tenantId, cancellationToken)).Select(c => c.Id).ToHashSet();
         if (assignments.Any(a => a.CompanyId.HasValue && !companies.Contains(a.CompanyId.Value)))
         {
-            throw Rejected("Assignments", "One or more companies do not belong to this tenant.");
+            throw Rejected("Assignments", "Firmalardan bir veya birkaçı bu kiracıya ait değil.");
         }
 
         await RequireCoversRolesAsync(roleIds, cancellationToken);
@@ -103,7 +103,7 @@ public class AccessGuard
 
         if (!activeAdminExists)
         {
-            throw Rejected("TenantAdmin", "The tenant must keep at least one active tenant-wide TenantAdmin.");
+            throw Rejected("TenantAdmin", "Kiracıda en az bir aktif, kiracı genelinde yetkili TenantAdmin kalmalı.");
         }
     }
 }

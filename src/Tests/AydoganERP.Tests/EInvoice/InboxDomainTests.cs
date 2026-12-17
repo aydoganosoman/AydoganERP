@@ -52,7 +52,7 @@ public class InboxDomainTests
 
         var late = Received(receivedAt: Now - IncomingInvoice.AnswerPeriod - TimeSpan.FromMinutes(1));
         var error = Assert.Throws<DomainException>(() => late.RecordAnswer(true, null, Now));
-        Assert.Contains("period", error.Message);
+        Assert.Contains("süresi", error.Message);
     }
 
     [Fact]

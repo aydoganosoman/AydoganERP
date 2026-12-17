@@ -30,7 +30,7 @@ public class GetTagGroupByIdHandler(ISharedDbContext db) : IRequestHandler<GetTa
             .AsNoTracking()
             .Include(tg => tg.Tags)
             .FirstOrDefaultAsync(tg => tg.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"TagGroup {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı etiket grubu bulunamadı.");
         return TagGroupDto.From(entity);
     }
 }

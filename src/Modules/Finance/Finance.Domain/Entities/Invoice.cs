@@ -84,14 +84,14 @@ public class Invoice : ICompanyEntity
 
     private void ApplyHeader(InvoiceHeader header)
     {
-        Guard.Against(!Enum.IsDefined(header.DocumentType), "Unknown document type.");
-        Guard.Against(!Enum.IsDefined(header.Kind), "Unknown invoice kind.");
-        Guard.Against(header.Scenario.HasValue && !Enum.IsDefined(header.Scenario.Value), "Unknown scenario.");
-        Guard.Against(header.ExchangeRate <= 0, "Exchange rate must be positive.");
+        Guard.Against(!Enum.IsDefined(header.DocumentType), "Bilinmeyen belge türü.");
+        Guard.Against(!Enum.IsDefined(header.Kind), "Bilinmeyen fatura tipi.");
+        Guard.Against(header.Scenario.HasValue && !Enum.IsDefined(header.Scenario.Value), "Bilinmeyen senaryo.");
+        Guard.Against(header.ExchangeRate <= 0, "Döviz kuru pozitif olmalı.");
         Guard.Against(header.Currency == CurrencyCode.Try && header.ExchangeRate != 1,
-            "A Turkish lira invoice has an exchange rate of 1.");
+            "Türk lirası faturanın kuru 1'dir.");
         var iban = Iban.Normalize(header.PaymentIban);
-        Guard.Against(iban is not null && !Iban.IsValid(iban), "The payment IBAN is not valid.");
+        Guard.Against(iban is not null && !Iban.IsValid(iban), "Ödeme IBAN'ı geçerli değil.");
 
         var party = header.Party.Normalized();
         InvoiceDate = ToUtc(header.InvoiceDate);
@@ -130,7 +130,7 @@ public class Invoice : ICompanyEntity
     {
         EnsureDraft();
         var line = Lines.FirstOrDefault(l => l.Id == lineId)
-            ?? throw new DomainException($"Line {lineId} not found.");
+            ?? throw new DomainException($"{lineId} numaralı kalem bulunamadı.");
         Lines.Remove(line);
         RecalculateTotals();
     }
@@ -166,43 +166,43 @@ public class Invoice : ICompanyEntity
     public IReadOnlyList<string> GetIssueProblems()
     {
         var problems = new List<string>();
-        if (Lines.Count == 0) problems.Add("The invoice has no lines.");
+        if (Lines.Count == 0) problems.Add("Faturada kalem yok.");
         if (InvoiceType == InvoiceType.Outgoing && !IsEDocument)
-            problems.Add("An outgoing invoice must be an e-invoice or an e-archive invoice.");
+            problems.Add("Giden fatura e-fatura ya da e-arşiv fatura olmalı.");
         if (Kind == InvoiceKind.Return && (ReturnInvoiceNumber == null || ReturnInvoiceDate == null))
-            problems.Add("A return invoice must name the invoice it returns and its date.");
+            problems.Add("İade faturasında iade edilen faturanın numarası ve tarihi gerekli.");
 
         if (!IsEDocument || InvoiceType != InvoiceType.Outgoing)
         {
             return problems;
         }
 
-        if (!Party.HasValidTaxNumber) problems.Add("The buyer needs a 10-digit tax number or an 11-digit id number.");
-        if (Party.Name == null) problems.Add("The buyer's name is required.");
-        if (Party.City == null || Party.District == null) problems.Add("The buyer's city and district are required.");
+        if (!Party.HasValidTaxNumber) problems.Add("Alıcı için 10 haneli vergi numarası ya da 11 haneli kimlik numarası gerekli.");
+        if (Party.Name == null) problems.Add("Alıcının adı gerekli.");
+        if (Party.City == null || Party.District == null) problems.Add("Alıcının ili ve ilçesi gerekli.");
         if (Party.TaxNumber is { Length: 10 } && Party.TaxOffice == null)
-            problems.Add("A company buyer needs a tax office.");
+            problems.Add("Şirket alıcı için vergi dairesi gerekli.");
 
         if (DocumentType == EDocumentType.EInvoice)
         {
             if (Scenario is null or InvoiceScenario.EArchive)
-                problems.Add("An e-invoice needs an e-invoice scenario.");
+                problems.Add("E-faturada bir e-fatura senaryosu gerekli.");
             if (Kind == InvoiceKind.Return && Scenario != InvoiceScenario.Basic)
-                problems.Add("A return e-invoice must use the basic scenario.");
+                problems.Add("İade e-faturası temel senaryoyla düzenlenmeli.");
             if (Scenario == InvoiceScenario.Export && Kind != InvoiceKind.Exception)
-                problems.Add("An export invoice must be of the exception kind.");
+                problems.Add("İhracat faturası istisna tipinde olmalı.");
             if (Scenario == InvoiceScenario.Export && Currency == CurrencyCode.Try)
-                problems.Add("An export invoice must be in a foreign currency.");
+                problems.Add("İhracat faturası yabancı para biriminde olmalı.");
             if (Scenario == InvoiceScenario.Public && PaymentIban == null)
-                problems.Add("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
+                problems.Add("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
         }
 
         if (Lines.Any(l => l.VatRate == 0 && l.VatExemptionCode == null))
-            problems.Add("Every line without VAT needs a VAT exemption code.");
+            problems.Add("KDV'siz her kalem için KDV muafiyet kodu gerekli.");
         if (Kind == InvoiceKind.Withholding && !Lines.Any(l => l.WithholdingCode != null))
-            problems.Add("A withholding invoice needs at least one line with a withholding code.");
+            problems.Add("Tevkifatlı faturada en az bir kalemde tevkifat kodu olmalı.");
         if (Kind != InvoiceKind.Withholding && Lines.Any(l => l.WithholdingCode != null))
-            problems.Add("Only a withholding invoice may have withholding lines.");
+            problems.Add("Yalnızca tevkifatlı faturada tevkifatlı kalem olabilir.");
 
         return problems;
     }
@@ -211,7 +211,7 @@ public class Invoice : ICompanyEntity
     public void Issue(string documentNumber)
     {
         EnsureDraft();
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
 
         var problems = GetIssueProblems();
         if (problems.Count > 0)
@@ -232,9 +232,9 @@ public class Invoice : ICompanyEntity
     public void RecordReceivedEttn(Guid ettn)
     {
         EnsureDraft();
-        Guard.Against(InvoiceType != InvoiceType.Incoming, "Only an incoming invoice takes its seller's ETTN.");
-        Guard.Against(!IsEDocument, "Only an e-document has an ETTN.");
-        Guard.Against(ettn == Guid.Empty, "The ETTN is required.");
+        Guard.Against(InvoiceType != InvoiceType.Incoming, "Yalnızca gelen fatura satıcısının ETTN'sini alır.");
+        Guard.Against(!IsEDocument, "Yalnızca e-belgenin ETTN'si olur.");
+        Guard.Against(ettn == Guid.Empty, "ETTN gerekli.");
         Ettn = ettn;
     }
 
@@ -244,11 +244,11 @@ public class Invoice : ICompanyEntity
     /// </summary>
     public void Cancel()
     {
-        Guard.Against(Status == InvoiceStatus.Cancelled, "Invoice is already cancelled.");
+        Guard.Against(Status == InvoiceStatus.Cancelled, "Fatura zaten iptal edilmiş.");
         Guard.Against(InvoiceType == InvoiceType.Outgoing && IsEDocument && Status != InvoiceStatus.Draft,
             DocumentType == EDocumentType.EArchive
-                ? "An issued e-archive invoice is cancelled at GİB through its e-document cancellation."
-                : "An issued e-invoice stands at GİB and cannot be cancelled; issue a return invoice or have the buyer reject it.");
+                ? "Düzenlenmiş bir e-arşiv fatura, e-belge iptaliyle GİB'de iptal edilir."
+                : "Düzenlenmiş bir e-fatura GİB'de kayıtlıdır ve iptal edilemez; iade faturası kesin ya da alıcının reddetmesini isteyin.");
         Status = InvoiceStatus.Cancelled;
     }
 
@@ -256,10 +256,10 @@ public class Invoice : ICompanyEntity
     public void MarkCancelledAtGib()
     {
         Guard.Against(InvoiceType != InvoiceType.Outgoing || !IsEDocument || Status == InvoiceStatus.Draft,
-            "Only an issued outgoing e-document is cancelled at GİB.");
+            "GİB'de yalnızca düzenlenmiş giden bir e-belge iptal edilir.");
         Status = InvoiceStatus.Cancelled;
     }
 
     private void EnsureDraft() =>
-        Guard.Against(Status != InvoiceStatus.Draft, "Only a draft invoice can be changed.");
+        Guard.Against(Status != InvoiceStatus.Draft, "Yalnızca taslak fatura değiştirilebilir.");
 }

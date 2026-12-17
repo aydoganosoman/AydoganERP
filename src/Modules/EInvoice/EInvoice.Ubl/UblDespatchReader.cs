@@ -28,17 +28,17 @@ public static class UblDespatchReader
         }
         catch (XmlException exception)
         {
-            throw new IntegratorRejectedException($"The integrator gave XML that cannot be read: {exception.Message}");
+            throw new IntegratorRejectedException($"Entegratörün verdiği XML okunamıyor: {exception.Message}");
         }
 
         var despatch = document.Root is { } root && root.Name == Root + "DespatchAdvice"
             ? root
             : document.Descendants(Root + "DespatchAdvice").FirstOrDefault()
-              ?? throw new IntegratorRejectedException("The integrator's XML holds no despatch advice.");
+              ?? throw new IntegratorRejectedException("Entegratörün XML'inde irsaliye yok.");
 
         if (!Guid.TryParse(despatch.Element(Cbc + "UUID")?.Value, out var ettn))
         {
-            throw new IntegratorRejectedException("The despatch advice has no valid UUID.");
+            throw new IntegratorRejectedException("İrsaliyenin geçerli bir UUID'si yok.");
         }
 
         var lines = despatch.Elements(Cac + "DespatchLine").Select((line, index) =>

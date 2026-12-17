@@ -31,18 +31,18 @@ public class IdentityModule : ICarterModule
             var email = request.Email.ToLowerInvariant().Trim();
             if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
             {
-                return Results.BadRequest("User with this email already exists.");
+                return Results.BadRequest("Bu e-posta ile kayıtlı bir kullanıcı zaten var.");
             }
 
             if (request.Password is not { Length: >= 8 and <= 72 })
             {
-                return Results.BadRequest("Password must be between 8 and 72 characters.");
+                return Results.BadRequest("Şifre 8 ile 72 karakter arasında olmalı.");
             }
 
             var wantsTenant = !string.IsNullOrWhiteSpace(request.TenantName) && !string.IsNullOrWhiteSpace(request.Subdomain);
             if (wantsTenant && !await tenants.IsSubdomainAvailableAsync(request.Subdomain!, cancellationToken))
             {
-                return Results.BadRequest("Subdomain is already taken.");
+                return Results.BadRequest("Bu alt alan adı zaten kullanılıyor.");
             }
 
             var user = new User(Guid.NewGuid(), email, passwordHasher.HashPassword(request.Password));
@@ -65,7 +65,7 @@ public class IdentityModule : ICarterModule
                 if (tenantId is null)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Results.Conflict("Subdomain or custom domain is already taken.");
+                    return Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.");
                 }
             }
 
@@ -139,7 +139,7 @@ public class IdentityModule : ICarterModule
             var tenant = await db.Tenants.FindAsync(request.TenantId);
             if (tenant == null)
             {
-                return Results.BadRequest("Tenant not found.");
+                return Results.BadRequest("Kiracı bulunamadı.");
             }
 
             var activeCompanies = await directory.GetActiveCompaniesAsync(request.TenantId, cancellationToken);

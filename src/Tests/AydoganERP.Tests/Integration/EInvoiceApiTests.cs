@@ -101,7 +101,7 @@ public class EInvoiceApiTests
         await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
 
         var failed = await WaitForStatusAsync(account.Token, invoice.Id, Failed);
-        Assert.Contains("tax number", failed.GetProperty("detail").GetString());
+        Assert.Contains("vergi numarası", failed.GetProperty("detail").GetString());
         Assert.True(failed.GetProperty("canRetry").GetBoolean());
         Assert.Equal(0, _fixture.Bien.SendCount(invoice.Ettn));
     }
@@ -229,7 +229,7 @@ public class EInvoiceApiTests
         // Finance's own cancel would leave the invoice standing at GİB, so it is refused.
         var financeCancel = await SendAsync(HttpMethod.Delete, $"/api/finance/invoices/{invoice.Id}", account.Token);
         Assert.Equal(HttpStatusCode.BadRequest, financeCancel.StatusCode);
-        Assert.Contains("e-document cancellation", await financeCancel.Content.ReadAsStringAsync());
+        Assert.Contains("e-belge iptali", await financeCancel.Content.ReadAsStringAsync());
 
         var cancelled = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token,
             new { reason = "Yanlış tutar" });
@@ -263,7 +263,7 @@ public class EInvoiceApiTests
         var refused = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
-        Assert.Contains("not supported", await refused.Content.ReadAsStringAsync());
+        Assert.Contains("desteklenmiyor", await refused.Content.ReadAsStringAsync());
         Assert.Equal(Processing, (await GetSubmissionAsync(account.Token, invoice.Id)).GetProperty("status").GetInt32());
         var financeInvoice = await (await SendAsync(HttpMethod.Get, $"/api/finance/invoices/{invoice.Id}", account.Token))
             .Content.ReadFromJsonAsync<JsonElement>();
@@ -382,7 +382,7 @@ public class EInvoiceApiTests
         var created = await (await SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token,
             Despatch(transport: new { }))).Content.ReadFromJsonAsync<JsonElement>();
         var id = created.GetProperty("id").GetGuid();
-        Assert.Contains(created.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("driver"));
+        Assert.Contains(created.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("şoför"));
 
         var issue = await SendAsync(HttpMethod.Post, $"/api/finance/despatches/{id}/issue", account.Token);
         Assert.Equal(HttpStatusCode.BadRequest, issue.StatusCode);

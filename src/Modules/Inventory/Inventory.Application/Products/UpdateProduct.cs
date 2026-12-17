@@ -34,7 +34,7 @@ public class UpdateProductHandler(IInventoryDbContext db) : IRequestHandler<Upda
     public async Task<ProductDto> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
         var product = await db.Products.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Product {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı ürün bulunamadı.");
 
         product.Update(request.Name, request.Price, request.Description, request.Barcode,
             request.Unit, request.ProductType, request.CategoryId);

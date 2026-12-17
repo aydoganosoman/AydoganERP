@@ -67,7 +67,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         if (invoice.VatTotal != draft.VatTotal || invoice.PayableTotal != draft.PayableTotal)
         {
             problems.Add(string.Format(CultureInfo.InvariantCulture,
-                "The lines come to {0:0.00} payable with {1:0.00} VAT, the seller's invoice to {2:0.00} with {3:0.00}.",
+                "Kalemler {0:0.00} ödenecek tutar ve {1:0.00} KDV ediyor; satıcının faturası ise {2:0.00} ve {3:0.00} KDV.",
                 invoice.PayableTotal, invoice.VatTotal, draft.PayableTotal, draft.VatTotal));
         }
 
@@ -77,7 +77,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         if (await _db.Invoices.AnyAsync(i => i.InvoiceType == InvoiceType.Incoming && i.DocumentNumber == number
                 && i.Party.TaxNumber == seller, cancellationToken))
         {
-            problems.Add($"A purchase invoice from this seller is already recorded under the number {number}.");
+            problems.Add($"Bu satıcıdan {number} numarasıyla kayıtlı bir alış faturası zaten var.");
         }
 
         if (problems.Count == 0)
@@ -93,7 +93,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Another request recorded it at the same moment.
-            throw new DomainException("This invoice is being recorded as a purchase already; refresh to see it.");
+            throw new DomainException("Bu fatura şu anda alış faturası olarak kaydediliyor; görmek için sayfayı yenileyin.");
         }
 
         return new PurchaseInvoiceImportResult(invoice.Id, problems.Count == 0, problems);
@@ -103,7 +103,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
     {
         if (!Enum.TryParse<CurrencyCode>(draft.CurrencyCode, ignoreCase: true, out var currency) || !Enum.IsDefined(currency))
         {
-            throw new DomainException($"The currency {draft.CurrencyCode} is not supported.");
+            throw new DomainException($"{draft.CurrencyCode} para birimi desteklenmiyor.");
         }
 
         var seller = draft.Seller;

@@ -99,7 +99,7 @@ public class FinanceApiTests
 
         Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
         var problem = await update.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Contains("draft", problem.GetProperty("detail").GetString());
+        Assert.Contains("taslak", problem.GetProperty("detail").GetString());
     }
 
     [Fact]

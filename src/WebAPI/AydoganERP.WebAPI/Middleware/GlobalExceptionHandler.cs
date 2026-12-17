@@ -25,33 +25,33 @@ public class GlobalExceptionHandler : IExceptionHandler
             ValidationException validation => new ValidationProblemDetails(validation.Errors)
             {
                 Status = StatusCodes.Status400BadRequest,
-                Title = "One or more validation errors occurred."
+                Title = "Bir veya daha fazla doğrulama hatası var."
             },
-            BadHttpRequestException badRequest => new ProblemDetails { Status = badRequest.StatusCode, Title = "The request is invalid." },
-            ForbiddenAccessException => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "Access is forbidden." },
+            BadHttpRequestException badRequest => new ProblemDetails { Status = badRequest.StatusCode, Title = "İstek geçersiz." },
+            ForbiddenAccessException => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "Erişim yasak." },
             // Domain messages are written by us for callers, so they are safe to return.
             DomainException domain => new ProblemDetails
             {
                 Status = StatusCodes.Status400BadRequest,
-                Title = "The request breaks a business rule.",
+                Title = "İstek bir iş kuralına aykırı.",
                 Detail = domain.Message
             },
             // The integrator's own reason, so the user can correct the document or the account.
             IntegratorRejectedException rejected => new ProblemDetails
             {
                 Status = StatusCodes.Status422UnprocessableEntity,
-                Title = "The e-document integrator refused the request.",
+                Title = "E-belge entegratörü isteği reddetti.",
                 Detail = rejected.Message
             },
             IntegratorUnavailableException => new ProblemDetails
             {
                 Status = StatusCodes.Status502BadGateway,
-                Title = "The e-document integrator is not available. Try again later."
+                Title = "E-belge entegratörüne şu an ulaşılamıyor. Daha sonra tekrar deneyin."
             },
-            NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "The resource was not found." },
+            NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Kayıt bulunamadı." },
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
-                new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "The record already exists." },
-            _ => new ProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "An unexpected error occurred." }
+                new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Kayıt zaten var." },
+            _ => new ProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "Beklenmeyen bir hata oluştu." }
         };
 
         if (problem.Status == StatusCodes.Status500InternalServerError)

@@ -117,7 +117,7 @@ public abstract class CustomerDetailsValidator<T> : AbstractValidator<T>
 
         RuleForEach(c => c.BankAccounts).ChildRules(item =>
         {
-            item.RuleFor(i => i.Iban).Must(Iban.IsValid).WithMessage("IBAN is not valid.");
+            item.RuleFor(i => i.Iban).Must(Iban.IsValid).WithMessage("IBAN geçerli değil.");
             item.RuleFor(i => i.BankName).NotEmpty().MaximumLength(150);
         });
         RuleForEach(c => c.Branches).ChildRules(item =>

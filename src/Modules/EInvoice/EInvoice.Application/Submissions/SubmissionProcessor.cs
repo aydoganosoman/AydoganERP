@@ -73,7 +73,7 @@ public class SubmissionProcessor
 
         if (!submission.IsSent)
         {
-            throw new DomainException("The document has not reached the integrator yet.");
+            throw new DomainException("Belge henüz entegratöre ulaşmadı.");
         }
 
         var (account, integrator) = await ConnectAsync(submission.ProviderKey, cancellationToken);
@@ -82,7 +82,7 @@ public class SubmissionProcessor
 
         if (status is null)
         {
-            submission.MarkStatusCheckFailed("The integrator does not know this document yet.", Now);
+            submission.MarkStatusCheckFailed("Entegratör bu belgeyi henüz tanımıyor.", Now);
         }
         else
         {
@@ -131,7 +131,7 @@ public class SubmissionProcessor
 
         if (!submission.IsSent)
         {
-            throw new DomainException("The document has not reached the integrator yet.");
+            throw new DomainException("Belge henüz entegratöre ulaşmadı.");
         }
 
         var (account, integrator) = await ConnectAsync(submission.ProviderKey, cancellationToken);
@@ -150,7 +150,7 @@ public class SubmissionProcessor
         var account = await _credentials.GetActiveAsync(RequireTenant(), RequireCompany(), cancellationToken);
         if (account is null)
         {
-            submission.MarkSendFailed("The company has no active e-invoice account.", Now);
+            submission.MarkSendFailed("Firmanın aktif bir e-fatura hesabı yok.", Now);
             await SaveAsync(cancellationToken);
             return;
         }
@@ -179,10 +179,10 @@ public class SubmissionProcessor
         if (integrator is null || send is null)
         {
             submission.MarkRejectedOnSend(integrator is null
-                ? $"The integrator '{account.ProviderKey}' is not supported."
+                ? $"'{account.ProviderKey}' entegratörü desteklenmiyor."
                 : kind == EDocumentKind.EDespatch
-                    ? "The despatch is no longer an issued e-despatch."
-                    : "The invoice is no longer an issued e-document.");
+                    ? "İrsaliye artık düzenlenmiş bir e-irsaliye değil."
+                    : "Fatura artık düzenlenmiş bir e-belge değil.");
             await SaveAsync(cancellationToken);
             return;
         }
@@ -224,7 +224,7 @@ public class SubmissionProcessor
     private async Task<SellerParty> LoadSellerAsync(CancellationToken cancellationToken)
     {
         var company = await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken)
-                      ?? throw new IntegratorRejectedException("The issuing company was not found.");
+                      ?? throw new IntegratorRejectedException("Belgeyi düzenleyen firma bulunamadı.");
         var places = await _places.GetNamesAsync(company.CityId, company.DistrictId, cancellationToken);
         return new SellerParty(company.Name, company.TaxNumber, company.TaxOffice, places.City, places.District,
             company.AddressLine, company.Email, company.Phone, company.Website, company.MersisNo, company.TradeRegisterNo);
@@ -244,7 +244,7 @@ public class SubmissionProcessor
 
             if (status is null)
             {
-                submission.MarkStatusCheckFailed("The status could not be read.", Now);
+                submission.MarkStatusCheckFailed("Durum okunamadı.", Now);
             }
             else
             {
@@ -264,9 +264,9 @@ public class SubmissionProcessor
         CancellationToken cancellationToken)
     {
         var account = await _credentials.GetActiveAsync(RequireTenant(), RequireCompany(), cancellationToken)
-            ?? throw new DomainException("The company has no active e-invoice account.");
+            ?? throw new DomainException("Firmanın aktif bir e-fatura hesabı yok.");
         var integrator = _integrators.Find(providerKey ?? account.ProviderKey)
-            ?? throw new DomainException($"The integrator '{providerKey ?? account.ProviderKey}' is not supported.");
+            ?? throw new DomainException($"'{providerKey ?? account.ProviderKey}' entegratörü desteklenmiyor.");
         return (account, integrator);
     }
 
@@ -281,7 +281,7 @@ public class SubmissionProcessor
                                           && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "E-document integrator call failed");
-            throw new IntegratorUnavailableException("The integrator could not be reached.", exception);
+            throw new IntegratorUnavailableException("Entegratöre ulaşılamadı.", exception);
         }
     }
 

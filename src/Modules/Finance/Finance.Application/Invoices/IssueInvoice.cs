@@ -54,7 +54,7 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
             ? await AllocateAsync(invoice, cancellationToken)
             : request.DocumentNumber ?? throw new ValidationException(new[]
             {
-                new ValidationFailure(nameof(request.DocumentNumber), "An incoming invoice needs the supplier's document number.")
+                new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
 
         invoice.Issue(number);

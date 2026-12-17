@@ -48,14 +48,14 @@ public class SendInvoiceHandler : IRequestHandler<SendInvoiceCommand, Submission
         }
 
         var document = await _documents.GetIssuedEDocumentAsync(request.InvoiceId, cancellationToken)
-            ?? throw Invalid("Only an issued outgoing e-invoice or e-archive invoice can be sent.");
+            ?? throw Invalid("Yalnızca düzenlenmiş giden bir e-fatura ya da e-arşiv fatura gönderilebilir.");
 
         var account = await _credentials.GetActiveAsync(_tenant.TenantId!.Value, _tenant.CompanyId!.Value, cancellationToken)
-            ?? throw Invalid("The company has no active e-invoice account.");
+            ?? throw Invalid("Firmanın aktif bir e-fatura hesabı yok.");
 
         if (_integrators.Find(account.ProviderKey) is null)
         {
-            throw Invalid($"The integrator '{account.ProviderKey}' is not supported yet.");
+            throw Invalid($"'{account.ProviderKey}' entegratörü henüz desteklenmiyor.");
         }
 
         var awaitsAnswer = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Commercial };
@@ -103,14 +103,14 @@ public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, Submissi
         }
 
         var document = await _despatches.GetIssuedAsync(request.DespatchId, cancellationToken)
-            ?? throw Invalid("Only an issued despatch can be sent.");
+            ?? throw Invalid("Yalnızca düzenlenmiş bir irsaliye gönderilebilir.");
 
         var account = await _credentials.GetActiveAsync(_tenant.TenantId!.Value, _tenant.CompanyId!.Value, cancellationToken)
-            ?? throw Invalid("The company has no active e-invoice account.");
+            ?? throw Invalid("Firmanın aktif bir e-fatura hesabı yok.");
 
         if (_integrators.Find(account.ProviderKey) is null)
         {
-            throw Invalid($"The integrator '{account.ProviderKey}' is not supported yet.");
+            throw Invalid($"'{account.ProviderKey}' entegratörü henüz desteklenmiyor.");
         }
 
         // The receiver may answer with a receipt advice, but nothing waits on it.
@@ -256,7 +256,7 @@ public class FindTaxpayerValidator : AbstractValidator<FindTaxpayerQuery>
     public FindTaxpayerValidator()
     {
         RuleFor(q => q.TaxNumber).NotEmpty().Matches("^([0-9]{10}|[0-9]{11})$")
-            .WithMessage("A tax number has 10 digits (VKN) or 11 digits (TCKN).");
+            .WithMessage("Vergi numarası 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı.");
     }
 }
 

@@ -136,34 +136,34 @@ public class Despatch : ICompanyEntity
     public IReadOnlyList<string> GetIssueProblems()
     {
         var problems = new List<string>();
-        if (Lines.Count == 0) problems.Add("The despatch has no lines.");
-        if (!Party.HasValidTaxNumber) problems.Add("The receiver needs a 10-digit VKN or an 11-digit TCKN.");
-        if (Party.Name is null) problems.Add("The receiver needs a name.");
-        if (Party.City is null || Party.District is null) problems.Add("The receiver's city and district are required.");
-        if (Party.PkAlias is null) problems.Add("An e-despatch goes to the receiver's e-despatch mailbox (PK alias), which is required.");
-        if (ShipmentDate < DespatchDate.Date) problems.Add("The goods cannot leave before the despatch date.");
+        if (Lines.Count == 0) problems.Add("İrsaliyede kalem yok.");
+        if (!Party.HasValidTaxNumber) problems.Add("Alıcı için 10 haneli VKN ya da 11 haneli TCKN gerekli.");
+        if (Party.Name is null) problems.Add("Alıcının adı gerekli.");
+        if (Party.City is null || Party.District is null) problems.Add("Alıcının ili ve ilçesi gerekli.");
+        if (Party.PkAlias is null) problems.Add("E-irsaliye alıcının e-irsaliye posta kutusuna (PK etiketi) gider; PK etiketi gerekli.");
+        if (ShipmentDate < DespatchDate.Date) problems.Add("Mallar irsaliye tarihinden önce sevk edilemez.");
         if ((DeliveryCity is null) != (DeliveryDistrict is null))
-            problems.Add("A delivery address needs both its city and district.");
+            problems.Add("Teslimat adresinde hem il hem ilçe gerekli.");
         if (DeliveryPostalCode is null || DeliveryPostalCode.Length != 5 || !DeliveryPostalCode.All(char.IsAsciiDigit))
-            problems.Add("GİB requires the 5-digit postal code of where the goods are delivered.");
+            problems.Add("GİB, malların teslim edileceği yerin 5 haneli posta kodunu istiyor.");
 
         var transport = Transport;
         if (!transport.HasCarrier && (!transport.HasDriver || transport.VehiclePlate is null))
         {
-            problems.Add("Give either the carrier company or the driver and the vehicle plate.");
+            problems.Add("Taşıyıcı firmayı ya da şoför ve araç plakasını girin.");
         }
 
         if (transport.HasCarrier && (transport.CarrierTaxNumber is not { Length: 10 or 11 } number || !number.All(char.IsAsciiDigit)
                                      || transport.CarrierName is null || transport.CarrierCity is null
                                      || transport.CarrierDistrict is null))
         {
-            problems.Add("The carrier needs a name, a 10-digit VKN or an 11-digit TCKN, and its city and district.");
+            problems.Add("Taşıyıcı için ad, 10 haneli VKN ya da 11 haneli TCKN, il ve ilçe gerekli.");
         }
 
         if (transport.HasDriver && (transport.DriverName is null || transport.DriverSurname is null
                                     || transport.DriverIdNumber is not { Length: 11 } id || !id.All(char.IsAsciiDigit)))
         {
-            problems.Add("The driver needs a name, a surname and an 11-digit TCKN.");
+            problems.Add("Şoför için ad, soyad ve 11 haneli TCKN gerekli.");
         }
 
         return problems;
@@ -173,7 +173,7 @@ public class Despatch : ICompanyEntity
     public void Issue(string documentNumber)
     {
         EnsureDraft();
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
         var problems = GetIssueProblems();
         if (problems.Count > 0)
         {
@@ -189,10 +189,10 @@ public class Despatch : ICompanyEntity
     /// GİB has no cancellation for an e-despatch: a draft is deleted, an issued one is answered by its receiver.
     /// </summary>
     public void EnsureCanDelete() =>
-        Guard.Against(Status != DespatchStatus.Draft, "An issued e-despatch cannot be deleted; GİB has no cancellation for it.");
+        Guard.Against(Status != DespatchStatus.Draft, "Düzenlenmiş bir e-irsaliye silinemez; GİB'de e-irsaliye iptali yok.");
 
     private void EnsureDraft() =>
-        Guard.Against(Status != DespatchStatus.Draft, "Only a draft despatch can be changed.");
+        Guard.Against(Status != DespatchStatus.Draft, "Yalnızca taslak irsaliye değiştirilebilir.");
 }
 
 public sealed record DespatchLineData(
@@ -225,9 +225,9 @@ public class DespatchLine : ICompanyEntity
 
     internal DespatchLine(Guid id, Guid despatchId, int lineNumber, DespatchLineData data)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(data.Description), "Line description is required.");
-        Guard.Against(data.Quantity <= 0, "Quantity must be positive.");
-        Guard.Against(data.UnitPrice < 0, "Unit price cannot be negative.");
+        Guard.Against(string.IsNullOrWhiteSpace(data.Description), "Kalem açıklaması gerekli.");
+        Guard.Against(data.Quantity <= 0, "Miktar pozitif olmalı.");
+        Guard.Against(data.UnitPrice < 0, "Birim fiyat negatif olamaz.");
 
         Id = id;
         DespatchId = despatchId;

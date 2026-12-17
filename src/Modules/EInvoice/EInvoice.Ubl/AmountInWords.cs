@@ -64,7 +64,7 @@ public static class AmountInWords
 
             if (index >= Thousands.Length)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), "The amount is too large to write in words.");
+                throw new ArgumentOutOfRangeException(nameof(value), "Tutar yazıyla yazılamayacak kadar büyük.");
             }
 
             var words = index == 1 && group == 1 ? "" : ThreeDigits(group);

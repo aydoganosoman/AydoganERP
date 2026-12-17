@@ -74,7 +74,7 @@ public class IncomingInvoice : ICompanyEntity
     {
         if (Status is IncomingInvoiceStatus.Rejected or IncomingInvoiceStatus.Cancelled)
         {
-            throw new DomainException($"A {Status.ToString().ToLowerInvariant()} invoice is not recorded as a purchase.");
+            throw new DomainException($"Bu durumdaki ({Status.ToString().ToLowerInvariant()}) bir fatura alış faturası olarak kaydedilmez.");
         }
     }
 
@@ -82,7 +82,7 @@ public class IncomingInvoice : ICompanyEntity
     {
         if (PurchaseInvoiceId is { } existing && existing != purchaseInvoiceId)
         {
-            throw new DomainException("A purchase invoice is already recorded for this invoice.");
+            throw new DomainException("Bu fatura için zaten bir alış faturası kayıtlı.");
         }
 
         PurchaseInvoiceId = purchaseInvoiceId;
@@ -99,9 +99,9 @@ public class IncomingInvoice : ICompanyEntity
         string currency, decimal? exchangeRate, decimal taxExclusiveAmount, decimal taxTotal, decimal payableAmount,
         IncomingInvoiceStatus status, string? providerStatus, string? detail, DateTime now)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "An integrator is required.");
-        Guard.Against(ettn == Guid.Empty, "An ETTN is required.");
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "A document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "Entegratör gerekli.");
+        Guard.Against(ettn == Guid.Empty, "ETTN gerekli.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
 
         var invoice = new IncomingInvoice
         {
@@ -168,11 +168,11 @@ public class IncomingInvoice : ICompanyEntity
         if (!CanAnswer(now))
         {
             throw new DomainException(Status == IncomingInvoiceStatus.AwaitingAnswer
-                ? "The answer period of this invoice has ended."
-                : "Only a commercial invoice that awaits an answer can be accepted or rejected.");
+                ? "Bu faturanın yanıt süresi doldu."
+                : "Yalnızca yanıt bekleyen ticari bir fatura kabul ya da reddedilebilir.");
         }
 
-        Guard.Against(!accepted && string.IsNullOrWhiteSpace(reason), "A rejection needs a reason.");
+        Guard.Against(!accepted && string.IsNullOrWhiteSpace(reason), "Ret için bir gerekçe gerekli.");
     }
 
     /// <summary>Records an answer the integrator has taken.</summary>

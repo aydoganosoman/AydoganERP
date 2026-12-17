@@ -26,7 +26,7 @@ public class GetGroupByIdHandler(ISharedDbContext db) : IRequestHandler<GetGroup
     {
         var entity = await db.Groups.AsNoTracking()
             .FirstOrDefaultAsync(g => g.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Group {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı grup bulunamadı.");
         return GroupDto.From(entity);
     }
 }

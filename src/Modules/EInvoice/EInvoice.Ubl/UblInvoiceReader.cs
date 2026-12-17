@@ -29,12 +29,12 @@ public static class UblInvoiceReader
         }
         catch (XmlException exception)
         {
-            throw new IntegratorRejectedException($"The received invoice is not readable XML: {exception.Message}");
+            throw new IntegratorRejectedException($"Gelen fatura okunabilir bir XML değil: {exception.Message}");
         }
 
         if (invoice.Name != UblInvoiceWriter.Invoice + "Invoice")
         {
-            throw new IntegratorRejectedException("The received document is not a UBL invoice.");
+            throw new IntegratorRejectedException("Gelen belge bir UBL fatura değil.");
         }
 
         var currency = Text(invoice, Cbc + "DocumentCurrencyCode") ?? "TRY";
@@ -65,7 +65,7 @@ public static class UblInvoiceReader
     }
 
     private static IntegratorRejectedException Unreadable(string element) =>
-        new($"The received invoice has no readable {element}.");
+        new($"Gelen faturada okunabilir bir {element} yok.");
 
     private static string? Text(XElement parent, XName name) =>
         parent.Element(name)?.Value is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;

@@ -59,7 +59,7 @@ public class InvoiceLine : ICompanyEntity
 
     public InvoiceLine(Guid id, Guid invoiceId, int lineNumber, InvoiceLineData data)
     {
-        Guard.Against(lineNumber < 1, "Line number must be positive.");
+        Guard.Against(lineNumber < 1, "Kalem numarası pozitif olmalı.");
         Id = id;
         InvoiceId = invoiceId;
         LineNumber = lineNumber;
@@ -68,16 +68,16 @@ public class InvoiceLine : ICompanyEntity
 
     private void Apply(InvoiceLineData data)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(data.Description), "Line description is required.");
-        Guard.Against(data.Quantity <= 0, "Quantity must be positive.");
-        Guard.Against(data.UnitPrice < 0, "Unit price cannot be negative.");
-        Guard.Against(data.VatRate is < 0 or > 100, "VAT rate must be between 0 and 100.");
-        Guard.Against(data.DiscountRate is < 0 or > 100, "Discount rate must be between 0 and 100.");
+        Guard.Against(string.IsNullOrWhiteSpace(data.Description), "Kalem açıklaması gerekli.");
+        Guard.Against(data.Quantity <= 0, "Miktar pozitif olmalı.");
+        Guard.Against(data.UnitPrice < 0, "Birim fiyat negatif olamaz.");
+        Guard.Against(data.VatRate is < 0 or > 100, "KDV oranı 0 ile 100 arasında olmalı.");
+        Guard.Against(data.DiscountRate is < 0 or > 100, "İskonto oranı 0 ile 100 arasında olmalı.");
 
         var hasWithholding = !string.IsNullOrWhiteSpace(data.WithholdingCode);
         Guard.Against(hasWithholding && data.WithholdingRate is not (> 0 and <= 100),
-            "A withholding code needs a rate between 0 and 100.");
-        Guard.Against(!hasWithholding && data.WithholdingRate.HasValue, "A withholding rate needs a withholding code.");
+            "Tevkifat kodu için 0 ile 100 arasında bir oran gerekli.");
+        Guard.Against(!hasWithholding && data.WithholdingRate.HasValue, "Tevkifat oranı için bir tevkifat kodu gerekli.");
 
         ProductId = data.ProductId;
         ProductCode = Clean(data.ProductCode);

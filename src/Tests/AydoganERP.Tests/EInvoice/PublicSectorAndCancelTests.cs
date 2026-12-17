@@ -178,7 +178,7 @@ public class PublicSectorAndCancelTests
         var refused = await Assert.ThrowsAsync<IntegratorRejectedException>(() =>
             _mySoftIntegrator.CancelEArchiveAsync(MySoftAccount(), Guid.NewGuid(), DateTime.UtcNow, CancellationToken.None));
 
-        Assert.Contains("not supported", refused.Message);
+        Assert.Contains("desteklenmiyor", refused.Message);
         Assert.Empty(_mySoft.Requests);
     }
 
@@ -246,7 +246,7 @@ public class PublicSectorAndCancelTests
             (int)EDocumentKind.EArchive, false, Now);
 
         Assert.False(eInvoice.CanCancel);
-        Assert.Contains("rejected by its buyer", Assert.Throws<DomainException>(() => eInvoice.MarkCancelled(null, Now)).Message);
+        Assert.Contains("alıcısı tarafından reddedilir", Assert.Throws<DomainException>(() => eInvoice.MarkCancelled(null, Now)).Message);
         Assert.False(unsent.CanCancel);
         Assert.Throws<DomainException>(() => unsent.MarkCancelled(null, Now));
     }

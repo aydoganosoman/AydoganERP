@@ -21,7 +21,7 @@ public class CreateTagValidator : AbstractValidator<CreateTagCommand>
         RuleFor(c => c.Name).NotEmpty().MaximumLength(100);
         RuleFor(c => c.TagGroupId).NotEmpty();
         RuleFor(c => c.Color).Matches("^#[0-9A-Fa-f]{6}$").When(c => c.Color != null)
-            .WithMessage("Color must be a valid hex color (#RRGGBB).");
+            .WithMessage("Renk geçerli bir hex renk olmalı (#RRGGBB).");
     }
 }
 
@@ -31,7 +31,7 @@ public class UpdateTagValidator : AbstractValidator<UpdateTagCommand>
     {
         RuleFor(c => c.Name).NotEmpty().MaximumLength(100);
         RuleFor(c => c.Color).Matches("^#[0-9A-Fa-f]{6}$").When(c => c.Color != null)
-            .WithMessage("Color must be a valid hex color (#RRGGBB).");
+            .WithMessage("Renk geçerli bir hex renk olmalı (#RRGGBB).");
     }
 }
 
@@ -40,7 +40,7 @@ public class CreateTagHandler(ISharedDbContext db) : IRequestHandler<CreateTagCo
     public async Task<TagDto> Handle(CreateTagCommand request, CancellationToken cancellationToken)
     {
         var tagGroupExists = await db.TagGroups.FindAsync([request.TagGroupId], cancellationToken)
-            ?? throw new KeyNotFoundException($"TagGroup {request.TagGroupId} not found.");
+            ?? throw new KeyNotFoundException($"{request.TagGroupId} numaralı etiket grubu bulunamadı.");
 
         var entity = new Tag(Guid.NewGuid(), request.Name, request.TagGroupId, request.Color);
         db.Tags.Add(entity);
@@ -54,7 +54,7 @@ public class UpdateTagHandler(ISharedDbContext db) : IRequestHandler<UpdateTagCo
     public async Task<TagDto> Handle(UpdateTagCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Tags.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Tag {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı etiket bulunamadı.");
         entity.Update(request.Name, request.Color);
         await db.SaveChangesAsync(cancellationToken);
         return TagDto.From(entity);
@@ -66,7 +66,7 @@ public class DeleteTagHandler(ISharedDbContext db) : IRequestHandler<DeleteTagCo
     public async Task<bool> Handle(DeleteTagCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Tags.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Tag {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı etiket bulunamadı.");
         db.Tags.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         return true;

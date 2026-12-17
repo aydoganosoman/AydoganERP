@@ -59,7 +59,7 @@ public abstract class RoleValidator<T> : AbstractValidator<T>
     {
         RuleFor(c => name(c)).NotEmpty().MaximumLength(100).OverridePropertyName("Name")
             .Must(n => !string.Equals(n?.Trim(), AccessGuard.TenantAdminRole, StringComparison.OrdinalIgnoreCase))
-            .WithMessage("This role name is reserved.");
+            .WithMessage("Bu rol adı ayrılmış.");
         RuleFor(c => permissions(c)).NotEmpty().OverridePropertyName("Permissions");
     }
 }
@@ -73,7 +73,7 @@ internal static class RolePermissionRules
         var known = await db.Permissions.CountAsync(p => codes.Contains(p.Code), cancellationToken);
         if (known != codes.Count)
         {
-            throw AccessGuard.Rejected("Permissions", "One or more permissions do not exist.");
+            throw AccessGuard.Rejected("Permissions", "İzinlerden bir veya birkaçı mevcut değil.");
         }
 
         guard.RequireHeldPermissions(codes);
@@ -174,7 +174,7 @@ public class DeleteRoleHandler : IRequestHandler<DeleteRoleCommand, bool>
 
         if (await _db.UserRoles.AnyAsync(ur => ur.RoleId == role.Id, cancellationToken))
         {
-            throw AccessGuard.Rejected("Id", "The role is assigned to users.");
+            throw AccessGuard.Rejected("Id", "Rol kullanıcılara atanmış.");
         }
 
         _db.Roles.Remove(role);
@@ -194,7 +194,7 @@ internal static class RoleLookup
 
         if (role.Name == AccessGuard.TenantAdminRole)
         {
-            throw AccessGuard.Rejected("Id", "The TenantAdmin role cannot be changed.");
+            throw AccessGuard.Rejected("Id", "TenantAdmin rolü değiştirilemez.");
         }
 
         return role;

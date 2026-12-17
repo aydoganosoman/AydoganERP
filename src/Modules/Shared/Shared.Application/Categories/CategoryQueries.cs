@@ -26,7 +26,7 @@ public class GetCategoryByIdHandler(ISharedDbContext db) : IRequestHandler<GetCa
     {
         var entity = await db.Categories.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Category {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı kategori bulunamadı.");
         return CategoryDto.From(entity);
     }
 }

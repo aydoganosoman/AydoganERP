@@ -40,7 +40,7 @@ public class UpdateGroupHandler(ISharedDbContext db) : IRequestHandler<UpdateGro
     public async Task<GroupDto> Handle(UpdateGroupCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Groups.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Group {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı grup bulunamadı.");
         entity.Update(request.Name, request.Description);
         await db.SaveChangesAsync(cancellationToken);
         return GroupDto.From(entity);
@@ -52,7 +52,7 @@ public class DeleteGroupHandler(ISharedDbContext db) : IRequestHandler<DeleteGro
     public async Task<bool> Handle(DeleteGroupCommand request, CancellationToken cancellationToken)
     {
         var entity = await db.Groups.FindAsync([request.Id], cancellationToken)
-            ?? throw new KeyNotFoundException($"Group {request.Id} not found.");
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı grup bulunamadı.");
         db.Groups.Remove(entity);
         await db.SaveChangesAsync(cancellationToken);
         return true;

@@ -133,7 +133,7 @@ public class SendReceiptAdviceValidator : AbstractValidator<SendReceiptAdviceCom
         RuleFor(c => c.DeliveredAt).NotEmpty();
         RuleFor(c => c.Note).MaximumLength(500);
         RuleFor(c => c.Lines).Must(lines => lines is null || lines.Select(l => l.LineId?.Trim()).Distinct().Count() == lines.Count)
-            .WithMessage("Each line can be answered once.");
+            .WithMessage("Her satır bir kez yanıtlanabilir.");
         RuleForEach(c => c.Lines).ChildRules(line =>
         {
             line.RuleFor(l => l.LineId).NotEmpty().MaximumLength(50);
@@ -142,7 +142,7 @@ public class SendReceiptAdviceValidator : AbstractValidator<SendReceiptAdviceCom
             line.RuleFor(l => l.ShortQuantity).GreaterThanOrEqualTo(0);
             line.RuleFor(l => l.OversupplyQuantity).GreaterThanOrEqualTo(0);
             line.RuleFor(l => l.RejectReason).NotEmpty().When(l => l.RejectedQuantity > 0)
-                .WithMessage("A rejection needs a reason.");
+                .WithMessage("Ret için bir gerekçe gerekli.");
             line.RuleFor(l => l.RejectReason).MaximumLength(500);
         });
     }

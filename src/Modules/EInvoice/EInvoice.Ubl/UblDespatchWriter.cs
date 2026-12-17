@@ -63,7 +63,7 @@ public static class UblDespatchWriter
                      && transport.DriverIdNumber is not null && transport.VehiclePlate is not null;
         if (!carrier && !driver)
         {
-            throw new IntegratorRejectedException("An e-despatch needs the carrier company, or the driver and the vehicle plate.");
+            throw new IntegratorRejectedException("E-irsaliyede taşıyıcı firma ya da şoför ve araç plakası gerekli.");
         }
     }
 

@@ -54,7 +54,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
     /// <summary>Not wired yet: the reference project has no MySoft call for it to follow.</summary>
     public Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc,
         CancellationToken cancellationToken) =>
-        throw new IntegratorRejectedException("Cancelling e-archive invoices through MySoft is not supported yet.");
+        throw new IntegratorRejectedException("MySoft üzerinden e-arşiv fatura iptali henüz desteklenmiyor.");
 
     public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
         CancellationToken cancellationToken)
@@ -66,13 +66,13 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (!result.Succeed)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft refused the document."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft belgeyi reddetti."));
         }
 
         // The number and ETTN are ours; an integrator that answers with others has not sent this document.
         if (result.Data?.InvoiceETTN is { } ettn && Guid.TryParse(ettn, out var returned) && returned != document.Ettn)
         {
-            throw new IntegratorRejectedException($"MySoft answered with another ETTN ({ettn}).");
+            throw new IntegratorRejectedException($"MySoft başka bir ETTN ile yanıt verdi ({ettn}).");
         }
 
         return new SendResult(result.Data?.InvoiceId, result.Message);
@@ -88,12 +88,12 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (!result.Succeed)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft refused the despatch."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft irsaliyeyi reddetti."));
         }
 
         if (result.Data?.DespatchETTN is { } ettn && Guid.TryParse(ettn, out var returned) && returned != document.Ettn)
         {
-            throw new IntegratorRejectedException($"MySoft answered with another ETTN ({ettn}).");
+            throw new IntegratorRejectedException($"MySoft başka bir ETTN ile yanıt verdi ({ettn}).");
         }
 
         return new SendResult(result.Data?.DespatchETTN, result.Message);
@@ -127,10 +127,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (result is not { Succeed: true, Data.Length: > 0 })
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this document."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu belgenin PDF'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft'un arşivinde PDF yok."), "application/pdf", $"{ettn}.pdf");
     }
 
     public async Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken)
@@ -172,7 +172,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (!result.Succeed)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft did not list the inbox."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft gelen kutusunu listelemedi."));
         }
 
         var rows = result.Data ?? [];
@@ -201,10 +201,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (result is not { Succeed: true, Data.Length: > 0 })
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this invoice."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu faturanın PDF'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft'un arşivinde PDF yok."), "application/pdf", $"{ettn}.pdf");
     }
 
     public async Task<DocumentFile> GetInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
@@ -215,10 +215,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (result is not { Succeed: true, Data.InvoiceTypeStrAsZip.Length: > 0 })
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft has no XML for this invoice."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu faturanın XML'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data.InvoiceTypeStrAsZip, ".xml", "MySoft's archive holds no XML."),
+        return new DocumentFile(Extract(result.Data.InvoiceTypeStrAsZip, ".xml", "MySoft'un arşivinde XML yok."),
             "application/xml", $"{ettn}.xml");
     }
 
@@ -232,7 +232,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         if (!result.Succeed || !result.Data)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft did not take the answer."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft yanıtı almadı."));
         }
     }
 
@@ -250,7 +250,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!result.Succeed)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft did not list the despatch inbox."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft gelen irsaliye kutusunu listelemedi."));
         }
 
         var rows = result.Data ?? [];
@@ -266,10 +266,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (result is not { Succeed: true, Data.Length: > 0 })
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this despatch."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu irsaliyenin PDF'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft'un arşivinde PDF yok."), "application/pdf", $"{ettn}.pdf");
     }
 
     public async Task<DocumentFile> GetDespatchInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
@@ -279,10 +279,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (result is not { Succeed: true, Data.DespatchTypeStrAsZip.Length: > 0 })
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft has no XML for this despatch."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu irsaliyenin XML'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data.DespatchTypeStrAsZip, ".xml", "MySoft's archive holds no XML."),
+        return new DocumentFile(Extract(result.Data.DespatchTypeStrAsZip, ".xml", "MySoft'un arşivinde XML yok."),
             "application/xml", $"{ettn}.xml");
     }
 
@@ -294,7 +294,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             cancellationToken);
         if (!result.Succeed)
         {
-            throw new IntegratorRejectedException(Describe(result, "MySoft refused the receipt advice."));
+            throw new IntegratorRejectedException(Describe(result, "MySoft irsaliye yanıtını reddetti."));
         }
 
         return result.Data?.DocNo ?? result.Data?.ReceiptETTN;
@@ -311,7 +311,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
                 cancellationToken);
             if (!result.Succeed)
             {
-                throw new IntegratorRejectedException(Describe(result, "MySoft did not mark the invoice taken."));
+                throw new IntegratorRejectedException(Describe(result, "MySoft faturayı alındı olarak işaretlemedi."));
             }
         }
     }
@@ -407,21 +407,21 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             var reason = await LoginRefusalAsync(response, account, cancellationToken);
-            throw new IntegratorRejectedException("MySoft refused the company's e-invoice username or password"
+            throw new IntegratorRejectedException("MySoft firmanın e-fatura kullanıcı adını ya da şifresini reddetti"
                                                   + (reason is null ? "." : $": {reason}"));
         }
 
         if (!response.IsSuccessStatusCode)
         {
             var reason = await LoginRefusalAsync(response, account, cancellationToken);
-            throw new IntegratorUnavailableException($"MySoft login answered {(int)response.StatusCode}"
+            throw new IntegratorUnavailableException($"MySoft girişi {(int)response.StatusCode} koduyla yanıt verdi"
                                                      + (reason is null ? "." : $": {reason}"));
         }
 
         var token = await response.Content.ReadFromJsonAsync<MySoftToken>(Json, cancellationToken);
         if (string.IsNullOrEmpty(token?.AccessToken))
         {
-            throw new IntegratorUnavailableException("MySoft login answered without a token.");
+            throw new IntegratorUnavailableException("MySoft girişi anahtar (token) olmadan yanıt verdi.");
         }
 
         var expiresAt = _time.GetUtcNow() + TimeSpan.FromSeconds(Math.Max(token.ExpiresIn, 0)) - TokenSafetyMargin;
@@ -439,7 +439,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
                                           && !cancellationToken.IsCancellationRequested)
         {
-            throw new IntegratorUnavailableException("MySoft could not be reached.", exception);
+            throw new IntegratorUnavailableException("MySoft'a ulaşılamadı.", exception);
         }
     }
 
@@ -448,7 +448,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
     {
         if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            throw new IntegratorUnavailableException($"MySoft answered {(int)response.StatusCode}.");
+            throw new IntegratorUnavailableException($"MySoft {(int)response.StatusCode} koduyla yanıt verdi.");
         }
 
         try
@@ -460,10 +460,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         {
             if (!response.IsSuccessStatusCode)
             {
-                throw new IntegratorRejectedException($"MySoft answered {(int)response.StatusCode}.");
+                throw new IntegratorRejectedException($"MySoft {(int)response.StatusCode} koduyla yanıt verdi.");
             }
 
-            throw new IntegratorUnavailableException("MySoft's answer could not be read.", exception);
+            throw new IntegratorUnavailableException("MySoft'un yanıtı okunamadı.", exception);
         }
     }
 
@@ -490,7 +490,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         {
             if (file.Length + read > MaxExtractedBytes)
             {
-                throw new IntegratorRejectedException("MySoft's archive holds a file too large to be an invoice.");
+                throw new IntegratorRejectedException("MySoft'un arşivindeki dosya bir fatura olamayacak kadar büyük.");
             }
             file.Write(buffer, 0, read);
         }

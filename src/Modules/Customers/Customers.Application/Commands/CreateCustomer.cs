@@ -20,11 +20,11 @@ public class CreateCustomerValidator : CustomerDetailsValidator<CreateCustomerCo
     public CreateCustomerValidator()
     {
         RuleFor(c => c.Code).NotEmpty().MaximumLength(50);
-        RuleForEach(c => c.BankAccounts).Must(i => i.Id == null).WithMessage("New records cannot have an Id.");
-        RuleForEach(c => c.Branches).Must(i => i.Id == null).WithMessage("New records cannot have an Id.");
-        RuleForEach(c => c.Contacts).Must(i => i.Id == null).WithMessage("New records cannot have an Id.");
-        RuleForEach(c => c.Numbers).Must(i => i.Id == null).WithMessage("New records cannot have an Id.");
-        RuleForEach(c => c.Notes).Must(i => i.Id == null).WithMessage("New records cannot have an Id.");
+        RuleForEach(c => c.BankAccounts).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
+        RuleForEach(c => c.Branches).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
+        RuleForEach(c => c.Contacts).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
+        RuleForEach(c => c.Numbers).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
+        RuleForEach(c => c.Notes).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
     }
 }
 

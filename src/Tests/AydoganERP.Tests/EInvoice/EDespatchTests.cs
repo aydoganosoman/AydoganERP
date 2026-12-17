@@ -64,14 +64,14 @@ public class EDespatchTests
     {
         var problems = Draft(DespatchTransport.Empty, Receiver with { PkAlias = null }).GetIssueProblems();
 
-        Assert.Contains(problems, p => p.Contains("carrier company or the driver"));
-        Assert.Contains(problems, p => p.Contains("PK alias"));
+        Assert.Contains(problems, p => p.Contains("Taşıyıcı firmayı ya da şoför"));
+        Assert.Contains(problems, p => p.Contains("PK etiketi"));
         var noPostalCode = Despatch.Create(new DespatchHeader(new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc), null, Receiver, Driver));
         noPostalCode.ReplaceLines([new DespatchLineData(null, "Ürün", 2)]);
-        Assert.Contains(noPostalCode.GetIssueProblems(), p => p.Contains("postal code"));
-        Assert.Contains(Draft(Driver with { DriverIdNumber = "123" }).GetIssueProblems(), p => p.Contains("11-digit TCKN"));
-        Assert.Contains(Draft(new DespatchTransport("1234567890", "Kargo A.Ş.")).GetIssueProblems(), p => p.Contains("city and district"));
+        Assert.Contains(noPostalCode.GetIssueProblems(), p => p.Contains("posta kodu"));
+        Assert.Contains(Draft(Driver with { DriverIdNumber = "123" }).GetIssueProblems(), p => p.Contains("11 haneli TCKN"));
+        Assert.Contains(Draft(new DespatchTransport("1234567890", "Kargo A.Ş.")).GetIssueProblems(), p => p.Contains("il ve ilçe"));
         Assert.Empty(Draft(new DespatchTransport("1234567890", "Kargo A.Ş.", CarrierCity: "İstanbul", CarrierDistrict: "Şişli")).GetIssueProblems());
         Assert.Throws<DomainException>(() => Draft(DespatchTransport.Empty).Issue("IRS2026000000001"));
     }
@@ -83,7 +83,7 @@ public class EDespatchTests
             new DateTime(2026, 12, 16, 10, 0, 0, DateTimeKind.Utc), null, Receiver, Driver, DeliveryPostalCode: "34710"));
         despatch.ReplaceLines([new DespatchLineData(null, "Ürün", 2)]);
 
-        Assert.Contains(despatch.GetIssueProblems(), p => p.Contains("cannot leave"));
+        Assert.Contains(despatch.GetIssueProblems(), p => p.Contains("sevk edilemez"));
     }
 
     [Fact]

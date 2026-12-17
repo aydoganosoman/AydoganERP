@@ -58,9 +58,9 @@ public class IncomingDespatch : ICompanyEntity
         DateTime receivedAt, string senderTaxNumber, string senderName, IncomingDespatchStatus status, string? providerStatus,
         DateTime now)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "An integrator is required.");
-        Guard.Against(ettn == Guid.Empty, "An ETTN is required.");
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "A document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "Entegratör gerekli.");
+        Guard.Against(ettn == Guid.Empty, "ETTN gerekli.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
 
         var despatch = new IncomingDespatch { Id = Guid.CreateVersion7(), ProviderKey = providerKey, Ettn = ettn, FirstSeenAt = now };
         despatch.Refresh(documentNumber, issueDate, receivedAt, senderTaxNumber, senderName, now);
@@ -103,13 +103,13 @@ public class IncomingDespatch : ICompanyEntity
         if (Status != IncomingDespatchStatus.AwaitingReceipt)
         {
             throw new DomainException(Status == IncomingDespatchStatus.Answered
-                ? "A receipt advice was already sent for this despatch."
-                : "A cancelled despatch is not answered.");
+                ? "Bu irsaliye için zaten bir irsaliye yanıtı gönderildi."
+                : "İptal edilmiş bir irsaliye yanıtlanmaz.");
         }
 
-        Guard.Against(deliveredAt > now.AddMinutes(5), "The goods cannot have arrived in the future.");
+        Guard.Against(deliveredAt > now.AddMinutes(5), "Mallar gelecekte teslim alınmış olamaz.");
         Guard.Against(DateOnly.FromDateTime(deliveredAt.AddHours(3)) < IssueDate,
-            "The goods cannot have arrived before the despatch was issued.");
+            "Mallar irsaliye düzenlenmeden önce teslim alınmış olamaz.");
     }
 
     public void RecordReceipt(DateTime deliveredAt, string? note, string? reference, DateTime now)
