@@ -18,14 +18,16 @@ const props = withDefaults(
         withholding?: boolean;
         /** Without the priced columns, still offer an optional unit price (a despatch may print one). */
         optionalPrice?: boolean;
+        /** Values a new line opens with, e.g. the company's default VAT rate and unit. */
+        lineDefaults?: Partial<EditableLine> | null;
     }>(),
-    { disabled: false, amounts: null, priced: true, withholding: false, optionalPrice: false }
+    { disabled: false, amounts: null, priced: true, withholding: false, optionalPrice: false, lineDefaults: null }
 );
 
 const { options: unitOptions } = useUnitCodes();
 
 function addLine() {
-    lines.value.push(newLine());
+    lines.value.push({ ...newLine(), ...props.lineDefaults });
 }
 
 function copyLine(index: number) {

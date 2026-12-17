@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import CityDistrictSelect from '@/components/common/CityDistrictSelect.vue';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { defaultScenarioOptions, rememberCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
+import { useUnitCodes } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
 
 interface Company {
@@ -177,6 +179,54 @@ function toggleStatus(company: Company) {
         accept: run
     });
 }
+
+// --- Defaults: what new invoices, despatches and product cards open with -----------------------------------
+// They belong to the company in the session's token, so only the company the user works in can be edited here.
+const { options: unitOptions, loading: unitsLoading } = useUnitCodes();
+const isCurrentCompany = computed(() => !isNew.value && !!selectedId.value && selectedId.value === auth.currentCompanyId);
+const canEditDefaults = computed(() => auth.hasPermission('company.update'));
+const defaultsForm = ref<CompanyDefaults>({ ...STANDARD_COMPANY_DEFAULTS });
+const defaultsLoading = ref(false);
+const defaultsSaving = ref(false);
+const defaultsError = ref('');
+
+watch(
+    isCurrentCompany,
+    async (current) => {
+        if (!current) return;
+        defaultsLoading.value = true;
+        defaultsError.value = '';
+        try {
+            const { data } = await api.get<CompanyDefaults>('/company-settings/defaults');
+            defaultsForm.value = { ...STANDARD_COMPANY_DEFAULTS, ...data };
+        } catch (e) {
+            defaultsError.value = apiErrorMessage(e, 'Varsayılanlar yüklenemedi.');
+        } finally {
+            defaultsLoading.value = false;
+        }
+    },
+    { immediate: true }
+);
+
+async function saveDefaults() {
+    defaultsSaving.value = true;
+    defaultsError.value = '';
+    try {
+        const d = defaultsForm.value;
+        const { data } = await api.put<CompanyDefaults>('/company-settings/defaults', {
+            ...d,
+            defaultVatRate: d.defaultVatRate ?? 0,
+            defaultSalesDueDays: d.defaultSalesDueDays ?? null
+        });
+        defaultsForm.value = data;
+        rememberCompanyDefaults(data);
+        toast.add({ severity: 'success', summary: 'Varsayılanlar kaydedildi.', life: 3000 });
+    } catch (e) {
+        defaultsError.value = apiErrorMessage(e, 'Varsayılanlar kaydedilemedi.');
+    } finally {
+        defaultsSaving.value = false;
+    }
+}
 </script>
 
 <template>
@@ -316,6 +366,53 @@ function toggleStatus(company: Company) {
                     </div>
                 </section>
             </fieldset>
+        </form>
+
+        <form v-if="!isNew && selected" class="card" @submit.prevent="saveDefaults">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h3 class="text-xl font-semibold m-0">Varsayılanlar</h3>
+                    <p class="text-muted-color m-0 mt-1">Yeni faturalar, irsaliyeler ve ürün kartları bu değerlerle açılır; kayıtlı belgeler değişmez.</p>
+                </div>
+                <Button v-if="isCurrentCompany && canEditDefaults" label="Kaydet" icon="pi pi-check" type="submit" :loading="defaultsSaving" :disabled="defaultsLoading" />
+            </div>
+
+            <Message v-if="!isCurrentCompany" severity="info">
+                Varsayılanlar çalıştığınız firma için düzenlenir. {{ selected.name }} firmasının varsayılanlarını değiştirmek için üst çubuktan bu firmaya geçin.
+            </Message>
+            <template v-else>
+                <Message v-if="defaultsError" severity="error" class="mb-4">{{ defaultsError }}</Message>
+                <fieldset :disabled="!canEditDefaults || defaultsLoading" class="border-0 p-0 m-0 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="flex flex-col gap-2">
+                        <label for="df-vat" class="font-medium">KDV oranı (%)</label>
+                        <InputNumber inputId="df-vat" v-model="defaultsForm.defaultVatRate" :min="0" :max="100" :maxFractionDigits="2" locale="tr-TR" fluid />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-incl" class="font-medium">Fiyatlar KDV dahil</label>
+                        <div class="flex items-center gap-2 h-full">
+                            <ToggleSwitch inputId="df-incl" v-model="defaultsForm.defaultPriceIncludesVat" :disabled="!canEditDefaults" />
+                            <span class="text-muted-color">{{ defaultsForm.defaultPriceIncludesVat ? 'KDV dahil' : 'KDV hariç' }}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-unit" class="font-medium">Birim</label>
+                        <Select inputId="df-unit" v-model="defaultsForm.defaultUnitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" fluid />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-cur" class="font-medium">Para birimi</label>
+                        <Select inputId="df-cur" v-model="defaultsForm.defaultCurrency" :options="currencyOptions" optionLabel="label" optionValue="value" fluid />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-scenario" class="font-medium">E-fatura senaryosu</label>
+                        <Select inputId="df-scenario" v-model="defaultsForm.defaultInvoiceScenario" :options="defaultScenarioOptions" optionLabel="label" optionValue="value" fluid />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-due" class="font-medium">Satış vadesi (gün)</label>
+                        <InputNumber inputId="df-due" v-model="defaultsForm.defaultSalesDueDays" :min="0" :max="365" :useGrouping="false" placeholder="Vade yok" fluid />
+                        <small class="text-muted-color">Carinin kendi vade günü yoksa kullanılır.</small>
+                    </div>
+                </fieldset>
+            </template>
         </form>
     </div>
 </template>

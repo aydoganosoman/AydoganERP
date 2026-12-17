@@ -10,6 +10,7 @@ import { errorMessage, type Taxpayer } from '@/lib/einvoice';
 import type { CustomerLookup } from '@/lib/customers';
 import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { computeInvoiceTotals, paymentMeansOptions, totalsFromServer, type EditableLine } from '@/lib/invoiceTotals';
+import { useCompanyDefaults } from '@/lib/useCompanyDefaults';
 import PartyPicker from './invoice/PartyPicker.vue';
 import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
@@ -94,9 +95,24 @@ function emptyForm() {
 const form = ref(emptyForm());
 const invoice = ref<any>(null);
 
+// A new invoice opens with the company's currency and scenario; its lines with the company's VAT rate and unit.
+const { defaults: companyDefaults, ready: companyDefaultsReady } = useCompanyDefaults();
+const lineDefaults = computed<Partial<EditableLine>>(() => ({
+    vatRate: companyDefaults.value.defaultVatRate,
+    unitCode: companyDefaults.value.defaultUnitCode
+}));
+
 onMounted(async () => {
     if (!isNew.value) {
         await load();
+        return;
+    }
+    const d = await companyDefaultsReady;
+    if (!isNew.value) return;
+    form.value.currency = d.defaultCurrency;
+    form.value.scenario = d.defaultInvoiceScenario;
+    for (const line of form.value.lines) {
+        if (!line.description && !line.productId) Object.assign(line, lineDefaults.value);
     }
 });
 
@@ -279,7 +295,8 @@ function addDays(date: string, days: number) {
 }
 
 function onCustomerSelected(customer: CustomerLookup) {
-    dueDays = isOutgoing.value ? customer.salesDueDays : customer.purchaseDueDays;
+    // A sale to a card without its own due days falls back on the company's.
+    dueDays = isOutgoing.value ? (customer.salesDueDays ?? companyDefaults.value.defaultSalesDueDays) : customer.purchaseDueDays;
     if (dueDays != null && form.value.invoiceDate) {
         form.value.dueDate = addDays(form.value.invoiceDate, dueDays);
     }
@@ -530,7 +547,7 @@ function cancelInvoice() {
                     </div>
 
                     <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :withholding="isWithholding" />
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :withholding="isWithholding" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">

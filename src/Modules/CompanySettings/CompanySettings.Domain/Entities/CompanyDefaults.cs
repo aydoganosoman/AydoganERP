@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+using BuildingBlocks.Domain.Common;
+using BuildingBlocks.Domain.Interfaces;
+using CompanySettings.Contracts;
+
+namespace CompanySettings.Domain.Entities;
+
+/// <summary>
+/// What a company's new invoices, despatches and product cards open with. A company without a row uses
+/// <see cref="Standard"/>; nothing stored here changes a saved document.
+/// </summary>
+public partial class CompanyDefaults : ICompanyEntity
+{
+    public const decimal StandardVatRate = 20;
+    public const string StandardUnitCode = "C62";
+    public const int MaxDueDays = 365;
+
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public decimal VatRate { get; private set; }
+    public bool PriceIncludesVat { get; private set; }
+    public string UnitCode { get; private set; } = StandardUnitCode;
+    public CurrencyCode Currency { get; private set; }
+    public DefaultInvoiceScenario InvoiceScenario { get; private set; }
+    public int? SalesDueDays { get; private set; }
+
+    private CompanyDefaults() { }
+
+    public CompanyDefaults(Guid id)
+    {
+        Id = id;
+        VatRate = StandardVatRate;
+        UnitCode = StandardUnitCode;
+        Currency = CurrencyCode.Try;
+        InvoiceScenario = DefaultInvoiceScenario.Basic;
+    }
+
+    /// <summary>The defaults of a company that has not set any.</summary>
+    public static CompanyDefaults Standard() => new(Guid.Empty);
+
+    public void Update(
+        decimal vatRate,
+        bool priceIncludesVat,
+        string unitCode,
+        CurrencyCode currency,
+        DefaultInvoiceScenario invoiceScenario,
+        int? salesDueDays
+    )
+    {
+        var unit = unitCode?.Trim().ToUpperInvariant() ?? "";
+        Guard.Against(vatRate is < 0 or > 100, "Varsayılan KDV oranı 0 ile 100 arasında olmalı.");
+        Guard.Against(!UnitCodePattern().IsMatch(unit), "Varsayılan birim kodu 1-10 harf ya da rakamdan oluşmalı.");
+        Guard.Against(!Enum.IsDefined(currency), "Bilinmeyen para birimi.");
+        Guard.Against(!Enum.IsDefined(invoiceScenario), "Varsayılan fatura senaryosu Temel ya da Ticari olmalı.");
+        Guard.Against(salesDueDays is < 0 or > MaxDueDays, $"Varsayılan satış vadesi 0 ile {MaxDueDays} gün arasında olmalı.");
+
+        VatRate = vatRate;
+        PriceIncludesVat = priceIncludesVat;
+        UnitCode = unit;
+        Currency = currency;
+        InvoiceScenario = invoiceScenario;
+        SalesDueDays = salesDueDays;
+    }
+
+    [GeneratedRegex("^[A-Z0-9]{1,10}$")]
+    private static partial Regex UnitCodePattern();
+}

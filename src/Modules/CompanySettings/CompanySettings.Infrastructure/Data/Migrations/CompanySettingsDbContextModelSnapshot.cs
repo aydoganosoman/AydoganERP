@@ -75,6 +75,48 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.ToTable("bank_accounts", "company_settings");
                 });
 
+            modelBuilder.Entity("CompanySettings.Domain.Entities.CompanyDefaults", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Currency")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InvoiceScenario")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PriceIncludesVat")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("SalesDueDays")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("company_defaults", "company_settings");
+                });
+
             modelBuilder.Entity("CompanySettings.Domain.Entities.DocumentSeries", b =>
                 {
                     b.Property<Guid>("Id")
