@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
+import { useAuthStore } from '@/stores/auth';
+import { errorMessage, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
 
 const router = useRouter();
+const toast = useToast();
+const auth = useAuthStore();
+const sending = ref<string | null>(null);
 const invoices = ref<any[]>([]);
 const loading = ref(true);
 const activeTab = ref(0);
@@ -38,6 +44,29 @@ function statusSeverity(s: number) {
 
 function formatDate(d: string) {
     return d ? new Date(d).toLocaleDateString('tr-TR') : '-';
+}
+
+/** Issued outgoing e-invoices and e-archive invoices can go to the integrator. */
+function canSendEDocument(row: any) {
+    return row.status === 1 && row.invoiceType === 0 && (row.documentType === 1 || row.documentType === 2) && auth.hasPermission('einvoice.send');
+}
+
+// Asking twice returns the same submission, so the button is safe on an invoice already sent.
+async function sendEDocument(row: any) {
+    sending.value = row.id;
+    try {
+        const { data } = await api.post<Submission>(`/einvoice/invoices/${row.id}/send`);
+        toast.add({
+            severity: data.status === 6 ? 'warn' : 'success',
+            summary: `${row.documentNumber}: ${statusWord(submissionStatuses, data.status).label}`,
+            detail: data.detail ?? (data.status === 1 ? 'Arka planda entegratöre gönderilecek.' : undefined),
+            life: 4000
+        });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'E-belge gönderilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        sending.value = null;
+    }
 }
 
 function goToNew() {
@@ -79,6 +108,12 @@ function goToDetail(id: string) {
             <Column header="Durum">
                 <template #body="{ data }">
                     <Tag :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
+                </template>
+            </Column>
+            <Column v-if="activeTab === 0" style="width: 4rem">
+                <template #body="{ data }">
+                    <Button v-if="canSendEDocument(data)" v-tooltip.left="'E-belge gönder'" icon="pi pi-send" text rounded
+                        :loading="sending === data.id" aria-label="E-belge gönder" @click.stop="sendEDocument(data)" />
                 </template>
             </Column>
         </DataTable>

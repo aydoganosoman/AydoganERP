@@ -1,8 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed } from 'vue';
+import { useAuthStore } from '@/stores/auth';
 import AppMenuItem from './AppMenuItem.vue';
 
-const model = ref([
+const auth = useAuthStore();
+
+// An item with a permission shows only to users who hold it; a group left empty is hidden.
+interface MenuItem {
+    label: string;
+    icon?: string;
+    to?: string;
+    permission?: string;
+    separator?: boolean;
+    items?: MenuItem[];
+}
+
+function visible(items: MenuItem[]): MenuItem[] {
+    return items
+        .filter((item) => !item.permission || auth.hasPermission(item.permission))
+        .map((item) => (item.items ? { ...item, items: visible(item.items) } : item))
+        .filter((item) => !item.items || item.items.length > 0);
+}
+
+const items: MenuItem[] = [
     {
         label: 'Ana Sayfa',
         items: [
@@ -30,6 +50,13 @@ const model = ref([
         ]
     },
     {
+        label: 'E-Belge',
+        items: [
+            { label: 'Gonderimler', icon: 'pi pi-fw pi-send', to: '/einvoice/submissions', permission: 'einvoice.read' },
+            { label: 'Gelen Faturalar', icon: 'pi pi-fw pi-inbox', to: '/einvoice/inbox', permission: 'einvoice.read' }
+        ]
+    },
+    {
         label: 'Referans Veriler',
         items: [
             { label: 'Kategoriler', icon: 'pi pi-fw pi-sitemap', to: '/shared/categories' },
@@ -44,6 +71,7 @@ const model = ref([
             { label: 'Firma Ayarlari', icon: 'pi pi-fw pi-building', to: '/settings/company' },
             { label: 'Banka Hesaplari', icon: 'pi pi-fw pi-credit-card', to: '/settings/bank-accounts' },
             { label: 'Belge Serileri', icon: 'pi pi-fw pi-file', to: '/settings/document-series' },
+            { label: 'E-Fatura Hesabi', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
             {
                 label: 'Yonetim',
                 icon: 'pi pi-fw pi-shield',
@@ -54,7 +82,9 @@ const model = ref([
             }
         ]
     }
-]);
+];
+
+const model = computed(() => visible(items));
 </script>
 
 <template>

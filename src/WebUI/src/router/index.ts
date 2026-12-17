@@ -58,6 +58,19 @@ const router = createRouter({
                     name: 'invoice-detail',
                     component: () => import('@/views/erp/finance/InvoiceForm.vue')
                 },
+                // E-documents
+                {
+                    path: '/einvoice/submissions',
+                    name: 'einvoice-submissions',
+                    component: () => import('@/views/erp/einvoice/SubmissionList.vue'),
+                    meta: { permission: 'einvoice.read' }
+                },
+                {
+                    path: '/einvoice/inbox',
+                    name: 'einvoice-inbox',
+                    component: () => import('@/views/erp/einvoice/IncomingInvoiceList.vue'),
+                    meta: { permission: 'einvoice.read' }
+                },
                 // Shared / Reference Data
                 {
                     path: '/shared/categories',
@@ -89,6 +102,12 @@ const router = createRouter({
                     path: '/settings/bank-accounts',
                     name: 'bank-accounts',
                     component: () => import('@/views/erp/settings/BankAccounts.vue')
+                },
+                {
+                    path: '/settings/einvoice',
+                    name: 'einvoice-settings',
+                    component: () => import('@/views/erp/settings/EInvoiceSettings.vue'),
+                    meta: { permission: 'einvoice.settings.manage' }
                 },
                 {
                     path: '/settings/document-series',
@@ -160,6 +179,11 @@ router.beforeEach((to) => {
 
     if (to.meta.requiresUserAuth && !auth.isUserAuthenticated) {
         return { name: 'login' };
+    }
+
+    // Pages that need a permission the user lacks would only show errors.
+    if (typeof to.meta.permission === 'string' && to.meta.requiresAuth !== false && auth.isAuthenticated && !auth.hasPermission(to.meta.permission)) {
+        return { name: 'accessDenied' };
     }
 
     // Already authenticated, redirect away from login

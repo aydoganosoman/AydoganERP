@@ -2,8 +2,14 @@
 import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '@/lib/axios';
+import { useToast } from 'primevue/usetoast';
+import { useAuthStore } from '@/stores/auth';
+import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
+import { errorMessage, type Taxpayer } from '@/lib/einvoice';
 
 const route = useRoute();
+const auth = useAuthStore();
+const toast = useToast();
 const router = useRouter();
 const isNew = computed(() => !route.params.id);
 const saving = ref(false);
@@ -141,6 +147,8 @@ async function issueInvoice() {
         const body = form.value.invoiceType === 1 ? { documentNumber: supplierDocumentNumber.value || null } : {};
         const { data } = await api.post(`/finance/invoices/${route.params.id}/issue`, body);
         invoice.value = data;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {
         issuing.value = false;
     }
@@ -149,6 +157,57 @@ async function issueInvoice() {
 const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
+
+// An issued outgoing e-invoice or e-archive invoice goes to the integrator from here.
+const showEDocument = computed(
+    () => !isNew.value && invoice.value?.status === 1 && invoice.value?.invoiceType === 0 && [1, 2].includes(invoice.value?.documentType) && auth.hasPermission('einvoice.read')
+);
+
+// GİB's registry says whether the buyer receives e-invoices: then it is an e-invoice to one of its inboxes,
+// otherwise an e-archive invoice. Paper invoices are left as they are.
+const taxpayer = ref<Taxpayer | null>(null);
+const taxpayerNote = ref<{ severity: string; text: string } | null>(null);
+const lookingUp = ref(false);
+let lastLookup = '';
+
+async function lookUpTaxpayer() {
+    const taxNumber = form.value.party.taxNumber?.trim() ?? '';
+    if (!isDraft.value || form.value.invoiceType !== 0 || !/^(\d{10}|\d{11})$/.test(taxNumber) || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
+        return;
+    }
+
+    lastLookup = taxNumber;
+    lookingUp.value = true;
+    taxpayer.value = null;
+    taxpayerNote.value = null;
+    try {
+        const { data } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
+        taxpayer.value = data;
+        if (form.value.documentType !== 0) {
+            form.value.documentType = 1;
+        }
+        if (!data.aliases.includes(form.value.party.pkAlias)) {
+            form.value.party.pkAlias = data.aliases[0] ?? '';
+        }
+        if (!form.value.party.name) {
+            form.value.party.name = data.name;
+        }
+        taxpayerNote.value = { severity: 'success', text: `${data.name} e-fatura mükellefi; e-fatura olarak kesilecek.` };
+    } catch (error: any) {
+        if (error?.response?.status === 404) {
+            if (form.value.documentType === 1) {
+                form.value.documentType = 2;
+            }
+            form.value.party.pkAlias = '';
+            taxpayerNote.value = { severity: 'info', text: 'Alıcı e-fatura mükellefi değil; e-arşiv olarak kesilecek.' };
+        } else {
+            lastLookup = '';
+            taxpayerNote.value = { severity: 'warn', text: `Mükellef sorgulanamadı: ${errorMessage(error)}` };
+        }
+    } finally {
+        lookingUp.value = false;
+    }
+}
 const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value?.status ?? 0]);
 </script>
 
@@ -175,6 +234,8 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
                 <li v-for="problem in invoice.issueProblems" :key="problem">{{ problem }}</li>
             </ul>
         </Message>
+
+        <EDocumentPanel v-if="showEDocument" :invoiceId="String(route.params.id)" :documentNumber="invoice?.documentNumber" />
 
         <div class="grid grid-cols-4 gap-4 mb-6">
             <div class="flex flex-col gap-1">
@@ -222,10 +283,14 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
         </div>
 
         <h3 class="text-lg font-semibold mb-2">{{ form.invoiceType === 0 ? 'Alıcı' : 'Satıcı' }}</h3>
+        <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
         <div class="grid grid-cols-4 gap-4 mb-6">
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">VKN / TCKN</label>
-                <InputText v-model="form.party.taxNumber" maxlength="11" :disabled="!isDraft" />
+                <IconField>
+                    <InputText v-model="form.party.taxNumber" maxlength="11" :disabled="!isDraft" class="w-full" @blur="lookUpTaxpayer" @keydown.enter="lookUpTaxpayer" />
+                    <InputIcon v-if="lookingUp" class="pi pi-spin pi-spinner" />
+                </IconField>
             </div>
             <div class="flex flex-col gap-1 col-span-2">
                 <label class="font-semibold">Unvan / Ad Soyad</label>
@@ -249,7 +314,8 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
             </div>
             <div v-if="isEInvoice" class="flex flex-col gap-1">
                 <label class="font-semibold">PK Etiketi</label>
-                <InputText v-model="form.party.pkAlias" :disabled="!isDraft" />
+                <Select v-if="taxpayer?.aliases.length" v-model="form.party.pkAlias" :options="taxpayer.aliases" :disabled="!isDraft" />
+                <InputText v-else v-model="form.party.pkAlias" :disabled="!isDraft" />
             </div>
             <div class="flex flex-col gap-1 col-span-2">
                 <label class="font-semibold">Adres</label>
