@@ -32,9 +32,25 @@ export interface TenantCompany {
     taxNumber: string | null;
 }
 
+export interface PendingInvitation {
+    id: string;
+    email: string;
+    expiresAt: string;
+    roleNames: string[];
+}
+
 export interface TenantDetail extends Omit<TenantSummary, 'userCount' | 'companyCount'> {
     companies: TenantCompany[];
     users: TenantMember[];
+    pendingInvitations: PendingInvitation[];
+}
+
+/** An existing account joins at once; a new address gets an invitation link, shown only this once. */
+export interface TenantAdminGrant {
+    email: string;
+    addedExistingUser: boolean;
+    invitationToken: string | null;
+    invitationExpiresAt: string | null;
 }
 
 export interface PagedResult<T> {
@@ -56,13 +72,15 @@ export interface NewTenant {
     subdomain: string;
     customDomain: string | null;
     plan: string;
+    adminEmail: string;
 }
 
 export const tenantApi = {
     list: (query: TenantQuery) => api.get<PagedResult<TenantSummary>>('/tenants', { params: query }).then((r) => r.data),
     get: (id: string) => api.get<TenantDetail>(`/tenants/${id}`).then((r) => r.data),
     plans: () => api.get<string[]>('/tenants/plans').then((r) => r.data),
-    create: (tenant: NewTenant) => api.post<{ id: string }>('/tenants', tenant).then((r) => r.data),
+    create: (tenant: NewTenant) => api.post<{ id: string; admin: TenantAdminGrant }>('/tenants', tenant).then((r) => r.data),
+    grantAdmin: (id: string, email: string) => api.post<TenantAdminGrant>(`/tenants/${id}/admins`, { email }).then((r) => r.data),
     suspend: (id: string) => api.post(`/tenants/${id}/suspend`),
     reactivate: (id: string) => api.post(`/tenants/${id}/reactivate`),
     changePlan: (id: string, plan: string) => api.put<{ plan: string }>(`/tenants/${id}/plan`, { plan }).then((r) => r.data)
@@ -88,6 +106,15 @@ const companyStatusLabels: Record<number, string> = { 0: 'Aktif', 1: 'Askıda' }
 
 export function companyStatusLabel(status: number): string {
     return companyStatusLabels[status] ?? String(status);
+}
+
+/** The page where an invited person sets their password. */
+export function invitationLink(token: string): string {
+    return `${window.location.origin}/auth/accept-invitation?token=${encodeURIComponent(token)}`;
+}
+
+export function isEmail(value: string): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 export function formatDate(value: string): string {

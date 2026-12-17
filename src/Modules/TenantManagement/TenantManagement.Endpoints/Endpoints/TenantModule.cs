@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
@@ -11,7 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TenantManagement.Application.Companies;
 using TenantManagement.Application.Tenants;
-using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Endpoints.Endpoints;
@@ -22,23 +18,18 @@ public class TenantModule : ICarterModule
     {
         var tenants = app.MapGroup("/api/tenants").RequireSuperAdmin();
 
-        tenants.MapPost("/", async (CreateTenantDto dto, ITenantProvisioningService provisioning, CancellationToken cancellationToken) =>
+        tenants.MapPost("/", async (CreateTenantCommand command, ISender sender, CancellationToken cancellationToken) =>
         {
-            var errors = dto.Validate();
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors, title: "Bir veya daha fazla doğrulama hatası var.");
-            }
+            var created = await sender.Send(command with { Subdomain = command.Subdomain?.Trim().ToLowerInvariant() ?? "" },
+                cancellationToken);
 
-            var tenantId = await provisioning.CreateTenantAsync(
-                new NewTenant(dto.Name.Trim(), dto.Subdomain.Trim(), string.IsNullOrWhiteSpace(dto.CustomDomain) ? null : dto.CustomDomain.Trim(),
-                    dto.Plan, OwnerUserId: null),
-                cancellationToken: cancellationToken);
-
-            return tenantId is null
+            return created is null
                 ? Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.")
-                : Results.Created($"/api/tenants/{tenantId}", new { Id = tenantId });
+                : Results.Created($"/api/tenants/{created.TenantId}", new { Id = created.TenantId, created.Admin });
         });
+
+        tenants.MapPost("/{id:guid}/admins", async (Guid id, GrantTenantAdminRequest request, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(await sender.Send(new GrantTenantAdminCommand(id, request.Email), cancellationToken)));
 
         tenants.MapGet("/", async (string? search, bool? isActive, int? page, int? pageSize, ISender sender, CancellationToken cancellationToken) =>
             Results.Ok(await sender.Send(new ListTenantsQuery(search, isActive, page ?? 1, pageSize ?? 20), cancellationToken)));
@@ -107,36 +98,7 @@ public class TenantModule : ICarterModule
     }
 }
 
-public record CreateTenantDto(string Name, string Subdomain, string? CustomDomain, string Plan)
-{
-    private static readonly Regex SubdomainPattern = new("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", RegexOptions.Compiled);
-
-    public Dictionary<string, string[]> Validate()
-    {
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(Name) || Name.Trim().Length > 150)
-        {
-            errors[nameof(Name)] = ["Kiracı adı boş olamaz ve en fazla 150 karakter olabilir."];
-        }
-
-        if (string.IsNullOrWhiteSpace(Subdomain) || !SubdomainPattern.IsMatch(Subdomain.Trim().ToLowerInvariant()))
-        {
-            errors[nameof(Subdomain)] = ["Alt alan adı yalnızca harf, rakam ve tire içerebilir; tireyle başlayamaz ya da bitemez."];
-        }
-
-        if (CustomDomain is { Length: > 150 })
-        {
-            errors[nameof(CustomDomain)] = ["Özel alan adı en fazla 150 karakter olabilir."];
-        }
-
-        if (!TenantPlans.All.Contains(Plan))
-        {
-            errors[nameof(Plan)] = [$"Plan şunlardan biri olmalı: {string.Join(", ", TenantPlans.All)}."];
-        }
-
-        return errors;
-    }
-}
+public record GrantTenantAdminRequest(string Email);
 
 public record ChangeTenantPlanRequest(string Plan);
 

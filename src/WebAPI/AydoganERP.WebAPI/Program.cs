@@ -163,6 +163,7 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
 
 builder.Services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
 builder.Services.AddScoped<ITenantMemberDirectory, TenantMemberDirectory>();
+builder.Services.AddScoped<ITenantAdminOnboarding, TenantAdminOnboarding>();
 builder.Services.AddScoped<AccessGuard>();
 
 // Register Inventory DbContext (with RLS)

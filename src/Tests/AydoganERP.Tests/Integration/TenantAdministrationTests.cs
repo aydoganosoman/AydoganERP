@@ -25,11 +25,13 @@ public class TenantAdministrationTests
     [InlineData("POST", "/api/tenants/{id}/suspend")]
     [InlineData("POST", "/api/tenants/{id}/reactivate")]
     [InlineData("PUT", "/api/tenants/{id}/plan")]
+    [InlineData("POST", "/api/tenants/{id}/admins")]
     public async Task AdminEndpoints_RefuseTenantAdmin_AndAnonymous(string method, string path)
     {
         var account = await RegisterAsync();
         var url = path.Replace("{id}", account.TenantId);
-        var body = method == "PUT" ? new { plan = "Enterprise" } : null;
+        object? body = path.EndsWith("/plan") ? new { plan = "Enterprise" }
+            : path.EndsWith("/admins") ? new { email = "u" + Guid.NewGuid().ToString("N") + "@test.local" } : null;
 
         var anonymous = await SendAsync(new HttpMethod(method), url, body: body);
         var tenantAdmin = await SendAsync(new HttpMethod(method), url, account.TenantToken, body);
@@ -43,6 +45,8 @@ public class TenantAdministrationTests
         var detail = await GetTenantAsync(account.TenantId);
         Assert.True(detail.GetProperty("isActive").GetBoolean());
         Assert.Equal("Basic", detail.GetProperty("plan").GetString());
+        Assert.Equal(0, detail.GetProperty("pendingInvitations").GetArrayLength());
+        Assert.Equal(1, detail.GetProperty("users").GetArrayLength());
     }
 
     [Fact]
@@ -72,7 +76,8 @@ public class TenantAdministrationTests
         for (var i = 0; i < 3; i++)
         {
             var created = await SendAsync(HttpMethod.Post, "/api/tenants", token,
-                new { name = $"{marker} Firma {i}", subdomain = $"{marker}-{i}", customDomain = (string?)null, plan = "Standard" });
+                new { name = $"{marker} Firma {i}", subdomain = $"{marker}-{i}", customDomain = (string?)null, plan = "Standard",
+                    adminEmail = $"{marker}-{i}@test.local" });
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         }
 
@@ -170,14 +175,16 @@ public class TenantAdministrationTests
     }
 
     [Theory]
-    [InlineData("Firma", "ok-sub", "Gold")]
-    [InlineData("", "ok-sub", "Basic")]
-    [InlineData("Firma", "-bad", "Basic")]
-    [InlineData("Firma", "bad sub", "Basic")]
-    public async Task CreateTenant_RejectsInvalidInput(string name, string subdomain, string plan)
+    [InlineData("Firma", "ok-sub", "Gold", "admin@test.local")]
+    [InlineData("", "ok-sub", "Basic", "admin@test.local")]
+    [InlineData("Firma", "-bad", "Basic", "admin@test.local")]
+    [InlineData("Firma", "bad sub", "Basic", "admin@test.local")]
+    [InlineData("Firma", "ok-sub", "Basic", "")]
+    [InlineData("Firma", "ok-sub", "Basic", "not-an-email")]
+    public async Task CreateTenant_RejectsInvalidInput(string name, string subdomain, string plan, string adminEmail)
     {
         var response = await SendAsync(HttpMethod.Post, "/api/tenants", await SuperAdminTokenAsync(),
-            new { name, subdomain = subdomain + Guid.NewGuid().ToString("N")[..6], customDomain = (string?)null, plan });
+            new { name, subdomain = subdomain + Guid.NewGuid().ToString("N")[..6], customDomain = (string?)null, plan, adminEmail });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -189,6 +196,131 @@ public class TenantAdministrationTests
             .Content.ReadFromJsonAsync<string[]>() ?? [];
 
         Assert.Equal(["Basic", "Standard", "Enterprise"], plans);
+    }
+
+    [Fact]
+    public async Task CreateTenant_WithNewAdminEmail_InvitesATenantAdmin_WhoCanWorkAfterAccepting()
+    {
+        var superAdmin = await SuperAdminTokenAsync();
+        var adminEmail = "Yeni." + Guid.NewGuid().ToString("N")[..8] + "@Test.Local";
+
+        var created = await CreateTenantAsync(superAdmin, adminEmail);
+
+        var admin = created.GetProperty("admin");
+        Assert.Equal(adminEmail.ToLowerInvariant(), admin.GetProperty("email").GetString());
+        Assert.False(admin.GetProperty("addedExistingUser").GetBoolean());
+        var token = admin.GetProperty("invitationToken").GetString()!;
+        var tenantId = created.GetProperty("id").GetString()!;
+
+        // Until the invitation is accepted the tenant has no users, only the pending invitation.
+        var before = await GetTenantAsync(tenantId);
+        Assert.Equal(0, before.GetProperty("users").GetArrayLength());
+        var pending = Assert.Single(before.GetProperty("pendingInvitations").EnumerateArray());
+        Assert.Equal(adminEmail.ToLowerInvariant(), pending.GetProperty("email").GetString());
+        Assert.Equal("TenantAdmin", pending.GetProperty("roleNames")[0].GetString());
+
+        var accept = await SendAsync(HttpMethod.Post, "/api/invitations/accept", body: new { token, password = Password });
+        Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
+
+        var login = await LoginAsync(adminEmail, Password);
+        Assert.Equal(tenantId, login.GetProperty("tenantMemberships")[0].GetProperty("tenantId").GetString());
+        var tenantToken = await ExchangeTokenAsync(login.GetProperty("userToken").GetString()!, tenantId);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/products/", tenantToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/roles/", tenantToken)).StatusCode);
+
+        var after = await GetTenantAsync(tenantId);
+        var user = Assert.Single(after.GetProperty("users").EnumerateArray());
+        Assert.Contains(user.GetProperty("roles").EnumerateArray(), r => r.GetProperty("roleName").GetString() == "TenantAdmin");
+        Assert.Equal(0, after.GetProperty("pendingInvitations").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task CreateTenant_WithExistingUsersEmail_AddsThemAsTenantAdminAtOnce()
+    {
+        var existing = await RegisterAsync();
+
+        var created = await CreateTenantAsync(await SuperAdminTokenAsync(), existing.Email);
+
+        var admin = created.GetProperty("admin");
+        Assert.True(admin.GetProperty("addedExistingUser").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, admin.GetProperty("invitationToken").ValueKind);
+        var tenantId = created.GetProperty("id").GetString()!;
+
+        var login = await LoginAsync(existing.Email, Password);
+        Assert.Contains(login.GetProperty("tenantMemberships").EnumerateArray(), m => m.GetProperty("tenantId").GetString() == tenantId);
+        var tenantToken = await ExchangeTokenAsync(existing.UserToken, tenantId);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/roles/", tenantToken)).StatusCode);
+
+        // The event that follows adds nothing twice.
+        await Task.Delay(1500);
+        var detail = await GetTenantAsync(tenantId);
+        var user = Assert.Single(detail.GetProperty("users").EnumerateArray());
+        Assert.Single(user.GetProperty("roles").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task CreateTenant_WithTakenSubdomain_LeavesNoInvitationBehind()
+    {
+        var superAdmin = await SuperAdminTokenAsync();
+        var subdomain = "dup" + Guid.NewGuid().ToString("N")[..8];
+        var adminEmail = "dup" + Guid.NewGuid().ToString("N")[..8] + "@test.local";
+        var first = await SendAsync(HttpMethod.Post, "/api/tenants", superAdmin,
+            new { name = "Firma", subdomain, customDomain = (string?)null, plan = "Basic", adminEmail = "first-" + adminEmail });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var second = await SendAsync(HttpMethod.Post, "/api/tenants", superAdmin,
+            new { name = "Firma", subdomain, customDomain = (string?)null, plan = "Basic", adminEmail });
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var accept = await SendAsync(HttpMethod.Post, "/api/identity/login", body: new { email = adminEmail, password = Password });
+        Assert.Equal(HttpStatusCode.Unauthorized, accept.StatusCode);
+    }
+
+    [Fact]
+    public async Task GrantAdmin_ReplacesAnOpenInvitation()
+    {
+        var superAdmin = await SuperAdminTokenAsync();
+        var adminEmail = "again" + Guid.NewGuid().ToString("N")[..8] + "@test.local";
+        var created = await CreateTenantAsync(superAdmin, adminEmail);
+        var tenantId = created.GetProperty("id").GetString()!;
+        var oldToken = created.GetProperty("admin").GetProperty("invitationToken").GetString()!;
+
+        var regrant = await SendAsync(HttpMethod.Post, $"/api/tenants/{tenantId}/admins", superAdmin, new { email = adminEmail });
+
+        Assert.Equal(HttpStatusCode.OK, regrant.StatusCode);
+        var newToken = (await regrant.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invitationToken").GetString()!;
+        Assert.Single((await GetTenantAsync(tenantId)).GetProperty("pendingInvitations").EnumerateArray());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SendAsync(HttpMethod.Post, "/api/invitations/accept", body: new { token = oldToken, password = Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(HttpMethod.Post, "/api/invitations/accept", body: new { token = newToken, password = Password })).StatusCode);
+    }
+
+    [Fact]
+    public async Task GrantAdmin_MakesAnExistingMemberTenantAdmin_AndRejectsUnknownTenant()
+    {
+        var account = await RegisterAsync();
+        var other = await RegisterAsync();
+        var superAdmin = await SuperAdminTokenAsync();
+
+        var granted = await SendAsync(HttpMethod.Post, $"/api/tenants/{account.TenantId}/admins", superAdmin, new { email = other.Email });
+        var unknown = await SendAsync(HttpMethod.Post, $"/api/tenants/{Guid.NewGuid()}/admins", superAdmin, new { email = other.Email });
+
+        Assert.Equal(HttpStatusCode.OK, granted.StatusCode);
+        Assert.True((await granted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("addedExistingUser").GetBoolean());
+        Assert.Equal(2, (await GetTenantAsync(account.TenantId)).GetProperty("users").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    private async Task<JsonElement> CreateTenantAsync(string superAdmin, string adminEmail)
+    {
+        var response = await SendAsync(HttpMethod.Post, "/api/tenants", superAdmin, new
+        {
+            name = "Açılış Firma", subdomain = "op" + Guid.NewGuid().ToString("N")[..10], customDomain = (string?)null,
+            plan = "Standard", adminEmail
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     private async Task<JsonElement> GetTenantAsync(string tenantId)

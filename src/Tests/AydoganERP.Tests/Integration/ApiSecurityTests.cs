@@ -211,7 +211,7 @@ public class ApiSecurityTests
 
     private static object NewProduct() => new { name = "Urun", sku = Guid.NewGuid().ToString("N"), price = 10.5, stockQuantity = 3 };
 
-    private static object NewTenant() => new { name = "Firma", subdomain = Unique("t"), customDomain = (string?)null, plan = "Standard" };
+    private static object NewTenant() => new { name = "Firma", subdomain = Unique("t"), customDomain = (string?)null, plan = "Standard", adminEmail = Unique("a") + "@test.local" };
 
     private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N");
 

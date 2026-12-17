@@ -21,7 +21,7 @@ public record TenantCompanyDto(Guid Id, string Name, bool IsDefault, CompanyStat
 
 public record TenantDetailDto(
     Guid Id, string Name, string Subdomain, string? CustomDomain, string Plan, bool IsActive, DateTime CreatedAt,
-    IReadOnlyList<TenantCompanyDto> Companies, IReadOnlyList<TenantMember> Users);
+    IReadOnlyList<TenantCompanyDto> Companies, IReadOnlyList<TenantMember> Users, IReadOnlyList<PendingInvitation> PendingInvitations);
 
 internal static class SuperAdminAccess
 {
@@ -132,9 +132,10 @@ public class GetTenantHandler : IRequestHandler<GetTenantQuery, TenantDetailDto>
             .ToListAsync(cancellationToken);
 
         var users = await _members.GetMembersAsync(tenant.Id, cancellationToken);
+        var invitations = await _members.GetPendingInvitationsAsync(tenant.Id, cancellationToken);
 
         return new TenantDetailDto(tenant.Id, tenant.Name, tenant.Subdomain, tenant.CustomDomain, tenant.Plan, tenant.IsActive,
-            tenant.CreatedAt, companies, users);
+            tenant.CreatedAt, companies, users, invitations);
     }
 }
 
@@ -203,5 +204,82 @@ public class ChangeTenantPlanHandler : IRequestHandler<ChangeTenantPlanCommand, 
         tenant.UpdatePlan(request.Plan);
         await _db.SaveChangesAsync(cancellationToken);
         return tenant.Plan;
+    }
+}
+
+/// <summary>Opens a tenant together with its first TenantAdmin, given by e-mail address.</summary>
+public record CreateTenantCommand(string Name, string Subdomain, string? CustomDomain, string Plan, string AdminEmail)
+    : IRequest<OnboardedTenant?>;
+
+public class CreateTenantValidator : AbstractValidator<CreateTenantCommand>
+{
+    public CreateTenantValidator()
+    {
+        RuleFor(c => c.Name).NotEmpty().MaximumLength(150);
+        RuleFor(c => c.Subdomain)
+            .NotEmpty()
+            .Matches("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+            .WithMessage("Alt alan adı yalnızca küçük harf, rakam ve tire içerebilir; tireyle başlayamaz ya da bitemez.");
+        RuleFor(c => c.CustomDomain).MaximumLength(150);
+        RuleFor(c => c.Plan)
+            .Must(plan => TenantPlans.All.Contains(plan))
+            .WithMessage($"Plan şunlardan biri olmalı: {string.Join(", ", TenantPlans.All)}.");
+        RuleFor(c => c.AdminEmail).NotEmpty().EmailAddress().MaximumLength(150);
+    }
+}
+
+public class CreateTenantHandler : IRequestHandler<CreateTenantCommand, OnboardedTenant?>
+{
+    private readonly ITenantAdminOnboarding _onboarding;
+    private readonly ICurrentUserService _user;
+
+    public CreateTenantHandler(ITenantAdminOnboarding onboarding, ICurrentUserService user)
+    {
+        _onboarding = onboarding;
+        _user = user;
+    }
+
+    public Task<OnboardedTenant?> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
+    {
+        _user.RequireSuperAdmin();
+
+        var tenant = new NewTenant(request.Name.Trim(), request.Subdomain, NullIfBlank(request.CustomDomain), request.Plan,
+            OwnerUserId: null);
+        return _onboarding.CreateTenantAsync(tenant, request.AdminEmail, _user.UserId!.Value, cancellationToken);
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
+
+/// <summary>Makes an address a TenantAdmin: for a second administrator, or a new link when one was lost.</summary>
+public record GrantTenantAdminCommand(Guid TenantId, string Email) : IRequest<TenantAdminGrant>;
+
+public class GrantTenantAdminValidator : AbstractValidator<GrantTenantAdminCommand>
+{
+    public GrantTenantAdminValidator()
+    {
+        RuleFor(c => c.Email).NotEmpty().EmailAddress().MaximumLength(150);
+    }
+}
+
+public class GrantTenantAdminHandler : IRequestHandler<GrantTenantAdminCommand, TenantAdminGrant>
+{
+    private readonly ITenantManagementDbContext _db;
+    private readonly ITenantAdminOnboarding _onboarding;
+    private readonly ICurrentUserService _user;
+
+    public GrantTenantAdminHandler(ITenantManagementDbContext db, ITenantAdminOnboarding onboarding, ICurrentUserService user)
+    {
+        _db = db;
+        _onboarding = onboarding;
+        _user = user;
+    }
+
+    public async Task<TenantAdminGrant> Handle(GrantTenantAdminCommand request, CancellationToken cancellationToken)
+    {
+        _user.RequireSuperAdmin();
+        await _db.GetTenantAsync(request.TenantId, cancellationToken);
+
+        return await _onboarding.GrantAdminAsync(request.TenantId, request.Email, _user.UserId!.Value, cancellationToken);
     }
 }

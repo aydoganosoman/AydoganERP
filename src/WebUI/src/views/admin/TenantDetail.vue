@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChangePlanDialog from '@/components/admin/ChangePlanDialog.vue';
+import GrantAdminDialog from '@/components/admin/GrantAdminDialog.vue';
 import {
     companyStatusLabel,
     formatDate,
@@ -21,6 +22,13 @@ const loading = ref(true);
 const error = ref('');
 const plans = ref<string[]>([]);
 const changingPlan = ref(false);
+const grantingAdmin = ref(false);
+const grantEmail = ref<string | undefined>();
+
+function openGrant(email?: string) {
+    grantEmail.value = email;
+    grantingAdmin.value = true;
+}
 
 const { busy, toggleActive, enter } = useTenantActions(load);
 
@@ -109,7 +117,10 @@ function roleText(role: { roleName: string; companyId: string | null }) {
             </div>
 
             <div class="card">
-                <h3 class="text-lg font-semibold mt-0 mb-3">Kullanıcılar</h3>
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-lg font-semibold m-0">Kullanıcılar</h3>
+                    <Button label="Yönetici ekle" icon="pi pi-user-plus" size="small" outlined @click="openGrant()" />
+                </div>
                 <DataTable :value="tenant.users" dataKey="userId" size="small">
                     <template #empty><div class="text-muted-color py-3">Bu kiracının henüz kullanıcısı yok.</div></template>
                     <Column field="email" header="E-posta" />
@@ -124,6 +135,26 @@ function roleText(role: { roleName: string; companyId: string | null }) {
                                 <Chip v-for="role in data.roles" :key="role.roleName + (role.companyId ?? '')" :label="roleText(role)" class="text-sm" />
                                 <span v-if="data.roles.length === 0" class="text-muted-color">Rol yok</span>
                             </div>
+                        </template>
+                    </Column>
+                </DataTable>
+            </div>
+
+            <div v-if="tenant.pendingInvitations.length" class="card">
+                <h3 class="text-lg font-semibold mt-0 mb-1">Bekleyen davetler</h3>
+                <p class="text-muted-color mt-0 mb-3 text-sm">Kabul edilmemiş davetler. Bağlantı kaybolduysa yenisini oluşturun; eskisi geçersiz olur.</p>
+                <DataTable :value="tenant.pendingInvitations" dataKey="id" size="small">
+                    <Column field="email" header="E-posta" />
+                    <Column header="Rol">
+                        <template #body="{ data }">{{ data.roleNames.join(', ') || '-' }}</template>
+                    </Column>
+                    <Column header="Son geçerlilik">
+                        <template #body="{ data }">{{ formatDate(data.expiresAt) }}</template>
+                    </Column>
+                    <Column style="width: 12rem" bodyClass="text-right">
+                        <template #body="{ data }">
+                            <Button v-if="data.roleNames.includes('TenantAdmin')" label="Yeni bağlantı" icon="pi pi-link" size="small" text
+                                @click="openGrant(data.email)" />
                         </template>
                     </Column>
                 </DataTable>
@@ -150,6 +181,7 @@ function roleText(role: { roleName: string; companyId: string | null }) {
             </div>
 
             <ChangePlanDialog v-model:visible="changingPlan" :plans="plans" :tenant="tenant" @changed="load" />
+            <GrantAdminDialog v-model:visible="grantingAdmin" :tenant="tenant" :email="grantEmail" @granted="load" />
         </template>
     </div>
 </template>

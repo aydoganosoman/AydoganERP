@@ -180,6 +180,11 @@ const router = createRouter({
             component: () => import('@/views/auth/Login.vue')
         },
         {
+            path: '/auth/accept-invitation',
+            name: 'accept-invitation',
+            component: () => import('@/views/auth/AcceptInvitation.vue')
+        },
+        {
             path: '/auth/register',
             name: 'register',
             component: () => import('@/views/auth/Register.vue')
