@@ -236,7 +236,7 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "InvoiceType", "DocumentNumber")
                         .IsUnique()
-                        .HasFilter("\"DocumentNumber\" IS NOT NULL");
+                        .HasFilter("\"DocumentNumber\" IS NOT NULL AND \"InvoiceType\" = 0");
 
                     b.HasIndex("TenantId", "CompanyId", "InvoiceType", "Ettn")
                         .IsUnique()

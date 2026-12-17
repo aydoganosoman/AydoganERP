@@ -52,7 +52,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
 
             if (invoice.Status != InvoiceStatus.Cancelled)
             {
-                invoice.Cancel();
+                invoice.MarkCancelledAtGib();
                 await _db.SaveChangesAsync(cancellationToken);
             }
 

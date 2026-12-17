@@ -71,12 +71,13 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
                 invoice.PayableTotal, invoice.VatTotal, draft.PayableTotal, draft.VatTotal));
         }
 
-        // Incoming numbers are unique per company, yet two sellers can print the same one.
+        // Two sellers can print the same number; one seller cannot.
         var number = draft.DocumentNumber.Trim();
-        if (await _db.Invoices.AnyAsync(i => i.InvoiceType == InvoiceType.Incoming && i.DocumentNumber == number,
-                cancellationToken))
+        var seller = invoice.Party.TaxNumber;
+        if (await _db.Invoices.AnyAsync(i => i.InvoiceType == InvoiceType.Incoming && i.DocumentNumber == number
+                && i.Party.TaxNumber == seller, cancellationToken))
         {
-            problems.Add($"Another purchase invoice is already recorded under the number {number}.");
+            problems.Add($"A purchase invoice from this seller is already recorded under the number {number}.");
         }
 
         if (problems.Count == 0)

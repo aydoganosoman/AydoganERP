@@ -49,10 +49,12 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             ConfigureParty(entity.OwnsOne(e => e.Party));
             entity.Navigation(e => e.Party).IsRequired();
 
-            // Unique per company, so an allocator bug can never print one number twice.
+            // Unique per company, so an allocator bug can never print one number twice. Incoming numbers are the
+            // sellers' own and two sellers may print the same one: they are unique per seller VKN, by an index the
+            // IncomingNumberPerSeller migration writes in SQL, as EF cannot index the owned party's column here.
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceType, e.DocumentNumber })
                 .IsUnique()
-                .HasFilter("\"DocumentNumber\" IS NOT NULL");
+                .HasFilter("\"DocumentNumber\" IS NOT NULL AND \"InvoiceType\" = 0");
             // Per company and direction: a sender and its buyer may both keep their books here.
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceType, e.Ettn })
                 .IsUnique()

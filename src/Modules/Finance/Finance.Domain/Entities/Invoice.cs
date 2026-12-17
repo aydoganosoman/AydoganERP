@@ -238,9 +238,25 @@ public class Invoice : ICompanyEntity
         Ettn = ettn;
     }
 
+    /// <summary>
+    /// Cancels the invoice here. An issued outgoing e-document stands at GİB, so it is cancelled only through the
+    /// e-document module (<see cref="MarkCancelledAtGib"/>): an e-archive by its cancellation, an e-invoice not at all.
+    /// </summary>
     public void Cancel()
     {
         Guard.Against(Status == InvoiceStatus.Cancelled, "Invoice is already cancelled.");
+        Guard.Against(InvoiceType == InvoiceType.Outgoing && IsEDocument && Status != InvoiceStatus.Draft,
+            DocumentType == EDocumentType.EArchive
+                ? "An issued e-archive invoice is cancelled at GİB through its e-document cancellation."
+                : "An issued e-invoice stands at GİB and cannot be cancelled; issue a return invoice or have the buyer reject it.");
+        Status = InvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Records that GİB has cancelled the issued e-document.</summary>
+    public void MarkCancelledAtGib()
+    {
+        Guard.Against(InvoiceType != InvoiceType.Outgoing || !IsEDocument || Status == InvoiceStatus.Draft,
+            "Only an issued outgoing e-document is cancelled at GİB.");
         Status = InvoiceStatus.Cancelled;
     }
 

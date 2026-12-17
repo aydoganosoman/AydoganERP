@@ -226,6 +226,11 @@ public class EInvoiceApiTests
         var sent = await WaitForStatusAsync(account.Token, invoice.Id, Processing);
         Assert.True(sent.GetProperty("canCancel").GetBoolean());
 
+        // Finance's own cancel would leave the invoice standing at GİB, so it is refused.
+        var financeCancel = await SendAsync(HttpMethod.Delete, $"/api/finance/invoices/{invoice.Id}", account.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, financeCancel.StatusCode);
+        Assert.Contains("e-document cancellation", await financeCancel.Content.ReadAsStringAsync());
+
         var cancelled = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token,
             new { reason = "Yanlış tutar" });
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
@@ -274,6 +279,13 @@ public class EInvoiceApiTests
         var notFound = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token);
 
         Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
+
+        // Issued, it holds its number in the series; Finance cannot cancel it either.
+        var financeCancel = await SendAsync(HttpMethod.Delete, $"/api/finance/invoices/{invoice.Id}", account.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, financeCancel.StatusCode);
+        var stillIssued = await (await SendAsync(HttpMethod.Get, $"/api/finance/invoices/{invoice.Id}", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(2, stillIssued.GetProperty("status").GetInt32());
     }
 
     [Fact]
