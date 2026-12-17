@@ -402,3 +402,6 @@ FodyWeavers.xsd
 *.sln.iml
 # macOS
 .DS_Store
+
+# Integrator test accounts for the live checks; never committed.
+src/Tests/AydoganERP.Tests/live-integrators.json

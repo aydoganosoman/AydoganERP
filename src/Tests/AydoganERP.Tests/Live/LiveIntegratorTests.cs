@@ -11,7 +11,7 @@ namespace AydoganERP.Tests.Live;
 
 /// <summary>
 /// Read-only calls against the integrators' real test environments. They run only when the person running them
-/// has put test accounts in ~/.aydoganerp/live-integrators.json (outside the repository), and say so otherwise:
+/// has filled in src/Tests/AydoganERP.Tests/live-integrators.json (git-ignored), and say so otherwise:
 /// <code>
 /// { "MySoft": { "Username": "...", "Password": "...", "TaxNumber": "VKN", "Url": "optional base url" },
 ///   "Bien":   { "Username": "...", "Password": "...", "TaxNumber": "VKN" } }
@@ -21,8 +21,21 @@ namespace AydoganERP.Tests.Live;
 [Trait("Category", "Live")]
 public class LiveIntegratorTests
 {
-    private static readonly string SettingsPath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aydoganerp", "live-integrators.json");
+    private static readonly string SettingsPath = FindSettings();
+
+    /// <summary>The file sits next to the test project, which is found by walking up from the test's output folder.</summary>
+    private static string FindSettings()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "AydoganERP.Tests.csproj")))
+            {
+                return Path.Combine(folder.FullName, "live-integrators.json");
+            }
+        }
+
+        return Path.Combine(AppContext.BaseDirectory, "live-integrators.json");
+    }
 
     private readonly ITestOutputHelper _output;
 
