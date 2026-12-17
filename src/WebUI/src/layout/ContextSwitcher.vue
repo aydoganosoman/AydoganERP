@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { apiErrorMessage } from '@/lib/errors';
@@ -16,8 +16,14 @@ const tenants = computed(() => [...auth.tenantMemberships].sort((a, b) => a.tena
 // The switcher only earns its place when there is somewhere else to go.
 const hasChoices = computed(() => companies.value.length > 1 || tenants.value.length > 1 || auth.isGlobalSuperAdmin);
 
+// A stale list only costs a missing entry, so failures stay quiet.
+const refresh = () => auth.refreshMemberships().catch(() => undefined);
+onMounted(refresh);
+
 function toggle(event: Event) {
-    if (hasChoices.value) panel.value.toggle(event);
+    if (!hasChoices.value) return;
+    panel.value.toggle(event);
+    refresh();
 }
 
 async function go(tenantId: string, companyId?: string) {

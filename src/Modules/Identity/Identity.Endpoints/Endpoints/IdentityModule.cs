@@ -90,16 +90,7 @@ public class IdentityModule : ICarterModule
                 return Results.Unauthorized();
             }
 
-            // Get tenant memberships
-            var memberships = await db.TenantUsers
-                .Where(tu => tu.UserId == user.Id && tu.Status == "Active")
-                .Select(tu => new TenantMembershipDto(
-                    tu.TenantId,
-                    tu.Tenant.Name,
-                    tu.Tenant.Subdomain,
-                    tu.Tenant.IsActive
-                ))
-                .ToListAsync();
+            var memberships = await ActiveMembershipsAsync(db, user.Id, CancellationToken.None);
 
             var userToken = tokenService.GenerateUserToken(user);
 
@@ -111,6 +102,19 @@ public class IdentityModule : ICarterModule
                 memberships
             ));
         }).AllowAnonymous();
+
+        // The signed-in user's current memberships, so the app can offer tenants granted after login.
+        // Either the user token or a tenant token identifies the user.
+        group.MapGet("/memberships", [Authorize] async (HttpContext context, IdentityDbContext db, CancellationToken cancellationToken) =>
+        {
+            var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(userIdClaim, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await ActiveMembershipsAsync(db, userId, cancellationToken));
+        });
 
         // 3. Tenant Token Exchange (Exchange User JWT -> Tenant JWT)
         // Requires Authorize (Authentication header containing User JWT)
@@ -211,6 +215,13 @@ public class IdentityModule : ICarterModule
             return Results.Ok(new TokenExchangeResponse(token, request.TenantId, tenant.Name, company.Id, company.Name, companies, roles, permissions));
         });
     }
+
+    private static Task<List<TenantMembershipDto>> ActiveMembershipsAsync(IdentityDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.TenantUsers
+            .Where(tu => tu.UserId == userId && tu.Status == "Active")
+            .OrderBy(tu => tu.Tenant.Name)
+            .Select(tu => new TenantMembershipDto(tu.TenantId, tu.Tenant.Name, tu.Tenant.Subdomain, tu.Tenant.IsActive))
+            .ToListAsync(cancellationToken);
 }
 
 public record RegisterRequest(

@@ -312,6 +312,38 @@ public class TenantAdministrationTests
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
+    [Fact]
+    public async Task Memberships_ShowATenantGrantedAfterLogin_ToBothTokens_AndSuspendedTenantsAsInactive()
+    {
+        var user = await RegisterAsync();
+        var superAdmin = await SuperAdminTokenAsync();
+
+        var before = await MembershipsAsync(user.UserToken);
+        Assert.Equal([user.TenantId], before.Select(m => m.GetProperty("tenantId").GetString()));
+
+        // Granted after the user signed in: no new login is needed to see it.
+        var granted = await CreateTenantAsync(superAdmin, user.Email);
+        var grantedId = granted.GetProperty("id").GetString()!;
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Post, $"/api/tenants/{grantedId}/suspend", superAdmin)).StatusCode);
+
+        foreach (var token in new[] { user.UserToken, user.TenantToken })
+        {
+            var after = await MembershipsAsync(token);
+            Assert.Equal(2, after.Count);
+            Assert.True(after.Single(m => m.GetProperty("tenantId").GetString() == user.TenantId).GetProperty("isActive").GetBoolean());
+            Assert.False(after.Single(m => m.GetProperty("tenantId").GetString() == grantedId).GetProperty("isActive").GetBoolean());
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/identity/memberships")).StatusCode);
+    }
+
+    private async Task<List<JsonElement>> MembershipsAsync(string token)
+    {
+        var response = await SendAsync(HttpMethod.Get, "/api/identity/memberships", token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+    }
+
     private async Task<JsonElement> CreateTenantAsync(string superAdmin, string adminEmail)
     {
         var response = await SendAsync(HttpMethod.Post, "/api/tenants", superAdmin, new

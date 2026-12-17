@@ -77,6 +77,14 @@ export const useAuthStore = defineStore('auth', () => {
         return data;
     }
 
+    /** Reloads the memberships, so a tenant granted since login can be chosen without signing in again. */
+    async function refreshMemberships() {
+        if (!userToken.value) return;
+        const { data } = await api.get<TenantMembership[]>('/identity/memberships', { headers: { Authorization: `Bearer ${userToken.value}` } });
+        tenantMemberships.value = data;
+        localStorage.setItem('tenantMemberships', JSON.stringify(data));
+    }
+
     function hasPermission(permission: string): boolean {
         return permissions.value.includes(permission);
     }
@@ -140,6 +148,7 @@ export const useAuthStore = defineStore('auth', () => {
         isGlobalSuperAdmin,
         login,
         exchangeToken,
+        refreshMemberships,
         hasPermission,
         leaveTenant,
         logout
