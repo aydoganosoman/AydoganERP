@@ -58,6 +58,21 @@ const router = createRouter({
                     name: 'invoice-detail',
                     component: () => import('@/views/erp/finance/InvoiceForm.vue')
                 },
+                {
+                    path: '/finance/despatches',
+                    name: 'despatches',
+                    component: () => import('@/views/erp/finance/DespatchList.vue')
+                },
+                {
+                    path: '/finance/despatches/new',
+                    name: 'despatch-new',
+                    component: () => import('@/views/erp/finance/DespatchForm.vue')
+                },
+                {
+                    path: '/finance/despatches/:id',
+                    name: 'despatch-detail',
+                    component: () => import('@/views/erp/finance/DespatchForm.vue')
+                },
                 // E-documents
                 {
                     path: '/einvoice/submissions',

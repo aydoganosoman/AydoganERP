@@ -45,7 +45,10 @@ public class EInvoiceSubmission : ICompanyEntity
     public Guid Ettn { get; private set; }
     public string DocumentNumber { get; private set; } = null!;
 
-    /// <summary>1 = e-invoice, 2 = e-archive; same values as Finance.Contracts.EDocumentKind.</summary>
+    /// <summary>
+    /// 1 = e-invoice, 2 = e-archive, 3 = e-despatch; same values as Finance.Contracts.EDocumentKind. For an
+    /// e-despatch <see cref="InvoiceId"/> holds the despatch's id.
+    /// </summary>
     public int DocumentKind { get; private set; }
 
     /// <summary>Commercial e-invoices wait for the buyer's answer after delivery.</summary>

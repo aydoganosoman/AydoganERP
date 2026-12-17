@@ -126,6 +126,67 @@ internal static class MySoftMapper
         _ => throw new IntegratorRejectedException($"MySoft does not support the invoice kind {kind}.")
     };
 
+    public static MySoftDespatchRequest ToDespatchRequest(DespatchDocument document, string? connectorGuid, string? sellerTaxNumber)
+    {
+        var issued = document.IssueDateUtc + TurkeyOffset;
+        var shipped = document.ShipmentDateUtc + TurkeyOffset;
+        var receiver = document.Receiver;
+        var delivery = document.DeliveryAddress;
+        var transport = document.Transport;
+        var turkey = new MySoftCountry("TR", "TÜRKİYE");
+
+        return new MySoftDespatchRequest
+        {
+            Prefix = document.DocumentNumber[..3],
+            Ettn = document.Ettn.ToString(),
+            ConnectorGuid = connectorGuid,
+            DocNo = document.DocumentNumber,
+            DocDate = issued.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture),
+            DocTime = issued.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            ActualReferalDate = shipped.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture),
+            ActualReferalTime = shipped.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            PkAlias = receiver.PkAlias,
+            ReferanceKey = document.DocumentNumber,
+            TenantIdentifierNumber = string.IsNullOrWhiteSpace(sellerTaxNumber) ? null : sellerTaxNumber.Trim(),
+            DeliveryAccount = new MySoftDespatchAccount(receiver.Name, receiver.TaxNumber, new MySoftName(receiver.City),
+                turkey, receiver.District, new MySoftName(receiver.TaxOffice), receiver.Email, receiver.AddressLine),
+            CargoAccount = transport.CarrierTaxNumber is { } carrier
+                ? new MySoftDespatchParty(transport.CarrierName ?? "", carrier, new MySoftName(transport.CarrierCity), turkey,
+                    transport.CarrierDistrict ?? "")
+                : null,
+            DeliveryAddress = new MySoftDespatchAddress(new MySoftName(delivery.City), turkey, delivery.District, delivery.AddressLine),
+            DriverIdentifierNumber = transport.DriverIdNumber,
+            DriverName = transport.DriverName,
+            DriverSurname = transport.DriverSurname,
+            LisancePlate = transport.VehiclePlate,
+            TrailerNo = transport.TrailerPlate,
+            Notes = string.IsNullOrWhiteSpace(document.Notes) ? [] : [new MySoftNote(document.Notes)],
+            DespatchDetail = document.Lines.OrderBy(l => l.LineNumber)
+                .Select(l => new MySoftDespatchLine(new MySoftDespatchProduct(l.ProductCode, l.Description), l.UnitCode, l.Quantity,
+                    l.UnitPrice, l.Amount, "TRY"))
+                .ToList()
+        };
+    }
+
+    /// <summary>MySoft's despatch status words; a receipt advice from the receiver reads as accepted.</summary>
+    public static DocumentStatus ToDespatchStatus(MySoftDespatchStatus status)
+    {
+        var text = status.DespatchStatusText?.Trim().ToUpperInvariant();
+        var state = text switch
+        {
+            "GIBE_GONDERILDI" or "ALICIYA_ULASTI" or "YANIT_BEKLENIYOR" => DocumentState.Delivered,
+            "YANITLANDI" or "ISLENDI" => DocumentState.Accepted,
+            "HATA" => DocumentState.Failed,
+            "IPTAL_EDILDI" => DocumentState.Cancelled,
+            _ => DocumentState.Processing
+        };
+
+        var providerStatus = status.EnvelopeStatusCode == 0
+            ? status.DespatchStatusText
+            : $"{status.DespatchStatusText} (GİB {status.EnvelopeStatusCode})";
+        return new DocumentStatus(state, providerStatus, status.EnvelopeStatusText);
+    }
+
     /// <summary>MySoft's status words, from its outbox API.</summary>
     public static DocumentStatus ToStatus(MySoftStatus status)
     {

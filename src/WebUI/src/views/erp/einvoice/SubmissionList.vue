@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
-import { downloadFile, errorMessage, formatDateTime, statusWord, submissionStatuses, type Paged, type Submission } from '@/lib/einvoice';
+import { documentKinds, downloadFile, errorMessage, formatDateTime, statusWord, submissionPath, submissionStatuses, type Paged, type Submission } from '@/lib/einvoice';
 
 // Every e-document the company sent, newest first, with what went wrong where something did.
 const router = useRouter();
@@ -54,10 +54,10 @@ async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
     busy.value = `${row.id}:${action}`;
     try {
         if (action === 'pdf') {
-            await downloadFile(`/einvoice/invoices/${row.invoiceId}/pdf`, `${row.documentNumber}.pdf`);
+            await downloadFile(`${submissionPath(row)}/pdf`, `${row.documentNumber}.pdf`);
             return;
         }
-        const { data } = await api.post<Submission>(`/einvoice/invoices/${row.invoiceId}/${action}`);
+        const { data } = await api.post<Submission>(`${submissionPath(row)}/${action}`);
         rows.value = rows.value.map((r) => (r.id === data.id ? data : r));
     } catch (error) {
         toast.add({ severity: 'error', summary: 'İşlem yapılamadı', detail: errorMessage(error), life: 6000 });
@@ -82,9 +82,12 @@ async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
             <template #empty>Henüz gönderilmiş e-belge yok.</template>
             <Column header="Belge No">
                 <template #body="{ data }">
-                    <a class="text-primary cursor-pointer font-medium" @click="router.push({ name: 'invoice-detail', params: { id: data.invoiceId } })">{{ data.documentNumber }}</a>
+                    <a class="text-primary cursor-pointer font-medium" @click="router.push({ name: data.documentKind === 3 ? 'despatch-detail' : 'invoice-detail', params: { id: data.invoiceId } })">{{ data.documentNumber }}</a>
                     <div class="text-xs text-muted-color">{{ data.ettn }}</div>
                 </template>
+            </Column>
+            <Column header="Tür">
+                <template #body="{ data }">{{ documentKinds[data.documentKind] ?? '-' }}</template>
             </Column>
             <Column field="providerKey" header="Entegratör" />
             <Column header="Durum">

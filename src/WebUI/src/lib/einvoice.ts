@@ -20,6 +20,15 @@ export interface Submission {
     nextAttemptAt: string | null;
     canRetry: boolean;
     canCancel: boolean;
+    /** 1 e-invoice, 2 e-archive, 3 e-despatch; for a despatch invoiceId is the despatch's id. */
+    documentKind: number;
+}
+
+export const documentKinds: Record<number, string> = { 1: 'E-Fatura', 2: 'E-Arşiv', 3: 'E-İrsaliye' };
+
+/** Where a submission's own endpoints live, by its kind. */
+export function submissionPath(submission: Pick<Submission, 'invoiceId' | 'documentKind'>) {
+    return `${submission.documentKind === 3 ? '/einvoice/despatches' : '/einvoice/invoices'}/${submission.invoiceId}`;
 }
 
 export interface IncomingInvoice {

@@ -32,6 +32,7 @@
   <ItemGroup>
     <!-- Bien's published service description: sent requests are validated against its schemas. -->
     <None Include="EInvoice\Bien\BienIntegration.wsdl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="EInvoice\Bien\BienDespatchIntegration.wsdl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

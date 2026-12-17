@@ -27,6 +27,9 @@ public sealed class FakeMySoftServer : HttpMessageHandler
     public ConcurrentQueue<JsonObject> InboxQueries { get; } = new();
 
     public ConcurrentQueue<JsonObject> SentDocuments { get; } = new();
+
+    /// <summary>Despatch advices as posted to the despatch outbox.</summary>
+    public ConcurrentQueue<JsonObject> SentDespatches { get; } = new();
     public ConcurrentQueue<Uri> Requests { get; } = new();
     public int Logins;
 
@@ -148,6 +151,34 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 return buyer.Contains("KAYIP") && SendCount(Guid.Parse(sentEttn)) == 1
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
                     : Result(new { invoiceId = "ms-" + sentEttn[..8], invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+            }
+            case "/api/DespatchOutbox/despatchOutbox":
+            {
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                if (body["DeliveryAccount"]!["AccountName"]!.GetValue<string>().Contains("REDDET"))
+                {
+                    return Result<object?>(null, false, "Alıcı irsaliye adresi hatalı.", "E101");
+                }
+
+                SentDespatches.Enqueue(body);
+                var sentEttn = body["Ettn"]!.GetValue<string>();
+                _statuses.TryAdd(sentEttn, "GIBE_GONDERILDI");
+                return Result(new { despatchETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+            }
+            case "/api/DespatchOutbox/getDespatchOutboxStatus":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                return despatchEttn != null && _statuses.TryGetValue(despatchEttn, out var despatchStatus)
+                    ? Result(new { id = 1, despatchETTN = despatchEttn, despatchStatusText = despatchStatus, envelopeStatusCode = 1300,
+                        envelopeStatusText = "Başarıyla tamamlandı" })
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
+            }
+            case "/api/DespatchOutbox/getDespatchOutboxPdfAsZip":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                return despatchEttn != null && _statuses.ContainsKey(despatchEttn)
+                    ? Result(ZipWithPdf(despatchEttn))
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
             }
             case "/api/InvoiceOutbox/getInvoiceOutboxStatus":
                 return ettn != null && _statuses.TryGetValue(ettn, out var status)

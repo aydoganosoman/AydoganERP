@@ -46,6 +46,33 @@ public class EInvoiceModule : ICarterModule
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("einvoice.read");
 
+        // E-despatch advices (e-irsaliye) go through the same queue; their submission is keyed by the despatch's id.
+        var despatches = app.MapGroup("/api/einvoice/despatches/{despatchId:guid}");
+
+        despatches.MapPost("/send", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+        {
+            var submission = await sender.Send(new SendDespatchCommand(despatchId), ct);
+            return Results.Accepted($"/api/einvoice/despatches/{despatchId}", submission);
+        }).RequirePermission("einvoice.send");
+
+        despatches.MapPost("/retry", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RetrySubmissionCommand(despatchId), ct)))
+            .RequirePermission("einvoice.send");
+
+        despatches.MapGet("/", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetSubmissionQuery(despatchId), ct)))
+            .RequirePermission("einvoice.read");
+
+        despatches.MapPost("/refresh", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RefreshSubmissionCommand(despatchId), ct)))
+            .RequirePermission("einvoice.read");
+
+        despatches.MapGet("/pdf", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+        {
+            var file = await sender.Send(new GetDocumentPdfQuery(despatchId), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("einvoice.read");
+
         app.MapGet("/api/einvoice/submissions", async (ISender sender, CancellationToken ct,
                 SubmissionStatus? status = null, int page = 1, int pageSize = 20) =>
             Results.Ok(await sender.Send(new ListSubmissionsQuery(status, page, pageSize), ct)))

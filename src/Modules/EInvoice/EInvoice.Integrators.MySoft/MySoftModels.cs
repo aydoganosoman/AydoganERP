@@ -161,3 +161,78 @@ internal sealed record MySoftInboxStatus(
     string? InvoiceStatusText,
     string? EnvelopeStatusCode,
     string? EnvelopeStatusText);
+
+internal sealed record MySoftName(string? Name);
+
+internal sealed record MySoftCountry(string Code, string Name);
+
+/// <summary>An e-despatch advice for api/DespatchOutbox/despatchOutbox, as MySoft's despatch outbox takes it.</summary>
+internal sealed class MySoftDespatchRequest
+{
+    public string EDespatchType { get; init; } = "SEVK";
+    public required string Prefix { get; init; }
+    public required string Ettn { get; init; }
+    public string? ConnectorGuid { get; init; }
+    public required string DocNo { get; init; }
+    public required string DocDate { get; init; }
+    public required string DocTime { get; init; }
+    public required string ActualReferalDate { get; init; }
+    public required string ActualReferalTime { get; init; }
+    public string CurrencyCode { get; init; } = "TRY";
+    public double CurrencyRate { get; init; } = 1;
+    public string? PkAlias { get; init; }
+    public bool IsSaveAsDraft { get; init; }
+    public bool IsNotControlSchemaSchematron { get; init; }
+    public required string ReferanceKey { get; init; }
+    public string? TenantIdentifierNumber { get; init; }
+    public required MySoftDespatchAccount DeliveryAccount { get; init; }
+    public MySoftDespatchParty? CargoAccount { get; init; }
+    public required MySoftDespatchAddress DeliveryAddress { get; init; }
+    public string? DriverIdentifierNumber { get; init; }
+    public string? DriverName { get; init; }
+    public string? DriverSurname { get; init; }
+    public string? LisancePlate { get; init; }
+    public string? TrailerNo { get; init; }
+    public List<MySoftNote> Notes { get; init; } = [];
+    public List<MySoftDespatchLine> DespatchDetail { get; init; } = [];
+}
+
+internal sealed record MySoftDespatchAccount(
+    string AccountName,
+    string IdentifierNumber,
+    MySoftName City,
+    MySoftCountry Country,
+    string CitySubdivision,
+    MySoftName TaxOffice,
+    string? Email1,
+    string? StreetName);
+
+internal sealed record MySoftDespatchParty(
+    string AccountName,
+    string IdentifierNumber,
+    MySoftName City,
+    MySoftCountry Country,
+    string CitySubdivision);
+
+internal sealed record MySoftDespatchAddress(MySoftName City, MySoftCountry Country, string CitySubdivision, string? StreetName);
+
+internal sealed record MySoftDespatchProduct(string? ProductCode, string ProductName);
+
+internal sealed record MySoftDespatchLine(
+    MySoftDespatchProduct Product,
+    string UnitCode,
+    decimal Qty,
+    decimal? UnitPriceTra,
+    decimal? AmtTra,
+    string CurrencyCode);
+
+internal sealed record MySoftDespatchSendResult(string? DespatchETTN, string? DocNo);
+
+internal sealed record MySoftDespatchStatus(
+    long Id,
+    string? DespatchETTN,
+    string? DocNo,
+    string? DespatchStatusText,
+    string? EnvelopeIdentifier,
+    int EnvelopeStatusCode,
+    string? EnvelopeStatusText);

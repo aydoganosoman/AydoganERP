@@ -24,7 +24,14 @@ public sealed class FakeBienServer : HttpMessageHandler
     private static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
     private static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 
-    private static readonly Lazy<XmlSchemaSet> Schemas = new(LoadSchemas);
+    private static readonly Lazy<XmlSchemaSet> Schemas = new(() => LoadSchemas("BienIntegration.wsdl"));
+    private static readonly Lazy<XmlSchemaSet> DespatchSchemas = new(() => LoadSchemas("BienDespatchIntegration.wsdl"));
+    private static readonly XNamespace DespatchAdvice = "urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2";
+
+    /// <summary>DespatchInfo elements as received by the DespatchIntegration service.</summary>
+    public ConcurrentQueue<XElement> SentDespatches { get; } = new();
+
+    public static XElement DespatchUbl(XElement despatchInfo) => despatchInfo.Element(DespatchAdvice + "DespatchAdvice")!;
 
     private readonly ConcurrentDictionary<Guid, string> _statuses = new();
 
@@ -66,11 +73,24 @@ public sealed class FakeBienServer : HttpMessageHandler
         }
 
         var call = envelope.Root!.Element(Soap + "Body")!.Elements().Single();
-        Validate(call);
+        var despatch = request.RequestUri!.AbsolutePath.EndsWith("/DespatchIntegration", StringComparison.Ordinal);
+        Validate(call, despatch);
         var action = request.Headers.GetValues("SOAPAction").Single();
-        if (action != $"\"http://tempuri.org/IIntegration/{call.Name.LocalName}\"")
+        var contract = despatch ? "IDespatchIntegration" : "IIntegration";
+        if (action != $"\"http://tempuri.org/{contract}/{call.Name.LocalName}\"")
         {
             return Fault("s:Client", $"The SOAPAction {action} does not match the body.");
+        }
+
+        if (despatch)
+        {
+            return call.Name.LocalName switch
+            {
+                "SendDespatch" => SendDespatch(call),
+                "QueryOutboxDespatchStatus" => DespatchStatus(call),
+                "GetOutboxDespatchPdf" => DespatchPdf(call),
+                _ => Fault("s:Client", "Unknown operation.")
+            };
         }
 
         return call.Name.LocalName switch
@@ -119,6 +139,45 @@ public sealed class FakeBienServer : HttpMessageHandler
         return Result("SendInvoice", true, null, new XElement(Tns + "Value",
             new XAttribute("Id", id), new XAttribute("Number", ubl.Element(Cbc + "ID")!.Value),
             new XAttribute("InvoiceScenario", "eInvoice")));
+    }
+
+    private HttpResponseMessage SendDespatch(XElement call)
+    {
+        var info = call.Element(Tns + "despatches")!.Element(Tns + "DespatchInfo")!;
+        var ubl = DespatchUbl(info);
+        var ettn = Guid.Parse(ubl.Element(Cbc + "UUID")!.Value);
+        var receiver = info.Element(Tns + "TargetCustomer")!.Attribute("Title")!.Value;
+        if (receiver.Contains("REDDET"))
+        {
+            return Result("SendDespatch", false, "Alıcı irsaliye etiketi bulunamadı..ENTEGRATOR");
+        }
+
+        SentDespatches.Enqueue(info);
+        _statuses.TryAdd(ettn, "Queued");
+        return Result("SendDespatch", true, null, new XElement(Tns + "Value",
+            new XAttribute("Id", ettn), new XAttribute("Number", ubl.Element(Cbc + "ID")!.Value)));
+    }
+
+    private HttpResponseMessage DespatchStatus(XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "despatchIds")!.Element(Tns + "string")!.Value);
+        return _statuses.TryGetValue(ettn, out var status)
+            ? Result("QueryOutboxDespatchStatus", true, null, new XElement(Tns + "Value",
+                new XAttribute("DespatchId", ettn), new XAttribute("Message", status == "Error" ? "Şema hatası." : ""),
+                new XAttribute("StatusCode", status == "Error" ? "1160" : "0"), new XAttribute("StatusEnum", status)))
+            : Result("QueryOutboxDespatchStatus", true, null);
+    }
+
+    private HttpResponseMessage DespatchPdf(XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "despatchId")!.Value);
+        return _statuses.ContainsKey(ettn)
+            ? Result("GetOutboxDespatchPdf", true, null, new XElement(Tns + "Value",
+                new XAttribute("PageIndex", 0), new XAttribute("PageSize", 1), new XAttribute("TotalCount", 1),
+                new XAttribute("TotalPages", 1),
+                new XElement(Tns + "Items", new XAttribute("DespatchId", ettn),
+                    new XElement(Tns + "Data", Convert.ToBase64String(Pdf(ettn))))))
+            : Result("GetOutboxDespatchPdf", false, $"İrsaliye bulunamadı. Id:{ettn}.ENTEGRATOR");
     }
 
     private HttpResponseMessage Status(XElement call)
@@ -291,15 +350,16 @@ public sealed class FakeBienServer : HttpMessageHandler
                 .ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml")
     };
 
-    private void Validate(XElement call)
+    private void Validate(XElement call, bool despatch)
     {
-        new XDocument(new XElement(call)).Validate(Schemas.Value, (_, e) => SchemaErrors.Enqueue($"{call.Name.LocalName}: {e.Message}"));
+        new XDocument(new XElement(call)).Validate(despatch ? DespatchSchemas.Value : Schemas.Value,
+            (_, e) => SchemaErrors.Enqueue($"{call.Name.LocalName}: {e.Message}"));
     }
 
     /// <summary>The service description's schemas, each given the namespace declarations it inherits.</summary>
-    private static XmlSchemaSet LoadSchemas()
+    private static XmlSchemaSet LoadSchemas(string file)
     {
-        var wsdl = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "EInvoice", "Bien", "BienIntegration.wsdl"));
+        var wsdl = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "EInvoice", "Bien", file));
         XNamespace xs = "http://www.w3.org/2001/XMLSchema";
         var set = new XmlSchemaSet();
         foreach (var schema in wsdl.Descendants(xs + "schema"))

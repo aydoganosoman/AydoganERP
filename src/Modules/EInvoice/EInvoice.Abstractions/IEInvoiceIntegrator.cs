@@ -20,6 +20,10 @@ public interface IEInvoiceIntegrator
     Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
         CancellationToken cancellationToken);
 
+    /// <summary>Sends an e-despatch advice (e-irsaliye) under its own number and ETTN.</summary>
+    Task<SendResult> SendDespatchAsync(EInvoiceCredentials account, DespatchDocument document, SellerParty seller,
+        CancellationToken cancellationToken);
+
     /// <summary>Returns null when the integrator does not know the ETTN.</summary>
     Task<DocumentStatus?> GetStatusAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken);

@@ -39,15 +39,16 @@ internal sealed class BienSoapClient
     /// of the request throws <see cref="IntegratorRejectedException"/>; anything that may pass later throws
     /// <see cref="IntegratorUnavailableException"/>. The result's own IsSucceded is left to the caller.
     /// </summary>
+    /// <param name="contract">The service contract: IIntegration for invoices, IDespatchIntegration for despatches.</param>
     public async Task<XElement> CallAsync(Uri endpoint, EInvoiceCredentials account, string operation, object? arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string contract = "IIntegration")
     {
         var envelope = Envelope(account, new XElement(Service + operation, arguments));
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new StringContent(envelope.ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml")
         };
-        request.Headers.TryAddWithoutValidation("SOAPAction", $"\"http://tempuri.org/IIntegration/{operation}\"");
+        request.Headers.TryAddWithoutValidation("SOAPAction", $"\"http://tempuri.org/{contract}/{operation}\"");
 
         HttpResponseMessage response;
         try

@@ -4,7 +4,9 @@ namespace Finance.Contracts;
 public enum EDocumentKind
 {
     EInvoice = 1,
-    EArchive = 2
+    EArchive = 2,
+    /// <summary>An e-despatch advice (e-irsaliye); see <see cref="DespatchDocument"/>.</summary>
+    EDespatch = 3
 }
 
 public enum DocumentScenario

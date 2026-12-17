@@ -307,6 +307,101 @@ public class EInvoiceApiTests
         Assert.DoesNotContain(validBody.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("IBAN"));
     }
 
+    [Theory]
+    [InlineData(BienProvider)]
+    [InlineData(MySoftProvider)]
+    public async Task IssuedDespatch_IsSentInTheBackground_AndItsStatusAndPdfAreRead(int provider)
+    {
+        var account = await RegisterAsync();
+        var series = await SendAsync(HttpMethod.Post, "/api/company-settings/document-series/", account.Token,
+            new { documentType = 2, prefix = "IRS", isDefault = true });
+        Assert.Equal(HttpStatusCode.Created, series.StatusCode);
+        await SaveSettingsAsync(account.Token, provider == BienProvider ? FakeBienServer.Password : FakeMySoftServer.Password, provider);
+        await FillInCompanyAsync(account.Token);
+
+        var created = await SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token, Despatch());
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(draft.GetProperty("issueProblems").EnumerateArray());
+        var id = draft.GetProperty("id").GetGuid();
+
+        var issued = await (await SendAsync(HttpMethod.Post, $"/api/finance/despatches/{id}/issue", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, issued.GetProperty("status").GetInt32());
+        Assert.Matches("^IRS\\d{13}$", issued.GetProperty("documentNumber").GetString());
+        var ettn = issued.GetProperty("ettn").GetGuid();
+
+        var queued = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/send", account.Token);
+        Assert.Equal(HttpStatusCode.Accepted, queued.StatusCode);
+        Assert.Equal(3, (await queued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("documentKind").GetInt32());
+
+        await PostgresFixture.WaitUntilAsync(async () =>
+            (await (await SendAsync(HttpMethod.Get, $"/api/einvoice/despatches/{id}", account.Token)).Content
+                .ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetInt32() is Processing or Delivered, "despatch sent");
+
+        if (provider == BienProvider)
+        {
+            Assert.Contains(_fixture.Bien.SentDespatches, d => FakeBienServer.DespatchUbl(d).Element(
+                XNamespace.Get("urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2") + "UUID")!.Value == ettn.ToString());
+            Assert.Empty(_fixture.Bien.SchemaErrors);
+            _fixture.Bien.SetStatus(ettn, "Approved");
+        }
+        else
+        {
+            Assert.Contains(_fixture.MySoft.SentDespatches, d => d["Ettn"]!.GetValue<string>() == ettn.ToString());
+            _fixture.MySoft.SetStatus(ettn, "YANITLANDI");
+        }
+
+        var refreshed = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/refresh", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, refreshed.GetProperty("status").GetInt32()); // accepted by its receiver
+
+        var pdf = await SendAsync(HttpMethod.Get, $"/api/einvoice/despatches/{id}/pdf", account.Token);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+
+        var delete = await SendAsync(HttpMethod.Delete, $"/api/finance/despatches/{id}", account.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Despatch_WithoutTransport_ListsWhy_AndIsNotIssued_AndADraftIsDeleted()
+    {
+        var account = await RegisterAsync();
+        var created = await (await SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token,
+            Despatch(transport: new { }))).Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Contains(created.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("driver"));
+
+        var issue = await SendAsync(HttpMethod.Post, $"/api/finance/despatches/{id}/issue", account.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, issue.StatusCode);
+
+        var badDriver = await SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token,
+            Despatch(transport: new { driverName = "Ali", driverSurname = "Yılmaz", driverIdNumber = "12", vehiclePlate = "34ABC123" }));
+        Assert.Equal(HttpStatusCode.BadRequest, badDriver.StatusCode);
+
+        var list = await (await SendAsync(HttpMethod.Get, "/api/finance/despatches?search=al%C4%B1c%C4%B1", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, list.GetProperty("totalCount").GetInt32());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/api/finance/despatches/{id}", account.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, $"/api/finance/despatches/{id}", account.Token)).StatusCode);
+
+        // A draft is not sent.
+        var send = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/send", account.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, send.StatusCode);
+    }
+
+    private static object Despatch(object? transport = null) => new
+    {
+        despatchDate = "2026-12-17T09:00:00Z",
+        shipmentDate = "2026-12-17T10:00:00Z",
+        party = new { taxNumber = "1234567890", name = "Alıcı A.Ş.", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy",
+            addressLine = "Moda Cd. 1", pkAlias = "urn:mail:irsaliyepk@alici.com" },
+        transport = transport ?? new { driverName = "Ali", driverSurname = "Yılmaz", driverIdNumber = "12345678901", vehiclePlate = "34 abc 123" },
+        deliveryAddress = new { city = "Ankara", district = "Çankaya", addressLine = "Depo 3" },
+        lines = new[] { new { description = "Ürün", quantity = 2m, unitCode = "C62", unitPrice = (decimal?)15m } }
+    };
+
     private async Task<JsonElement> WaitForStatusAsync(string token, Guid invoiceId, int status)
     {
         var submission = default(JsonElement);

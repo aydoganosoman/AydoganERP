@@ -6,7 +6,9 @@ import { useAuthStore } from '@/stores/auth';
 import { downloadFile, errorMessage, formatDateTime, isMoving, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
 
 // The e-document journey of one issued invoice: send it, follow its status, fetch its PDF.
-const props = defineProps<{ invoiceId: string; documentNumber?: string | null; cancelled?: boolean }>();
+// invoiceId is the document's id: an invoice's, or with basePath '/einvoice/despatches' a despatch's.
+const props = defineProps<{ invoiceId: string; documentNumber?: string | null; cancelled?: boolean; basePath?: string }>();
+const basePath = computed(() => props.basePath ?? '/einvoice/invoices');
 const emit = defineEmits<{ cancelled: [] }>();
 
 const toast = useToast();
@@ -30,7 +32,7 @@ watch(() => props.invoiceId, load);
 async function load() {
     clearTimeout(timer);
     try {
-        const { data } = await api.get<Submission>(`/einvoice/invoices/${props.invoiceId}`);
+        const { data } = await api.get<Submission>(`${basePath.value}/${props.invoiceId}`);
         submission.value = data;
     } catch (error: any) {
         if (error?.response?.status !== 404) {
@@ -60,7 +62,7 @@ async function run(kind: typeof busy.value, action: () => Promise<void>, failure
 
 const send = () =>
     run('send', async () => {
-        const { data } = await api.post<Submission>(`/einvoice/invoices/${props.invoiceId}/send`);
+        const { data } = await api.post<Submission>(`${basePath.value}/${props.invoiceId}/send`);
         submission.value = data;
         toast.add({ severity: 'success', summary: 'E-belge kuyruğa alındı', detail: 'Arka planda entegratöre gönderilecek.', life: 4000 });
         await load();
@@ -68,21 +70,21 @@ const send = () =>
 
 const retry = () =>
     run('retry', async () => {
-        const { data } = await api.post<Submission>(`/einvoice/invoices/${props.invoiceId}/retry`);
+        const { data } = await api.post<Submission>(`${basePath.value}/${props.invoiceId}/retry`);
         submission.value = data;
         await load();
     }, 'Yeniden denenemedi');
 
 const refresh = () =>
     run('refresh', async () => {
-        const { data } = await api.post<Submission>(`/einvoice/invoices/${props.invoiceId}/refresh`);
+        const { data } = await api.post<Submission>(`${basePath.value}/${props.invoiceId}/refresh`);
         submission.value = data;
     }, 'Durum yenilenemedi');
 
 // GİB cancels the e-archive invoice first; the invoice is then marked cancelled here too.
 const cancel = () =>
     run('cancel', async () => {
-        const { data } = await api.post<Submission>(`/einvoice/invoices/${props.invoiceId}/cancel`, { reason: cancelReason.value.trim() || null });
+        const { data } = await api.post<Submission>(`${basePath.value}/${props.invoiceId}/cancel`, { reason: cancelReason.value.trim() || null });
         submission.value = data;
         cancelling.value = false;
         toast.add({ severity: 'success', summary: 'E-arşiv fatura iptal edildi', life: 4000 });
@@ -90,7 +92,7 @@ const cancel = () =>
     }, 'İptal edilemedi');
 
 const pdf = () =>
-    run('pdf', () => downloadFile(`/einvoice/invoices/${props.invoiceId}/pdf`, `${props.documentNumber ?? props.invoiceId}.pdf`),
+    run('pdf', () => downloadFile(`${basePath.value}/${props.invoiceId}/pdf`, `${props.documentNumber ?? props.invoiceId}.pdf`),
         'PDF indirilemedi');
 </script>
 

@@ -19,6 +19,7 @@ public class SubmissionProcessor
 {
     private readonly IEInvoiceDbContext _db;
     private readonly IInvoiceDocumentReader _documents;
+    private readonly IDespatchDocumentReader _despatches;
     private readonly IEInvoiceCredentialStore _credentials;
     private readonly IntegratorRegistry _integrators;
     private readonly ITenantDirectory _companies;
@@ -27,10 +28,11 @@ public class SubmissionProcessor
     private readonly TimeProvider _time;
     private readonly ILogger<SubmissionProcessor> _logger;
 
-    public SubmissionProcessor(IEInvoiceDbContext db, IInvoiceDocumentReader documents, IEInvoiceCredentialStore credentials,
-        IntegratorRegistry integrators, ITenantDirectory companies, IPlaceDirectory places, ITenantContext tenant,
-        TimeProvider time, ILogger<SubmissionProcessor> logger)
+    public SubmissionProcessor(IEInvoiceDbContext db, IInvoiceDocumentReader documents, IDespatchDocumentReader despatches,
+        IEInvoiceCredentialStore credentials, IntegratorRegistry integrators, ITenantDirectory companies, IPlaceDirectory places,
+        ITenantContext tenant, TimeProvider time, ILogger<SubmissionProcessor> logger)
     {
+        _despatches = despatches;
         _companies = companies;
         _places = places;
         _db = db;
@@ -159,12 +161,28 @@ public class SubmissionProcessor
         }
 
         var integrator = _integrators.Find(account.ProviderKey);
-        var document = integrator is null ? null : await _documents.GetIssuedEDocumentAsync(submission.InvoiceId, cancellationToken);
-        if (integrator is null || document is null)
+        var kind = (EDocumentKind)submission.DocumentKind;
+        Func<SellerParty, Task<SendResult>>? send = null;
+        if (integrator is not null && kind == EDocumentKind.EDespatch)
+        {
+            if (await _despatches.GetIssuedAsync(submission.InvoiceId, cancellationToken) is { } despatch)
+            {
+                send = seller => integrator.SendDespatchAsync(account, despatch, seller, cancellationToken);
+            }
+        }
+        else if (integrator is not null
+                 && await _documents.GetIssuedEDocumentAsync(submission.InvoiceId, cancellationToken) is { } document)
+        {
+            send = seller => integrator.SendAsync(account, document, seller, cancellationToken);
+        }
+
+        if (integrator is null || send is null)
         {
             submission.MarkRejectedOnSend(integrator is null
                 ? $"The integrator '{account.ProviderKey}' is not supported."
-                : "The invoice is no longer an issued e-document.");
+                : kind == EDocumentKind.EDespatch
+                    ? "The despatch is no longer an issued e-despatch."
+                    : "The invoice is no longer an issued e-document.");
             await SaveAsync(cancellationToken);
             return;
         }
@@ -173,13 +191,13 @@ public class SubmissionProcessor
         {
             // An earlier attempt may have arrived even though its answer was lost; the ETTN tells.
             var existing = submission.SendAttempts > 0
-                ? await integrator.GetStatusAsync(account, submission.Ettn, document.DocumentKind, cancellationToken)
+                ? await integrator.GetStatusAsync(account, submission.Ettn, kind, cancellationToken)
                 : null;
 
             if (existing is null)
             {
                 var seller = await LoadSellerAsync(cancellationToken);
-                var result = await integrator.SendAsync(account, document, seller, cancellationToken);
+                var result = await send(seller);
                 submission.MarkSent(result.ProviderReference, Now);
             }
             else

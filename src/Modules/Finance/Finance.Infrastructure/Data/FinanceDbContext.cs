@@ -4,6 +4,7 @@ using BuildingBlocks.Infrastructure.Data;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Finance.Infrastructure.Data;
@@ -14,6 +15,8 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
 
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Despatch> Despatches => Set<Despatch>();
+    public DbSet<DespatchLine> DespatchLines => Set<DespatchLine>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -43,19 +46,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }
 
-            entity.OwnsOne(e => e.Party, party =>
-            {
-                party.Property(p => p.TaxNumber).HasColumnName("PartyTaxNumber").HasMaxLength(11);
-                party.Property(p => p.Name).HasColumnName("PartyName").HasMaxLength(250);
-                party.Property(p => p.TaxOffice).HasColumnName("PartyTaxOffice").HasMaxLength(100);
-                party.Property(p => p.Country).HasColumnName("PartyCountry").HasMaxLength(100);
-                party.Property(p => p.City).HasColumnName("PartyCity").HasMaxLength(100);
-                party.Property(p => p.District).HasColumnName("PartyDistrict").HasMaxLength(100);
-                party.Property(p => p.AddressLine).HasColumnName("PartyAddressLine").HasMaxLength(500);
-                party.Property(p => p.Email).HasColumnName("PartyEmail").HasMaxLength(150);
-                party.Property(p => p.Phone).HasColumnName("PartyPhone").HasMaxLength(50);
-                party.Property(p => p.PkAlias).HasColumnName("PartyPkAlias").HasMaxLength(150);
-            });
+            ConfigureParty(entity.OwnsOne(e => e.Party));
             entity.Navigation(e => e.Party).IsRequired();
 
             // Unique per company, so an allocator bug can never print one number twice.
@@ -72,6 +63,61 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
                 .HasForeignKey(l => l.InvoiceId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<Despatch>(entity =>
+        {
+            entity.ToTable("despatches", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50);
+            entity.Property(e => e.CustomerName).HasMaxLength(250);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.Property(e => e.DeliveryCity).HasMaxLength(100);
+            entity.Property(e => e.DeliveryDistrict).HasMaxLength(100);
+            entity.Property(e => e.DeliveryAddressLine).HasMaxLength(500);
+            ConfigureParty(entity.OwnsOne(e => e.Party));
+            entity.Navigation(e => e.Party).IsRequired();
+            entity.OwnsOne(e => e.Transport, transport =>
+            {
+                transport.Property(t => t.CarrierTaxNumber).HasColumnName("CarrierTaxNumber").HasMaxLength(11);
+                transport.Property(t => t.CarrierName).HasColumnName("CarrierName").HasMaxLength(250);
+                transport.Property(t => t.DriverName).HasColumnName("DriverName").HasMaxLength(100);
+                transport.Property(t => t.DriverSurname).HasColumnName("DriverSurname").HasMaxLength(100);
+                transport.Property(t => t.DriverIdNumber).HasColumnName("DriverIdNumber").HasMaxLength(11);
+                transport.Property(t => t.VehiclePlate).HasColumnName("VehiclePlate").HasMaxLength(20);
+                transport.Property(t => t.TrailerPlate).HasColumnName("TrailerPlate").HasMaxLength(20);
+                transport.Property(t => t.CarrierCity).HasColumnName("CarrierCity").HasMaxLength(100);
+                transport.Property(t => t.CarrierDistrict).HasColumnName("CarrierDistrict").HasMaxLength(100);
+            });
+            entity.Navigation(e => e.Transport).IsRequired();
+
+            // Unique per company, so an allocator bug can never print one number twice.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentNumber })
+                .IsUnique()
+                .HasFilter("\"DocumentNumber\" IS NOT NULL");
+            entity.HasIndex(e => e.Ettn).IsUnique().HasFilter("\"Ettn\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DespatchDate });
+            entity.HasMany(e => e.Lines)
+                .WithOne()
+                .HasForeignKey(l => l.DespatchId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DespatchLine>(entity =>
+        {
+            entity.ToTable("despatch_lines", Schema);
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.DespatchId, e.LineNumber }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Id });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ProductCode).HasMaxLength(100);
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
+            entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
+            entity.Ignore(e => e.Amount);
+        });
+
 
         modelBuilder.Entity<InvoiceLine>(entity =>
         {
@@ -96,5 +142,19 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }
         });
+    }
+
+    private static void ConfigureParty<TOwner>(OwnedNavigationBuilder<TOwner, InvoiceParty> party) where TOwner : class
+    {
+        party.Property(p => p.TaxNumber).HasColumnName("PartyTaxNumber").HasMaxLength(11);
+        party.Property(p => p.Name).HasColumnName("PartyName").HasMaxLength(250);
+        party.Property(p => p.TaxOffice).HasColumnName("PartyTaxOffice").HasMaxLength(100);
+        party.Property(p => p.Country).HasColumnName("PartyCountry").HasMaxLength(100);
+        party.Property(p => p.City).HasColumnName("PartyCity").HasMaxLength(100);
+        party.Property(p => p.District).HasColumnName("PartyDistrict").HasMaxLength(100);
+        party.Property(p => p.AddressLine).HasColumnName("PartyAddressLine").HasMaxLength(500);
+        party.Property(p => p.Email).HasColumnName("PartyEmail").HasMaxLength(150);
+        party.Property(p => p.Phone).HasColumnName("PartyPhone").HasMaxLength(50);
+        party.Property(p => p.PkAlias).HasColumnName("PartyPkAlias").HasMaxLength(150);
     }
 }

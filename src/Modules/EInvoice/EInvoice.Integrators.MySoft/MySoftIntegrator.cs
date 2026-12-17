@@ -78,9 +78,38 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         return new SendResult(result.Data?.InvoiceId, result.Message);
     }
 
+    public async Task<SendResult> SendDespatchAsync(EInvoiceCredentials account, DespatchDocument document, SellerParty seller,
+        CancellationToken cancellationToken)
+    {
+        var request = MySoftMapper.ToDespatchRequest(document, account.ConnectorGuid, seller.TaxNumber);
+        var result = await SendAsync<MySoftDespatchSendResult>(account,
+            () => new HttpRequestMessage(HttpMethod.Post, "api/DespatchOutbox/despatchOutbox") { Content = JsonContent.Create(request, options: RequestJson) },
+            cancellationToken);
+
+        if (!result.Succeed)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft refused the despatch."));
+        }
+
+        if (result.Data?.DespatchETTN is { } ettn && Guid.TryParse(ettn, out var returned) && returned != document.Ettn)
+        {
+            throw new IntegratorRejectedException($"MySoft answered with another ETTN ({ettn}).");
+        }
+
+        return new SendResult(result.Data?.DespatchETTN, result.Message);
+    }
+
     public async Task<DocumentStatus?> GetStatusAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken)
     {
+        if (kind == EDocumentKind.EDespatch)
+        {
+            var despatch = await SendAsync<MySoftDespatchStatus>(account,
+                () => new HttpRequestMessage(HttpMethod.Get, $"api/DespatchOutbox/getDespatchOutboxStatus?despatchETTN={ettn}"),
+                cancellationToken);
+            return despatch is { Succeed: true, Data: { } despatchStatus } ? MySoftMapper.ToDespatchStatus(despatchStatus) : null;
+        }
+
         var result = await SendAsync<MySoftStatus>(account,
             () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceOutbox/getInvoiceOutboxStatus?invoiceETTN={ettn}"),
             cancellationToken);
@@ -91,9 +120,10 @@ public class MySoftIntegrator : IEInvoiceIntegrator
     public async Task<DocumentFile> GetPdfAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken)
     {
-        var result = await SendAsync<byte[]>(account,
-            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceOutbox/getInvoiceOutboxPdfAsZip?invoiceETTN={ettn}"),
-            cancellationToken);
+        var path = kind == EDocumentKind.EDespatch
+            ? $"api/DespatchOutbox/getDespatchOutboxPdfAsZip?despatchETTN={ettn}"
+            : $"api/InvoiceOutbox/getInvoiceOutboxPdfAsZip?invoiceETTN={ettn}";
+        var result = await SendAsync<byte[]>(account, () => new HttpRequestMessage(HttpMethod.Get, path), cancellationToken);
 
         if (result is not { Succeed: true, Data.Length: > 0 })
         {

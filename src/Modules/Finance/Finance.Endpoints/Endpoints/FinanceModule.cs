@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using Finance.Application.Despatches;
 using Finance.Application.Invoices;
 using Finance.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
@@ -44,6 +45,38 @@ public class FinanceModule : ICarterModule
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new CancelInvoiceCommand(id), ct);
+            return Results.NoContent();
+        }).RequirePermission("finance.update");
+
+        // Despatch advices (e-irsaliye): drafts are edited, issued ones are sent by the e-document module.
+        var despatches = app.MapGroup("/api/finance/despatches");
+
+        despatches.MapGet("/", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 20,
+                DespatchStatus? status = null, string? search = null) =>
+            Results.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search), ct)))
+            .RequirePermission("finance.read");
+
+        despatches.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetDespatchByIdQuery(id), ct)))
+            .RequirePermission("finance.read");
+
+        despatches.MapPost("/", async (CreateDespatchCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var despatch = await sender.Send(command, ct);
+            return Results.Created($"/api/finance/despatches/{despatch.Id}", despatch);
+        }).RequirePermission("finance.create");
+
+        despatches.MapPut("/{id:guid}", async (Guid id, UpdateDespatchCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("finance.update");
+
+        despatches.MapPost("/{id:guid}/issue", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new IssueDespatchCommand(id), ct)))
+            .RequirePermission("finance.update");
+
+        despatches.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteDespatchCommand(id), ct);
             return Results.NoContent();
         }).RequirePermission("finance.update");
     }

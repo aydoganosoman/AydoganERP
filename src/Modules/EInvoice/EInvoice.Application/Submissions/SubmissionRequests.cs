@@ -71,6 +71,61 @@ public class SendInvoiceHandler : IRequestHandler<SendInvoiceCommand, Submission
         new(new[] { new ValidationFailure(nameof(SendInvoiceCommand.InvoiceId), message) });
 }
 
+/// <summary>Queues an issued e-despatch advice (e-irsaliye) for the company's integrator, once.</summary>
+public record SendDespatchCommand(Guid DespatchId) : IRequest<SubmissionDto>, IEInvoiceRequest;
+
+public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, SubmissionDto>
+{
+    private readonly IEInvoiceDbContext _db;
+    private readonly IDespatchDocumentReader _despatches;
+    private readonly IEInvoiceCredentialStore _credentials;
+    private readonly IntegratorRegistry _integrators;
+    private readonly ITenantContext _tenant;
+    private readonly TimeProvider _time;
+
+    public SendDespatchHandler(IEInvoiceDbContext db, IDespatchDocumentReader despatches, IEInvoiceCredentialStore credentials,
+        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time)
+    {
+        _db = db;
+        _despatches = despatches;
+        _credentials = credentials;
+        _integrators = integrators;
+        _tenant = tenant;
+        _time = time;
+    }
+
+    public async Task<SubmissionDto> Handle(SendDespatchCommand request, CancellationToken cancellationToken)
+    {
+        var existing = await _db.Submissions.FirstOrDefaultAsync(s => s.InvoiceId == request.DespatchId, cancellationToken);
+        if (existing is not null)
+        {
+            return SubmissionDto.From(existing);
+        }
+
+        var document = await _despatches.GetIssuedAsync(request.DespatchId, cancellationToken)
+            ?? throw Invalid("Only an issued despatch can be sent.");
+
+        var account = await _credentials.GetActiveAsync(_tenant.TenantId!.Value, _tenant.CompanyId!.Value, cancellationToken)
+            ?? throw Invalid("The company has no active e-invoice account.");
+
+        if (_integrators.Find(account.ProviderKey) is null)
+        {
+            throw Invalid($"The integrator '{account.ProviderKey}' is not supported yet.");
+        }
+
+        // The receiver may answer with a receipt advice, but nothing waits on it.
+        var submission = EInvoiceSubmission.Create(document.DespatchId, account.ProviderKey, document.Ettn,
+            document.DocumentNumber, (int)EDocumentKind.EDespatch, false, _time.GetUtcNow().UtcDateTime);
+
+        _db.Submissions.Add(submission);
+        await _db.SaveChangesAsync(cancellationToken);
+        return SubmissionDto.From(submission);
+    }
+
+    private static ValidationException Invalid(string message) =>
+        new(new[] { new ValidationFailure(nameof(SendDespatchCommand.DespatchId), message) });
+}
+
 /// <summary>Sends again a document that failed before reaching the integrator, once its problem is fixed.</summary>
 public record RetrySubmissionCommand(Guid InvoiceId) : IRequest<SubmissionDto>, IEInvoiceRequest;
 

@@ -65,10 +65,52 @@ public class BienIntegrator : IEInvoiceIntegrator
             : Clean(Message(result), account));
     }
 
+    /// <summary>
+    /// Despatches go to Bien's DespatchIntegration service as UBL-TR DespatchAdvice, under our own number and ETTN.
+    /// </summary>
+    public async Task<SendResult> SendDespatchAsync(EInvoiceCredentials account, DespatchDocument document, SellerParty seller,
+        CancellationToken cancellationToken)
+    {
+        var info = new XElement(Service + "DespatchInfo",
+            new XAttribute("LocalDocumentId", document.DocumentNumber),
+            UblDespatchWriter.Write(document, seller),
+            new XElement(Service + "TargetCustomer",
+                new XAttribute("VknTckn", document.Receiver.TaxNumber),
+                new XAttribute("Alias", document.Receiver.PkAlias ?? ""),
+                new XAttribute("Title", document.Receiver.Name)));
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "SendDespatch",
+            new XElement(Service + "despatches", info), cancellationToken, DespatchContract);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien refused the despatch without a reason.");
+        }
+
+        var identity = result.Element(Service + "Value");
+        var id = identity?.Attribute("Id")?.Value;
+        if (!Guid.TryParse(id, out var ettn) || ettn != document.Ettn)
+        {
+            throw new IntegratorRejectedException($"Bien answered with another ETTN ({id ?? "none"}).");
+        }
+
+        var number = identity!.Attribute("Number")?.Value;
+        return new SendResult(id, number is { Length: > 0 } && number != document.DocumentNumber
+            ? $"Bien numbered the despatch {number}."
+            : Clean(Message(result), account));
+    }
+
     /// <summary>Bien answers an unknown ETTN with an empty result rather than a fault.</summary>
     public async Task<DocumentStatus?> GetStatusAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken)
     {
+        if (kind == EDocumentKind.EDespatch)
+        {
+            var despatch = await _soap.CallAsync(DespatchEndpoint(account), account, "QueryOutboxDespatchStatus",
+                new XElement(Service + "despatchIds", new XElement(Service + "string", ettn.ToString())), cancellationToken,
+                DespatchContract);
+            var value = Succeeded(despatch) ? despatch.Element(Service + "Value") : null;
+            return value is null ? null : ToDespatchStatus(value);
+        }
+
         var result = await _soap.CallAsync(Endpoint(account), account, "QueryOutboxInvoiceStatus",
             new XElement(Service + "invoiceIds", new XElement(Service + "string", ettn.ToString())), cancellationToken);
         var status = Succeeded(result) ? result.Element(Service + "Value") : null;
@@ -78,9 +120,14 @@ public class BienIntegrator : IEInvoiceIntegrator
     public async Task<DocumentFile> GetPdfAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken)
     {
-        var result = await _soap.CallAsync(Endpoint(account), account, "GetOutboxInvoicePdf",
-            new XElement(Service + "invoiceId", ettn.ToString()), cancellationToken);
-        var data = Succeeded(result) ? result.Element(Service + "Value")?.Element(Service + "Data")?.Value : null;
+        var result = kind == EDocumentKind.EDespatch
+            ? await _soap.CallAsync(DespatchEndpoint(account), account, "GetOutboxDespatchPdf",
+                new XElement(Service + "despatchId", ettn.ToString()), cancellationToken, DespatchContract)
+            : await _soap.CallAsync(Endpoint(account), account, "GetOutboxInvoicePdf",
+                new XElement(Service + "invoiceId", ettn.ToString()), cancellationToken);
+        // The despatch service pages its files: Value/Items/Data, where the invoice one has Value/Data.
+        var value = Succeeded(result) ? result.Element(Service + "Value") : null;
+        var data = (kind == EDocumentKind.EDespatch ? value?.Element(Service + "Items") : value)?.Element(Service + "Data")?.Value;
         if (string.IsNullOrWhiteSpace(data))
         {
             throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no PDF for this document.");
@@ -383,6 +430,25 @@ public class BienIntegrator : IEInvoiceIntegrator
             string.IsNullOrWhiteSpace(message) ? null : message.Trim());
     }
 
+    /// <summary>Bien's DespatchStatus values; a receipt advice from the receiver reads as accepted.</summary>
+    internal static DocumentStatus ToDespatchStatus(XElement status)
+    {
+        var name = status.Attribute("StatusEnum")?.Value ?? "";
+        var state = name switch
+        {
+            "SentToGib" or "WaitingForApprovement" => DocumentState.Delivered,
+            "Approved" or "PartialApproved" => DocumentState.Accepted,
+            "Error" => DocumentState.Failed,
+            "Canceled" or "Deleted" => DocumentState.Cancelled,
+            _ => DocumentState.Processing
+        };
+
+        var code = status.Attribute("StatusCode")?.Value;
+        var message = status.Attribute("Message")?.Value;
+        return new DocumentStatus(state, code is null or "0" ? name : $"{name} ({code})",
+            string.IsNullOrWhiteSpace(message) ? null : message.Trim());
+    }
+
     /// <summary>Bien ends its messages with "." and the username, which says nothing to the person reading them.</summary>
     private static string? Clean(string? message, EInvoiceCredentials account)
     {
@@ -397,6 +463,15 @@ public class BienIntegrator : IEInvoiceIntegrator
     }
 
     private Uri Endpoint(EInvoiceCredentials account) => new(account.IsTestMode ? _options.TestUrl : _options.ProductionUrl);
+
+    private const string DespatchContract = "IDespatchIntegration";
+
+    /// <summary>The despatch service lives beside the invoice one: .../Services/Integration → .../Services/DespatchIntegration.</summary>
+    private Uri DespatchEndpoint(EInvoiceCredentials account)
+    {
+        var url = (account.IsTestMode ? _options.TestUrl : _options.ProductionUrl).TrimEnd('/');
+        return new Uri(url[..(url.LastIndexOf('/') + 1)] + "DespatchIntegration");
+    }
 
     private static bool IsTrue(XAttribute? attribute) =>
         string.Equals(attribute?.Value, "true", StringComparison.OrdinalIgnoreCase);

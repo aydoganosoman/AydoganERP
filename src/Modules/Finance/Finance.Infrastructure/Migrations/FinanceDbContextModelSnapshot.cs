@@ -22,6 +22,123 @@ namespace Finance.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Finance.Domain.Entities.Despatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CustomerName")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("DeliveryAddressLine")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DeliveryCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("DeliveryDistrict")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("DespatchDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("Ettn")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("ShipmentDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ettn")
+                        .IsUnique()
+                        .HasFilter("\"Ettn\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "DespatchDate");
+
+                    b.HasIndex("TenantId", "CompanyId", "DocumentNumber")
+                        .IsUnique()
+                        .HasFilter("\"DocumentNumber\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("despatches", "finance");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.DespatchLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("DespatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DespatchId", "LineNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("despatch_lines", "finance");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -213,6 +330,145 @@ namespace Finance.Infrastructure.Migrations
                     b.ToTable("invoice_lines", "finance");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.Despatch", b =>
+                {
+                    b.OwnsOne("Finance.Domain.Entities.InvoiceParty", "Party", b1 =>
+                        {
+                            b1.Property<Guid>("DespatchId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("AddressLine")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("PartyAddressLine");
+
+                            b1.Property<string>("City")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("PartyCity");
+
+                            b1.Property<string>("Country")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("PartyCountry");
+
+                            b1.Property<string>("District")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("PartyDistrict");
+
+                            b1.Property<string>("Email")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("PartyEmail");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(250)
+                                .HasColumnType("character varying(250)")
+                                .HasColumnName("PartyName");
+
+                            b1.Property<string>("Phone")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("PartyPhone");
+
+                            b1.Property<string>("PkAlias")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("PartyPkAlias");
+
+                            b1.Property<string>("TaxNumber")
+                                .HasMaxLength(11)
+                                .HasColumnType("character varying(11)")
+                                .HasColumnName("PartyTaxNumber");
+
+                            b1.Property<string>("TaxOffice")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("PartyTaxOffice");
+
+                            b1.HasKey("DespatchId");
+
+                            b1.ToTable("despatches", "finance");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DespatchId");
+                        });
+
+                    b.OwnsOne("Finance.Domain.Entities.DespatchTransport", "Transport", b1 =>
+                        {
+                            b1.Property<Guid>("DespatchId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("CarrierCity")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("CarrierCity");
+
+                            b1.Property<string>("CarrierDistrict")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("CarrierDistrict");
+
+                            b1.Property<string>("CarrierName")
+                                .HasMaxLength(250)
+                                .HasColumnType("character varying(250)")
+                                .HasColumnName("CarrierName");
+
+                            b1.Property<string>("CarrierTaxNumber")
+                                .HasMaxLength(11)
+                                .HasColumnType("character varying(11)")
+                                .HasColumnName("CarrierTaxNumber");
+
+                            b1.Property<string>("DriverIdNumber")
+                                .HasMaxLength(11)
+                                .HasColumnType("character varying(11)")
+                                .HasColumnName("DriverIdNumber");
+
+                            b1.Property<string>("DriverName")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("DriverName");
+
+                            b1.Property<string>("DriverSurname")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("DriverSurname");
+
+                            b1.Property<string>("TrailerPlate")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("TrailerPlate");
+
+                            b1.Property<string>("VehiclePlate")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("VehiclePlate");
+
+                            b1.HasKey("DespatchId");
+
+                            b1.ToTable("despatches", "finance");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DespatchId");
+                        });
+
+                    b.Navigation("Party")
+                        .IsRequired();
+
+                    b.Navigation("Transport")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.DespatchLine", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.Despatch", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DespatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>
                 {
                     b.OwnsOne("Finance.Domain.Entities.InvoiceParty", "Party", b1 =>
@@ -289,6 +545,11 @@ namespace Finance.Infrastructure.Migrations
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.Despatch", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>

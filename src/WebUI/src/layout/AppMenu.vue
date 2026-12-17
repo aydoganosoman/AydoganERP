@@ -46,7 +46,8 @@ const items: MenuItem[] = [
     {
         label: 'Finans',
         items: [
-            { label: 'Faturalar', icon: 'pi pi-fw pi-file-edit', to: '/finance/invoices' }
+            { label: 'Faturalar', icon: 'pi pi-fw pi-file-edit', to: '/finance/invoices' },
+            { label: 'İrsaliyeler', icon: 'pi pi-fw pi-truck', to: '/finance/despatches' }
         ]
     },
     {

@@ -81,7 +81,7 @@ public static class UblInvoiceWriter
     }
 
     /// <summary>GİB requires the seller's tax number and where it is; the rest is printed when present.</summary>
-    private static string RequireSeller(SellerParty seller)
+    internal static string RequireSeller(SellerParty seller)
     {
         var taxNumber = seller.TaxNumber?.Trim();
         var missing = new List<string>();
@@ -158,7 +158,7 @@ public static class UblInvoiceWriter
             : null;
 
     /// <summary>Says who signs; the integrator puts the signature itself in the extensions.</summary>
-    private static XElement Signature(string taxNumber, SellerParty seller) =>
+    internal static XElement Signature(string taxNumber, SellerParty seller) =>
         new(Cac + "Signature",
             new XElement(Cbc + "ID", new XAttribute("schemeID", "VKN_TCKN"), taxNumber),
             new XElement(Cac + "SignatoryParty",
@@ -168,7 +168,7 @@ public static class UblInvoiceWriter
                 new XElement(Cac + "ExternalReference", Basic("URI", "#Signature"))));
 
     /// <summary>An 11-digit TCKN is a person, whose name GİB wants split; a VKN is a company with a name.</summary>
-    private static XElement Party(string taxNumber, string name, string? taxOffice, string country, string city,
+    internal static XElement Party(string taxNumber, string name, string? taxOffice, string country, string city,
         string district, string? addressLine, string? email, string? phone, string? website,
         params XElement?[] otherIdentifications)
     {
@@ -190,12 +190,12 @@ public static class UblInvoiceWriter
             person ? Person(name) : null);
     }
 
-    private static XElement? Identification(string scheme, string? value) =>
+    internal static XElement? Identification(string scheme, string? value) =>
         string.IsNullOrWhiteSpace(value)
             ? null
             : new XElement(Cac + "PartyIdentification", new XElement(Cbc + "ID", new XAttribute("schemeID", scheme), value.Trim()));
 
-    private static XElement Address(string? addressLine, string district, string city, string country) =>
+    internal static XElement Address(string? addressLine, string district, string city, string country) =>
         new(Cac + "PostalAddress",
             string.IsNullOrWhiteSpace(addressLine) ? null : Basic("StreetName", addressLine.Trim()),
             Basic("CitySubdivisionName", district),
@@ -279,12 +279,12 @@ public static class UblInvoiceWriter
             new XElement(Cac + "Price",
                 new XElement(Cbc + "PriceAmount", new XAttribute("currencyID", currency), Number(line.UnitPrice))));
 
-    private static XElement Basic(string name, string value) => new(Cbc + name, value);
+    internal static XElement Basic(string name, string value) => new(Cbc + name, value);
 
-    private static XElement Amount(string name, decimal value, string currency) =>
+    internal static XElement Amount(string name, decimal value, string currency) =>
         new(Cbc + name, new XAttribute("currencyID", currency), value.ToString("0.00", CultureInfo.InvariantCulture));
 
-    private static string Number(decimal value) => value.ToString("0.########", CultureInfo.InvariantCulture);
+    internal static string Number(decimal value) => value.ToString("0.########", CultureInfo.InvariantCulture);
 
-    private static string Date(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal static string Date(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
