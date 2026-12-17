@@ -1,0 +1,267 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useToast } from 'primevue/usetoast';
+import api from '@/lib/axios';
+import { useAuthStore } from '@/stores/auth';
+import {
+    downloadFile,
+    errorMessage,
+    formatDate,
+    formatDateTime,
+    incomingDespatchStatuses,
+    statusWord,
+    type InboxSync,
+    type IncomingDespatch,
+    type Paged,
+    type ReceivedDespatchLine
+} from '@/lib/einvoice';
+
+// The e-despatches other companies sent this one, read with the incoming invoices. Each is answered once with a
+// receipt advice (irsaliye yanıtı) that says, line by line, what arrived.
+const toast = useToast();
+const auth = useAuthStore();
+const canAnswer = computed(() => auth.hasPermission('einvoice.answer'));
+
+const rows = ref<IncomingDespatch[]>([]);
+const total = ref(0);
+const loading = ref(false);
+const first = ref(0);
+const pageSize = ref(20);
+const status = ref<number | null>(null);
+const search = ref('');
+const sync = ref<InboxSync | null>(null);
+const syncing = ref(false);
+const busy = ref<string | null>(null);
+const statusOptions = Object.entries(incomingDespatchStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }));
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+onMounted(() => Promise.all([load(), loadSync()]));
+
+async function load() {
+    loading.value = true;
+    try {
+        const { data } = await api.get<Paged<IncomingDespatch>>('/einvoice/despatch-inbox', {
+            params: { status: status.value ?? undefined, search: search.value.trim() || undefined, page: first.value / pageSize.value + 1, pageSize: pageSize.value }
+        });
+        rows.value = data.items;
+        total.value = data.totalCount;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Gelen irsaliyeler okunamadı', detail: errorMessage(error), life: 5000 });
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function loadSync() {
+    try {
+        sync.value = (await api.get<InboxSync>('/einvoice/inbox/sync')).data;
+    } catch {
+        sync.value = null;
+    }
+}
+
+async function syncNow() {
+    syncing.value = true;
+    try {
+        const { data } = await api.post<{ despatchesAdded: number }>('/einvoice/inbox/sync');
+        toast.add({ severity: 'success', summary: 'Gelen kutusu okundu', detail: `${data.despatchesAdded} yeni irsaliye.`, life: 3000 });
+    } catch (error: any) {
+        toast.add(error?.response?.status === 409
+            ? { severity: 'info', summary: 'Okuma sürüyor', detail: 'Gelen kutusu şu anda okunuyor; birazdan yenileyin.', life: 4000 }
+            : { severity: 'error', summary: 'Gelen kutusu okunamadı', detail: errorMessage(error), life: 6000 });
+    } finally {
+        syncing.value = false;
+        await Promise.all([load(), loadSync()]);
+    }
+}
+
+function onPage(event: { first: number; rows: number }) {
+    first.value = event.first;
+    pageSize.value = event.rows;
+    load();
+}
+
+function onFilter() {
+    first.value = 0;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(load, 300);
+}
+
+async function download(row: IncomingDespatch, kind: 'pdf' | 'xml') {
+    busy.value = `${row.id}:${kind}`;
+    try {
+        await downloadFile(`/einvoice/despatch-inbox/${row.id}/${kind}`, `${row.documentNumber}.${kind}`);
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Belge indirilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+// The receipt advice: every line starts as received in full; the person changes what did not arrive as sent.
+interface AnswerLine extends ReceivedDespatchLine {
+    receivedQuantity: number;
+    rejectedQuantity: number;
+    shortQuantity: number;
+    oversupplyQuantity: number;
+    rejectReason: string;
+}
+const answering = ref<IncomingDespatch | null>(null);
+const answerLines = ref<AnswerLine[]>([]);
+const deliveredAt = ref('');
+const note = ref('');
+const sending = ref(false);
+
+function localNow() {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+async function openAnswer(row: IncomingDespatch) {
+    busy.value = `${row.id}:answer`;
+    try {
+        const { data } = await api.get<ReceivedDespatchLine[]>(`/einvoice/despatch-inbox/${row.id}/lines`);
+        answerLines.value = data.map((l) => ({ ...l, receivedQuantity: l.quantity, rejectedQuantity: 0, shortQuantity: 0, oversupplyQuantity: 0, rejectReason: '' }));
+        deliveredAt.value = localNow();
+        note.value = '';
+        answering.value = row;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'İrsaliye kalemleri okunamadı', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+const missingReason = computed(() => answerLines.value.some((l) => l.rejectedQuantity > 0 && !l.rejectReason.trim()));
+
+async function sendAnswer() {
+    if (!answering.value) return;
+    sending.value = true;
+    try {
+        const { data } = await api.post<IncomingDespatch>(`/einvoice/despatch-inbox/${answering.value.id}/receipt`, {
+            deliveredAt: new Date(deliveredAt.value).toISOString(),
+            note: note.value.trim() || null,
+            lines: answerLines.value.map((l) => ({
+                lineId: l.lineId,
+                receivedQuantity: l.receivedQuantity ?? 0,
+                rejectedQuantity: l.rejectedQuantity ?? 0,
+                shortQuantity: l.shortQuantity ?? 0,
+                oversupplyQuantity: l.oversupplyQuantity ?? 0,
+                rejectReason: l.rejectReason.trim() || null
+            }))
+        });
+        rows.value = rows.value.map((r) => (r.id === data.id ? data : r));
+        toast.add({ severity: 'success', summary: `${data.documentNumber} yanıtlandı`, life: 3000 });
+        answering.value = null;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'İrsaliye yanıtı gönderilemedi', detail: errorMessage(error), life: 8000 });
+    } finally {
+        sending.value = false;
+    }
+}
+</script>
+
+<template>
+    <div class="card">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+            <div>
+                <h2 class="text-2xl font-bold">Gelen İrsaliyeler</h2>
+                <div v-if="sync?.lastSyncedAt" class="text-sm text-muted-color">Son okuma {{ formatDateTime(sync.lastSyncedAt) }}</div>
+            </div>
+            <div class="flex gap-2">
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="search" placeholder="Belge no, gönderen, VKN" @input="onFilter" />
+                </IconField>
+                <Select v-model="status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear class="w-44" @change="onFilter" />
+                <Button label="Şimdi eşitle" icon="pi pi-sync" outlined :loading="syncing" @click="syncNow" />
+            </div>
+        </div>
+
+        <Message v-if="sync?.despatchError" severity="warn" class="mb-3">İrsaliye gelen kutusu okunamadı: {{ sync.despatchError }}</Message>
+
+        <DataTable :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="[20, 50, 100]" dataKey="id" rowHover @page="onPage">
+            <template #empty>Gelen irsaliye yok.</template>
+            <Column header="Belge No">
+                <template #body="{ data }">
+                    <div class="font-medium">{{ data.documentNumber }}</div>
+                    <div class="text-xs text-muted-color">{{ data.ettn }}</div>
+                </template>
+            </Column>
+            <Column header="Gönderen">
+                <template #body="{ data }">
+                    <div>{{ data.senderName }}</div>
+                    <div class="text-xs text-muted-color">{{ data.senderTaxNumber }}</div>
+                </template>
+            </Column>
+            <Column header="İrsaliye Tarihi">
+                <template #body="{ data }">{{ formatDate(data.issueDate) }}</template>
+            </Column>
+            <Column header="Alındı">
+                <template #body="{ data }">{{ formatDateTime(data.receivedAt) }}</template>
+            </Column>
+            <Column header="Durum">
+                <template #body="{ data }">
+                    <Tag :value="statusWord(incomingDespatchStatuses, data.status).label" :severity="statusWord(incomingDespatchStatuses, data.status).severity" />
+                    <div v-if="data.answeredAt" class="text-xs text-muted-color mt-1">{{ formatDateTime(data.answeredAt) }}</div>
+                </template>
+            </Column>
+            <Column style="width: 13rem">
+                <template #body="{ data }">
+                    <div class="flex gap-1 justify-end">
+                        <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir" :loading="busy === `${data.id}:pdf`" @click="download(data, 'pdf')" />
+                        <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded aria-label="XML indir" :loading="busy === `${data.id}:xml`" @click="download(data, 'xml')" />
+                        <Button v-if="data.canAnswer && canAnswer" label="Yanıtla" icon="pi pi-reply" size="small" :loading="busy === `${data.id}:answer`" @click="openAnswer(data)" />
+                    </div>
+                </template>
+            </Column>
+        </DataTable>
+
+        <Dialog :visible="!!answering" modal :header="`İrsaliye yanıtı: ${answering?.documentNumber ?? ''}`" :style="{ width: '64rem' }" @update:visible="(v: boolean) => { if (!v) answering = null; }">
+            <p class="mb-3 text-sm">
+                Kalemler tamamı teslim alınmış olarak başlar. Eksik, reddedilen ya da fazla gelen miktarları düzeltin. Yanıt bir kez gönderilir ve geri alınamaz.
+            </p>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="flex flex-col gap-1">
+                    <label class="font-semibold" for="delivered-at">Teslim alma zamanı</label>
+                    <InputText id="delivered-at" v-model="deliveredAt" type="datetime-local" />
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="font-semibold" for="receipt-note">Not</label>
+                    <InputText id="receipt-note" v-model="note" maxlength="500" />
+                </div>
+            </div>
+            <DataTable :value="answerLines" dataKey="lineId" size="small">
+                <Column field="lineId" header="#" style="width: 3rem" />
+                <Column header="Kalem">
+                    <template #body="{ data }">
+                        {{ data.itemName }}
+                        <div class="text-xs text-muted-color">{{ data.quantity }} {{ data.unitCode }} gönderildi</div>
+                    </template>
+                </Column>
+                <Column header="Teslim alınan" style="width: 8rem">
+                    <template #body="{ data }"><InputNumber v-model="data.receivedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                </Column>
+                <Column header="Reddedilen" style="width: 8rem">
+                    <template #body="{ data }"><InputNumber v-model="data.rejectedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                </Column>
+                <Column header="Eksik" style="width: 8rem">
+                    <template #body="{ data }"><InputNumber v-model="data.shortQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                </Column>
+                <Column header="Fazla" style="width: 8rem">
+                    <template #body="{ data }"><InputNumber v-model="data.oversupplyQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                </Column>
+                <Column header="Red gerekçesi" style="width: 12rem">
+                    <template #body="{ data }">
+                        <InputText v-model="data.rejectReason" :disabled="!data.rejectedQuantity" :invalid="data.rejectedQuantity > 0 && !data.rejectReason.trim()" class="w-full" />
+                    </template>
+                </Column>
+            </DataTable>
+            <template #footer>
+                <Button label="Vazgeç" severity="secondary" outlined @click="answering = null" />
+                <Button label="Yanıtı gönder" icon="pi pi-send" :loading="sending" :disabled="missingReason || !deliveredAt" @click="sendAnswer" />
+            </template>
+        </Dialog>
+    </div>
+</template>

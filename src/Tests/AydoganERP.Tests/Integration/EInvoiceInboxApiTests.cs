@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Xml.Linq;
 using AydoganERP.Tests.EInvoice;
 using AydoganERP.Tests.EInvoice.Bien;
 
@@ -248,6 +249,118 @@ public class EInvoiceInboxApiTests
         var token = await RegisterAsync();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/einvoice/inbox/sync", token)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(BienProvider)]
+    [InlineData(MySoftProvider)]
+    public async Task ReceivedDespatch_IsReadWithTheInvoices_AndAnsweredLineByLine_Once(int provider)
+    {
+        var username = NewUsername();
+        var despatches = provider == BienProvider ? _fixture.Bien.Despatches : _fixture.MySoft.Despatches;
+        var received = new FakeInboxInvoice { Status = provider == BienProvider ? "WaitingForApprovement" : "YANIT_BEKLENIYOR", Number = "SVK2026000000012" };
+        var document = EDespatchTests.Document() with { Ettn = received.Ettn, DocumentNumber = "SVK2026000000012" };
+        document = document with
+        {
+            Lines = [.. document.Lines, new Finance.Contracts.DespatchDocumentLine(2, "P-2", "Koli", "C62", 5, null, null)]
+        };
+        received.Xml = System.Text.Encoding.UTF8.GetBytes(global::EInvoice.Ubl.UblDespatchWriter.Write(document, EDocumentSamples.Seller).ToString());
+        despatches.Add(username, received);
+        var token = await AccountAsync(username, provider);
+
+        var listed = default(JsonElement);
+        await PostgresFixture.WaitUntilAsync(async () =>
+        {
+            var sync = await SendAsync(HttpMethod.Post, "/api/einvoice/inbox/sync", token);
+            Assert.True(sync.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict, $"sync answered {sync.StatusCode}");
+            listed = await GetJsonAsync("/api/einvoice/despatch-inbox", token);
+            return listed.GetProperty("totalCount").GetInt32() == 1;
+        }, "despatch listed");
+        var item = listed.GetProperty("items")[0];
+        Assert.Equal("SVK2026000000012", item.GetProperty("documentNumber").GetString());
+        Assert.Equal(1, item.GetProperty("status").GetInt32()); // awaiting receipt
+        Assert.True(item.GetProperty("canAnswer").GetBoolean());
+        var id = item.GetProperty("id").GetGuid();
+        Assert.Null((await GetJsonAsync("/api/einvoice/inbox/sync", token)).GetProperty("despatchError").GetString());
+
+        var lines = await GetJsonAsync($"/api/einvoice/despatch-inbox/{id}/lines", token);
+        Assert.Equal(2, lines.GetArrayLength());
+        Assert.Equal("1", lines[0].GetProperty("lineId").GetString());
+        Assert.Equal(3m, lines[0].GetProperty("quantity").GetDecimal());
+
+        var noReason = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatch-inbox/{id}/receipt", token, new
+        {
+            deliveredAt = DateTime.UtcNow.AddMinutes(-10),
+            lines = new[] { new { lineId = "1", receivedQuantity = 2m, rejectedQuantity = 1m } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var answered = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatch-inbox/{id}/receipt", token, new
+        {
+            deliveredAt = DateTime.UtcNow.AddMinutes(-10),
+            note = "Bir ürün kırık geldi.",
+            lines = new[] { new { lineId = "1", receivedQuantity = 2m, rejectedQuantity = 1m, rejectReason = "Kırık" } }
+        });
+        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+        var body = await answered.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, body.GetProperty("status").GetInt32());
+        Assert.False(body.GetProperty("canAnswer").GetBoolean());
+
+        if (provider == BienProvider)
+        {
+            Assert.Empty(_fixture.Bien.SchemaErrors);
+            XNamespace tns = "http://tempuri.org/";
+            var advice = Assert.Single(_fixture.Bien.ReceiptAdvices, a => a.Element(tns + "InboxDespatchId")!.Value == received.Ettn.ToString());
+            var adviceLines = advice.Elements(tns + "ReceiptAdviceLineInfos").ToList();
+            Assert.Equal(2, adviceLines.Count);
+            Assert.Equal(("2", "1", "Kırık"), (adviceLines[0].Element(tns + "ReceivedQuantity")!.Value,
+                adviceLines[0].Element(tns + "RejectedQuantity")!.Value, adviceLines[0].Element(tns + "RejectReason")!.Value));
+            Assert.Equal("5", adviceLines[1].Element(tns + "ReceivedQuantity")!.Value); // left out: received in full
+        }
+        else
+        {
+            var advice = Assert.Single(_fixture.MySoft.ReceiptAdvices, a => a["DespatchEttn"]!.GetValue<string>() == received.Ettn.ToString());
+            var adviceLines = advice["DetailList"]!.AsArray();
+            Assert.Equal(2, adviceLines.Count);
+            Assert.Equal(1m, adviceLines[0]!["RejectedQuantity"]!.GetValue<decimal>());
+            Assert.Equal("Koli", adviceLines[1]!["ItemName"]!.GetValue<string>());
+            Assert.Equal(5m, adviceLines[1]!["ReceivedQuantity"]!.GetValue<decimal>());
+        }
+
+        var again = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatch-inbox/{id}/receipt", token,
+            new { deliveredAt = DateTime.UtcNow.AddMinutes(-10) });
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+
+        var pdf = await SendAsync(HttpMethod.Get, $"/api/einvoice/despatch-inbox/{id}/pdf", token);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task UnknownDespatchLine_IsRefused_AndNothingIsSent()
+    {
+        var username = NewUsername();
+        var received = new FakeInboxInvoice { Status = "WaitingForApprovement", Number = "SVK2026000000013" };
+        received.Xml = System.Text.Encoding.UTF8.GetBytes(global::EInvoice.Ubl.UblDespatchWriter.Write(
+            EDespatchTests.Document() with { Ettn = received.Ettn }, EDocumentSamples.Seller).ToString());
+        _fixture.Bien.Despatches.Add(username, received);
+        var token = await AccountAsync(username, BienProvider);
+        var id = default(Guid);
+        await PostgresFixture.WaitUntilAsync(async () =>
+        {
+            await SendAsync(HttpMethod.Post, "/api/einvoice/inbox/sync", token);
+            var listed = await GetJsonAsync("/api/einvoice/despatch-inbox", token);
+            if (listed.GetProperty("totalCount").GetInt32() == 0) return false;
+            id = listed.GetProperty("items")[0].GetProperty("id").GetGuid();
+            return true;
+        }, "despatch listed");
+
+        var response = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatch-inbox/{id}/receipt", token, new
+        {
+            deliveredAt = DateTime.UtcNow.AddMinutes(-10),
+            lines = new[] { new { lineId = "9", receivedQuantity = 1m } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(received.Answer);
     }
 
     private static string NewUsername() => "u" + Guid.NewGuid().ToString("N")[..12];

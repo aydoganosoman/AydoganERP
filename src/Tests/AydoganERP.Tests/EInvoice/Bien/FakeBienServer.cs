@@ -49,6 +49,12 @@ public sealed class FakeBienServer : HttpMessageHandler
     /// <summary>Received invoices, by username; statuses are Bien's InvoiceStatus words.</summary>
     public FakeInbox Inbox { get; } = new();
 
+    /// <summary>Received despatches, by username; statuses are Bien's DespatchStatus words.</summary>
+    public FakeInbox Despatches { get; } = new();
+
+    /// <summary>ReceiptAdviceInfo elements as received.</summary>
+    public ConcurrentQueue<XElement> ReceiptAdvices { get; } = new();
+
     public void SetStatus(Guid ettn, string status) => _statuses[ettn] = status;
 
     public int SendCount(Guid ettn) => SentInvoices.Count(i => Ettn(i) == ettn);
@@ -89,6 +95,11 @@ public sealed class FakeBienServer : HttpMessageHandler
                 "SendDespatch" => SendDespatch(call),
                 "QueryOutboxDespatchStatus" => DespatchStatus(call),
                 "GetOutboxDespatchPdf" => DespatchPdf(call),
+                "GetInboxDespatchList" => DespatchInboxList(username, call),
+                "GetInboxDespatchPdf" => DespatchInboxFile(username, call.Element(Tns + "despatchId")!.Value, "GetInboxDespatchPdf", pdf: true),
+                "GetInboxDespatchesData" => DespatchInboxFile(username,
+                    call.Element(Tns + "query")!.Element(Tns + "DespatchIds")!.Value, "GetInboxDespatchesData", pdf: false),
+                "SendReceiptAdvice" => ReceiptAdvice(username, call),
                 _ => Fault("s:Client", "Unknown operation.")
             };
         }
@@ -249,6 +260,52 @@ public sealed class FakeBienServer : HttpMessageHandler
                 E("DocumentCurrencyCode", i.Currency), E("ExchangeRate", "0.0000"),
                 E("IsArchived", "false"), E("InvoiceTipType", "Sales"), E("InvoiceTipTypeCode", 0),
                 E("IsNew", i.Taken ? "false" : "true"), E("IsSeen", "false")))));
+    }
+
+    private HttpResponseMessage DespatchInboxList(string username, XElement call)
+    {
+        var query = call.Element(Tns + "query")!;
+        var from = TurkeyTimeToUtc(query.Element(Tns + "CreateStartDate")!.Value);
+        var to = TurkeyTimeToUtc(query.Element(Tns + "CreateEndDate")!.Value);
+        var pageIndex = int.Parse(query.Attribute("PageIndex")!.Value);
+        var pageSize = int.Parse(query.Attribute("PageSize")!.Value);
+        var matching = Despatches.Of(username).Where(d => d.ReceivedAt >= from && d.ReceivedAt <= to).OrderBy(d => d.ReceivedAt).ToList();
+
+        static XElement E(string name, object value) => new(Tns + name, value);
+        return Result("GetInboxDespatchList", true, null, new XElement(Tns + "Value",
+            new XAttribute("PageIndex", pageIndex), new XAttribute("PageSize", pageSize),
+            new XAttribute("TotalCount", matching.Count), new XAttribute("TotalPages", (matching.Count + pageSize - 1) / pageSize),
+            matching.Skip(pageIndex * pageSize).Take(pageSize).Select(d => new XElement(Tns + "Items",
+                E("EnvelopeIdentifier", Guid.NewGuid()), E("DespatchId", d.Ettn), E("DespatchNumber", d.Number),
+                E("CreateDateUtc", d.ReceivedAt.ToString("yyyy-MM-dd'T'HH:mm:ss.ff")),
+                E("IssueDate", d.IssueDate.ToString("yyyy-MM-dd") + "T00:00:00"), E("StatusEnum", d.Status), E("StatusCode", 0),
+                E("TargetTitle", d.SenderName), E("TargetTcknVkn", d.SenderTaxNumber)))));
+    }
+
+    private HttpResponseMessage DespatchInboxFile(string username, string id, string operation, bool pdf)
+    {
+        var despatch = Guid.TryParse(id, out var ettn) ? Despatches.Find(username, ettn) : null;
+        var data = pdf ? (despatch is null ? null : Pdf(ettn)) : despatch?.Xml;
+        return data is null
+            ? Result(operation, false, $"İrsaliye bulunamadı. Id:{id}.ENTEGRATOR")
+            : Result(operation, true, null, new XElement(Tns + "Value",
+                new XAttribute("PageIndex", 0), new XAttribute("PageSize", 1), new XAttribute("TotalCount", 1), new XAttribute("TotalPages", 1),
+                new XElement(Tns + "Items", new XAttribute("DespatchId", ettn), new XElement(Tns + "Data", Convert.ToBase64String(data)))));
+    }
+
+    private HttpResponseMessage ReceiptAdvice(string username, XElement call)
+    {
+        var info = call.Element(Tns + "receiptAdvices")!.Element(Tns + "ReceiptAdviceInfo")!;
+        var despatch = Despatches.Find(username, Guid.Parse(info.Element(Tns + "InboxDespatchId")!.Value));
+        if (despatch is null || despatch.Answer is not null)
+        {
+            return Result("SendReceiptAdvice", false, "İrsaliye yanıtlanamaz.ENTEGRATOR", flag: false);
+        }
+
+        ReceiptAdvices.Enqueue(info);
+        despatch.Answer = "receipt";
+        despatch.Status = "Approved";
+        return Result("SendReceiptAdvice", true, null, flag: true);
     }
 
     private HttpResponseMessage InboxStatus(string username, XElement call)

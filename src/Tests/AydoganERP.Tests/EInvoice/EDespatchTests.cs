@@ -192,4 +192,19 @@ public class EDespatchTests
         var pdf = await integrator.GetPdfAsync(account, document.Ettn, EDocumentKind.EDespatch, CancellationToken.None);
         Assert.Equal("application/pdf", pdf.ContentType);
     }
+
+    [Fact]
+    public void Reader_ReadsTheLinesTheWriterWrote()
+    {
+        var document = Document();
+        var xml = System.Text.Encoding.UTF8.GetBytes(global::EInvoice.Ubl.UblDespatchWriter.Write(document, Seller).ToString());
+
+        var received = global::EInvoice.Ubl.UblDespatchReader.Read(xml);
+
+        Assert.Equal(document.Ettn, received.Ettn);
+        Assert.Equal("IRS2026000000001", received.DocumentNumber);
+        var line = Assert.Single(received.Lines);
+        Assert.Equal(("1", "Ürün", "P-1", 3m, "C62"), (line.LineId, line.ItemName, line.ItemCode, line.Quantity, line.UnitCode));
+        Assert.Throws<IntegratorRejectedException>(() => global::EInvoice.Ubl.UblDespatchReader.Read("<a/>"u8.ToArray()));
+    }
 }

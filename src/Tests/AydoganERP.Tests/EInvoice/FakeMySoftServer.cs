@@ -23,6 +23,12 @@ public sealed class FakeMySoftServer : HttpMessageHandler
     /// <summary>Received invoices, by username; statuses are MySoft's words, e.g. YANIT_BEKLENIYOR.</summary>
     public FakeInbox Inbox { get; } = new();
 
+    /// <summary>Received despatches, by username; statuses are MySoft's words.</summary>
+    public FakeInbox Despatches { get; } = new();
+
+    /// <summary>Receipt advices as posted to the receipt outbox.</summary>
+    public ConcurrentQueue<JsonObject> ReceiptAdvices { get; } = new();
+
     /// <summary>The inbox list requests received, as sent.</summary>
     public ConcurrentQueue<JsonObject> InboxQueries { get; } = new();
 
@@ -151,6 +157,52 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 return buyer.Contains("KAYIP") && SendCount(Guid.Parse(sentEttn)) == 1
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
                     : Result(new { invoiceId = "ms-" + sentEttn[..8], invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+            }
+            case "/api/DespatchInbox/getDespatchInboxWithHeaderInfoListForPeriod":
+            {
+                var query = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                var from = DateOnly.Parse(query["StartDate"]!.GetValue<string>());
+                var to = DateOnly.Parse(query["EndDate"]!.GetValue<string>());
+                var after = query["AfterValue"]!.GetValue<long>();
+                var rows = Despatches.Of(username)
+                    .Where(d => d.Id > after && DateOnly.FromDateTime(d.ReceivedAt.AddHours(3)) is var day && day >= from && day <= to)
+                    .Take(query["Limit"]!.GetValue<int>())
+                    .Select(d => new
+                    {
+                        id = d.Id, eDespatchType = "SEVK", despatchStatusText = d.Status, ettn = d.Ettn.ToString(), docNo = d.Number,
+                        docDate = d.IssueDate.ToString("yyyy-MM-dd") + "T00:00:00", vknTckn = d.SenderTaxNumber, accountName = d.SenderName,
+                        createDate = d.ReceivedAt.AddHours(3).ToString("yyyy-MM-dd'T'HH:mm:ss")
+                    })
+                    .ToList();
+                return Result(rows);
+            }
+            case "/api/DespatchInbox/getDespatchInboxPdfAsZip":
+            case "/api/DespatchInbox/getDespatchInboxUBLXMLWithEnvelopeInfoAsZip":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                var despatch = Guid.TryParse(despatchEttn, out var id) ? Despatches.Find(username, id) : null;
+                if (despatch is null)
+                {
+                    return Result<object?>(null, false, "Belge bulunamadı.", "E404");
+                }
+
+                return path.EndsWith("PdfAsZip")
+                    ? Result(ZipWithPdf(despatchEttn!))
+                    : Result(new { envelopeIdentifier = Guid.NewGuid(), despatchTypeStrAsZip = Zip(despatchEttn + ".xml", despatch.Xml!) });
+            }
+            case "/api/ReceiptOutbox/receiptOutbox":
+            {
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                var despatch = Despatches.Find(username, Guid.Parse(body["DespatchEttn"]!.GetValue<string>()));
+                if (despatch is null || despatch.Answer is not null)
+                {
+                    return Result<object?>(null, false, "İrsaliye yanıtlanamaz.", "E400");
+                }
+
+                ReceiptAdvices.Enqueue(body);
+                despatch.Answer = "receipt";
+                despatch.Status = "YANITLANDI";
+                return Result(new { receiptETTN = body["Ettn"]!.GetValue<string>(), docNo = "IYN2026000000001" });
             }
             case "/api/DespatchOutbox/despatchOutbox":
             {

@@ -54,7 +54,8 @@ const items: MenuItem[] = [
         label: 'E-Belge',
         items: [
             { label: 'Gonderimler', icon: 'pi pi-fw pi-send', to: '/einvoice/submissions', permission: 'einvoice.read' },
-            { label: 'Gelen Faturalar', icon: 'pi pi-fw pi-inbox', to: '/einvoice/inbox', permission: 'einvoice.read' }
+            { label: 'Gelen Faturalar', icon: 'pi pi-fw pi-inbox', to: '/einvoice/inbox', permission: 'einvoice.read' },
+            { label: 'Gelen İrsaliyeler', icon: 'pi pi-fw pi-truck', to: '/einvoice/despatch-inbox', permission: 'einvoice.read' }
         ]
     },
     {

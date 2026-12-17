@@ -71,7 +71,41 @@ export interface InboxSync {
     syncedUntil: string | null;
     failures: number;
     lastError: string | null;
+    /** Why the despatch inbox could not be read last time; invoices are read regardless. */
+    despatchError: string | null;
 }
+
+export interface IncomingDespatch {
+    id: string;
+    providerKey: string;
+    ettn: string;
+    documentNumber: string;
+    issueDate: string;
+    receivedAt: string;
+    senderTaxNumber: string;
+    senderName: string;
+    /** 1 awaiting receipt, 2 answered, 3 cancelled */
+    status: number;
+    providerStatus: string | null;
+    answeredAt: string | null;
+    deliveredAt: string | null;
+    receiptNote: string | null;
+    canAnswer: boolean;
+}
+
+export interface ReceivedDespatchLine {
+    lineId: string;
+    itemName: string;
+    itemCode: string | null;
+    quantity: number;
+    unitCode: string;
+}
+
+export const incomingDespatchStatuses: Record<number, StatusWord> = {
+    1: { label: 'Yanıt bekliyor', severity: 'warn' },
+    2: { label: 'Yanıtlandı', severity: 'success' },
+    3: { label: 'İptal', severity: 'danger' }
+};
 
 export interface Taxpayer {
     taxNumber: string;

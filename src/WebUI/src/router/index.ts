@@ -86,6 +86,12 @@ const router = createRouter({
                     component: () => import('@/views/erp/einvoice/IncomingInvoiceList.vue'),
                     meta: { permission: 'einvoice.read' }
                 },
+                {
+                    path: '/einvoice/despatch-inbox',
+                    name: 'einvoice-despatch-inbox',
+                    component: () => import('@/views/erp/einvoice/IncomingDespatchList.vue'),
+                    meta: { permission: 'einvoice.read' }
+                },
                 // Shared / Reference Data
                 {
                     path: '/shared/categories',
