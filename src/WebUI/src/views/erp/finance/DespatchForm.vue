@@ -332,13 +332,13 @@ async function lookUpTaxpayer() {
             <Button v-if="isDraft" label="Kalem Ekle" icon="pi pi-plus" size="small" @click="addLine" />
         </div>
         <DataTable :value="form.lines">
-            <Column header="Ürün Kodu" style="width: 10rem">
+            <Column header="Ürün Kodu" style="min-width: 9rem">
                 <template #body="{ data }"><InputText v-model="data.productCode" :disabled="!isDraft" class="w-full" /></template>
             </Column>
             <Column header="Açıklama" style="min-width: 16rem">
                 <template #body="{ data }"><InputText v-model="data.description" :disabled="!isDraft" class="w-full" /></template>
             </Column>
-            <Column header="Birim" style="width: 6rem">
+            <Column header="Birim" style="min-width: 6rem">
                 <template #body="{ data }"><InputText v-model="data.unitCode" :disabled="!isDraft" class="w-full" /></template>
             </Column>
             <Column header="Miktar" style="width: 9rem">

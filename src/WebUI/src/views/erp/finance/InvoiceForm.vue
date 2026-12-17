@@ -365,7 +365,7 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
         </div>
 
         <DataTable :value="form.lines">
-            <Column header="Ürün Kodu" style="width: 9rem">
+            <Column header="Ürün Kodu" style="min-width: 9rem">
                 <template #body="{ data }">
                     <InputText v-model="data.productCode" :disabled="!isDraft" class="w-full" />
                 </template>
@@ -375,7 +375,7 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
                     <InputText v-model="data.description" :disabled="!isDraft" class="w-full" />
                 </template>
             </Column>
-            <Column header="Birim" style="width: 6rem">
+            <Column header="Birim" style="min-width: 6rem">
                 <template #body="{ data }">
                     <InputText v-model="data.unitCode" :disabled="!isDraft" class="w-full" />
                 </template>
