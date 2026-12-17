@@ -81,7 +81,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             .Select(l => new InvoiceDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                 l.UnitPrice, l.DiscountRate, l.GrossAmount, l.DiscountAmount, l.NetAmount, l.VatRate, l.VatAmount,
                 l.VatExemptionCode, l.VatExemptionReason, l.WithholdingCode, l.WithholdingRate, l.WithholdingAmount,
-                l.LineTotal))
+                l.LineTotal, l.InvoiceDiscountShare, l.Note))
             .ToList();
 
         return new InvoiceDocument(invoice.Id, invoice.DocumentNumber!, invoice.Ettn!.Value,
@@ -89,6 +89,11 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             (DocumentInvoiceKind)(int)invoice.Kind, invoice.InvoiceDate, invoice.Currency.ToString().ToUpperInvariant(),
             invoice.ExchangeRate, buyer, invoice.Notes, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate,
             invoice.SubTotal, invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total,
-            invoice.PayableTotal, lines, invoice.PaymentIban);
+            invoice.PayableTotal, lines, invoice.PaymentIban, invoice.RoundingAmount, invoice.IssueTime,
+            invoice.ReplacesDespatch, invoice.PaymentMeansCode, invoice.PaymentDueDate, invoice.PaymentNote,
+            invoice.DespatchReferences.Select(r => new InvoiceDocumentReference(r.Number, r.Date)).ToList(),
+            invoice is { OrderNumber: { } order, OrderDate: { } orderDate }
+                ? new InvoiceDocumentReference(order, orderDate)
+                : null);
     }
 }

@@ -32,11 +32,17 @@ public record InvoiceLineItem(
     string? VatExemptionCode = null,
     string? VatExemptionReason = null,
     string? WithholdingCode = null,
-    decimal? WithholdingRate = null)
+    decimal? WithholdingRate = null,
+    string? Note = null)
 {
     public InvoiceLineData ToDomain() =>
         new(ProductId, Description, Quantity, UnitPrice, VatRate, ProductCode, UnitCode, DiscountRate,
-            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate);
+            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate, Note);
+}
+
+public record DocumentReferenceInput(string Number, DateTime Date)
+{
+    public DocumentReference ToDomain() => new(Number, Date);
 }
 
 /// <summary>The fields shared by create and update.</summary>
@@ -55,6 +61,18 @@ public interface IInvoiceInput
     string? ReturnInvoiceNumber { get; }
     DateTime? ReturnInvoiceDate { get; }
     string? PaymentIban { get; }
+    decimal? InvoiceDiscountRate { get; }
+    decimal? InvoiceDiscountAmount { get; }
+    decimal RoundingAmount { get; }
+    TimeOnly? IssueTime { get; }
+    bool ReplacesDespatch { get; }
+    Guid? DocumentSeriesId { get; }
+    string? PaymentMeansCode { get; }
+    DateTime? PaymentDueDate { get; }
+    string? PaymentNote { get; }
+    IReadOnlyList<DocumentReferenceInput>? DespatchReferences { get; }
+    string? OrderNumber { get; }
+    DateTime? OrderDate { get; }
     IReadOnlyList<InvoiceLineItem>? Lines { get; }
 }
 
@@ -64,7 +82,10 @@ internal static class InvoiceInputMapping
         new(input.InvoiceDate, input.CustomerId, (input.Party ?? new InvoicePartyInput()).ToDomain(),
             input.DocumentType, input.Scenario, input.Kind, input.Currency, input.ExchangeRate,
             input.DueDate, input.Notes, input.ReturnInvoiceNumber, input.ReturnInvoiceDate,
-            input.PaymentIban);
+            input.PaymentIban, input.InvoiceDiscountRate, input.InvoiceDiscountAmount, input.RoundingAmount,
+            input.IssueTime, input.ReplacesDespatch, input.DocumentSeriesId, input.PaymentMeansCode,
+            input.PaymentDueDate, input.PaymentNote, input.DespatchReferences?.Select(r => r.ToDomain()).ToList(),
+            input.OrderNumber, input.OrderDate);
 
     public static IEnumerable<InvoiceLineData> ToLines(this IInvoiceInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());
@@ -86,6 +107,21 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
         RuleFor(c => c.PaymentIban)
             .Must(iban => Iban.Normalize(iban) is not { } value || Iban.IsValid(value))
             .WithMessage("Ödeme IBAN'ı geçerli değil.");
+        RuleFor(c => c.InvoiceDiscountRate).InclusiveBetween(0, 100);
+        RuleFor(c => c.InvoiceDiscountAmount).GreaterThanOrEqualTo(0);
+        RuleFor(c => c.RoundingAmount).InclusiveBetween(-1, 1).WithMessage("Yuvarlama tutarı en fazla 1 olabilir.");
+        RuleFor(c => c.PaymentMeansCode)
+            .Must(code => string.IsNullOrWhiteSpace(code) || Invoice.IsPaymentMeansCode(code.Trim().ToUpperInvariant()))
+            .WithMessage("Bilinmeyen ödeme şekli kodu.");
+        RuleFor(c => c.PaymentNote).MaximumLength(500);
+        RuleFor(c => c.OrderNumber).MaximumLength(50);
+        RuleFor(c => c.DespatchReferences).Must(r => r is null || r.Count <= 50)
+            .WithMessage("En fazla 50 irsaliye referansı girilebilir.");
+        RuleForEach(c => c.DespatchReferences).ChildRules(reference =>
+        {
+            reference.RuleFor(r => r.Number).NotEmpty().MaximumLength(50);
+            reference.RuleFor(r => r.Date).NotEmpty();
+        });
 
         RuleFor(c => c.Party!).ChildRules(party =>
         {
@@ -115,6 +151,7 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
             line.RuleFor(l => l.VatExemptionReason).MaximumLength(250);
             line.RuleFor(l => l.WithholdingCode).MaximumLength(10);
             line.RuleFor(l => l.WithholdingRate).InclusiveBetween(0, 100);
+            line.RuleFor(l => l.Note).MaximumLength(500);
         });
     }
 }

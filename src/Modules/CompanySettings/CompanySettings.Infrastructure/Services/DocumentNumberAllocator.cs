@@ -31,6 +31,33 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         RETURNING "LastNumber"
         """;
 
+    private const string LastNumberSql = """
+        SELECT "LastNumber" FROM company_settings.document_series_counters
+        WHERE "SeriesId" = @series AND "Year" = @year
+        """;
+
+    public async Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
+        Guid? seriesId = null, CancellationToken cancellationToken = default)
+    {
+        if (year is < 2000 or > 9999)
+        {
+            throw Rejected(nameof(year), "Yıl dört haneli olmalı.");
+        }
+
+        var connection = Connection(transaction);
+        if (await FindSeriesAsync(connection, transaction, documentType, seriesId, cancellationToken) is not { } series)
+        {
+            return null;
+        }
+
+        var (id, prefix) = series;
+        await using var last = new NpgsqlCommand(LastNumberSql, connection, (NpgsqlTransaction)transaction);
+        last.Parameters.AddWithValue("series", id);
+        last.Parameters.AddWithValue("year", year);
+        var number = (await last.ExecuteScalarAsync(cancellationToken) is long value ? value : 0) + 1;
+        return number > MaxSequence ? null : $"{prefix}{year:D4}{number:D9}";
+    }
+
     public async Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
         Guid? seriesId = null, CancellationToken cancellationToken = default)
     {
@@ -39,24 +66,11 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
             throw Rejected(nameof(year), "Yıl dört haneli olmalı.");
         }
 
-        var connection = (NpgsqlConnection)(transaction.Connection
-            ?? throw new InvalidOperationException("The transaction has no open connection."));
-
-        Guid id;
-        string prefix;
-        await using (var find = new NpgsqlCommand(FindSeriesSql, connection, (NpgsqlTransaction)transaction))
-        {
-            find.Parameters.AddWithValue("type", (int)documentType);
-            find.Parameters.AddWithValue("series", (object?)seriesId ?? DBNull.Value);
-            await using var reader = await find.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken))
-            {
-                throw Rejected(nameof(documentType), "Bu belge türü için tanımlı aktif bir belge serisi yok.");
-            }
-
-            id = reader.GetGuid(0);
-            prefix = reader.GetString(1);
-        }
+        var connection = Connection(transaction);
+        var (id, prefix) = await FindSeriesAsync(connection, transaction, documentType, seriesId, cancellationToken)
+            ?? throw Rejected(nameof(documentType), seriesId is null
+                ? "Bu belge türü için tanımlı aktif bir belge serisi yok."
+                : "Seçilen seri bu belge türü için tanımlı ya da aktif değil.");
 
         await using var next = new NpgsqlCommand(NextNumberSql, connection, (NpgsqlTransaction)transaction);
         next.Parameters.AddWithValue("series", id);
@@ -69,6 +83,20 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         }
 
         return $"{prefix}{year:D4}{number:D9}";
+    }
+
+    private static NpgsqlConnection Connection(DbTransaction transaction) =>
+        (NpgsqlConnection)(transaction.Connection
+            ?? throw new InvalidOperationException("The transaction has no open connection."));
+
+    private static async Task<(Guid Id, string Prefix)?> FindSeriesAsync(NpgsqlConnection connection, DbTransaction transaction,
+        DocumentType documentType, Guid? seriesId, CancellationToken cancellationToken)
+    {
+        await using var find = new NpgsqlCommand(FindSeriesSql, connection, (NpgsqlTransaction)transaction);
+        find.Parameters.AddWithValue("type", (int)documentType);
+        find.Parameters.AddWithValue("series", (object?)seriesId ?? DBNull.Value);
+        await using var reader = await find.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? (reader.GetGuid(0), reader.GetString(1)) : null;
     }
 
     private static ValidationException Rejected(string field, string message) =>

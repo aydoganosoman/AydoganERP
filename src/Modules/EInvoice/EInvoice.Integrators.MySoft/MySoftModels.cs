@@ -42,6 +42,9 @@ internal sealed class MySoftInvoiceRequest
     public required string CurrencyCode { get; init; }
     public decimal CurrencyRate { get; init; }
     public string SenderType { get; init; } = "ELEKTRONIK";
+    public string? OrderNo { get; init; }
+    public string? OrderDate { get; init; }
+    public List<MySoftWaybillInfo> WaybillInfo { get; init; } = [];
     public string? BillingRefInvoiceNo { get; init; }
     public string? BillingRefInvoiceDate { get; init; }
     public List<MySoftNote> Notes { get; init; } = [];
@@ -68,7 +71,12 @@ internal sealed record MySoftNote(string Note);
 /// <summary>The UBL of a received invoice with its envelope; only the zipped invoice is used.</summary>
 internal sealed record MySoftInboxUbl(string? EnvelopeIdentifier, byte[]? InvoiceTypeStrAsZip);
 
-internal sealed record MySoftPaymentMeans(string PaymentMeansCode, string PaymentChannelCode, MySoftFinancialAccount PayeeFinancialAccount);
+internal sealed record MySoftWaybillInfo(string WaybillNo, string WaybillDate);
+
+internal sealed record MySoftPaymentMeans(
+    string PaymentMeansCode,
+    string? PaymentChannelCode,
+    MySoftFinancialAccount? PayeeFinancialAccount);
 
 internal sealed record MySoftFinancialAccount(string CurrencyCode, string ID, string PaymentNote);
 
@@ -93,12 +101,14 @@ internal sealed record MySoftCalculation(
     decimal TaxExclusiveAmount,
     decimal TaxInclusiveAmount,
     decimal AllowanceTotalAmount,
-    decimal PayableAmount);
+    decimal PayableAmount,
+    decimal PayableRoundingAmount = 0);
 
 internal sealed class MySoftLine
 {
     public string? ProductCode { get; init; }
     public required string ProductName { get; init; }
+    public string? Note { get; init; }
     public required string UnitCode { get; init; }
     public decimal Qty { get; init; }
     public decimal UnitPriceTra { get; init; }

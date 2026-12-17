@@ -16,7 +16,8 @@ public sealed record InvoiceLineData(
     string? VatExemptionCode = null,
     string? VatExemptionReason = null,
     string? WithholdingCode = null,
-    decimal? WithholdingRate = null);
+    decimal? WithholdingRate = null,
+    string? Note = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its invoice.</summary>
 public class InvoiceLine : ICompanyEntity
@@ -43,17 +44,24 @@ public class InvoiceLine : ICompanyEntity
     public string? VatExemptionReason { get; private set; }
     public string? WithholdingCode { get; private set; }
     public decimal? WithholdingRate { get; private set; }
+    /// <summary>Printed under the line, e.g. a serial number or a delivery detail.</summary>
+    public string? Note { get; private set; }
 
     /// <summary>Quantity × unit price, before discount.</summary>
     public decimal GrossAmount { get; private set; }
     public decimal DiscountAmount { get; private set; }
-    /// <summary>The VAT base: gross minus discount.</summary>
+    /// <summary>This line's part of the invoice-level discount, set by the invoice.</summary>
+    public decimal InvoiceDiscountShare { get; private set; }
+    /// <summary>The VAT base: gross minus the line's discount and its share of the invoice-level discount.</summary>
     public decimal NetAmount { get; private set; }
     public decimal VatAmount { get; private set; }
     /// <summary>The part of the VAT the buyer pays to the tax office instead of the seller.</summary>
     public decimal WithholdingAmount { get; private set; }
     /// <summary>Net plus VAT.</summary>
     public decimal LineTotal { get; private set; }
+
+    /// <summary>Gross minus the line's own discount: what the invoice-level discount is shared out by.</summary>
+    public decimal DiscountedAmount => GrossAmount - DiscountAmount;
 
     private InvoiceLine() { }
 
@@ -91,6 +99,7 @@ public class InvoiceLine : ICompanyEntity
         VatExemptionReason = Clean(data.VatExemptionReason);
         WithholdingCode = hasWithholding ? data.WithholdingCode!.Trim() : null;
         WithholdingRate = hasWithholding ? data.WithholdingRate : null;
+        Note = Clean(data.Note);
         Recalculate();
     }
 
@@ -99,10 +108,18 @@ public class InvoiceLine : ICompanyEntity
     {
         GrossAmount = Round(Quantity * UnitPrice);
         DiscountAmount = Round(GrossAmount * DiscountRate / 100);
-        NetAmount = GrossAmount - DiscountAmount;
+        NetAmount = GrossAmount - DiscountAmount - InvoiceDiscountShare;
         VatAmount = Round(NetAmount * VatRate / 100);
         WithholdingAmount = WithholdingRate is { } rate ? Round(VatAmount * rate / 100) : 0;
         LineTotal = NetAmount + VatAmount;
+    }
+
+    /// <summary>Sets this line's share of the invoice-level discount; only the invoice calls it.</summary>
+    internal void ApplyInvoiceDiscount(decimal share)
+    {
+        Guard.Against(share < 0 || share > DiscountedAmount, "Fatura altı iskonto payı kalem tutarını aşamaz.");
+        InvoiceDiscountShare = share;
+        Recalculate();
     }
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);

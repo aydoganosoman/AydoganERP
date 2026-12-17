@@ -24,6 +24,9 @@ public static class UblInvoiceWriter
     private const string SellerCountry = "Türkiye";
     private const string VatCode = "0015";
 
+    /// <summary>The note GİB expects on an invoice that also serves as the despatch advice.</summary>
+    public const string ReplacesDespatchNote = "İrsaliye yerine geçer.";
+
     /// <summary>
     /// Returns the Invoice element. Throws <see cref="IntegratorRejectedException"/> when the seller lacks what GİB
     /// requires, so the person sending it learns what to fill in.
@@ -47,13 +50,24 @@ public static class UblInvoiceWriter
             Basic("CopyIndicator", "false"),
             Basic("UUID", document.Ettn.ToString()),
             Basic("IssueDate", Date(local)),
-            Basic("IssueTime", local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
+            Basic("IssueTime",
+                (document.IssueTime ?? TimeOnly.FromDateTime(local)).ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
             Basic("InvoiceTypeCode", InvoiceTypeCode(document.Kind)),
             string.IsNullOrWhiteSpace(document.Notes) ? null : Basic("Note", document.Notes.Trim()),
+            document.ReplacesDespatch ? Basic("Note", ReplacesDespatchNote) : null,
             Basic("Note", AmountInWords.Note(document.PayableTotal, currency)),
             Basic("DocumentCurrencyCode", currency),
             Basic("LineCountNumeric", lines.Count.ToString(CultureInfo.InvariantCulture)),
+            document.OrderReference is { } order
+                ? new XElement(Cac + "OrderReference",
+                    Basic("ID", order.Number),
+                    Basic("IssueDate", Date(order.Date + TurkeyOffset)))
+                : null,
             BillingReference(document),
+            (document.DespatchReferences ?? []).Select(despatch =>
+                new XElement(Cac + "DespatchDocumentReference",
+                    Basic("ID", despatch.Number),
+                    Basic("IssueDate", Date(despatch.Date + TurkeyOffset)))),
             Signature(sellerTaxNumber, seller),
             new XElement(Cac + "AccountingSupplierParty",
                 Party(sellerTaxNumber, seller.Name, seller.TaxOffice, SellerCountry, seller.City!, seller.District!,
@@ -76,6 +90,7 @@ public static class UblInvoiceWriter
                 Amount("TaxExclusiveAmount", document.SubTotal - document.DiscountTotal, currency),
                 Amount("TaxInclusiveAmount", document.Total, currency),
                 Amount("AllowanceTotalAmount", document.DiscountTotal, currency),
+                document.RoundingAmount != 0 ? Amount("PayableRoundingAmount", document.RoundingAmount, currency) : null,
                 Amount("PayableAmount", document.PayableTotal, currency)),
             lines.Select(line => Line(line, currency)));
     }
@@ -128,24 +143,36 @@ public static class UblInvoiceWriter
     };
 
     /// <summary>
-    /// A public-sector (KAMU) invoice names the account the institution pays into, as a bank transfer (code 42).
-    /// Finance does not issue one without it; the check here keeps a stray document from going out without it.
+    /// How and by when the buyer pays, when the invoice says so. A public-sector (KAMU) invoice always names the
+    /// account the institution pays into, by bank transfer (code 42) unless another means is chosen; Finance does
+    /// not issue one without it, and the check here keeps a stray document from going out without it. On other
+    /// invoices an account alone says nothing about how to pay, so it is written only with a means or terms.
     /// </summary>
     private static XElement? PaymentMeans(InvoiceDocument document, string currency)
     {
-        if (document.DocumentKind != EDocumentKind.EInvoice || document.Scenario != DocumentScenario.Public)
+        var publicSector = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Public };
+        if (publicSector && document.PaymentIban is null)
+        {
+            throw new IntegratorRejectedException("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
+        }
+
+        var note = string.IsNullOrWhiteSpace(document.PaymentNote) ? null : document.PaymentNote.Trim();
+        if (!publicSector && document.PaymentMeansCode is null && document.PaymentDueDate is null && note is null)
         {
             return null;
         }
 
-        var iban = document.PaymentIban
-                   ?? throw new IntegratorRejectedException("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
+        var iban = document.PaymentIban;
         return new XElement(Cac + "PaymentMeans",
-            Basic("PaymentMeansCode", "42"),
-            Basic("PaymentChannelCode", "BANKA"),
-            new XElement(Cac + "PayeeFinancialAccount",
-                Basic("ID", iban),
-                Basic("CurrencyCode", currency)));
+            Basic("PaymentMeansCode", document.PaymentMeansCode ?? (iban is null ? "1" : "42")),
+            document.PaymentDueDate is { } due ? Basic("PaymentDueDate", Date(due + TurkeyOffset)) : null,
+            iban is null ? null : Basic("PaymentChannelCode", "BANKA"),
+            note is null ? null : Basic("InstructionNote", note),
+            iban is null
+                ? null
+                : new XElement(Cac + "PayeeFinancialAccount",
+                    Basic("ID", iban),
+                    Basic("CurrencyCode", currency)));
     }
 
     /// <summary>A return names the invoice it returns.</summary>
@@ -252,15 +279,10 @@ public static class UblInvoiceWriter
     private static XElement Line(InvoiceDocumentLine line, string currency) =>
         new(Cac + "InvoiceLine",
             Basic("ID", line.LineNumber.ToString(CultureInfo.InvariantCulture)),
+            string.IsNullOrWhiteSpace(line.Note) ? null : Basic("Note", line.Note.Trim()),
             new XElement(Cbc + "InvoicedQuantity", new XAttribute("unitCode", line.UnitCode), Number(line.Quantity)),
             Amount("LineExtensionAmount", line.NetAmount, currency),
-            line.DiscountAmount > 0
-                ? new XElement(Cac + "AllowanceCharge",
-                    Basic("ChargeIndicator", "false"),
-                    Basic("MultiplierFactorNumeric", Number(line.DiscountRate / 100)),
-                    Amount("Amount", line.DiscountAmount, currency),
-                    Amount("BaseAmount", line.GrossAmount, currency))
-                : null,
+            LineAllowance(line, currency),
             new XElement(Cac + "TaxTotal",
                 Amount("TaxAmount", line.VatAmount, currency),
                 TaxSubtotal(line.NetAmount, line.VatAmount, line.VatRate,
@@ -278,6 +300,23 @@ public static class UblInvoiceWriter
                     : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim()))),
             new XElement(Cac + "Price",
                 new XElement(Cbc + "PriceAmount", new XAttribute("currencyID", currency), Number(line.UnitPrice))));
+
+    /// <summary>
+    /// The line's discount, together with its share of the invoice-level discount: the share is already off the
+    /// line's net amount and VAT base, so one allowance over the gross keeps the line adding up. A rate is given
+    /// only when the line's own discount is all of it, as the two together are no exact rate of the gross.
+    /// </summary>
+    private static XElement? LineAllowance(InvoiceDocumentLine line, string currency)
+    {
+        var amount = line.DiscountAmount + line.InvoiceDiscountShare;
+        return amount > 0
+            ? new XElement(Cac + "AllowanceCharge",
+                Basic("ChargeIndicator", "false"),
+                line.InvoiceDiscountShare == 0 ? Basic("MultiplierFactorNumeric", Number(line.DiscountRate / 100)) : null,
+                Amount("Amount", amount, currency),
+                Amount("BaseAmount", line.GrossAmount, currency))
+            : null;
+    }
 
     internal static XElement Basic(string name, string value) => new(Cbc + name, value);
 

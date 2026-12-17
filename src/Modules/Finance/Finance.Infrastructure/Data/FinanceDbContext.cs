@@ -40,11 +40,23 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.Property(e => e.ReturnInvoiceNumber).HasMaxLength(50);
             entity.Property(e => e.PaymentIban).HasMaxLength(34);
             entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.InvoiceDiscountRate).HasColumnType("numeric(5,2)");
+            entity.Property(e => e.PaymentMeansCode).HasMaxLength(4);
+            entity.Property(e => e.PaymentNote).HasMaxLength(500);
+            entity.Property(e => e.OrderNumber).HasMaxLength(50);
             foreach (var amount in new[] { nameof(Invoice.SubTotal), nameof(Invoice.DiscountTotal), nameof(Invoice.VatTotal),
-                         nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal) })
+                         nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal),
+                         nameof(Invoice.InvoiceDiscountAmount), nameof(Invoice.RoundingAmount) })
             {
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }
+
+            // Kept with the invoice as one JSON array; they are only ever read and written with it.
+            entity.OwnsMany(e => e.DespatchReferences, reference =>
+            {
+                reference.ToJson("DespatchReferences");
+                reference.Property(r => r.Number).HasMaxLength(50);
+            });
 
             ConfigureParty(entity.OwnsOne(e => e.Party));
             entity.Navigation(e => e.Party).IsRequired();
@@ -134,13 +146,16 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.Property(e => e.VatExemptionCode).HasMaxLength(10);
             entity.Property(e => e.VatExemptionReason).HasMaxLength(250);
             entity.Property(e => e.WithholdingCode).HasMaxLength(10);
+            entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
             entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
             entity.Property(e => e.VatRate).HasColumnType("numeric(5,2)");
             entity.Property(e => e.DiscountRate).HasColumnType("numeric(5,2)");
             entity.Property(e => e.WithholdingRate).HasColumnType("numeric(5,2)");
+            entity.Ignore(e => e.DiscountedAmount);
             foreach (var amount in new[] { nameof(InvoiceLine.GrossAmount), nameof(InvoiceLine.DiscountAmount), nameof(InvoiceLine.NetAmount),
-                         nameof(InvoiceLine.VatAmount), nameof(InvoiceLine.WithholdingAmount), nameof(InvoiceLine.LineTotal) })
+                         nameof(InvoiceLine.VatAmount), nameof(InvoiceLine.WithholdingAmount), nameof(InvoiceLine.LineTotal),
+                         nameof(InvoiceLine.InvoiceDiscountShare) })
             {
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }

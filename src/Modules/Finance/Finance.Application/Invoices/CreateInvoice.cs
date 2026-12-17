@@ -22,7 +22,19 @@ public record CreateInvoiceCommand(
     string? ReturnInvoiceNumber = null,
     DateTime? ReturnInvoiceDate = null,
     IReadOnlyList<InvoiceLineItem>? Lines = null,
-    string? PaymentIban = null)
+    string? PaymentIban = null,
+    decimal? InvoiceDiscountRate = null,
+    decimal? InvoiceDiscountAmount = null,
+    decimal RoundingAmount = 0,
+    TimeOnly? IssueTime = null,
+    bool ReplacesDespatch = false,
+    Guid? DocumentSeriesId = null,
+    string? PaymentMeansCode = null,
+    DateTime? PaymentDueDate = null,
+    string? PaymentNote = null,
+    IReadOnlyList<DocumentReferenceInput>? DespatchReferences = null,
+    string? OrderNumber = null,
+    DateTime? OrderDate = null)
     : IRequest<InvoiceDto>, IFinanceRequest, IInvoiceInput;
 
 public class CreateInvoiceValidator : InvoiceInputValidator<CreateInvoiceCommand>

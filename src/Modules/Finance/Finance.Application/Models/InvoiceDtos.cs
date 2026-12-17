@@ -40,14 +40,21 @@ public record InvoiceLineDto(
     decimal NetAmount,
     decimal VatAmount,
     decimal WithholdingAmount,
-    decimal LineTotal)
+    decimal LineTotal,
+    decimal InvoiceDiscountShare,
+    string? Note)
 {
     public static InvoiceLineDto From(InvoiceLine line) =>
         new(line.Id, line.LineNumber, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
             line.UnitPrice, line.DiscountRate, line.VatRate, line.VatExemptionCode, line.VatExemptionReason,
             line.WithholdingCode, line.WithholdingRate, line.GrossAmount, line.DiscountAmount, line.NetAmount,
-            line.VatAmount, line.WithholdingAmount, line.LineTotal);
+            line.VatAmount, line.WithholdingAmount, line.LineTotal, line.InvoiceDiscountShare, line.Note);
 }
+
+public record DocumentReferenceDto(string Number, DateTime Date);
+
+/// <summary>The number an outgoing invoice would take if issued now; null when it takes none or no series fits.</summary>
+public record NextInvoiceNumberDto(string? DocumentNumber);
 
 public record InvoiceDto(
     Guid Id,
@@ -76,7 +83,19 @@ public record InvoiceDto(
     string? Notes,
     IReadOnlyList<InvoiceLineDto> Lines,
     IReadOnlyList<string> IssueProblems,
-    string? PaymentIban)
+    string? PaymentIban,
+    decimal? InvoiceDiscountRate,
+    decimal InvoiceDiscountAmount,
+    decimal RoundingAmount,
+    TimeOnly? IssueTime,
+    bool ReplacesDespatch,
+    Guid? DocumentSeriesId,
+    string? PaymentMeansCode,
+    DateTime? PaymentDueDate,
+    string? PaymentNote,
+    IReadOnlyList<DocumentReferenceDto> DespatchReferences,
+    string? OrderNumber,
+    DateTime? OrderDate)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
     public static InvoiceDto From(Invoice invoice) =>
@@ -86,7 +105,11 @@ public record InvoiceDto(
             invoice.ExchangeRate, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate, invoice.SubTotal,
             invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total, invoice.PayableTotal,
             invoice.Notes, invoice.Lines.OrderBy(l => l.LineNumber).Select(InvoiceLineDto.From).ToList(),
-            invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : [], invoice.PaymentIban);
+            invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : [], invoice.PaymentIban,
+            invoice.InvoiceDiscountRate, invoice.InvoiceDiscountAmount, invoice.RoundingAmount, invoice.IssueTime,
+            invoice.ReplacesDespatch, invoice.DocumentSeriesId, invoice.PaymentMeansCode, invoice.PaymentDueDate,
+            invoice.PaymentNote, invoice.DespatchReferences.Select(r => new DocumentReferenceDto(r.Number, r.Date)).ToList(),
+            invoice.OrderNumber, invoice.OrderDate);
 }
 
 public record InvoiceSummaryDto(

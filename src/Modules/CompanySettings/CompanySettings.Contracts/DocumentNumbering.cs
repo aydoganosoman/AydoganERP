@@ -25,4 +25,11 @@ public interface IDocumentNumberAllocator
     /// </summary>
     Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
         Guid? seriesId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The number <see cref="AllocateAsync"/> would give now, without taking it; null when no active series fits.
+    /// Another document issued in between takes it first, so it is shown, never printed.
+    /// </summary>
+    Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
+        Guid? seriesId = null, CancellationToken cancellationToken = default);
 }

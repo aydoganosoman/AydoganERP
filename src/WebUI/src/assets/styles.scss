@@ -1,3 +1,14 @@
 /* You can add global styles to this file, and also import other style files */
 @use 'primeicons/primeicons.css';
 @use '@/assets/layout/layout.scss';
+
+/* Marks a field a document needs: a red bar on its left edge instead of an asterisk on the label.
+   On wrapped inputs (number, autocomplete) the bar goes on the inner input, which carries the border. */
+.field-required:not(.p-inputnumber):not(.p-autocomplete) {
+    border-left: 3px solid var(--p-red-500) !important;
+}
+
+.p-inputnumber.field-required .p-inputtext,
+.p-autocomplete.field-required .p-inputtext {
+    border-left: 3px solid var(--p-red-500) !important;
+}

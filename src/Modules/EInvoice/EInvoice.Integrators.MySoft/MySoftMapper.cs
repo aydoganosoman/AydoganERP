@@ -32,14 +32,19 @@ internal static class MySoftMapper
             Prefix = document.DocumentNumber[..3],
             DocNo = document.DocumentNumber,
             DocDate = local.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture),
-            DocTime = local.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            DocTime = (document.IssueTime ?? TimeOnly.FromDateTime(local)).ToString("HH:mm:ss", CultureInfo.InvariantCulture),
             CurrencyCode = document.CurrencyCode,
             CurrencyRate = document.ExchangeRate,
             BillingRefInvoiceNo = document.Kind == DocumentInvoiceKind.Return ? document.ReturnInvoiceNumber : null,
             BillingRefInvoiceDate = document is { Kind: DocumentInvoiceKind.Return, ReturnInvoiceDate: { } returnDate }
                 ? (returnDate + TurkeyOffset).ToString("MM/dd/yyyy HH:mm:ss", CultureInfo.InvariantCulture)
                 : null,
-            Notes = string.IsNullOrWhiteSpace(document.Notes) ? [] : [new MySoftNote(document.Notes)],
+            OrderNo = document.OrderReference?.Number,
+            OrderDate = document.OrderReference is { } order ? UsDate(order.Date) : null,
+            WaybillInfo = (document.DespatchReferences ?? [])
+                .Select(r => new MySoftWaybillInfo(r.Number, UsDate(r.Date)))
+                .ToList(),
+            Notes = InvoiceNotes(document),
             // E-archive goes to no inbox, so it carries no alias.
             PkAlias = document.DocumentKind == EDocumentKind.EInvoice ? buyer.PkAlias : null,
             ReferanceKey = document.DocumentNumber,
@@ -49,9 +54,7 @@ internal static class MySoftMapper
             PublicServicePayeeCountry = publicSector ? country : null,
             PublicServicePayeeCity = publicSector ? buyer.City : null,
             PublicServicePayeeCitysubdivision = publicSector ? buyer.District : null,
-            PaymentMeans = publicSector
-                ? [new MySoftPaymentMeans("42", "BANKA", new MySoftFinancialAccount(document.CurrencyCode, document.PaymentIban!, ""))]
-                : [],
+            PaymentMeans = PaymentMeans(document, publicSector),
             InvoiceAccount = new MySoftAccount
             {
                 VknTckn = buyer.TaxNumber,
@@ -70,7 +73,8 @@ internal static class MySoftMapper
                 TaxExclusiveAmount: document.SubTotal - document.DiscountTotal,
                 TaxInclusiveAmount: document.Total,
                 AllowanceTotalAmount: document.DiscountTotal,
-                PayableAmount: document.PayableTotal),
+                PayableAmount: document.PayableTotal,
+                PayableRoundingAmount: document.RoundingAmount),
             InvoiceDetail = document.Lines.Select(ToLine).ToList()
         };
     }
@@ -79,6 +83,7 @@ internal static class MySoftMapper
     {
         ProductCode = line.ProductCode,
         ProductName = line.Description,
+        Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
         UnitCode = line.UnitCode,
         Qty = line.Quantity,
         UnitPriceTra = line.UnitPrice,
@@ -92,10 +97,54 @@ internal static class MySoftMapper
         WithholdingTaxPercentage = line.WithholdingRate is { } rate ? (int)rate : null,
         WithholdingTaxableAmount = line.WithholdingCode is null ? null : line.VatAmount,
         WithholdingTaxAmount = line.WithholdingCode is null ? null : line.WithholdingAmount,
-        AllowanceCharge = line.DiscountAmount > 0
-            ? [new MySoftAllowance(false, line.DiscountRate / 100, 1, line.DiscountAmount, line.GrossAmount)]
+        // The share of the invoice-level discount is already off the line's taxable amount, so it is sent with the
+        // line's own discount as one allowance over the gross.
+        AllowanceCharge = line.DiscountAmount + line.InvoiceDiscountShare > 0
+            ? [new MySoftAllowance(false,
+                line.InvoiceDiscountShare == 0
+                    ? line.DiscountRate / 100
+                    : Math.Round((line.DiscountAmount + line.InvoiceDiscountShare) / line.GrossAmount, 6),
+                1, line.DiscountAmount + line.InvoiceDiscountShare, line.GrossAmount)]
             : []
     };
+
+    private static string UsDate(DateTime utc) => (utc + TurkeyOffset).ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
+
+    private static List<MySoftNote> InvoiceNotes(InvoiceDocument document)
+    {
+        var notes = new List<MySoftNote>();
+        if (!string.IsNullOrWhiteSpace(document.Notes))
+        {
+            notes.Add(new MySoftNote(document.Notes));
+        }
+        if (document.ReplacesDespatch)
+        {
+            notes.Add(new MySoftNote("İrsaliye yerine geçer."));
+        }
+
+        return notes;
+    }
+
+    /// <summary>
+    /// A public-sector invoice names the account the institution pays into; other invoices carry a means only when
+    /// one is chosen. MySoft's request has no due date or instruction field, so the note goes with the account.
+    /// </summary>
+    private static List<MySoftPaymentMeans> PaymentMeans(InvoiceDocument document, bool publicSector)
+    {
+        if (!publicSector && document.PaymentMeansCode is null)
+        {
+            return [];
+        }
+
+        var account = document.PaymentIban is { } iban
+            ? new MySoftFinancialAccount(document.CurrencyCode, iban, document.PaymentNote?.Trim() ?? "")
+            : null;
+        return
+        [
+            new MySoftPaymentMeans(document.PaymentMeansCode ?? (account is null ? "1" : "42"),
+                account is null ? null : "BANKA", account)
+        ];
+    }
 
     /// <summary>A TCKN buyer is a person; GİB wants the family name apart, taken here as the last word.</summary>
     private static MySoftPerson Person(string name)

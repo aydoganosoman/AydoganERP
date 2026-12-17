@@ -27,6 +27,12 @@ public class FinanceModule : ICarterModule
             Results.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
             .RequirePermission("finance.read");
 
+        // What an outgoing draft would be numbered if issued now; nothing is taken.
+        group.MapGet("/next-number", async (ISender sender, CancellationToken ct, InvoiceType invoiceType = InvoiceType.Outgoing,
+                EDocumentType documentType = EDocumentType.EInvoice, Guid? seriesId = null, DateTime? invoiceDate = null) =>
+            Results.Ok(await sender.Send(new GetNextInvoiceNumberQuery(invoiceType, documentType, seriesId, invoiceDate), ct)))
+            .RequirePermission("finance.read");
+
         group.MapPost("/", async (CreateInvoiceCommand command, ISender sender, CancellationToken ct) =>
         {
             var invoice = await sender.Send(command, ct);

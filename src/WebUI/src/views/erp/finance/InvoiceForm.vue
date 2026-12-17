@@ -7,6 +7,12 @@ import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
 import { errorMessage, type Taxpayer } from '@/lib/einvoice';
+import type { CustomerLookup } from '@/lib/customers';
+import { emptyParty, type DocumentParty } from '@/lib/documentParty';
+import { computeInvoiceTotals, paymentMeansOptions, totalsFromServer, type EditableLine } from '@/lib/invoiceTotals';
+import PartyPicker from './invoice/PartyPicker.vue';
+import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
+import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -16,6 +22,7 @@ const isNew = computed(() => !route.params.id);
 const saving = ref(false);
 const issuing = ref(false);
 const supplierDocumentNumber = ref('');
+const activeTab = ref('info');
 
 const invoiceTypeOptions = [
     { label: 'Satış Faturası', value: 0 },
@@ -41,34 +48,50 @@ const kindOptions = [
     { label: 'Özel Matrah', value: 5 },
     { label: 'İhraç Kayıtlı', value: 6 }
 ];
-const currencyOptions = [
-    { label: 'TRY', value: 0 },
-    { label: 'USD', value: 1 },
-    { label: 'EUR', value: 2 },
-    { label: 'GBP', value: 3 }
-];
+const currencyCodes = ['TRY', 'USD', 'EUR', 'GBP'];
+const currencyOptions = currencyCodes.map((label, value) => ({ label, value }));
 
-function emptyParty() {
-    return { taxNumber: '', name: '', taxOffice: '', country: 'Türkiye', city: '', district: '', addressLine: '', email: '', phone: '', pkAlias: '' };
+interface DespatchReference {
+    number: string;
+    date: string;
 }
 
-const form = ref({
-    invoiceType: 0,
-    invoiceDate: new Date().toISOString().split('T')[0],
-    dueDate: '',
-    documentType: 1,
-    scenario: 1 as number | null,
-    kind: 1,
-    currency: 0,
-    exchangeRate: 1,
-    returnInvoiceNumber: '',
-    returnInvoiceDate: '',
-    party: emptyParty(),
-    notes: '',
-    paymentIban: '',
-    lines: [] as any[]
-});
+const today = () => new Date().toISOString().split('T')[0];
+const nowTime = () => new Date().toTimeString().slice(0, 5);
 
+function emptyForm() {
+    return {
+        invoiceType: 0,
+        invoiceDate: today(),
+        issueTime: nowTime(),
+        dueDate: '',
+        documentType: 1,
+        scenario: 1 as number | null,
+        kind: 1,
+        currency: 0,
+        exchangeRate: 1,
+        returnInvoiceNumber: '',
+        returnInvoiceDate: '',
+        customerId: null as string | null,
+        party: emptyParty() as DocumentParty,
+        notes: '',
+        replacesDespatch: false,
+        documentSeriesId: null as string | null,
+        invoiceDiscountRate: null as number | null,
+        invoiceDiscountAmount: 0 as number | null,
+        roundingAmount: 0 as number | null,
+        paymentMeansCode: null as string | null,
+        paymentDueDate: '',
+        paymentIban: '',
+        paymentNote: '',
+        despatchReferences: [] as DespatchReference[],
+        orderNumber: '',
+        orderDate: '',
+        lines: [] as EditableLine[]
+    };
+}
+
+const form = ref(emptyForm());
 const invoice = ref<any>(null);
 
 onMounted(async () => {
@@ -77,56 +100,91 @@ onMounted(async () => {
     }
 });
 
+const dateOf = (value: string | null | undefined) => value?.split('T')[0] ?? '';
+
 async function load() {
     const { data } = await api.get(`/finance/invoices/${route.params.id}`);
     invoice.value = data;
     form.value = {
         invoiceType: data.invoiceType,
-        invoiceDate: data.invoiceDate?.split('T')[0] ?? '',
-        dueDate: data.dueDate?.split('T')[0] ?? '',
+        invoiceDate: dateOf(data.invoiceDate),
+        issueTime: data.issueTime?.slice(0, 5) ?? '',
+        dueDate: dateOf(data.dueDate),
         documentType: data.documentType,
         scenario: data.scenario,
         kind: data.kind,
         currency: data.currency,
         exchangeRate: data.exchangeRate,
         returnInvoiceNumber: data.returnInvoiceNumber ?? '',
-        returnInvoiceDate: data.returnInvoiceDate?.split('T')[0] ?? '',
-        party: { ...emptyParty(), ...data.party },
+        returnInvoiceDate: dateOf(data.returnInvoiceDate),
+        customerId: data.customerId ?? null,
+        party: { ...emptyParty(), ...Object.fromEntries(Object.entries(data.party ?? {}).map(([k, v]) => [k, v ?? ''])) } as DocumentParty,
         notes: data.notes ?? '',
+        replacesDespatch: data.replacesDespatch ?? false,
+        documentSeriesId: data.documentSeriesId ?? null,
+        invoiceDiscountRate: data.invoiceDiscountRate ?? null,
+        invoiceDiscountAmount: data.invoiceDiscountRate == null ? (data.invoiceDiscountAmount ?? 0) : null,
+        roundingAmount: data.roundingAmount ?? 0,
+        paymentMeansCode: data.paymentMeansCode ?? null,
+        paymentDueDate: dateOf(data.paymentDueDate),
         paymentIban: data.paymentIban ?? '',
-        lines: data.lines?.map((l: any) => ({ ...l })) ?? []
+        paymentNote: data.paymentNote ?? '',
+        despatchReferences: (data.despatchReferences ?? []).map((r: any) => ({ number: r.number, date: dateOf(r.date) })),
+        orderNumber: data.orderNumber ?? '',
+        orderDate: dateOf(data.orderDate),
+        lines: (data.lines ?? []).map((l: any) => ({
+            productId: l.productId ?? null,
+            productCode: l.productCode ?? '',
+            description: l.description,
+            unitCode: l.unitCode,
+            quantity: l.quantity,
+            unitPrice: l.unitPrice,
+            discountRate: l.discountRate,
+            vatRate: l.vatRate,
+            vatExemptionCode: l.vatExemptionCode ?? '',
+            vatExemptionReason: l.vatExemptionReason ?? '',
+            withholdingCode: l.withholdingCode ?? '',
+            withholdingRate: l.withholdingRate ?? null,
+            note: l.note ?? ''
+        }))
     };
 }
 
-function addLine() {
-    form.value.lines.push({ productCode: '', description: '', unitCode: 'C62', quantity: 1, unitPrice: 0, discountRate: 0, vatRate: 20, vatExemptionCode: '' });
-}
+const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
+const isOutgoing = computed(() => form.value.invoiceType === 0);
+const isEInvoice = computed(() => form.value.documentType === 1);
+const isReturn = computed(() => form.value.kind === 2);
+const isWithholding = computed(() => form.value.kind === 3);
+const currencyCode = computed(() => currencyCodes[form.value.currency] ?? 'TRY');
 
-function removeLine(i: number) {
-    form.value.lines.splice(i, 1);
-}
-
-// Mirrors the server: every amount is rounded on the line, totals are sums.
-const round = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
-function lineNet(line: any) {
-    const gross = round(line.quantity * line.unitPrice);
-    return gross - round((gross * (line.discountRate ?? 0)) / 100);
-}
-function lineTotal(line: any) {
-    const net = lineNet(line);
-    return net + round((net * line.vatRate) / 100);
-}
-const grandTotal = computed(() => form.value.lines.reduce((s, l) => s + lineTotal(l), 0).toFixed(2));
+// A draft is computed here as the server will; a saved invoice shows what the server stored.
+const totals = computed(() =>
+    isDraft.value
+        ? computeInvoiceTotals(form.value.lines, {
+              rate: form.value.invoiceDiscountRate,
+              amount: form.value.invoiceDiscountAmount,
+              rounding: form.value.roundingAmount
+          })
+        : totalsFromServer(invoice.value)
+);
 
 // Empty strings would fail server-side formats, so they are sent as null.
+const blankToNull = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === '' ? null : v]));
+
 function payload() {
-    const blankToNull = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === '' ? null : v]));
+    const f = form.value;
     return {
-        ...blankToNull(form.value),
-        scenario: form.value.documentType === 1 ? form.value.scenario : null,
-        paymentIban: isPublic.value ? form.value.paymentIban.replace(/\s/g, '') || null : null,
-        party: blankToNull(form.value.party),
-        lines: form.value.lines.map(blankToNull)
+        ...blankToNull(f),
+        scenario: f.documentType === 1 ? f.scenario : null,
+        issueTime: f.issueTime ? `${f.issueTime.slice(0, 5)}:00` : null,
+        paymentIban: f.paymentIban.replace(/\s/g, '') || null,
+        invoiceDiscountRate: f.invoiceDiscountRate ?? null,
+        invoiceDiscountAmount: f.invoiceDiscountRate == null ? (f.invoiceDiscountAmount ?? 0) : null,
+        roundingAmount: f.roundingAmount ?? 0,
+        documentSeriesId: isOutgoing.value && f.documentType !== 0 ? f.documentSeriesId : null,
+        despatchReferences: f.despatchReferences.filter((r) => r.number || r.date).map((r) => ({ number: r.number, date: r.date || null })),
+        party: blankToNull(f.party),
+        lines: f.lines.map((l) => blankToNull({ ...l, withholdingRate: l.withholdingCode ? l.withholdingRate : null }))
     };
 }
 
@@ -158,30 +216,91 @@ async function issueInvoice() {
     }
 }
 
-const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
-const isEInvoice = computed(() => form.value.documentType === 1);
-const isReturn = computed(() => form.value.kind === 2);
+// --- Document series and the number the draft would take ---------------------------------------------------
+interface Series {
+    id: string;
+    documentType: number;
+    prefix: string;
+    isDefault: boolean;
+    isActive: boolean;
+}
 
-// A public-sector (KAMU) e-invoice names the account the institution pays into; the company's accounts are offered.
-const isPublic = computed(() => form.value.invoiceType === 0 && form.value.documentType === 1 && form.value.scenario === 6);
-const bankAccounts = ref<{ label: string; value: string }[] | null>(null);
-watch(isPublic, async (needed) => {
-    if (!needed || bankAccounts.value) return;
+const allSeries = ref<Series[]>([]);
+onMounted(async () => {
     try {
-        const { data } = await api.get<any[]>('/company-settings/bank-accounts/');
-        bankAccounts.value = data
-            .filter((a) => a.isActive)
-            .map((a) => ({ label: `${a.bankName} — ${a.iban}`, value: a.iban }));
+        const { data } = await api.get<Series[]>('/company-settings/document-series');
+        allSeries.value = data;
+        pickDefaultSeries();
     } catch {
-        bankAccounts.value = [];
+        allSeries.value = [];
     }
-}, { immediate: true });
+});
 
-// An issued outgoing e-invoice or e-archive invoice goes to the integrator from here.
-const showEDocument = computed(
-    () => !isNew.value && [1, 2].includes(invoice.value?.status) && invoice.value?.invoiceType === 0 && [1, 2].includes(invoice.value?.documentType) && auth.hasPermission('einvoice.read')
+// Invoice document types 1 e-Fatura / 2 e-Arşiv are series types 0 / 1.
+const seriesOptions = computed(() =>
+    allSeries.value
+        .filter((s) => s.isActive && s.documentType === form.value.documentType - 1)
+        .map((s) => ({ label: s.isDefault ? `${s.prefix} (varsayılan)` : s.prefix, value: s.id, isDefault: s.isDefault }))
+);
+const showSeries = computed(() => isOutgoing.value && form.value.documentType !== 0);
+
+function pickDefaultSeries() {
+    if (!isDraft.value || !showSeries.value) return;
+    if (seriesOptions.value.some((s) => s.value === form.value.documentSeriesId)) return;
+    form.value.documentSeriesId = seriesOptions.value.find((s) => s.isDefault)?.value ?? null;
+}
+watch(() => form.value.documentType, pickDefaultSeries);
+
+const nextNumber = ref<string | null>(null);
+watch(
+    () => [isDraft.value, form.value.invoiceType, form.value.documentType, form.value.documentSeriesId, form.value.invoiceDate] as const,
+    async ([draft, type, documentType, seriesId, date]) => {
+        nextNumber.value = null;
+        if (!draft || type !== 0 || documentType === 0) return;
+        try {
+            const { data } = await api.get<{ documentNumber: string | null }>('/finance/invoices/next-number', {
+                params: { invoiceType: type, documentType, seriesId: seriesId || undefined, invoiceDate: date || undefined }
+            });
+            nextNumber.value = data.documentNumber;
+        } catch {
+            nextNumber.value = null;
+        }
+    },
+    { immediate: true }
 );
 
+// --- Customer: picking a card fills the party and the due date ---------------------------------------------
+let dueDays: number | null = null;
+
+function addDays(date: string, days: number) {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().split('T')[0];
+}
+
+function onCustomerSelected(customer: CustomerLookup) {
+    dueDays = isOutgoing.value ? customer.salesDueDays : customer.purchaseDueDays;
+    if (dueDays != null && form.value.invoiceDate) {
+        form.value.dueDate = addDays(form.value.invoiceDate, dueDays);
+    }
+    if (!isOutgoing.value || form.value.documentType === 0) return;
+    // A card with e-Fatura mailboxes is an e-invoice to its default one; otherwise GİB's registry decides.
+    if (customer.aliases.some((a) => a.documentKind === 1)) {
+        form.value.documentType = 1;
+        taxpayerNote.value = null;
+    } else if (customer.taxNumber) {
+        lookUpTaxpayer(customer.taxNumber);
+    }
+}
+
+watch(
+    () => form.value.invoiceDate,
+    (date) => {
+        if (isDraft.value && dueDays != null && date) form.value.dueDate = addDays(date, dueDays);
+    }
+);
+
+// --- GİB taxpayer lookup for a buyer typed by hand -----------------------------------------------------------
 // GİB's registry says whether the buyer receives e-invoices: then it is an e-invoice to one of its inboxes,
 // otherwise an e-archive invoice. Paper invoices are left as they are.
 const taxpayer = ref<Taxpayer | null>(null);
@@ -189,9 +308,8 @@ const taxpayerNote = ref<{ severity: string; text: string } | null>(null);
 const lookingUp = ref(false);
 let lastLookup = '';
 
-async function lookUpTaxpayer() {
-    const taxNumber = form.value.party.taxNumber?.trim() ?? '';
-    if (!isDraft.value || form.value.invoiceType !== 0 || !/^(\d{10}|\d{11})$/.test(taxNumber) || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
+async function lookUpTaxpayer(taxNumber: string) {
+    if (!isDraft.value || !isOutgoing.value || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
         return;
     }
 
@@ -227,6 +345,35 @@ async function lookUpTaxpayer() {
         lookingUp.value = false;
     }
 }
+
+// --- Payment ------------------------------------------------------------------------------------------------
+// A public-sector (KAMU) e-invoice names the account the institution pays into; the company's accounts are offered.
+const isPublic = computed(() => isOutgoing.value && form.value.documentType === 1 && form.value.scenario === 6);
+const bankAccounts = ref<{ label: string; value: string }[] | null>(null);
+watch(
+    () => isPublic.value || activeTab.value === 'payment',
+    async (needed) => {
+        if (!needed || bankAccounts.value) return;
+        try {
+            const { data } = await api.get<any[]>('/company-settings/bank-accounts/');
+            bankAccounts.value = data.filter((a) => a.isActive).map((a) => ({ label: `${a.bankName} — ${a.iban}`, value: a.iban }));
+        } catch {
+            bankAccounts.value = [];
+        }
+    },
+    { immediate: true }
+);
+
+// --- References ---------------------------------------------------------------------------------------------
+function addDespatchReference() {
+    form.value.despatchReferences.push({ number: '', date: '' });
+}
+
+// --- Header -------------------------------------------------------------------------------------------------
+// An issued outgoing e-invoice or e-archive invoice goes to the integrator from here.
+const showEDocument = computed(
+    () => !isNew.value && [1, 2].includes(invoice.value?.status) && invoice.value?.invoiceType === 0 && [1, 2].includes(invoice.value?.documentType) && auth.hasPermission('einvoice.read')
+);
 const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value?.status ?? 0]);
 
 // A draft, or an issued invoice that is not an outgoing e-document, is cancelled here; an issued
@@ -276,6 +423,9 @@ function cancelInvoice() {
                 <span v-if="invoice" class="text-sm text-gray-500">
                     {{ statusLabel }}<template v-if="invoice.ettn"> · ETTN: {{ invoice.ettn }}</template>
                 </span>
+                <div v-if="isDraft && showSeries" class="text-sm text-muted-color">
+                    Kesilince alacağı numara: <span class="font-semibold">{{ nextNumber ?? '—' }}</span>
+                </div>
             </div>
             <div class="flex gap-2 items-center">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'invoices' })" />
@@ -296,171 +446,167 @@ function cancelInvoice() {
         <EDocumentPanel v-if="showEDocument" :invoiceId="String(route.params.id)" :documentNumber="invoice?.documentNumber"
             :cancelled="invoice?.status === 2" @cancelled="load" />
 
-        <div class="grid grid-cols-4 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Fatura Yönü</label>
-                <Select v-model="form.invoiceType" :options="invoiceTypeOptions" optionLabel="label" optionValue="value" :disabled="!isNew" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Belge Türü</label>
-                <Select v-model="form.documentType" :options="documentTypeOptions" optionLabel="label" optionValue="value" :disabled="!isDraft" />
-            </div>
-            <div v-if="isEInvoice" class="flex flex-col gap-1">
-                <label class="font-semibold">Senaryo</label>
-                <Select v-model="form.scenario" :options="scenarioOptions" optionLabel="label" optionValue="value" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Fatura Tipi</label>
-                <Select v-model="form.kind" :options="kindOptions" optionLabel="label" optionValue="value" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Fatura Tarihi *</label>
-                <InputText v-model="form.invoiceDate" type="date" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Vade Tarihi</label>
-                <InputText v-model="form.dueDate" type="date" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Para Birimi</label>
-                <Select v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Kur</label>
-                <InputNumber v-model="form.exchangeRate" :minFractionDigits="4" :disabled="!isDraft || form.currency === 0" />
-            </div>
-            <div v-if="isPublic" class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">Ödeme IBAN'ı *</label>
-                <Select v-model="form.paymentIban" :options="bankAccounts ?? []" optionLabel="label" optionValue="value" editable
-                    placeholder="Banka hesabı seçin veya IBAN yazın" :disabled="!isDraft" />
-            </div>
-            <template v-if="isReturn">
-                <div class="flex flex-col gap-1">
-                    <label class="font-semibold">İade Edilen Fatura No</label>
-                    <InputText v-model="form.returnInvoiceNumber" :disabled="!isDraft" />
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label class="font-semibold">İade Edilen Fatura Tarihi</label>
-                    <InputText v-model="form.returnInvoiceDate" type="date" :disabled="!isDraft" />
-                </div>
-            </template>
-        </div>
+        <Tabs v-model:value="activeTab">
+            <TabList>
+                <Tab value="info">Fatura Bilgileri</Tab>
+                <Tab value="payment">Ödeme Bilgileri</Tab>
+                <Tab value="references">Referanslar</Tab>
+            </TabList>
+            <TabPanels>
+                <TabPanel value="info">
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+                        <!-- Buyer (seller on a purchase) -->
+                        <div>
+                            <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
+                            <PartyPicker v-model:party="form.party" v-model:customerId="form.customerId" :customerType="form.invoiceType === 0 ? 0 : 1"
+                                :title="isOutgoing ? 'Alıcı' : 'Satıcı'" :showAlias="isEInvoice && isOutgoing" :aliasKind="1"
+                                :extraAliases="taxpayer?.aliases ?? []" :lookingUp="lookingUp" :disabled="!isDraft" :required="isOutgoing"
+                                @selected="onCustomerSelected" @taxNumberEntered="lookUpTaxpayer" />
+                        </div>
 
-        <h3 class="text-lg font-semibold mb-2">{{ form.invoiceType === 0 ? 'Alıcı' : 'Satıcı' }}</h3>
-        <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
-        <div class="grid grid-cols-4 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">VKN / TCKN</label>
-                <IconField>
-                    <InputText v-model="form.party.taxNumber" maxlength="11" :disabled="!isDraft" class="w-full" @blur="lookUpTaxpayer" @keydown.enter="lookUpTaxpayer" />
-                    <InputIcon v-if="lookingUp" class="pi pi-spin pi-spinner" />
-                </IconField>
-            </div>
-            <div class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">Unvan / Ad Soyad</label>
-                <InputText v-model="form.party.name" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Vergi Dairesi</label>
-                <InputText v-model="form.party.taxOffice" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Ülke</label>
-                <InputText v-model="form.party.country" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">İl</label>
-                <InputText v-model="form.party.city" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">İlçe</label>
-                <InputText v-model="form.party.district" :disabled="!isDraft" />
-            </div>
-            <div v-if="isEInvoice" class="flex flex-col gap-1">
-                <label class="font-semibold">PK Etiketi</label>
-                <Select v-if="taxpayer?.aliases.length" v-model="form.party.pkAlias" :options="taxpayer.aliases" :disabled="!isDraft" />
-                <InputText v-else v-model="form.party.pkAlias" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">Adres</label>
-                <InputText v-model="form.party.addressLine" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">E-posta</label>
-                <InputText v-model="form.party.email" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Telefon</label>
-                <InputText v-model="form.party.phone" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1 col-span-4">
-                <label class="font-semibold">Not</label>
-                <Textarea v-model="form.notes" rows="2" :disabled="!isDraft" />
-            </div>
-        </div>
+                        <!-- Date, time, scenario and type -->
+                        <div class="grid grid-cols-2 gap-3 content-start">
+                            <div v-if="isNew" class="flex flex-col gap-1 col-span-2">
+                                <label class="font-semibold text-sm">Fatura Yönü</label>
+                                <Select v-model="form.invoiceType" :options="invoiceTypeOptions" optionLabel="label" optionValue="value" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Fatura Tarihi</label>
+                                <InputText v-model="form.invoiceDate" type="date" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Fatura Saati</label>
+                                <InputText v-model="form.issueTime" type="time" :disabled="!isDraft" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Belge Türü</label>
+                                <Select v-model="form.documentType" :options="documentTypeOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
+                                    class="field-required" />
+                            </div>
+                            <div v-if="isEInvoice" class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Senaryo</label>
+                                <Select v-model="form.scenario" :options="scenarioOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
+                                    class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Fatura Tipi</label>
+                                <Select v-model="form.kind" :options="kindOptions" optionLabel="label" optionValue="value" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Vade Tarihi</label>
+                                <InputText v-model="form.dueDate" type="date" :disabled="!isDraft" />
+                            </div>
+                            <template v-if="isReturn">
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">İade Edilen Fatura No</label>
+                                    <InputText v-model="form.returnInvoiceNumber" :disabled="!isDraft" class="field-required" />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">İade Edilen Fatura Tarihi</label>
+                                    <InputText v-model="form.returnInvoiceDate" type="date" :disabled="!isDraft" class="field-required" />
+                                </div>
+                            </template>
+                        </div>
 
-        <div class="mb-2 flex justify-between items-center">
-            <h3 class="text-lg font-semibold">Kalemler</h3>
-            <Button v-if="isDraft" label="Kalem Ekle" icon="pi pi-plus" size="small" @click="addLine" />
-        </div>
+                        <!-- Currency, rate and series -->
+                        <div class="grid grid-cols-2 gap-3 content-start">
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Para Birimi</label>
+                                <Select v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
+                                    class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Kur</label>
+                                <InputNumber v-model="form.exchangeRate" :minFractionDigits="4" :disabled="!isDraft || form.currency === 0" locale="tr-TR" fluid
+                                    :class="form.currency !== 0 ? 'field-required' : ''" />
+                            </div>
+                            <div v-if="showSeries" class="flex flex-col gap-1 col-span-2">
+                                <label class="font-semibold text-sm">Seri</label>
+                                <Select v-model="form.documentSeriesId" :options="seriesOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
+                                    placeholder="Varsayılan seri" showClear fluid />
+                                <small v-if="isDraft && !seriesOptions.length" class="text-muted-color">Bu belge türü için listelenebilen seri yok; varsayılan seri kullanılır.</small>
+                            </div>
+                        </div>
+                    </div>
 
-        <DataTable :value="form.lines">
-            <Column header="Ürün Kodu" style="min-width: 9rem">
-                <template #body="{ data }">
-                    <InputText v-model="data.productCode" :disabled="!isDraft" class="w-full" />
-                </template>
-            </Column>
-            <Column header="Açıklama" style="min-width: 14rem">
-                <template #body="{ data }">
-                    <InputText v-model="data.description" :disabled="!isDraft" class="w-full" />
-                </template>
-            </Column>
-            <Column header="Birim" style="min-width: 6rem">
-                <template #body="{ data }">
-                    <InputText v-model="data.unitCode" :disabled="!isDraft" class="w-full" />
-                </template>
-            </Column>
-            <Column header="Miktar" style="width: 8rem">
-                <template #body="{ data }">
-                    <InputNumber v-model="data.quantity" :minFractionDigits="2" :disabled="!isDraft" />
-                </template>
-            </Column>
-            <Column header="Birim Fiyat" style="width: 10rem">
-                <template #body="{ data }">
-                    <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :disabled="!isDraft" />
-                </template>
-            </Column>
-            <Column header="İsk. (%)" style="width: 7rem">
-                <template #body="{ data }">
-                    <InputNumber v-model="data.discountRate" :disabled="!isDraft" />
-                </template>
-            </Column>
-            <Column header="KDV (%)" style="width: 7rem">
-                <template #body="{ data }">
-                    <InputNumber v-model="data.vatRate" :disabled="!isDraft" />
-                </template>
-            </Column>
-            <Column header="İstisna Kodu" style="width: 8rem">
-                <template #body="{ data }">
-                    <InputText v-model="data.vatExemptionCode" :disabled="!isDraft || data.vatRate !== 0" class="w-full" />
-                </template>
-            </Column>
-            <Column header="Toplam" style="width: 9rem">
-                <template #body="{ data }">{{ lineTotal(data).toFixed(2) }}</template>
-            </Column>
-            <Column v-if="isDraft" style="width: 4rem">
-                <template #body="{ index }">
-                    <Button icon="pi pi-trash" text rounded severity="danger" @click="removeLine(index)" />
-                </template>
-            </Column>
-        </DataTable>
+                    <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :withholding="isWithholding" />
 
-        <div class="flex justify-end mt-4 gap-8">
-            <template v-if="invoice">
-                <div>KDV: {{ invoice.vatTotal.toFixed(2) }}</div>
-                <div v-if="invoice.withholdingTotal > 0">Tevkifat: {{ invoice.withholdingTotal.toFixed(2) }}</div>
-            </template>
-            <div class="text-xl font-bold">Genel Toplam: {{ grandTotal }}</div>
-        </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                        <div class="flex flex-col gap-3">
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Not</label>
+                                <Textarea v-model="form.notes" rows="4" :disabled="!isDraft" maxlength="2000" />
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <ToggleSwitch v-model="form.replacesDespatch" inputId="replaces-despatch" :disabled="!isDraft" />
+                                <label for="replaces-despatch">İrsaliye yerine geçer</label>
+                            </div>
+                        </div>
+                        <div class="flex justify-end items-start">
+                            <InvoiceTotalsPanel v-model:discountRate="form.invoiceDiscountRate" v-model:discountAmount="form.invoiceDiscountAmount"
+                                v-model:rounding="form.roundingAmount" :totals="totals" :currency="currencyCode" :disabled="!isDraft" />
+                        </div>
+                    </div>
+                </TabPanel>
+
+                <TabPanel value="payment">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Ödeme Şekli</label>
+                            <Select v-model="form.paymentMeansCode" :options="paymentMeansOptions" optionLabel="label" optionValue="value" showClear
+                                placeholder="Seçilmedi" :disabled="!isDraft" fluid />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Son Ödeme Tarihi</label>
+                            <InputText v-model="form.paymentDueDate" type="date" :disabled="!isDraft" />
+                        </div>
+                        <div class="flex flex-col gap-1 md:col-span-2">
+                            <label class="font-semibold text-sm">Ödeme IBAN'ı</label>
+                            <Select v-model="form.paymentIban" :options="bankAccounts ?? []" optionLabel="label" optionValue="value" editable
+                                placeholder="Banka hesabı seçin veya IBAN yazın" :disabled="!isDraft" fluid :class="isPublic ? 'field-required' : ''" />
+                            <small class="text-muted-color">
+                                <template v-if="isPublic">Kamu faturasında kurumun ödeme yapacağı IBAN zorunludur.</template>
+                                <template v-else>IBAN, e-belgeye bir ödeme şekli, son ödeme tarihi ya da açıklama ile birlikte yazılır.</template>
+                            </small>
+                        </div>
+                        <div class="flex flex-col gap-1 md:col-span-2">
+                            <label class="font-semibold text-sm">Açıklama</label>
+                            <Textarea v-model="form.paymentNote" rows="2" maxlength="500" :disabled="!isDraft" />
+                        </div>
+                    </div>
+                </TabPanel>
+
+                <TabPanel value="references">
+                    <div class="flex flex-col gap-6 max-w-3xl">
+                        <div class="flex flex-col gap-2">
+                            <h3 class="text-lg font-semibold m-0">İrsaliyeler</h3>
+                            <div v-for="(reference, index) in form.despatchReferences" :key="index" class="flex gap-2 items-center">
+                                <InputText v-model="reference.number" placeholder="İrsaliye no" maxlength="50" :disabled="!isDraft" class="field-required flex-1" />
+                                <InputText v-model="reference.date" type="date" :disabled="!isDraft" class="field-required" />
+                                <Button v-if="isDraft" icon="pi pi-trash" text rounded severity="danger" @click="form.despatchReferences.splice(index, 1)" />
+                            </div>
+                            <span v-if="!form.despatchReferences.length" class="text-muted-color text-sm">İrsaliye referansı yok.</span>
+                            <div v-if="isDraft">
+                                <Button label="İrsaliye Ekle" icon="pi pi-plus" size="small" outlined @click="addDespatchReference" />
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <h3 class="text-lg font-semibold m-0">Sipariş</h3>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Sipariş No</label>
+                                    <InputText v-model="form.orderNumber" maxlength="50" :disabled="!isDraft" :class="form.orderDate ? 'field-required' : ''" />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Sipariş Tarihi</label>
+                                    <InputText v-model="form.orderDate" type="date" :disabled="!isDraft" :class="form.orderNumber ? 'field-required' : ''" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </TabPanel>
+            </TabPanels>
+        </Tabs>
     </div>
 </template>

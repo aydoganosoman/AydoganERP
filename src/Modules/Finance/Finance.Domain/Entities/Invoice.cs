@@ -17,7 +17,22 @@ public sealed record InvoiceHeader(
     string? Notes = null,
     string? ReturnInvoiceNumber = null,
     DateTime? ReturnInvoiceDate = null,
-    string? PaymentIban = null);
+    string? PaymentIban = null,
+    decimal? InvoiceDiscountRate = null,
+    decimal? InvoiceDiscountAmount = null,
+    decimal RoundingAmount = 0,
+    TimeOnly? IssueTime = null,
+    bool ReplacesDespatch = false,
+    Guid? DocumentSeriesId = null,
+    string? PaymentMeansCode = null,
+    DateTime? PaymentDueDate = null,
+    string? PaymentNote = null,
+    IReadOnlyList<DocumentReference>? DespatchReferences = null,
+    string? OrderNumber = null,
+    DateTime? OrderDate = null);
+
+/// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
+public sealed record DocumentReference(string Number, DateTime Date);
 
 public class Invoice : ICompanyEntity
 {
@@ -46,18 +61,45 @@ public class Invoice : ICompanyEntity
     public string? ReturnInvoiceNumber { get; private set; }
     public DateTime? ReturnInvoiceDate { get; private set; }
 
+    /// <summary>The local (Turkish) time printed beside the date; the date's own time when not given.</summary>
+    public TimeOnly? IssueTime { get; private set; }
+    /// <summary>The series the number is taken from when issued; the document type's default series when null.</summary>
+    public Guid? DocumentSeriesId { get; private set; }
+    /// <summary>The invoice also serves as the despatch advice, so no separate one goes with the goods.</summary>
+    public bool ReplacesDespatch { get; private set; }
+
+    /// <summary>The invoice-level discount as a rate of the lines' discounted total; null when given as an amount.</summary>
+    public decimal? InvoiceDiscountRate { get; private set; }
+    /// <summary>
+    /// The invoice-level discount. It is shared out over the lines in proportion to their discounted amounts,
+    /// so each line's VAT base, and with it the VAT, is reduced by its share.
+    /// </summary>
+    public decimal InvoiceDiscountAmount { get; private set; }
+    /// <summary>Added to what is payable to round it; at most one unit either way.</summary>
+    public decimal RoundingAmount { get; private set; }
+
     /// <summary>Sum of line gross amounts, before discount.</summary>
     public decimal SubTotal { get; private set; }
+    /// <summary>Line discounts plus the invoice-level discount.</summary>
     public decimal DiscountTotal { get; private set; }
     public decimal VatTotal { get; private set; }
     public decimal WithholdingTotal { get; private set; }
     /// <summary>Net plus VAT.</summary>
     public decimal Total { get; private set; }
-    /// <summary>What the buyer pays the seller: total minus withheld VAT.</summary>
+    /// <summary>What the buyer pays the seller: total minus withheld VAT, plus rounding.</summary>
     public decimal PayableTotal { get; private set; }
     public string? Notes { get; private set; }
     /// <summary>The seller's account the buyer pays into; a public-sector (KAMU) e-invoice must name one.</summary>
     public string? PaymentIban { get; private set; }
+    /// <summary>The GİB (UN/EDIFACT 4461) code of how the buyer pays, e.g. 10 cash, 42 bank transfer.</summary>
+    public string? PaymentMeansCode { get; private set; }
+    public DateTime? PaymentDueDate { get; private set; }
+    public string? PaymentNote { get; private set; }
+
+    public List<DocumentReference> DespatchReferences { get; private set; } = new();
+    public string? OrderNumber { get; private set; }
+    public DateTime? OrderDate { get; private set; }
+
     public List<InvoiceLine> Lines { get; private set; } = new();
 
     public bool IsEDocument => DocumentType != EDocumentType.None;
@@ -80,6 +122,7 @@ public class Invoice : ICompanyEntity
     {
         EnsureDraft();
         ApplyHeader(header);
+        RecalculateTotals();
     }
 
     private void ApplyHeader(InvoiceHeader header)
@@ -92,6 +135,22 @@ public class Invoice : ICompanyEntity
             "Türk lirası faturanın kuru 1'dir.");
         var iban = Iban.Normalize(header.PaymentIban);
         Guard.Against(iban is not null && !Iban.IsValid(iban), "Ödeme IBAN'ı geçerli değil.");
+
+        Guard.Against(header.InvoiceDiscountRate is < 0 or > 100, "Fatura altı iskonto oranı 0 ile 100 arasında olmalı.");
+        Guard.Against(header.InvoiceDiscountAmount < 0, "Fatura altı iskonto tutarı negatif olamaz.");
+        Guard.Against(Math.Abs(header.RoundingAmount) > 1, "Yuvarlama tutarı en fazla 1 olabilir.");
+        Guard.Against(Math.Round(header.RoundingAmount, 2) != header.RoundingAmount,
+            "Yuvarlama tutarı en fazla iki ondalık olabilir.");
+        var paymentMeans = Clean(header.PaymentMeansCode)?.ToUpperInvariant();
+        Guard.Against(paymentMeans is not null && !IsPaymentMeansCode(paymentMeans), "Bilinmeyen ödeme şekli kodu.");
+        var despatches = (header.DespatchReferences ?? [])
+            .Select(r => r with { Number = (r.Number ?? "").Trim() })
+            .ToList();
+        Guard.Against(despatches.Any(r => r.Number.Length == 0 || r.Date == default),
+            "Her irsaliye referansında numara ve tarih gerekli.");
+        var orderNumber = Clean(header.OrderNumber);
+        Guard.Against((orderNumber is null) != (header.OrderDate is null),
+            "Sipariş referansında numara ve tarih birlikte gerekli.");
 
         var party = header.Party.Normalized();
         InvoiceDate = ToUtc(header.InvoiceDate);
@@ -109,7 +168,30 @@ public class Invoice : ICompanyEntity
         PaymentIban = iban;
         ReturnInvoiceNumber = string.IsNullOrWhiteSpace(header.ReturnInvoiceNumber) ? null : header.ReturnInvoiceNumber.Trim();
         ReturnInvoiceDate = header.ReturnInvoiceDate.HasValue ? ToUtc(header.ReturnInvoiceDate.Value.Date) : null;
+
+        // A rate is applied to the lines as they stand at every recalculation; an amount is kept as given.
+        InvoiceDiscountRate = header.InvoiceDiscountRate is > 0 ? header.InvoiceDiscountRate : null;
+        InvoiceDiscountAmount = InvoiceDiscountRate is null ? Round(header.InvoiceDiscountAmount ?? 0) : InvoiceDiscountAmount;
+        RoundingAmount = header.RoundingAmount;
+        IssueTime = header.IssueTime is { } time ? new TimeOnly(time.Hour, time.Minute, time.Second) : null;
+        ReplacesDespatch = header.ReplacesDespatch;
+        DocumentSeriesId = header.DocumentSeriesId;
+        PaymentMeansCode = paymentMeans;
+        PaymentDueDate = header.PaymentDueDate.HasValue ? ToUtc(header.PaymentDueDate.Value.Date) : null;
+        PaymentNote = Clean(header.PaymentNote);
+        DespatchReferences = despatches.Select(r => new DocumentReference(r.Number, ToUtc(r.Date.Date))).ToList();
+        OrderNumber = orderNumber;
+        OrderDate = header.OrderDate.HasValue ? ToUtc(header.OrderDate.Value.Date) : null;
     }
+
+    /// <summary>UN/EDIFACT 4461 as GİB lists it: 1 to 97, or ZZZ for any other means.</summary>
+    public static bool IsPaymentMeansCode(string code) =>
+        code == "ZZZ" || (int.TryParse(code, System.Globalization.NumberStyles.None, null, out var value)
+                          && value is >= 1 and <= 97 && value.ToString() == code);
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>The database stores UTC; a time without a zone is taken as UTC.</summary>
     private static DateTime ToUtc(DateTime value) => value.Kind switch
@@ -151,12 +233,46 @@ public class Invoice : ICompanyEntity
 
     public void RecalculateTotals()
     {
+        ShareOutInvoiceDiscount();
         SubTotal = Lines.Sum(l => l.GrossAmount);
-        DiscountTotal = Lines.Sum(l => l.DiscountAmount);
+        DiscountTotal = Lines.Sum(l => l.DiscountAmount + l.InvoiceDiscountShare);
         VatTotal = Lines.Sum(l => l.VatAmount);
         WithholdingTotal = Lines.Sum(l => l.WithholdingAmount);
         Total = Lines.Sum(l => l.LineTotal);
-        PayableTotal = Total - WithholdingTotal;
+        PayableTotal = Total - WithholdingTotal + RoundingAmount;
+    }
+
+    /// <summary>
+    /// Shares the invoice-level discount out over the lines in proportion to what each line comes to after its own
+    /// discount. Each share is rounded; the cent left over goes to the largest line, so the shares add up exactly.
+    /// </summary>
+    private void ShareOutInvoiceDiscount()
+    {
+        var lineBase = Lines.Sum(l => l.DiscountedAmount);
+        if (InvoiceDiscountRate is { } rate)
+        {
+            InvoiceDiscountAmount = Round(lineBase * rate / 100);
+        }
+
+        Guard.Against(Lines.Count > 0 && InvoiceDiscountAmount > lineBase,
+            "Fatura altı iskonto, kalemlerin iskontolu toplamını aşamaz.");
+
+        if (InvoiceDiscountAmount == 0 || lineBase == 0)
+        {
+            Lines.ForEach(l => l.ApplyInvoiceDiscount(0));
+            return;
+        }
+
+        var largest = Lines.MaxBy(l => l.DiscountedAmount)!;
+        var shared = 0m;
+        foreach (var line in Lines.Where(l => l != largest))
+        {
+            var share = Round(InvoiceDiscountAmount * line.DiscountedAmount / lineBase);
+            line.ApplyInvoiceDiscount(share);
+            shared += share;
+        }
+
+        largest.ApplyInvoiceDiscount(InvoiceDiscountAmount - shared);
     }
 
     /// <summary>

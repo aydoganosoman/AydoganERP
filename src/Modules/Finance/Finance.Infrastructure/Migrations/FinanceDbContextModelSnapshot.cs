@@ -168,6 +168,9 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("DocumentSeriesId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("DocumentType")
                         .HasColumnType("integer");
 
@@ -183,8 +186,17 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<DateTime>("InvoiceDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal>("InvoiceDiscountAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("InvoiceDiscountRate")
+                        .HasColumnType("numeric(5,2)");
+
                     b.Property<int>("InvoiceType")
                         .HasColumnType("integer");
+
+                    b.Property<TimeOnly?>("IssueTime")
+                        .HasColumnType("time without time zone");
 
                     b.Property<int>("Kind")
                         .HasColumnType("integer");
@@ -193,12 +205,33 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<DateTime?>("OrderDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<decimal>("PayableTotal")
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("PaymentDueDate")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PaymentIban")
                         .HasMaxLength(34)
                         .HasColumnType("character varying(34)");
+
+                    b.Property<string>("PaymentMeansCode")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<string>("PaymentNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("ReplacesDespatch")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ReturnInvoiceDate")
                         .HasColumnType("timestamp with time zone");
@@ -206,6 +239,9 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<string>("ReturnInvoiceNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<decimal>("RoundingAmount")
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<int?>("Scenario")
                         .HasColumnType("integer");
@@ -267,6 +303,9 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<decimal>("GrossAmount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("InvoiceDiscountShare")
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid");
 
@@ -278,6 +317,10 @@ namespace Finance.Infrastructure.Migrations
 
                     b.Property<decimal>("NetAmount")
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("ProductCode")
                         .HasMaxLength(100)
@@ -475,6 +518,33 @@ namespace Finance.Infrastructure.Migrations
 
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>
                 {
+                    b.OwnsMany("Finance.Domain.Entities.DocumentReference", "DespatchReferences", b1 =>
+                        {
+                            b1.Property<Guid>("InvoiceId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<DateTime>("Date")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("Number")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
+                            b1.HasKey("InvoiceId", "__synthesizedOrdinal");
+
+                            b1.ToTable("invoices", "finance");
+
+                            b1.ToJson("DespatchReferences");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InvoiceId");
+                        });
+
                     b.OwnsOne("Finance.Domain.Entities.InvoiceParty", "Party", b1 =>
                         {
                             b1.Property<Guid>("InvoiceId")
@@ -537,6 +607,8 @@ namespace Finance.Infrastructure.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("InvoiceId");
                         });
+
+                    b.Navigation("DespatchReferences");
 
                     b.Navigation("Party")
                         .IsRequired();
