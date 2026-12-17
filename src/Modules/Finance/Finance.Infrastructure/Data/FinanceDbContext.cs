@@ -75,6 +75,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.Property(e => e.DeliveryCity).HasMaxLength(100);
             entity.Property(e => e.DeliveryDistrict).HasMaxLength(100);
             entity.Property(e => e.DeliveryAddressLine).HasMaxLength(500);
+            entity.Property(e => e.DeliveryPostalCode).HasMaxLength(10);
             ConfigureParty(entity.OwnsOne(e => e.Party));
             entity.Navigation(e => e.Party).IsRequired();
             entity.OwnsOne(e => e.Transport, transport =>

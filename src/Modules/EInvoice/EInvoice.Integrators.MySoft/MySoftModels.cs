@@ -214,7 +214,8 @@ internal sealed record MySoftDespatchParty(
     MySoftCountry Country,
     string CitySubdivision);
 
-internal sealed record MySoftDespatchAddress(MySoftName City, MySoftCountry Country, string CitySubdivision, string? StreetName);
+internal sealed record MySoftDespatchAddress(MySoftName City, MySoftCountry Country, string CitySubdivision, string? StreetName,
+    string? PostalCode = null);
 
 internal sealed record MySoftDespatchProduct(string? ProductCode, string ProductName);
 

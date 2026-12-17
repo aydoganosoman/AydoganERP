@@ -53,6 +53,7 @@ public interface IDespatchInput
     DespatchAddressInput? DeliveryAddress { get; }
     string? Notes { get; }
     IReadOnlyList<DespatchLineItem>? Lines { get; }
+    string? DeliveryPostalCode { get; }
 }
 
 internal static class DespatchInputMapping
@@ -63,7 +64,8 @@ internal static class DespatchInputMapping
             input.DeliveryAddress is { } address
                 ? new InvoiceParty(null, null, null, null, address.City, address.District, address.AddressLine, null, null, null)
                 : null,
-            input.Notes);
+            input.Notes,
+            input.DeliveryPostalCode);
 
     public static IEnumerable<DespatchLineData> ToLines(this IDespatchInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());
@@ -77,6 +79,7 @@ public abstract class DespatchInputValidator<T> : AbstractValidator<T> where T :
         RuleFor(c => c.DespatchDate).NotEmpty();
         RuleFor(c => c.ShipmentDate).NotEmpty();
         RuleFor(c => c.Notes).MaximumLength(2000);
+        RuleFor(c => c.DeliveryPostalCode).MaximumLength(10);
 
         RuleFor(c => c.Party!).ChildRules(party =>
         {
@@ -136,7 +139,8 @@ public record CreateDespatchCommand(
     DespatchTransportInput? Transport = null,
     DespatchAddressInput? DeliveryAddress = null,
     string? Notes = null,
-    IReadOnlyList<DespatchLineItem>? Lines = null)
+    IReadOnlyList<DespatchLineItem>? Lines = null,
+    string? DeliveryPostalCode = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class CreateDespatchValidator : DespatchInputValidator<CreateDespatchCommand>;
@@ -167,7 +171,8 @@ public record UpdateDespatchCommand(
     DespatchTransportInput? Transport = null,
     DespatchAddressInput? DeliveryAddress = null,
     string? Notes = null,
-    IReadOnlyList<DespatchLineItem>? Lines = null)
+    IReadOnlyList<DespatchLineItem>? Lines = null,
+    string? DeliveryPostalCode = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class UpdateDespatchValidator : DespatchInputValidator<UpdateDespatchCommand>;
@@ -347,7 +352,8 @@ public record DespatchDto(
     DespatchAddressInput? DeliveryAddress,
     string? Notes,
     IReadOnlyList<DespatchLineDto> Lines,
-    IReadOnlyList<string> IssueProblems)
+    IReadOnlyList<string> IssueProblems,
+    string? DeliveryPostalCode)
 {
     public static DespatchDto From(Despatch d)
     {
@@ -364,7 +370,8 @@ public record DespatchDto(
                 .Select(l => new DespatchLineDto(l.Id, l.LineNumber, l.ProductId, l.ProductCode, l.Description, l.UnitCode,
                     l.Quantity, l.UnitPrice, l.Amount))
                 .ToList(),
-            d.Status == DespatchStatus.Draft ? d.GetIssueProblems() : []);
+            d.Status == DespatchStatus.Draft ? d.GetIssueProblems() : [],
+            d.DeliveryPostalCode);
     }
 }
 

@@ -40,6 +40,7 @@ const form = ref({
     byCarrier: false,
     otherDeliveryAddress: false,
     deliveryAddress: { city: '', district: '', addressLine: '' },
+    deliveryPostalCode: '',
     notes: '',
     lines: [] as any[]
 });
@@ -63,6 +64,7 @@ async function load() {
         byCarrier: !!data.transport.carrierTaxNumber,
         otherDeliveryAddress: !!data.deliveryAddress,
         deliveryAddress: { city: '', district: '', addressLine: '', ...(data.deliveryAddress ?? {}) },
+        deliveryPostalCode: data.deliveryPostalCode ?? '',
         notes: data.notes ?? '',
         lines: data.lines.map((l: any) => ({ ...l }))
     };
@@ -86,6 +88,7 @@ function payload() {
         party: blankToNull(form.value.party),
         transport: blankToNull(transport),
         deliveryAddress: form.value.otherDeliveryAddress ? blankToNull(form.value.deliveryAddress) : null,
+        deliveryPostalCode: form.value.deliveryPostalCode.trim() || null,
         notes: form.value.notes || null,
         lines: form.value.lines.map((l) => blankToNull({ productId: l.productId ?? null, productCode: l.productCode, description: l.description, unitCode: l.unitCode, quantity: l.quantity, unitPrice: l.unitPrice }))
     };
@@ -248,6 +251,10 @@ async function lookUpTaxpayer() {
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">E-posta</label>
                 <InputText v-model="form.party.email" :disabled="!isDraft" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <label class="font-semibold" for="delivery-postal-code">Teslimat Posta Kodu *</label>
+                <InputText id="delivery-postal-code" v-model="form.deliveryPostalCode" maxlength="5" inputmode="numeric" :disabled="!isDraft" />
             </div>
             <div class="flex items-end gap-2 pb-2">
                 <Checkbox v-model="form.otherDeliveryAddress" binary inputId="other-delivery" :disabled="!isDraft" />

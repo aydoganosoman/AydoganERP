@@ -399,6 +399,7 @@ public class EInvoiceApiTests
             addressLine = "Moda Cd. 1", pkAlias = "urn:mail:irsaliyepk@alici.com" },
         transport = transport ?? new { driverName = "Ali", driverSurname = "Yılmaz", driverIdNumber = "12345678901", vehiclePlate = "34 abc 123" },
         deliveryAddress = new { city = "Ankara", district = "Çankaya", addressLine = "Depo 3" },
+        deliveryPostalCode = "06690",
         lines = new[] { new { description = "Ürün", quantity = 2m, unitCode = "C62", unitPrice = (decimal?)15m } }
     };
 

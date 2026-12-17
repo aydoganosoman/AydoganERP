@@ -49,6 +49,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("DeliveryPostalCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<DateTime>("DespatchDate")
                         .HasColumnType("timestamp with time zone");
 

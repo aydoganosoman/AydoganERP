@@ -291,6 +291,33 @@ public class BienIntegrator : IEInvoiceIntegrator
         return advice.LocalId.ToString();
     }
 
+    /// <summary>
+    /// Asks Bien to check an invoice's UBL against GİB's schema and rules without sending it. Returns Bien's
+    /// objection, or null when it finds none.
+    /// </summary>
+    public async Task<string?> ValidateInvoiceAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
+        CancellationToken cancellationToken)
+    {
+        var ubl = UblInvoiceWriter.Write(document, seller);
+        var result = await _soap.CallAsync(Endpoint(account), account, "ValidateInvoice",
+            new XElement(Service + "invoice", ubl.Attributes(), ubl.Elements()), cancellationToken);
+        return Succeeded(result) && IsTrue(result.Attribute("Value"))
+            ? null
+            : Clean(Message(result), account) ?? "Bien found the invoice invalid.";
+    }
+
+    /// <summary>Like <see cref="ValidateInvoiceAsync"/>, for a despatch advice.</summary>
+    public async Task<string?> ValidateDespatchAsync(EInvoiceCredentials account, DespatchDocument document, SellerParty seller,
+        CancellationToken cancellationToken)
+    {
+        var ubl = UblDespatchWriter.Write(document, seller);
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "ValidateDespath",
+            new XElement(Service + "despatch", ubl.Attributes(), ubl.Elements()), cancellationToken, DespatchContract);
+        return Succeeded(result) && IsTrue(result.Attribute("Value"))
+            ? null
+            : Clean(Message(result), account) ?? "Bien found the despatch invalid.";
+    }
+
     /// <summary>The despatch service's files come paged: Value/Items/Data.</summary>
     private static byte[] DespatchData(XElement result, EInvoiceCredentials account, string missing)
     {

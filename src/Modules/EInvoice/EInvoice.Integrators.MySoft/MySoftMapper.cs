@@ -154,7 +154,8 @@ internal static class MySoftMapper
                 ? new MySoftDespatchParty(transport.CarrierName ?? "", carrier, new MySoftName(transport.CarrierCity), turkey,
                     transport.CarrierDistrict ?? "")
                 : null,
-            DeliveryAddress = new MySoftDespatchAddress(new MySoftName(delivery.City), turkey, delivery.District, delivery.AddressLine),
+            DeliveryAddress = new MySoftDespatchAddress(new MySoftName(delivery.City), turkey, delivery.District, delivery.AddressLine,
+                document.DeliveryPostalCode),
             DriverIdentifierNumber = transport.DriverIdNumber,
             DriverName = transport.DriverName,
             DriverSurname = transport.DriverSurname,

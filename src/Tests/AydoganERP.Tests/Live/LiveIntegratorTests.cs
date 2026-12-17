@@ -1,5 +1,7 @@
 using System.Text.Json;
+using AydoganERP.Tests.EInvoice;
 using EInvoice.Abstractions;
+using Finance.Contracts;
 using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Microsoft.Extensions.Configuration;
@@ -16,7 +18,8 @@ namespace AydoganERP.Tests.Live;
 /// { "MySoft": { "Username": "...", "Password": "...", "TaxNumber": "VKN", "Url": "optional base url" },
 ///   "Bien":   { "Username": "...", "Password": "...", "TaxNumber": "VKN" } }
 /// </code>
-/// Run them alone: dotnet test --filter Category=Live. Nothing here sends a document; credentials are never printed.
+/// They also need AYDOGAN_LIVE=1, so an ordinary test run never reaches the real services:
+/// AYDOGAN_LIVE=1 dotnet test --filter Category=Live. Nothing here sends a document; credentials are never printed.
 /// </summary>
 [Trait("Category", "Live")]
 public class LiveIntegratorTests
@@ -47,12 +50,72 @@ public class LiveIntegratorTests
     [Fact]
     public Task Bien_TestAccount_ReadsItsRegistryEntryAndInboxes() => RunAsync("Bien");
 
+    /// <summary>Bien checks our UBL against GİB's schema and rules without recording anything.</summary>
+    [Fact]
+    public async Task Bien_ValidatesOurEInvoiceEArchiveAndEDespatch()
+    {
+        var section = Settings()?.GetSection("Bien");
+        if (section is null || string.IsNullOrWhiteSpace(section["Username"]) || string.IsNullOrWhiteSpace(section["TaxNumber"]))
+        {
+            _output.WriteLine($"Bien: AYDOGAN_LIVE=1 not set or no test account with a TaxNumber in {SettingsPath}; skipped.");
+            return;
+        }
+
+        var bien = (BienIntegrator)Create("Bien", section["Url"]);
+        var account = new EInvoiceCredentials("bien", section["Username"]!, section["Password"]!, null, true);
+        var seller = new SellerParty("Test Firma A.Ş.", section["TaxNumber"], "Beşiktaş", "İstanbul", "Beşiktaş",
+            "Barbaros Blv. 10", "info@firma.test", null, null, null, null);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        var problems = new List<string>();
+
+        async Task Check(string name, Func<Task<string?>> validate)
+        {
+            var problem = await validate();
+            _output.WriteLine($"{name}: {problem ?? "valid"}");
+            if (problem is not null)
+            {
+                problems.Add($"{name}: {problem}");
+            }
+        }
+
+        var invoice = EDocumentSamples.Document("BİEN TEKNOLOJİ ANONİM ŞİRKETİ", "1700318993") with
+        {
+            DocumentNumber = $"TST{now.Year}000000001",
+            IssueDateUtc = now
+        };
+        invoice = invoice with { Buyer = invoice.Buyer with { PkAlias = "urn:mail:defaultpk@bienteknoloji.com.tr" } };
+        await Check("e-Fatura", () => bien.ValidateInvoiceAsync(account, invoice, seller, CancellationToken.None));
+
+        var archive = EDocumentSamples.Document("Test Kişi", "11111111111", EDocumentKind.EArchive) with
+        {
+            DocumentNumber = $"TSA{now.Year}000000001",
+            IssueDateUtc = now
+        };
+        archive = archive with { Buyer = archive.Buyer with { PkAlias = null } };
+        await Check("e-Arşiv", () => bien.ValidateInvoiceAsync(account, archive, seller, CancellationToken.None));
+
+        var despatch = EDespatchTests.Document() with
+        {
+            DocumentNumber = $"TSI{now.Year}000000001",
+            IssueDateUtc = now,
+            ShipmentDateUtc = now.AddMinutes(1)
+        };
+        var receiver = despatch.Receiver with
+        {
+            TaxNumber = "1700318993", Name = "BİEN TEKNOLOJİ ANONİM ŞİRKETİ", PkAlias = "urn:mail:testirsaliyepk@bienteknoloji.com.tr"
+        };
+        despatch = despatch with { Receiver = receiver, DeliveryAddress = receiver };
+        await Check("e-İrsaliye", () => bien.ValidateDespatchAsync(account, despatch, seller, CancellationToken.None));
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
     private async Task RunAsync(string provider)
     {
         var section = Settings()?.GetSection(provider);
         if (section is null || string.IsNullOrWhiteSpace(section["Username"]) || string.IsNullOrWhiteSpace(section["Password"]))
         {
-            _output.WriteLine($"{provider}: no test account in {SettingsPath}; skipped.");
+            _output.WriteLine($"{provider}: AYDOGAN_LIVE=1 not set or no test account in {SettingsPath}; skipped.");
             return;
         }
 
@@ -96,7 +159,9 @@ public class LiveIntegratorTests
     }
 
     private static IConfiguration? Settings() =>
-        File.Exists(SettingsPath) ? new ConfigurationBuilder().AddJsonFile(SettingsPath, optional: true).Build() : null;
+        Environment.GetEnvironmentVariable("AYDOGAN_LIVE") == "1" && File.Exists(SettingsPath)
+            ? new ConfigurationBuilder().AddJsonFile(SettingsPath, optional: true).Build()
+            : null;
 
     private static IEInvoiceIntegrator Create(string provider, string? url)
     {

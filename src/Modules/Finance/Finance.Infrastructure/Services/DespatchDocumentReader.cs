@@ -51,6 +51,7 @@ public class DespatchDocumentReader : IDespatchDocumentReader
             d.Lines.OrderBy(l => l.LineNumber)
                 .Select(l => new DespatchDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                     l.UnitPrice, l.Amount))
-                .ToList());
+                .ToList(),
+            d.DeliveryPostalCode);
     }
 }

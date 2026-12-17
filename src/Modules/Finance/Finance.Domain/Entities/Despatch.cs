@@ -44,6 +44,7 @@ public sealed record DespatchTransport(
 /// <param name="DespatchDate">When the document is written.</param>
 /// <param name="ShipmentDate">When the goods actually leave (fiili sevk tarihi).</param>
 /// <param name="DeliveryAddress">Where the goods go when it is not the receiver's own address.</param>
+/// <param name="DeliveryPostalCode">The postal code of where the goods go; GİB requires one on every e-despatch.</param>
 public sealed record DespatchHeader(
     DateTime DespatchDate,
     DateTime ShipmentDate,
@@ -51,7 +52,8 @@ public sealed record DespatchHeader(
     InvoiceParty Party,
     DespatchTransport Transport,
     InvoiceParty? DeliveryAddress = null,
-    string? Notes = null);
+    string? Notes = null,
+    string? DeliveryPostalCode = null);
 
 /// <summary>
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
@@ -74,6 +76,10 @@ public class Despatch : ICompanyEntity
     public string? DeliveryCity { get; private set; }
     public string? DeliveryDistrict { get; private set; }
     public string? DeliveryAddressLine { get; private set; }
+
+    /// <summary>Of the delivery address, or of the receiver's address when the goods go there.</summary>
+    public string? DeliveryPostalCode { get; private set; }
+
     public string? Notes { get; private set; }
     public List<DespatchLine> Lines { get; private set; } = new();
 
@@ -105,6 +111,7 @@ public class Despatch : ICompanyEntity
         DeliveryCity = delivery?.City;
         DeliveryDistrict = delivery?.District;
         DeliveryAddressLine = delivery?.AddressLine;
+        DeliveryPostalCode = string.IsNullOrWhiteSpace(header.DeliveryPostalCode) ? null : header.DeliveryPostalCode.Trim();
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
     }
 
@@ -137,6 +144,8 @@ public class Despatch : ICompanyEntity
         if (ShipmentDate < DespatchDate.Date) problems.Add("The goods cannot leave before the despatch date.");
         if ((DeliveryCity is null) != (DeliveryDistrict is null))
             problems.Add("A delivery address needs both its city and district.");
+        if (DeliveryPostalCode is null || DeliveryPostalCode.Length != 5 || !DeliveryPostalCode.All(char.IsAsciiDigit))
+            problems.Add("GİB requires the 5-digit postal code of where the goods are delivered.");
 
         var transport = Transport;
         if (!transport.HasCarrier && (!transport.HasDriver || transport.VehiclePlate is null))

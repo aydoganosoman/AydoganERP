@@ -33,12 +33,14 @@ public class EDespatchTests
                 null, null, "urn:mail:irsaliyepk@alici.com"),
             transport ?? new DespatchDocumentTransport(null, null, "Ali", "Yılmaz", "12345678901", "34ABC123", "34DRS01", null, null),
             "Kırılacak eşya",
-            [new DespatchDocumentLine(1, "P-1", "Ürün", "C62", 3, price, price * 3)]);
+            [new DespatchDocumentLine(1, "P-1", "Ürün", "C62", 3, price, price * 3)],
+            "06690");
 
     private static Despatch Draft(DespatchTransport? transport = null, InvoiceParty? party = null)
     {
         var despatch = Despatch.Create(new DespatchHeader(new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc), null, party ?? Receiver, transport ?? Driver));
+            new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc), null, party ?? Receiver, transport ?? Driver,
+            DeliveryPostalCode: "34710"));
         despatch.ReplaceLines([new DespatchLineData(null, "Ürün", 2)]);
         return despatch;
     }
@@ -64,6 +66,10 @@ public class EDespatchTests
 
         Assert.Contains(problems, p => p.Contains("carrier company or the driver"));
         Assert.Contains(problems, p => p.Contains("PK alias"));
+        var noPostalCode = Despatch.Create(new DespatchHeader(new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc), null, Receiver, Driver));
+        noPostalCode.ReplaceLines([new DespatchLineData(null, "Ürün", 2)]);
+        Assert.Contains(noPostalCode.GetIssueProblems(), p => p.Contains("postal code"));
         Assert.Contains(Draft(Driver with { DriverIdNumber = "123" }).GetIssueProblems(), p => p.Contains("11-digit TCKN"));
         Assert.Contains(Draft(new DespatchTransport("1234567890", "Kargo A.Ş.")).GetIssueProblems(), p => p.Contains("city and district"));
         Assert.Empty(Draft(new DespatchTransport("1234567890", "Kargo A.Ş.", CarrierCity: "İstanbul", CarrierDistrict: "Şişli")).GetIssueProblems());
@@ -74,7 +80,7 @@ public class EDespatchTests
     public void Despatch_CannotLeaveBeforeItIsWritten()
     {
         var despatch = Despatch.Create(new DespatchHeader(new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 12, 16, 10, 0, 0, DateTimeKind.Utc), null, Receiver, Driver));
+            new DateTime(2026, 12, 16, 10, 0, 0, DateTimeKind.Utc), null, Receiver, Driver, DeliveryPostalCode: "34710"));
         despatch.ReplaceLines([new DespatchLineData(null, "Ürün", 2)]);
 
         Assert.Contains(despatch.GetIssueProblems(), p => p.Contains("cannot leave"));
@@ -107,7 +113,9 @@ public class EDespatchTests
         Assert.Equal("30.00", shipment.Element(Cac + "GoodsItem")!.Element(Cbc + "ValueAmount")!.Value);
         Assert.Equal("34ABC123", shipment.Descendants(Cbc + "LicensePlateID").Single().Value);
         Assert.Equal("12345678901", shipment.Descendants(Cac + "DriverPerson").Single().Element(Cbc + "NationalityID")!.Value);
-        Assert.Equal("Ankara", shipment.Element(Cac + "Delivery")!.Element(Cac + "DeliveryAddress")!.Element(Cbc + "CityName")!.Value);
+        var deliveryAddress = shipment.Element(Cac + "Delivery")!.Element(Cac + "DeliveryAddress")!;
+        Assert.Equal("Ankara", deliveryAddress.Element(Cbc + "CityName")!.Value);
+        Assert.Equal("06690", deliveryAddress.Element(Cbc + "PostalZone")!.Value);
         var despatch = shipment.Element(Cac + "Delivery")!.Element(Cac + "Despatch")!;
         Assert.Equal(("2027-01-01", "09:00:00"), (despatch.Element(Cbc + "ActualDespatchDate")!.Value, despatch.Element(Cbc + "ActualDespatchTime")!.Value));
         Assert.Equal("34DRS01", shipment.Descendants(Cbc + "ID").Single(i => i.Attribute("schemeID")?.Value == "DORSEPLAKA").Value);
@@ -180,6 +188,7 @@ public class EDespatchTests
         Assert.Equal("9876543210", body["TenantIdentifierNumber"]!.GetValue<string>());
         Assert.Equal("1234567890", body["DeliveryAccount"]!["IdentifierNumber"]!.GetValue<string>());
         Assert.Equal("Ankara", body["DeliveryAddress"]!["City"]!["Name"]!.GetValue<string>());
+        Assert.Equal("06690", body["DeliveryAddress"]!["PostalCode"]!.GetValue<string>());
         Assert.Equal("34ABC123", body["LisancePlate"]!.GetValue<string>());
         Assert.Equal("Yılmaz", body["DriverSurname"]!.GetValue<string>());
         var line = Assert.Single(body["DespatchDetail"]!.AsArray())!;
@@ -206,5 +215,19 @@ public class EDespatchTests
         var line = Assert.Single(received.Lines);
         Assert.Equal(("1", "Ürün", "P-1", 3m, "C62"), (line.LineId, line.ItemName, line.ItemCode, line.Quantity, line.UnitCode));
         Assert.Throws<IntegratorRejectedException>(() => global::EInvoice.Ubl.UblDespatchReader.Read("<a/>"u8.ToArray()));
+    }
+
+    [Fact]
+    public async Task Bien_ValidationRequests_FollowItsSchema()
+    {
+        var server = new FakeBienServer();
+        var integrator = new BienIntegrator(new FakeHttpClientFactory(server),
+            Options.Create(new BienOptions { ProductionUrl = "https://prod.bien.test/Services/Integration", TestUrl = "https://test.bien.test/Services/Integration" }),
+            TimeProvider.System);
+        var account = new EInvoiceCredentials("bien", FakeBienServer.Username, FakeBienServer.Password, null, true);
+
+        Assert.Null(await integrator.ValidateInvoiceAsync(account, EDocumentSamples.Document(), Seller, CancellationToken.None));
+        Assert.Null(await integrator.ValidateDespatchAsync(account, Document(), Seller, CancellationToken.None));
+        Assert.Empty(server.SchemaErrors);
     }
 }

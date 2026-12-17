@@ -100,6 +100,7 @@ public sealed class FakeBienServer : HttpMessageHandler
                 "GetInboxDespatchesData" => DespatchInboxFile(username,
                     call.Element(Tns + "query")!.Element(Tns + "DespatchIds")!.Value, "GetInboxDespatchesData", pdf: false),
                 "SendReceiptAdvice" => ReceiptAdvice(username, call),
+                "ValidateDespath" => Result("ValidateDespath", true, null, flag: true),
                 _ => Fault("s:Client", "Unknown operation.")
             };
         }
@@ -107,6 +108,7 @@ public sealed class FakeBienServer : HttpMessageHandler
         return call.Name.LocalName switch
         {
             "SendInvoice" => Send(call),
+            "ValidateInvoice" => Result("ValidateInvoice", true, null, flag: true),
             "QueryOutboxInvoiceStatus" => Status(call),
             "GetOutboxInvoicePdf" => PdfOf(call),
             "GetUserAliasses" => Aliases(call),

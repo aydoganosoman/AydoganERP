@@ -55,13 +55,21 @@ public sealed class FakeMySoftServer : HttpMessageHandler
         {
             var form = await request.Content!.ReadAsStringAsync(cancellationToken);
             var login = Interlocked.Increment(ref Logins);
-            if (!form.Contains("password=" + Uri.EscapeDataString(Password)) || !form.Contains("grant_type=password"))
+            var fields = System.Web.HttpUtility.ParseQueryString(form);
+            if (fields["grant_type"] == "password")
             {
-                return Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+                return Json(new { error = "unsupported_grant_type",
+                    error_description = "grant_type = password kullanıma kapatılmıştır. grant_type = client_credentials yapısı kullanılmalıdır." },
+                    HttpStatusCode.BadRequest);
+            }
+
+            if (fields["grant_type"] != "client_credentials" || fields["client_secret"] != Password)
+            {
+                return Json(new { error = "invalid_client" }, HttpStatusCode.BadRequest);
             }
 
             var token = "token-" + login;
-            _usernames[token] = System.Web.HttpUtility.ParseQueryString(form)["username"] ?? "";
+            _usernames[token] = fields["client_id"] ?? "";
             return Json(new { access_token = token, token_type = "bearer", expires_in = 3600 });
         }
 

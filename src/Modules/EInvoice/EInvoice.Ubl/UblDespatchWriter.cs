@@ -102,6 +102,8 @@ public static class UblDespatchWriter
                     string.IsNullOrWhiteSpace(delivery.AddressLine) ? null : Basic("StreetName", delivery.AddressLine.Trim()),
                     Basic("CitySubdivisionName", delivery.District),
                     Basic("CityName", delivery.City),
+                    // GİB's schematron requires it on every e-despatch.
+                    string.IsNullOrWhiteSpace(document.DeliveryPostalCode) ? null : Basic("PostalZone", document.DeliveryPostalCode.Trim()),
                     new XElement(Cac + "Country", Basic("Name", delivery.Country))),
                 transport.CarrierTaxNumber is { } carrierNumber
                     ? new XElement(Cac + "CarrierParty",

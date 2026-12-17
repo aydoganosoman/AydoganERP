@@ -338,6 +338,51 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         }
     }
 
+    /// <summary>
+    /// MySoft's own words for a refused login (OAuth's error_description), with the username and password taken out
+    /// should it echo them. Null when it gives none.
+    /// </summary>
+    private static async Task<string?> LoginRefusalAsync(HttpResponseMessage response, EInvoiceCredentials account,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            string? text;
+            try
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(body);
+                text = json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object ? body
+                    : json.RootElement.TryGetProperty("error_description", out var description) ? description.GetString()
+                    : json.RootElement.TryGetProperty("error", out var error) ? error.GetString()
+                    : json.RootElement.TryGetProperty("message", out var message) ? message.GetString()
+                    : json.RootElement.TryGetProperty("Message", out var upper) ? upper.GetString()
+                    : body;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Not JSON, an error page for instance: its text is still MySoft's answer.
+                text = body;
+            }
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            foreach (var secret in new[] { account.Password, account.Username }.Where(v => !string.IsNullOrEmpty(v)))
+            {
+                text = text.Replace(secret, "***", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return text.Length > 200 ? text[..200] : text.Trim();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            return null;
+        }
+    }
+
     private async Task<string> GetTokenAsync(HttpClient client, EInvoiceCredentials account, CancellationToken cancellationToken)
     {
         var key = TokenKey(client, account);
@@ -348,23 +393,29 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "oauth/token")
         {
+            // MySoft closed the password grant ("grant_type = password kullanıma kapatılmıştır"); the account's
+            // username and password go as the client's id and secret.
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["username"] = account.Username,
-                ["password"] = account.Password,
-                ["grant_type"] = "password"
+                ["grant_type"] = "client_credentials",
+                ["client_id"] = account.Username,
+                ["client_secret"] = account.Password
             })
         };
 
         using var response = await SendOrThrowAsync(client, request, cancellationToken);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            throw new IntegratorRejectedException("MySoft refused the company's e-invoice username or password.");
+            var reason = await LoginRefusalAsync(response, account, cancellationToken);
+            throw new IntegratorRejectedException("MySoft refused the company's e-invoice username or password"
+                                                  + (reason is null ? "." : $": {reason}"));
         }
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new IntegratorUnavailableException($"MySoft login answered {(int)response.StatusCode}.");
+            var reason = await LoginRefusalAsync(response, account, cancellationToken);
+            throw new IntegratorUnavailableException($"MySoft login answered {(int)response.StatusCode}"
+                                                     + (reason is null ? "." : $": {reason}"));
         }
 
         var token = await response.Content.ReadFromJsonAsync<MySoftToken>(Json, cancellationToken);
