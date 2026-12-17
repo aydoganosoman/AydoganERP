@@ -148,6 +148,12 @@ const router = createRouter({
                     meta: { permission: 'einvoice.settings.manage' }
                 },
                 {
+                    path: '/settings/drivers-vehicles',
+                    name: 'drivers-vehicles',
+                    component: () => import('@/views/erp/settings/DriversVehicles.vue'),
+                    meta: { permission: 'finance.read' }
+                },
+                {
                     path: '/settings/document-series',
                     name: 'document-series',
                     component: () => import('@/views/erp/settings/DocumentSeries.vue')

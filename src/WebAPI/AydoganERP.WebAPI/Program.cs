@@ -171,6 +171,7 @@ builder.Services.AddDbContext<InventoryDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 
 builder.Services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
+builder.Services.AddScoped<Inventory.Contracts.IProductSalesTerms, Inventory.Infrastructure.Services.ProductSalesTerms>();
 
 // Register Customers DbContext (with RLS)
 builder.Services.AddDbContext<CustomerDbContext>(options =>

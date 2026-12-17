@@ -375,6 +375,72 @@ public class EInvoiceApiTests
         Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
     }
 
+    [Theory]
+    [InlineData(BienProvider)]
+    [InlineData(MySoftProvider)]
+    public async Task ReceiverAnswer_IsReadFromBien_AndKept_ButMySoftOnlyGivesTheStatus(int provider)
+    {
+        var account = await RegisterAsync();
+        await SendAsync(HttpMethod.Post, "/api/company-settings/document-series/", account.Token,
+            new { documentType = 2, prefix = "IRS", isDefault = true });
+        await SaveSettingsAsync(account.Token, provider == BienProvider ? FakeBienServer.Password : FakeMySoftServer.Password, provider);
+        await FillInCompanyAsync(account.Token);
+
+        var draft = await (await SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token, Despatch()))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var id = draft.GetProperty("id").GetGuid();
+
+        // Not sent: nothing to read.
+        var notSent = await (await SendAsync(HttpMethod.Get, $"/api/einvoice/despatches/{id}/answers", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(notSent.GetProperty("sent").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/answers/refresh", account.Token)).StatusCode);
+
+        var issued = await (await SendAsync(HttpMethod.Post, $"/api/finance/despatches/{id}/issue", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var ettn = issued.GetProperty("ettn").GetGuid();
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/send", account.Token);
+        await PostgresFixture.WaitUntilAsync(async () =>
+            (await (await SendAsync(HttpMethod.Get, $"/api/einvoice/despatches/{id}", account.Token)).Content
+                .ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetInt32() is Processing or Delivered, "despatch sent");
+
+        if (provider == BienProvider)
+        {
+            var none = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/answers/refresh", account.Token))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(none.GetProperty("canRead").GetBoolean());
+            Assert.Equal(0, none.GetProperty("answers").GetArrayLength());
+
+            _fixture.Bien.DespatchAnswers[ettn] = EDocumentSamples.ReceiptAdviceUbl(ettn, issued.GetProperty("documentNumber").GetString()!);
+            var refreshed = await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/answers/refresh", account.Token);
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            Assert.DoesNotContain(_fixture.Bien.SchemaErrors, e => e.StartsWith("GetInboxReceiptAdvicesData"));
+
+            // Kept: shown again without asking Bien.
+            _fixture.Bien.DespatchAnswers.TryRemove(ettn, out _);
+            var kept = await (await SendAsync(HttpMethod.Get, $"/api/einvoice/despatches/{id}/answers", account.Token))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            var answer = Assert.Single(kept.GetProperty("answers").EnumerateArray());
+            Assert.Equal("ALC2026000000007", answer.GetProperty("number").GetString());
+            Assert.Equal("Bir koli hasarlı geldi.", answer.GetProperty("note").GetString());
+            var lines = answer.GetProperty("lines");
+            Assert.Equal(2, lines.GetArrayLength());
+            Assert.Equal(1m, lines[0].GetProperty("rejectedQuantity").GetDecimal());
+            Assert.Equal("Hasarlı", lines[0].GetProperty("rejectReason").GetString());
+            Assert.Equal(1m, lines[1].GetProperty("shortQuantity").GetDecimal());
+        }
+        else
+        {
+            var answers = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/despatches/{id}/answers/refresh", account.Token))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(answers.GetProperty("sent").GetBoolean());
+            Assert.False(answers.GetProperty("canRead").GetBoolean());
+            Assert.Equal(0, answers.GetProperty("answers").GetArrayLength());
+            Assert.Contains("yalnızca durumu", answers.GetProperty("message").GetString());
+        }
+    }
+
     [Fact]
     public async Task Despatch_WithoutTransport_ListsWhy_AndIsNotIssued_AndADraftIsDeleted()
     {

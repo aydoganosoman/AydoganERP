@@ -45,6 +45,7 @@ public sealed record DespatchTransport(
 /// <param name="ShipmentDate">When the goods actually leave (fiili sevk tarihi).</param>
 /// <param name="DeliveryAddress">Where the goods go when it is not the receiver's own address.</param>
 /// <param name="DeliveryPostalCode">The postal code of where the goods go; GİB requires one on every e-despatch.</param>
+/// <param name="DeliveryBranchId">The receiver's branch (şube) the delivery address was taken from, if any.</param>
 public sealed record DespatchHeader(
     DateTime DespatchDate,
     DateTime ShipmentDate,
@@ -53,7 +54,8 @@ public sealed record DespatchHeader(
     DespatchTransport Transport,
     InvoiceParty? DeliveryAddress = null,
     string? Notes = null,
-    string? DeliveryPostalCode = null);
+    string? DeliveryPostalCode = null,
+    Guid? DeliveryBranchId = null);
 
 /// <summary>
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
@@ -76,6 +78,12 @@ public class Despatch : ICompanyEntity
     public string? DeliveryCity { get; private set; }
     public string? DeliveryDistrict { get; private set; }
     public string? DeliveryAddressLine { get; private set; }
+
+    /// <summary>The receiver's branch the goods go to (sevk yeri); null for the receiver's own address.</summary>
+    public Guid? DeliveryBranchId { get; private set; }
+
+    /// <summary>The sales invoice this despatch was billed on; set while that invoice stands.</summary>
+    public Guid? InvoiceId { get; private set; }
 
     /// <summary>Of the delivery address, or of the receiver's address when the goods go there.</summary>
     public string? DeliveryPostalCode { get; private set; }
@@ -111,6 +119,7 @@ public class Despatch : ICompanyEntity
         DeliveryCity = delivery?.City;
         DeliveryDistrict = delivery?.District;
         DeliveryAddressLine = delivery?.AddressLine;
+        DeliveryBranchId = header.DeliveryBranchId;
         DeliveryPostalCode = string.IsNullOrWhiteSpace(header.DeliveryPostalCode) ? null : header.DeliveryPostalCode.Trim();
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
     }
@@ -184,6 +193,20 @@ public class Despatch : ICompanyEntity
         Ettn = Guid.NewGuid();
         Status = DespatchStatus.Issued;
     }
+
+    /// <summary>Records the invoice it was billed on. Only an issued despatch is billed, and only once.</summary>
+    public void MarkInvoiced(Guid invoiceId)
+    {
+        Guard.Against(Status != DespatchStatus.Issued, $"{Label} kesilmemiş; yalnızca kesilmiş irsaliye faturalandırılır.");
+        Guard.Against(InvoiceId.HasValue, $"{Label} zaten faturalandırılmış.");
+        Guard.Against(invoiceId == Guid.Empty, "Fatura gerekli.");
+        InvoiceId = invoiceId;
+    }
+
+    /// <summary>Frees it to be billed again, when its invoice is cancelled.</summary>
+    public void ClearInvoice() => InvoiceId = null;
+
+    private string Label => DocumentNumber is null ? "Taslak irsaliye" : $"{DocumentNumber} numaralı irsaliye";
 
     /// <summary>
     /// GİB has no cancellation for an e-despatch: a draft is deleted, an issued one is answered by its receiver.

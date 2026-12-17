@@ -238,3 +238,37 @@ public class IntegratorUnavailableException : Exception
     {
     }
 }
+
+/// <summary>
+/// An integrator that hands over the receipt advices (irsaliye yanıtı) receivers sent for the company's own
+/// despatches. Optional: an integrator whose API does not offer them leaves it out, and only the despatch's status
+/// is known then.
+/// </summary>
+public interface IDespatchAnswerReader
+{
+    /// <summary>The answers received for the despatch with this ETTN, oldest first; empty while there are none.</summary>
+    Task<IReadOnlyList<DespatchAnswer>> GetDespatchAnswersAsync(EInvoiceCredentials account, Guid despatchEttn,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>A receiver's receipt advice for an outgoing despatch, as its UBL-TR ReceiptAdvice gives it.</summary>
+/// <param name="IssuedAt">When the receiver wrote it, in UTC.</param>
+/// <param name="DeliveredAt">When the receiver says the goods arrived, in UTC.</param>
+public record DespatchAnswer(
+    string? Number,
+    Guid? Ettn,
+    DateTime IssuedAt,
+    DateTime? DeliveredAt,
+    string? Note,
+    IReadOnlyList<DespatchAnswerLine> Lines);
+
+/// <param name="LineId">The despatch line it answers, by the line's ID on the despatch.</param>
+public record DespatchAnswerLine(
+    string LineId,
+    string ItemName,
+    string UnitCode,
+    decimal ReceivedQuantity,
+    decimal RejectedQuantity,
+    decimal ShortQuantity,
+    decimal OversupplyQuantity,
+    string? RejectReason);

@@ -41,6 +41,9 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("DeliveryBranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("DeliveryCity")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -63,6 +66,9 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid?>("Ettn")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -81,6 +87,9 @@ namespace Finance.Infrastructure.Migrations
                     b.HasIndex("Ettn")
                         .IsUnique()
                         .HasFilter("\"Ettn\" IS NOT NULL");
+
+                    b.HasIndex("InvoiceId")
+                        .HasFilter("\"InvoiceId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "CompanyId", "DespatchDate");
 
@@ -141,6 +150,49 @@ namespace Finance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
                     b.ToTable("despatch_lines", "finance");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.Driver", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("IdNumber")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "IdNumber")
+                        .IsUnique();
+
+                    b.ToTable("drivers", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>
@@ -375,6 +427,38 @@ namespace Finance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
                     b.ToTable("invoice_lines", "finance");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.Vehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlateNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "PlateNumber")
+                        .IsUnique();
+
+                    b.ToTable("vehicles", "finance");
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.Despatch", b =>

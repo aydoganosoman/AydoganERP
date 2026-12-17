@@ -81,6 +81,7 @@ const items: MenuItem[] = [
             { label: 'Firma Ayarlari', icon: 'pi pi-fw pi-building', to: '/settings/company' },
             { label: 'Banka Hesaplari', icon: 'pi pi-fw pi-credit-card', to: '/settings/bank-accounts' },
             { label: 'Belge Serileri', icon: 'pi pi-fw pi-file', to: '/settings/document-series' },
+            { label: 'Şoför ve Araçlar', icon: 'pi pi-fw pi-truck', to: '/settings/drivers-vehicles', permission: 'finance.read' },
             { label: 'E-Fatura Hesabi', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
             {
                 label: 'Yonetim',

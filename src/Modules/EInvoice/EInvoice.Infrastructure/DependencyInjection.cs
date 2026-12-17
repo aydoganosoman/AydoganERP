@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IntegratorRegistry>();
         services.AddScoped<SubmissionProcessor>();
+        services.AddScoped<DespatchAnswerService>();
         services.AddScoped<IEDocumentStates, EDocumentStates>();
 
         services.Configure<SubmissionDispatcherOptions>(configuration.GetSection("EInvoice:Dispatcher"));

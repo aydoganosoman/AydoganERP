@@ -17,6 +17,8 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Despatch> Despatches => Set<Despatch>();
     public DbSet<DespatchLine> DespatchLines => Set<DespatchLine>();
+    public DbSet<Driver> Drivers => Set<Driver>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -112,6 +114,8 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
                 .HasFilter("\"DocumentNumber\" IS NOT NULL");
             entity.HasIndex(e => e.Ettn).IsUnique().HasFilter("\"Ettn\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DespatchDate });
+            // The despatches billed on an invoice are found by it when that invoice is cancelled.
+            entity.HasIndex(e => e.InvoiceId).HasFilter("\"InvoiceId\" IS NOT NULL");
             entity.HasMany(e => e.Lines)
                 .WithOne()
                 .HasForeignKey(l => l.DespatchId)
@@ -133,6 +137,26 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.Ignore(e => e.Amount);
         });
 
+        modelBuilder.Entity<Driver>(entity =>
+        {
+            entity.ToTable("drivers", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.FirstName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.LastName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.IdNumber).HasMaxLength(11).IsRequired();
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.IdNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<Vehicle>(entity =>
+        {
+            entity.ToTable("vehicles", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PlateNumber).HasMaxLength(20).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.PlateNumber }).IsUnique();
+        });
 
         modelBuilder.Entity<InvoiceLine>(entity =>
         {

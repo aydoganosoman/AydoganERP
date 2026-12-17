@@ -74,6 +74,15 @@ public class EInvoiceModule : ICarterModule
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("einvoice.read");
 
+        // The receiver's answer (irsaliye yanıtı): GET shows what is kept, refresh asks the integrator again.
+        despatches.MapGet("/answers", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetDespatchAnswersQuery(despatchId), ct)))
+            .RequirePermission("einvoice.read");
+
+        despatches.MapPost("/answers/refresh", async (Guid despatchId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RefreshDespatchAnswersCommand(despatchId), ct)))
+            .RequirePermission("einvoice.read");
+
         // Selected invoices at once; each is queued or skipped on its own, with the reason.
         app.MapPost("/api/einvoice/invoices/bulk-send", async (BulkDocumentsRequest body, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new BulkSendInvoicesCommand(body.Ids ?? []), ct)))

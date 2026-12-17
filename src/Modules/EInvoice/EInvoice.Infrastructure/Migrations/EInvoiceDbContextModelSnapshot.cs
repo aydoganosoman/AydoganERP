@@ -22,6 +22,49 @@ namespace EInvoice.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EInvoice.Domain.DespatchAnswerRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DespatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("Ettn")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "DespatchId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("despatch_answers", "einvoice");
+                });
+
             modelBuilder.Entity("EInvoice.Domain.EInvoiceSubmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -347,6 +390,57 @@ namespace EInvoice.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CompanyId", "ReceivedAt");
 
                     b.ToTable("incoming_invoices", "einvoice");
+                });
+
+            modelBuilder.Entity("EInvoice.Domain.DespatchAnswerRecord", b =>
+                {
+                    b.OwnsMany("EInvoice.Domain.DespatchAnswerItem", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("DespatchAnswerRecordId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ItemName")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("LineId")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<decimal>("OversupplyQuantity")
+                                .HasColumnType("numeric");
+
+                            b1.Property<decimal>("ReceivedQuantity")
+                                .HasColumnType("numeric");
+
+                            b1.Property<string>("RejectReason")
+                                .HasColumnType("text");
+
+                            b1.Property<decimal>("RejectedQuantity")
+                                .HasColumnType("numeric");
+
+                            b1.Property<decimal>("ShortQuantity")
+                                .HasColumnType("numeric");
+
+                            b1.Property<string>("UnitCode")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("DespatchAnswerRecordId", "__synthesizedOrdinal");
+
+                            b1.ToTable("despatch_answers", "einvoice");
+
+                            b1.ToJson("Lines");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DespatchAnswerRecordId");
+                        });
+
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

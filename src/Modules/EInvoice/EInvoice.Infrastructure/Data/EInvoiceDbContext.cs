@@ -14,6 +14,7 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
     public DbSet<IncomingInvoice> IncomingInvoices => Set<IncomingInvoice>();
     public DbSet<InboxSync> InboxSyncs => Set<InboxSync>();
     public DbSet<IncomingDespatch> IncomingDespatches => Set<IncomingDespatch>();
+    public DbSet<DespatchAnswerRecord> DespatchAnswers => Set<DespatchAnswerRecord>();
 
     public EInvoiceDbContext(DbContextOptions<EInvoiceDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -83,6 +84,22 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             entity.Property(e => e.ReceiptReference).HasMaxLength(100);
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Ettn }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceivedAt });
+        });
+
+        modelBuilder.Entity<DespatchAnswerRecord>(entity =>
+        {
+            entity.ToTable("despatch_answers", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Number).HasMaxLength(50);
+            entity.Property(e => e.Note).HasMaxLength(2000);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DespatchId });
+
+            // Kept with the answer as one JSON array; they are only ever read and written with it.
+            entity.OwnsMany(e => e.Lines, line =>
+            {
+                line.ToJson("Lines");
+            });
         });
 
         modelBuilder.Entity<InboxSync>(entity =>

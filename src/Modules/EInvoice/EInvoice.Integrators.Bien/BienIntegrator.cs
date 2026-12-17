@@ -22,7 +22,7 @@ public class BienOptions
 /// Bien Teknoloji's Integration service. Invoices go as UBL-TR under our own number and ETTN; Bien signs them and
 /// routes them to the buyer's inbox or reports them to GİB as e-archive.
 /// </summary>
-public class BienIntegrator : IEInvoiceIntegrator
+public class BienIntegrator : IEInvoiceIntegrator, IDespatchAnswerReader
 {
     public const string Key = "bien";
     public const string HttpClientName = "bien";
@@ -289,6 +289,40 @@ public class BienIntegrator : IEInvoiceIntegrator
         }
 
         return advice.LocalId.ToString();
+    }
+
+    /// <summary>
+    /// The receipt advices Bien received for one of our despatches, by its ETTN (DespatchDocumentIds), each with its
+    /// UBL-TR ReceiptAdvice. They are not marked as taken, so reading them again changes nothing at Bien.
+    /// </summary>
+    public async Task<IReadOnlyList<DespatchAnswer>> GetDespatchAnswersAsync(EInvoiceCredentials account, Guid despatchEttn,
+        CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "GetInboxReceiptAdvicesData",
+            new XElement(Service + "query",
+                new XAttribute(XNamespace.Xmlns + "i", Xsi),
+                new XAttribute("PageIndex", 0),
+                new XAttribute("PageSize", InboxPageSize),
+                new XAttribute("OnlyNewestReceiptAdvices", "false"),
+                Nil("IssueDateStart"),
+                Nil("IssueDateEnd"),
+                Nil("CreateDateStart"),
+                Nil("CreateDateEnd"),
+                new XElement(Service + "DespatchDocumentIds", despatchEttn.ToString()),
+                Nil("IsArchived"),
+                new XElement(Service + "SetTaken", "false")),
+            cancellationToken, DespatchContract);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien irsaliye yanıtlarını vermedi.");
+        }
+
+        return (result.Element(Service + "Value")?.Elements(Service + "Items") ?? [])
+            .Select(item => item.Element(Service + "Data")?.Value)
+            .Where(data => !string.IsNullOrWhiteSpace(data))
+            .Select(data => UblReceiptAdviceReader.Read(Convert.FromBase64String(data!)))
+            .OrderBy(answer => answer.IssuedAt)
+            .ToList();
     }
 
     /// <summary>

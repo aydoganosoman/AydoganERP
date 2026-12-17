@@ -5,6 +5,7 @@ using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
 using Finance.Application.Invoices;
 using Finance.Application.Models;
+using Finance.Contracts;
 using Finance.Domain.Entities;
 using FluentValidation;
 using FluentValidation.Results;
@@ -54,6 +55,7 @@ public interface IDespatchInput
     string? Notes { get; }
     IReadOnlyList<DespatchLineItem>? Lines { get; }
     string? DeliveryPostalCode { get; }
+    Guid? DeliveryBranchId { get; }
 }
 
 internal static class DespatchInputMapping
@@ -65,7 +67,8 @@ internal static class DespatchInputMapping
                 ? new InvoiceParty(null, null, null, null, address.City, address.District, address.AddressLine, null, null, null)
                 : null,
             input.Notes,
-            input.DeliveryPostalCode);
+            input.DeliveryPostalCode,
+            input.DeliveryBranchId);
 
     public static IEnumerable<DespatchLineData> ToLines(this IDespatchInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());
@@ -140,7 +143,8 @@ public record CreateDespatchCommand(
     DespatchAddressInput? DeliveryAddress = null,
     string? Notes = null,
     IReadOnlyList<DespatchLineItem>? Lines = null,
-    string? DeliveryPostalCode = null)
+    string? DeliveryPostalCode = null,
+    Guid? DeliveryBranchId = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class CreateDespatchValidator : DespatchInputValidator<CreateDespatchCommand>;
@@ -172,7 +176,8 @@ public record UpdateDespatchCommand(
     DespatchAddressInput? DeliveryAddress = null,
     string? Notes = null,
     IReadOnlyList<DespatchLineItem>? Lines = null,
-    string? DeliveryPostalCode = null)
+    string? DeliveryPostalCode = null,
+    Guid? DeliveryBranchId = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class UpdateDespatchValidator : DespatchInputValidator<UpdateDespatchCommand>;
@@ -252,8 +257,9 @@ public class DeleteDespatchHandler : IRequestHandler<DeleteDespatchCommand, bool
 }
 
 /// <param name="From">First despatch day in Turkey's calendar; <paramref name="To"/> is the last, included.</param>
+/// <param name="Invoiced">True for despatches billed on an invoice, false for those not yet billed.</param>
 public record ListDespatchesQuery(int Page = 1, int PageSize = 20, DespatchStatus? Status = null, string? Search = null,
-    DateOnly? From = null, DateOnly? To = null)
+    DateOnly? From = null, DateOnly? To = null, bool? Invoiced = null)
     : IRequest<PagedResult<DespatchSummaryDto>>, IFinanceRequest;
 
 public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
@@ -271,8 +277,13 @@ public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
 public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedResult<DespatchSummaryDto>>
 {
     private readonly IFinanceDbContext _db;
+    private readonly IEDocumentStates? _eDocuments;
 
-    public ListDespatchesHandler(IFinanceDbContext db) => _db = db;
+    public ListDespatchesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments)
+    {
+        _db = db;
+        _eDocuments = eDocuments.FirstOrDefault();
+    }
 
     public async Task<PagedResult<DespatchSummaryDto>> Handle(ListDespatchesQuery request, CancellationToken cancellationToken)
     {
@@ -280,6 +291,11 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
         if (request.Status.HasValue)
         {
             query = query.Where(d => d.Status == request.Status.Value);
+        }
+
+        if (request.Invoiced.HasValue)
+        {
+            query = request.Invoiced.Value ? query.Where(d => d.InvoiceId != null) : query.Where(d => d.InvoiceId == null);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -309,8 +325,24 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(d => new DespatchSummaryDto(d.Id, d.DocumentNumber, d.Status, d.Ettn, d.DespatchDate, d.ShipmentDate,
-                d.CustomerId, d.CustomerName, d.Party.TaxNumber, d.Lines.Count))
+                d.CustomerId, d.CustomerName, d.Party.TaxNumber, d.Lines.Count, d.InvoiceId,
+                _db.Invoices.Where(i => i.Id == d.InvoiceId).Select(i => i.DocumentNumber).FirstOrDefault(), null))
             .ToListAsync(cancellationToken);
+
+        // Only issued despatches can have been sent.
+        var issued = items.Where(d => d.Status == DespatchStatus.Issued).Select(d => d.Id).ToList();
+        if (_eDocuments is not null && issued.Count > 0)
+        {
+            var states = (await _eDocuments.GetAsync(issued, cancellationToken)).ToDictionary(s => s.DocumentId);
+            items = items.Select(d => states.TryGetValue(d.Id, out var state)
+                    ? d with
+                    {
+                        EDocument = new InvoiceEDocumentDto(state.Status, state.ProviderStatus, state.Detail, state.QueuedAt,
+                            state.SentAt)
+                    }
+                    : d)
+                .ToList();
+        }
 
         return new PagedResult<DespatchSummaryDto>(items, request.Page, request.PageSize, total);
     }
@@ -324,8 +356,14 @@ public class GetDespatchByIdHandler : IRequestHandler<GetDespatchByIdQuery, Desp
 
     public GetDespatchByIdHandler(IFinanceDbContext db) => _db = db;
 
-    public async Task<DespatchDto> Handle(GetDespatchByIdQuery request, CancellationToken cancellationToken) =>
-        DespatchDto.From(await DespatchQueries.LoadAsync(_db, request.Id, cancellationToken));
+    public async Task<DespatchDto> Handle(GetDespatchByIdQuery request, CancellationToken cancellationToken)
+    {
+        var despatch = await DespatchQueries.LoadAsync(_db, request.Id, cancellationToken);
+        var invoiceNumber = despatch.InvoiceId is { } invoiceId
+            ? await _db.Invoices.Where(i => i.Id == invoiceId).Select(i => i.DocumentNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return DespatchDto.From(despatch, invoiceNumber);
+    }
 }
 
 internal static class DespatchQueries
@@ -371,9 +409,12 @@ public record DespatchDto(
     string? Notes,
     IReadOnlyList<DespatchLineDto> Lines,
     IReadOnlyList<string> IssueProblems,
-    string? DeliveryPostalCode)
+    string? DeliveryPostalCode,
+    Guid? DeliveryBranchId,
+    Guid? InvoiceId,
+    string? InvoiceNumber)
 {
-    public static DespatchDto From(Despatch d)
+    public static DespatchDto From(Despatch d, string? invoiceNumber = null)
     {
         var t = d.Transport;
         return new DespatchDto(d.Id, d.DocumentNumber, d.Status, d.Ettn, d.DespatchDate, d.ShipmentDate, d.CustomerId,
@@ -389,7 +430,10 @@ public record DespatchDto(
                     l.Quantity, l.UnitPrice, l.Amount))
                 .ToList(),
             d.Status == DespatchStatus.Draft ? d.GetIssueProblems() : [],
-            d.DeliveryPostalCode);
+            d.DeliveryPostalCode,
+            d.DeliveryBranchId,
+            d.InvoiceId,
+            invoiceNumber);
     }
 }
 
@@ -403,4 +447,7 @@ public record DespatchSummaryDto(
     Guid? CustomerId,
     string? CustomerName,
     string? TaxNumber,
-    int LineCount);
+    int LineCount,
+    Guid? InvoiceId,
+    string? InvoiceNumber,
+    InvoiceEDocumentDto? EDocument);

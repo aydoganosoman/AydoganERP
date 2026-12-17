@@ -57,6 +57,9 @@ public sealed class FakeBienServer : HttpMessageHandler
 
     public void SetStatus(Guid ettn, string status) => _statuses[ettn] = status;
 
+    /// <summary>Receipt advices (UBL-TR) receivers sent for our despatches, by the despatch's ETTN.</summary>
+    public ConcurrentDictionary<Guid, byte[]> DespatchAnswers { get; } = new();
+
     public int SendCount(Guid ettn) => SentInvoices.Count(i => Ettn(i) == ettn);
 
     public static XElement Ubl(XElement invoiceInfo) => invoiceInfo.Element(Tns + "Invoice")!;
@@ -100,6 +103,7 @@ public sealed class FakeBienServer : HttpMessageHandler
                 "GetInboxDespatchesData" => DespatchInboxFile(username,
                     call.Element(Tns + "query")!.Element(Tns + "DespatchIds")!.Value, "GetInboxDespatchesData", pdf: false),
                 "SendReceiptAdvice" => ReceiptAdvice(username, call),
+                "GetInboxReceiptAdvicesData" => ReceiptAdvicesOf(call),
                 "ValidateDespath" => Result("ValidateDespath", true, null, flag: true),
                 _ => Fault("s:Client", "Unknown operation.")
             };
@@ -293,6 +297,18 @@ public sealed class FakeBienServer : HttpMessageHandler
             : Result(operation, true, null, new XElement(Tns + "Value",
                 new XAttribute("PageIndex", 0), new XAttribute("PageSize", 1), new XAttribute("TotalCount", 1), new XAttribute("TotalPages", 1),
                 new XElement(Tns + "Items", new XAttribute("DespatchId", ettn), new XElement(Tns + "Data", Convert.ToBase64String(data)))));
+    }
+
+    private HttpResponseMessage ReceiptAdvicesOf(XElement call)
+    {
+        var ids = call.Element(Tns + "query")!.Elements(Tns + "DespatchDocumentIds").Select(e => Guid.Parse(e.Value)).ToList();
+        var answers = ids.Where(DespatchAnswers.ContainsKey).Select(id => (Id: id, Data: DespatchAnswers[id])).ToList();
+        return Result("GetInboxReceiptAdvicesData", true, null, new XElement(Tns + "Value",
+            new XAttribute("PageIndex", 0), new XAttribute("PageSize", 100), new XAttribute("TotalCount", answers.Count),
+            new XAttribute("TotalPages", answers.Count == 0 ? 0 : 1),
+            answers.Select(a => new XElement(Tns + "Items",
+                new XElement(Tns + "Item", new XElement(Tns + "DespatchDocumentId", a.Id)),
+                new XElement(Tns + "Data", Convert.ToBase64String(a.Data))))));
     }
 
     private HttpResponseMessage ReceiptAdvice(string username, XElement call)

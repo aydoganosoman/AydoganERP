@@ -8,22 +8,31 @@ import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
 import { defaultPeriod, type Period } from '@/lib/period';
 import { downloadPost, errorMessage, formatDate } from '@/lib/einvoice';
+import { eDocumentWords } from '@/lib/invoices';
+import api from '@/lib/axios';
+import DespatchAnswersDialog from '@/components/einvoice/DespatchAnswersDialog.vue';
 
 // Despatch advices (sevk irsaliyeleri), newest first; issued ones can go out as e-İrsaliye.
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
 const canReadEDocuments = computed(() => auth.hasPermission('einvoice.read'));
+const canInvoice = computed(() => auth.hasPermission('finance.create'));
 
 const statusOptions = [
     { label: 'Taslak', value: 0 },
     { label: 'Kesildi', value: 1 }
 ];
 
-type DespatchFilters = { period: Period; search: string; status: number | null };
+const invoicedOptions = [
+    { label: 'Faturalandırılmamış', value: 'false' },
+    { label: 'Faturalandırılmış', value: 'true' }
+];
+
+type DespatchFilters = { period: Period; search: string; status: number | null; invoiced: string | null };
 const list = useServerList<any, DespatchFilters>({
     url: '/finance/despatches',
-    filters: () => ({ period: defaultPeriod(), search: '', status: null }),
+    filters: () => ({ period: defaultPeriod(), search: '', status: null, invoiced: null }),
     onError: (error) => toast.add({ severity: 'error', summary: 'İrsaliyeler okunamadı', detail: errorMessage(error), life: 5000 })
 });
 const { rows, total, loading, first, pageSize, filters, selection } = list;
@@ -52,6 +61,44 @@ async function bulkPdf() {
         busy.value = null;
     }
 }
+
+// Bills the selected despatches on one sales invoice draft; all must be issued, unbilled and for one receiver.
+async function invoiceSelected() {
+    const rows = selection.value;
+    const problem = !rows.length
+        ? 'İrsaliye seçin.'
+        : rows.some((r) => r.status !== 1)
+          ? 'Yalnızca kesilmiş irsaliyeler faturalandırılabilir.'
+          : rows.some((r) => r.invoiceId)
+            ? 'Seçimde faturalandırılmış irsaliye var.'
+            : new Set(rows.map((r) => r.taxNumber)).size > 1
+              ? 'Seçili irsaliyeler aynı alıcıya (VKN/TCKN) ait olmalı.'
+              : null;
+    if (problem) {
+        toast.add({ severity: 'warn', summary: 'Faturalandırılamaz', detail: problem, life: 5000 });
+        return;
+    }
+    busy.value = 'bulk:invoice';
+    try {
+        const { data } = await api.post<{ invoiceId: string; warnings: string[] }>('/finance/despatches/invoice', { ids: rows.map((r) => r.id) });
+        for (const warning of data.warnings ?? []) {
+            toast.add({ severity: 'warn', summary: 'Fatura taslağını kontrol edin', detail: warning, life: 10000 });
+        }
+        toast.add({ severity: 'success', summary: 'Fatura taslağı oluşturuldu', life: 3000 });
+        router.push({ name: 'invoice-detail', params: { id: data.invoiceId } });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Faturalandırılamadı', detail: errorMessage(error), life: 8000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+const answersFor = ref<any | null>(null);
+const answersVisible = ref(false);
+function showAnswers(row: any) {
+    answersFor.value = row;
+    answersVisible.value = true;
+}
 </script>
 
 <template>
@@ -70,8 +117,11 @@ async function bulkPdf() {
                 </IconField>
                 <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
                     class="w-40" aria-label="Durum" @change="list.apply" />
+                <Select v-model="filters.invoiced" :options="invoicedOptions" optionLabel="label" optionValue="value" placeholder="Fatura: tümü" showClear
+                    class="w-52" aria-label="Faturalandırma" @change="list.apply" />
             </template>
             <template #bulk>
+                <Button v-if="canInvoice" label="Faturalandır" icon="pi pi-file-edit" size="small" :loading="busy === 'bulk:invoice'" @click="invoiceSelected" />
                 <Button v-if="canReadEDocuments" label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :loading="busy === 'bulk:pdf'" @click="bulkPdf" />
             </template>
         </ListToolbar>
@@ -97,8 +147,29 @@ async function bulkPdf() {
             <Column header="Durum">
                 <template #body="{ data }">
                     <Tag :value="data.status === 1 ? 'Kesildi' : 'Taslak'" :severity="data.status === 1 ? 'success' : 'warn'" />
+                    <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
+                        v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
+                        {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
+                    </div>
+                    <div v-else-if="data.status === 1" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
+                </template>
+            </Column>
+            <Column header="Faturalandırıldı">
+                <template #body="{ data }">
+                    <router-link v-if="data.invoiceId" :to="{ name: 'invoice-detail', params: { id: data.invoiceId } }" class="text-primary font-semibold">
+                        {{ data.invoiceNumber ?? 'Taslak fatura' }}
+                    </router-link>
+                    <span v-else class="text-muted-color">–</span>
+                </template>
+            </Column>
+            <Column v-if="canReadEDocuments" style="width: 4rem">
+                <template #body="{ data }">
+                    <Button v-if="data.eDocument?.sentAt" v-tooltip.left="'Yanıtı görüntüle'" icon="pi pi-inbox" text rounded aria-label="Yanıtı görüntüle"
+                        @click.stop="showAnswers(data)" />
                 </template>
             </Column>
         </DataTable>
+
+        <DespatchAnswersDialog v-if="answersFor" v-model:visible="answersVisible" :despatchId="answersFor.id" :documentNumber="answersFor.documentNumber" />
     </div>
 </template>

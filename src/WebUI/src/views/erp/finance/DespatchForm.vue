@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
+import DespatchAnswersDialog from '@/components/einvoice/DespatchAnswersDialog.vue';
+import PartyPicker from './invoice/PartyPicker.vue';
+import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import { errorMessage, type Taxpayer } from '@/lib/einvoice';
+import { emptyParty, type DocumentParty } from '@/lib/documentParty';
+import { lookupCustomers, type CustomerLookup, type CustomerLookupBranch } from '@/lib/customers';
+import { newLine, type EditableLine } from '@/lib/invoiceTotals';
+import { listDrivers, listVehicles, normalizePlate, type Driver, type Vehicle } from '@/lib/transport';
 
-// A despatch advice: who receives the goods, how they travel, what is in them. Issued, it goes out as an e-İrsaliye.
+// A despatch advice: who receives the goods and where, how they travel, what is in them. Issued, it goes out as an
+// e-İrsaliye.
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -18,6 +26,7 @@ const isNew = computed(() => !route.params.id);
 const saving = ref(false);
 const issuing = ref(false);
 const despatch = ref<any>(null);
+const activeTab = ref('info');
 
 // datetime-local works in local time; the API takes and gives UTC.
 function toLocalInput(value: string | Date) {
@@ -25,31 +34,36 @@ function toLocalInput(value: string | Date) {
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function emptyParty() {
-    return { taxNumber: '', name: '', taxOffice: '', country: 'Türkiye', city: '', district: '', addressLine: '', email: '', phone: '', pkAlias: '' };
-}
 function emptyTransport() {
     return { carrierTaxNumber: '', carrierName: '', carrierCity: '', carrierDistrict: '', driverName: '', driverSurname: '', driverIdNumber: '', vehiclePlate: '', trailerPlate: '' };
+}
+
+/** A despatch line is the grid's line whose price is optional: null when none is given. */
+function emptyLine(): EditableLine {
+    return { ...newLine(), unitPrice: null as unknown as number };
 }
 
 const form = ref({
     despatchDate: toLocalInput(new Date()),
     shipmentDate: toLocalInput(new Date()),
-    party: emptyParty(),
+    customerId: null as string | null,
+    party: emptyParty() as DocumentParty,
+    deliveryBranchId: null as string | null,
     transport: emptyTransport(),
     byCarrier: false,
     otherDeliveryAddress: false,
     deliveryAddress: { city: '', district: '', addressLine: '' },
     deliveryPostalCode: '',
     notes: '',
-    lines: [] as any[]
+    lines: [] as EditableLine[]
 });
 
 onMounted(async () => {
+    loadTransportChoices();
     if (!isNew.value) {
         await load();
     } else {
-        addLine();
+        form.value.lines.push(emptyLine());
     }
 });
 
@@ -59,20 +73,104 @@ async function load() {
     form.value = {
         despatchDate: toLocalInput(data.despatchDate),
         shipmentDate: toLocalInput(data.shipmentDate),
-        party: { ...emptyParty(), ...data.party },
+        customerId: data.customerId ?? null,
+        party: { ...emptyParty(), ...Object.fromEntries(Object.entries(data.party).map(([k, v]) => [k, v ?? ''])) } as DocumentParty,
+        deliveryBranchId: data.deliveryBranchId ?? null,
         transport: { ...emptyTransport(), ...Object.fromEntries(Object.entries(data.transport).map(([k, v]) => [k, v ?? ''])) },
-        byCarrier: !!data.transport.carrierTaxNumber,
+        byCarrier: !!(data.transport.carrierTaxNumber || data.transport.carrierName),
         otherDeliveryAddress: !!data.deliveryAddress,
         deliveryAddress: { city: '', district: '', addressLine: '', ...(data.deliveryAddress ?? {}) },
         deliveryPostalCode: data.deliveryPostalCode ?? '',
         notes: data.notes ?? '',
-        lines: data.lines.map((l: any) => ({ ...l }))
+        lines: data.lines.map((l: any) => ({
+            ...emptyLine(),
+            productId: l.productId,
+            productCode: l.productCode ?? '',
+            description: l.description,
+            unitCode: l.unitCode,
+            quantity: l.quantity,
+            unitPrice: l.unitPrice
+        }))
     };
 }
 
-function addLine() {
-    form.value.lines.push({ productCode: '', description: '', unitCode: 'C62', quantity: 1, unitPrice: null });
+// --- Receiver and delivery place (sevk yeri): the card's own address or one of its branches. ---
+const customer = ref<CustomerLookup | null>(null);
+
+watch(
+    () => form.value.customerId,
+    async (id) => {
+        if (!id) {
+            customer.value = null;
+            return;
+        }
+        if (customer.value?.id === id) return;
+        try {
+            customer.value = (await lookupCustomers({ id }))[0] ?? null;
+        } catch {
+            customer.value = null;
+        }
+    }
+);
+
+const branchOptions = computed(() => [
+    { label: 'Ana adres', value: null as string | null },
+    ...(customer.value?.branches ?? []).map((b) => ({ label: [b.name, b.districtName, b.cityName].filter(Boolean).join(' · '), value: b.id as string | null }))
+]);
+
+function branchAddressLine(b: CustomerLookupBranch): string {
+    if (b.addressLine) return b.addressLine;
+    return [b.neighborhood, b.street, b.buildingNumber ? `No: ${b.buildingNumber}` : null, b.doorNumber ? `D: ${b.doorNumber}` : null].filter(Boolean).join(' ');
 }
+
+function onCustomerSelected(c: CustomerLookup) {
+    customer.value = c;
+    form.value.deliveryBranchId = null;
+    form.value.otherDeliveryAddress = false;
+    form.value.deliveryPostalCode = c.postalCode ?? '';
+    taxpayer.value = null;
+    taxpayerNote.value = null;
+}
+
+function onBranchChange(id: string | null) {
+    const branch = customer.value?.branches.find((b) => b.id === id);
+    if (!branch) {
+        form.value.otherDeliveryAddress = false;
+        form.value.deliveryAddress = { city: '', district: '', addressLine: '' };
+        form.value.deliveryPostalCode = customer.value?.postalCode ?? form.value.deliveryPostalCode;
+        return;
+    }
+    form.value.otherDeliveryAddress = true;
+    form.value.deliveryAddress = { city: branch.cityName ?? '', district: branch.districtName ?? '', addressLine: branchAddressLine(branch) };
+    form.value.deliveryPostalCode = branch.postalCode ?? '';
+}
+
+// --- Saved drivers and vehicles ---
+const drivers = ref<Driver[]>([]);
+const vehicles = ref<Vehicle[]>([]);
+
+async function loadTransportChoices() {
+    if (!auth.hasPermission('finance.read')) return;
+    try {
+        [drivers.value, vehicles.value] = await Promise.all([listDrivers(true), listVehicles(true)]);
+    } catch {
+        // The fields can still be typed by hand.
+    }
+}
+
+const driverOptions = computed(() => drivers.value.map((d) => ({ label: `${d.firstName} ${d.lastName} · ${d.idNumber}`, value: d.id })));
+const vehiclePlates = computed(() => vehicles.value.filter((v) => v.kind === 1).map((v) => v.plateNumber));
+const trailerPlates = computed(() => vehicles.value.filter((v) => v.kind === 2).map((v) => v.plateNumber));
+const selectedDriver = computed({
+    get: () => drivers.value.find((d) => d.idNumber === form.value.transport.driverIdNumber)?.id ?? null,
+    set: (id: string | null) => {
+        const d = drivers.value.find((x) => x.id === id);
+        if (!d) return;
+        form.value.transport.driverName = d.firstName;
+        form.value.transport.driverSurname = d.lastName;
+        form.value.transport.driverIdNumber = d.idNumber;
+    }
+});
 
 const blankToNull = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === '' ? null : v]));
 
@@ -81,16 +179,34 @@ function payload() {
     // Only the chosen way of carrying is sent: a carrier company, or a driver with a plate.
     const transport = form.value.byCarrier
         ? { carrierTaxNumber: t.carrierTaxNumber, carrierName: t.carrierName, carrierCity: t.carrierCity, carrierDistrict: t.carrierDistrict }
-        : { driverName: t.driverName, driverSurname: t.driverSurname, driverIdNumber: t.driverIdNumber, vehiclePlate: t.vehiclePlate, trailerPlate: t.trailerPlate };
+        : {
+              driverName: t.driverName,
+              driverSurname: t.driverSurname,
+              driverIdNumber: t.driverIdNumber,
+              vehiclePlate: normalizePlate(t.vehiclePlate ?? ''),
+              trailerPlate: normalizePlate(t.trailerPlate ?? '')
+          };
     return {
         despatchDate: new Date(form.value.despatchDate).toISOString(),
         shipmentDate: new Date(form.value.shipmentDate).toISOString(),
+        customerId: form.value.customerId,
         party: blankToNull(form.value.party),
+        deliveryBranchId: form.value.deliveryBranchId,
         transport: blankToNull(transport),
         deliveryAddress: form.value.otherDeliveryAddress ? blankToNull(form.value.deliveryAddress) : null,
         deliveryPostalCode: form.value.deliveryPostalCode.trim() || null,
         notes: form.value.notes || null,
-        lines: form.value.lines.map((l) => blankToNull({ productId: l.productId ?? null, productCode: l.productCode, description: l.description, unitCode: l.unitCode, quantity: l.quantity, unitPrice: l.unitPrice }))
+        lines: form.value.lines.map((l) =>
+            blankToNull({
+                productId: l.productId ?? null,
+                productCode: l.productCode,
+                description: l.description,
+                unitCode: l.unitCode,
+                quantity: l.quantity,
+                // A zero price prints nothing useful; the line is then billed at its product's price.
+                unitPrice: l.unitPrice ? l.unitPrice : null
+            })
+        )
     };
 }
 
@@ -145,22 +261,26 @@ function remove() {
 
 const isDraft = computed(() => !despatch.value || despatch.value.status === 0);
 const showEDocument = computed(() => !isNew.value && despatch.value?.status === 1 && auth.hasPermission('einvoice.read'));
+const answersVisible = ref(false);
 const total = computed(() => {
     const priced = form.value.lines.filter((l) => l.unitPrice != null);
-    return priced.length === form.value.lines.length && priced.length ? priced.reduce((s, l) => s + l.quantity * l.unitPrice, 0).toFixed(2) : null;
+    return priced.length === form.value.lines.length && priced.length
+        ? priced.reduce((s, l) => s + l.quantity * (l.unitPrice ?? 0), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : null;
 });
 
 // e-İrsaliye goes only to a registered receiver's despatch mailbox; GİB's registry gives its aliases.
 const taxpayer = ref<Taxpayer | null>(null);
 const taxpayerNote = ref<{ severity: string; text: string } | null>(null);
+const lookingUp = ref(false);
 let lastLookup = '';
-async function lookUpTaxpayer() {
-    const taxNumber = form.value.party.taxNumber?.trim() ?? '';
-    if (!isDraft.value || !/^(\d{10}|\d{11})$/.test(taxNumber) || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
+async function lookUpTaxpayer(taxNumber: string) {
+    if (!isDraft.value || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
         return;
     }
     lastLookup = taxNumber;
     taxpayerNote.value = null;
+    lookingUp.value = true;
     try {
         const { data } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
         taxpayer.value = data;
@@ -170,12 +290,17 @@ async function lookUpTaxpayer() {
         taxpayerNote.value = { severity: 'info', text: `${data.name} kayıtlı mükellef. İrsaliye posta kutusu etiketini (PK) kontrol edin.` };
     } catch (error: any) {
         taxpayer.value = null;
-        taxpayerNote.value = error?.response?.status === 404
-            ? { severity: 'warn', text: 'Alıcı GİB listesinde yok; e-İrsaliye gönderilemez.' }
-            : { severity: 'warn', text: `Mükellef sorgulanamadı: ${errorMessage(error)}` };
+        taxpayerNote.value =
+            error?.response?.status === 404
+                ? { severity: 'warn', text: 'Alıcı GİB listesinde yok; e-İrsaliye gönderilemez.' }
+                : { severity: 'warn', text: `Mükellef sorgulanamadı: ${errorMessage(error)}` };
         lastLookup = error?.response?.status === 404 ? lastLookup : '';
+    } finally {
+        lookingUp.value = false;
     }
 }
+
+const req = (on: boolean) => (on ? 'field-required' : '');
 </script>
 
 <template>
@@ -186,9 +311,16 @@ async function lookUpTaxpayer() {
                 <span v-if="despatch" class="text-sm text-muted-color">
                     {{ despatch.status === 1 ? 'Kesildi' : 'Taslak' }}<template v-if="despatch.ettn"> · ETTN: {{ despatch.ettn }}</template>
                 </span>
+                <div v-if="despatch?.invoiceId" class="text-sm mt-1">
+                    <i class="pi pi-check-circle text-green-600 mr-1" />Faturalandırıldı:
+                    <router-link :to="{ name: 'invoice-detail', params: { id: despatch.invoiceId } }" class="font-semibold text-primary">
+                        {{ despatch.invoiceNumber ?? 'Taslak fatura' }}
+                    </router-link>
+                </div>
             </div>
             <div class="flex gap-2">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'despatches' })" />
+                <Button v-if="showEDocument" label="Yanıtı görüntüle" icon="pi pi-inbox" outlined @click="answersVisible = true" />
                 <Button v-if="!isNew && isDraft" label="Sil" icon="pi pi-trash" severity="danger" outlined @click="remove" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
                 <Button v-if="!isNew && isDraft" label="İrsaliye Kes" icon="pi pi-check" severity="success" :loading="issuing"
@@ -204,155 +336,144 @@ async function lookUpTaxpayer() {
         </Message>
 
         <EDocumentPanel v-if="showEDocument" :invoiceId="String(route.params.id)" basePath="/einvoice/despatches" :documentNumber="despatch?.documentNumber" />
+        <DespatchAnswersDialog v-if="showEDocument" v-model:visible="answersVisible" :despatchId="String(route.params.id)" :documentNumber="despatch?.documentNumber" />
 
-        <div class="grid grid-cols-4 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">İrsaliye Tarihi *</label>
-                <InputText v-model="form.despatchDate" type="datetime-local" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Sevk Tarihi *</label>
-                <InputText v-model="form.shipmentDate" type="datetime-local" :disabled="!isDraft" />
-            </div>
-        </div>
+        <Tabs v-model:value="activeTab">
+            <TabList>
+                <Tab value="info">İrsaliye Bilgileri</Tab>
+                <Tab value="shipment">Sevk Bilgileri</Tab>
+            </TabList>
+            <TabPanels>
+                <TabPanel value="info">
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+                        <div>
+                            <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
+                            <PartyPicker v-model:party="form.party" v-model:customerId="form.customerId" :customerType="0" title="Alıcı" showAlias
+                                :aliasKind="2" :extraAliases="taxpayer?.aliases ?? []" :lookingUp="lookingUp" :disabled="!isDraft" required
+                                @selected="onCustomerSelected" @taxNumberEntered="lookUpTaxpayer" />
+                            <small v-if="isDraft && !form.party.pkAlias" class="text-muted-color">E-irsaliye, alıcının irsaliye posta kutusuna (PK) gider.</small>
+                        </div>
 
-        <h3 class="text-lg font-semibold mb-2">Alıcı</h3>
-        <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
-        <div class="grid grid-cols-4 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">VKN / TCKN *</label>
-                <InputText v-model="form.party.taxNumber" maxlength="11" :disabled="!isDraft" @blur="lookUpTaxpayer" @keydown.enter="lookUpTaxpayer" />
-            </div>
-            <div class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">Unvan / Ad Soyad *</label>
-                <InputText v-model="form.party.name" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Vergi Dairesi</label>
-                <InputText v-model="form.party.taxOffice" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">İl *</label>
-                <InputText v-model="form.party.city" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">İlçe *</label>
-                <InputText v-model="form.party.district" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">PK Etiketi *</label>
-                <Select v-if="taxpayer?.aliases.length" v-model="form.party.pkAlias" :options="taxpayer.aliases" editable :disabled="!isDraft" />
-                <InputText v-else v-model="form.party.pkAlias" placeholder="urn:mail:irsaliyepk@..." :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1 col-span-2">
-                <label class="font-semibold">Adres</label>
-                <InputText v-model="form.party.addressLine" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">E-posta</label>
-                <InputText v-model="form.party.email" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold" for="delivery-postal-code">Teslimat Posta Kodu *</label>
-                <InputText id="delivery-postal-code" v-model="form.deliveryPostalCode" maxlength="5" inputmode="numeric" :disabled="!isDraft" />
-            </div>
-            <div class="flex items-end gap-2 pb-2">
-                <Checkbox v-model="form.otherDeliveryAddress" binary inputId="other-delivery" :disabled="!isDraft" />
-                <label for="other-delivery">Teslimat adresi farklı</label>
-            </div>
-            <template v-if="form.otherDeliveryAddress">
-                <div class="flex flex-col gap-1">
-                    <label class="font-semibold">Teslimat İli</label>
-                    <InputText v-model="form.deliveryAddress.city" :disabled="!isDraft" />
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label class="font-semibold">Teslimat İlçesi</label>
-                    <InputText v-model="form.deliveryAddress.district" :disabled="!isDraft" />
-                </div>
-                <div class="flex flex-col gap-1 col-span-2">
-                    <label class="font-semibold">Teslimat Adresi</label>
-                    <InputText v-model="form.deliveryAddress.addressLine" :disabled="!isDraft" />
-                </div>
-            </template>
-        </div>
+                        <div class="flex flex-col gap-3">
+                            <h3 class="text-lg font-semibold m-0">Sevk Yeri</h3>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm" for="delivery-branch">Teslimat Adresi</label>
+                                <Select inputId="delivery-branch" v-model="form.deliveryBranchId" :options="branchOptions" optionLabel="label" optionValue="value"
+                                    :disabled="!isDraft || !customer" :placeholder="customer ? 'Ana adres' : 'Önce cari seçin'" fluid
+                                    @update:modelValue="onBranchChange" />
+                                <small v-if="customer && !customer.branches.length" class="text-muted-color">Carinin kayıtlı şubesi yok.</small>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <Checkbox v-model="form.otherDeliveryAddress" binary inputId="other-delivery" :disabled="!isDraft || !!form.deliveryBranchId" />
+                                <label for="other-delivery" class="text-sm">Teslimat adresi alıcı adresinden farklı</label>
+                            </div>
+                            <div v-if="form.otherDeliveryAddress" class="grid grid-cols-2 gap-3">
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Teslimat İli</label>
+                                    <InputText v-model="form.deliveryAddress.city" :disabled="!isDraft" :class="req(!!form.deliveryAddress.district)" />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Teslimat İlçesi</label>
+                                    <InputText v-model="form.deliveryAddress.district" :disabled="!isDraft" :class="req(!!form.deliveryAddress.city)" />
+                                </div>
+                                <div class="flex flex-col gap-1 col-span-2">
+                                    <label class="font-semibold text-sm">Adres</label>
+                                    <InputText v-model="form.deliveryAddress.addressLine" :disabled="!isDraft" />
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm" for="delivery-postal-code">Teslimat Posta Kodu</label>
+                                <InputText id="delivery-postal-code" v-model="form.deliveryPostalCode" maxlength="5" inputmode="numeric" :disabled="!isDraft"
+                                    class="field-required" />
+                            </div>
+                        </div>
 
-        <div class="flex items-center gap-4 mb-2">
-            <h3 class="text-lg font-semibold">Taşıma</h3>
-            <SelectButton v-model="form.byCarrier" :options="[{ label: 'Şoför ve araç', value: false }, { label: 'Taşıyıcı firma', value: true }]"
-                optionLabel="label" optionValue="value" :allowEmpty="false" :disabled="!isDraft" />
-        </div>
-        <div v-if="form.byCarrier" class="grid grid-cols-4 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Taşıyıcı VKN *</label>
-                <InputText v-model="form.transport.carrierTaxNumber" maxlength="11" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Taşıyıcı Unvanı *</label>
-                <InputText v-model="form.transport.carrierName" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Taşıyıcı İli *</label>
-                <InputText v-model="form.transport.carrierCity" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Taşıyıcı İlçesi *</label>
-                <InputText v-model="form.transport.carrierDistrict" :disabled="!isDraft" />
-            </div>
-        </div>
-        <div v-else class="grid grid-cols-5 gap-4 mb-6">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Şoför Adı *</label>
-                <InputText v-model="form.transport.driverName" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Şoför Soyadı *</label>
-                <InputText v-model="form.transport.driverSurname" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Şoför TCKN *</label>
-                <InputText v-model="form.transport.driverIdNumber" maxlength="11" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Araç Plakası *</label>
-                <InputText v-model="form.transport.vehiclePlate" :disabled="!isDraft" />
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Dorse Plakası</label>
-                <InputText v-model="form.transport.trailerPlate" :disabled="!isDraft" />
-            </div>
-        </div>
+                        <div class="grid grid-cols-1 gap-3 content-start">
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm" for="despatch-date">İrsaliye Tarihi ve Saati</label>
+                                <InputText id="despatch-date" v-model="form.despatchDate" type="datetime-local" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm" for="shipment-date">Fiili Sevk Tarihi ve Saati</label>
+                                <InputText id="shipment-date" v-model="form.shipmentDate" type="datetime-local" :disabled="!isDraft" class="field-required" />
+                            </div>
+                        </div>
+                    </div>
 
-        <div class="flex flex-col gap-1 mb-6">
-            <label class="font-semibold">Not</label>
-            <Textarea v-model="form.notes" rows="2" :disabled="!isDraft" />
-        </div>
+                    <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
+                    <DocumentLinesGrid v-model="form.lines" :priced="false" optionalPrice :disabled="!isDraft" />
+                    <div v-if="total" class="flex justify-end mt-4 text-lg font-semibold">Mal bedeli: {{ total }} ₺</div>
 
-        <div class="mb-2 flex justify-between items-center">
-            <h3 class="text-lg font-semibold">Kalemler</h3>
-            <Button v-if="isDraft" label="Kalem Ekle" icon="pi pi-plus" size="small" @click="addLine" />
-        </div>
-        <DataTable :value="form.lines">
-            <Column header="Ürün Kodu" style="min-width: 9rem">
-                <template #body="{ data }"><InputText v-model="data.productCode" :disabled="!isDraft" class="w-full" /></template>
-            </Column>
-            <Column header="Açıklama" style="min-width: 16rem">
-                <template #body="{ data }"><InputText v-model="data.description" :disabled="!isDraft" class="w-full" /></template>
-            </Column>
-            <Column header="Birim" style="min-width: 6rem">
-                <template #body="{ data }"><InputText v-model="data.unitCode" :disabled="!isDraft" class="w-full" /></template>
-            </Column>
-            <Column header="Miktar" style="width: 9rem">
-                <template #body="{ data }"><InputNumber v-model="data.quantity" :maxFractionDigits="4" :disabled="!isDraft" /></template>
-            </Column>
-            <Column header="Birim Fiyat (isteğe bağlı)" style="width: 11rem">
-                <template #body="{ data }"><InputNumber v-model="data.unitPrice" :minFractionDigits="2" :disabled="!isDraft" /></template>
-            </Column>
-            <Column v-if="isDraft" style="width: 4rem">
-                <template #body="{ index }">
-                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Kalemi sil" @click="form.lines.splice(index, 1)" />
-                </template>
-            </Column>
-        </DataTable>
-        <div v-if="total" class="flex justify-end mt-4 text-lg font-semibold">Mal bedeli: {{ total }} ₺</div>
+                    <div class="flex flex-col gap-1 mt-6">
+                        <label class="font-semibold" for="despatch-notes">Notlar</label>
+                        <Textarea id="despatch-notes" v-model="form.notes" rows="2" maxlength="2000" :disabled="!isDraft" />
+                    </div>
+                </TabPanel>
+
+                <TabPanel value="shipment">
+                    <div class="flex flex-wrap items-center gap-4 mb-4">
+                        <span class="font-semibold">Taşıma Şekli</span>
+                        <SelectButton v-model="form.byCarrier" :options="[{ label: 'Şoför ve araç', value: false }, { label: 'Taşıyıcı firma', value: true }]"
+                            optionLabel="label" optionValue="value" :allowEmpty="false" :disabled="!isDraft" />
+                    </div>
+
+                    <div v-if="form.byCarrier" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Taşıyıcı VKN / TCKN</label>
+                            <InputText v-model="form.transport.carrierTaxNumber" maxlength="11" :disabled="!isDraft" class="field-required" />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Taşıyıcı Unvanı</label>
+                            <InputText v-model="form.transport.carrierName" :disabled="!isDraft" class="field-required" />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Taşıyıcı İli</label>
+                            <InputText v-model="form.transport.carrierCity" :disabled="!isDraft" class="field-required" />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="font-semibold text-sm">Taşıyıcı İlçesi</label>
+                            <InputText v-model="form.transport.carrierDistrict" :disabled="!isDraft" class="field-required" />
+                        </div>
+                    </div>
+
+                    <div v-else class="flex flex-col gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="flex flex-col gap-1 md:col-span-4 xl:col-span-2">
+                                <label class="font-semibold text-sm" for="saved-driver">Kayıtlı Şoför</label>
+                                <Select inputId="saved-driver" v-model="selectedDriver" :options="driverOptions" optionLabel="label" optionValue="value" filter
+                                    :disabled="!isDraft || !driverOptions.length" :placeholder="driverOptions.length ? 'Şoför seçin' : 'Kayıtlı şoför yok'" fluid />
+                                <small class="text-muted-color">
+                                    Şoförler ve plakalar <router-link :to="{ name: 'drivers-vehicles' }" class="text-primary">Ayarlar › Şoför ve Araçlar</router-link>
+                                    ekranında tutulur.
+                                </small>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Şoför Adı</label>
+                                <InputText v-model="form.transport.driverName" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Şoför Soyadı</label>
+                                <InputText v-model="form.transport.driverSurname" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Şoför TCKN</label>
+                                <InputText v-model="form.transport.driverIdNumber" maxlength="11" inputmode="numeric" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Araç Plakası</label>
+                                <Select v-model="form.transport.vehiclePlate" :options="vehiclePlates" editable :disabled="!isDraft" fluid class="field-required"
+                                    placeholder="34ABC123" />
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <label class="font-semibold text-sm">Dorse Plakası</label>
+                                <Select v-model="form.transport.trailerPlate" :options="trailerPlates" editable showClear :disabled="!isDraft" fluid />
+                            </div>
+                        </div>
+                    </div>
+                </TabPanel>
+            </TabPanels>
+        </Tabs>
     </div>
 </template>

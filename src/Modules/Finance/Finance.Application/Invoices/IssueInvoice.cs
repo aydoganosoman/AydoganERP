@@ -136,6 +136,7 @@ public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
             ?? throw new NotFoundException(nameof(Invoice), request.Id);
 
         invoice.Cancel();
+        await Despatches.DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }

@@ -246,3 +246,38 @@ async function readBlobError(error: any) {
     }
     return error;
 }
+
+/** One line of a receiver's answer to an outgoing despatch (GET /einvoice/despatches/{id}/answers). */
+export interface DespatchAnswerLine {
+    lineId: string;
+    itemName: string;
+    unitCode: string;
+    receivedQuantity: number;
+    rejectedQuantity: number;
+    shortQuantity: number;
+    oversupplyQuantity: number;
+    rejectReason: string | null;
+}
+
+export interface DespatchAnswer {
+    id: string;
+    number: string | null;
+    ettn: string | null;
+    issuedAt: string;
+    deliveredAt: string | null;
+    note: string | null;
+    fetchedAt: string;
+    lines: DespatchAnswerLine[];
+}
+
+/** canRead: whether the despatch's integrator gives the answer line by line; when not, only the status is known. */
+export interface DespatchAnswers {
+    despatchId: string;
+    sent: boolean;
+    providerKey: string | null;
+    canRead: boolean;
+    status: number | null;
+    providerStatus: string | null;
+    message: string | null;
+    answers: DespatchAnswer[];
+}

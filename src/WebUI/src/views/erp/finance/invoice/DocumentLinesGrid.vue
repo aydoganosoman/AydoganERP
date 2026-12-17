@@ -16,8 +16,10 @@ const props = withDefaults(
         priced?: boolean;
         /** Allow withholding (tevkifat) on lines; only a withholding invoice has it. */
         withholding?: boolean;
+        /** Without the priced columns, still offer an optional unit price (a despatch may print one). */
+        optionalPrice?: boolean;
     }>(),
-    { disabled: false, amounts: null, priced: true, withholding: false }
+    { disabled: false, amounts: null, priced: true, withholding: false, optionalPrice: false }
 );
 
 const { options: unitOptions } = useUnitCodes();
@@ -55,6 +57,8 @@ function pickProduct(line: EditableLine, event: AutoCompleteOptionSelectEvent) {
     line.productCode = p.sku;
     line.description = p.name;
     line.unitCode = p.unitCode || DEFAULT_UNIT_CODE;
+    // A goods-only document (despatch) takes no price from the card; the invoice it is billed on does.
+    if (!props.priced) return;
     line.vatRate = p.salesVatRate;
     line.unitPrice = p.priceIncludesVat ? priceExcludingVat(p.salesPrice, p.salesVatRate) : p.salesPrice;
     line.vatExemptionCode = p.salesVatRate === 0 ? (p.vatExemptionCode ?? '') : '';
@@ -138,6 +142,11 @@ defineExpose({ addLine });
             <Column header="Birim" style="width: 10rem">
                 <template #body="{ data }">
                     <Select v-model="data.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
+                </template>
+            </Column>
+            <Column v-if="!priced && optionalPrice" header="Birim Fiyat (isteğe bağlı)" style="width: 11rem">
+                <template #body="{ data }">
+                    <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
                 </template>
             </Column>
             <template v-if="priced">

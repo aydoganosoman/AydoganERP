@@ -1,3 +1,4 @@
+using Finance.Application.Despatches;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
@@ -53,6 +54,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             if (invoice.Status != InvoiceStatus.Cancelled)
             {
                 invoice.MarkCancelledAtGib();
+                await DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
