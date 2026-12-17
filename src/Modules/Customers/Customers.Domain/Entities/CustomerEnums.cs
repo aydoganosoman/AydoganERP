@@ -27,3 +27,10 @@ public enum CustomerNumberType
     Epdk = 3,
     CustomerNo = 4
 }
+
+/// <summary>The GİB document a mailbox alias (posta kutusu etiketi) receives.</summary>
+public enum EInvoiceDocumentKind
+{
+    EInvoice = 1,
+    EDespatch = 2
+}

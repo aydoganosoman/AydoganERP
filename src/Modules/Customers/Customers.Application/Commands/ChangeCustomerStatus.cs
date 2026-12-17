@@ -28,7 +28,8 @@ public class ChangeCustomerStatusHandler : IRequestHandler<ChangeCustomerStatusC
 
     public async Task<bool> Handle(ChangeCustomerStatusCommand request, CancellationToken cancellationToken)
     {
-        var customer = await _db.Customers.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken)
+        var customer =
+            await _db.Customers.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Customer), request.Id);
 
         customer.ChangeStatus(request.Status);
