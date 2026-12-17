@@ -1,59 +1,92 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
-import { errorMessage, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import PeriodFilter from '@/components/list/PeriodFilter.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { defaultPeriod, type Period } from '@/lib/period';
+import { downloadFile, downloadPost, errorMessage, formatDate, formatMoney, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
+import {
+    currencyCodes,
+    currencyOptions,
+    documentTypeOptions,
+    eDocumentFilterOptions,
+    eDocumentWords,
+    invoiceStatusOptions,
+    invoiceStatuses,
+    isSendable,
+    kindOptions,
+    labelOf,
+    scenarioOptions,
+    type InvoiceSummary
+} from '@/lib/invoices';
 
+// Sales and purchase invoices, newest first, with where each e-document stands at GİB. Filters start from the
+// URL, so other screens can link here filtered (e.g. ?status=1&eDocumentStatus=5).
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
-const sending = ref<string | null>(null);
-const invoices = ref<any[]>([]);
-const loading = ref(true);
-const activeTab = ref(0);
+const canSend = computed(() => auth.hasPermission('einvoice.send'));
+const canReadEDocuments = computed(() => auth.hasPermission('einvoice.read'));
 
-onMounted(fetchInvoices);
+const list = useServerList<InvoiceSummary, InvoiceFilters>({
+    url: '/finance/invoices',
+    filters: () => ({
+        invoiceType: 0,
+        period: defaultPeriod(),
+        q: '',
+        status: null,
+        eDocumentStatus: null,
+        documentType: null,
+        scenario: null,
+        kind: null,
+        currency: null,
+        minTotal: null,
+        maxTotal: null
+    }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'Faturalar okunamadı', detail: errorMessage(error), life: 5000 })
+});
+type InvoiceFilters = {
+    invoiceType: number;
+    period: Period;
+    q: string;
+    status: number | null;
+    eDocumentStatus: number | null;
+    documentType: number | null;
+    scenario: number | null;
+    kind: number | null;
+    currency: number | null;
+    minTotal: number | null;
+    maxTotal: number | null;
+};
+const { rows, total, loading, first, pageSize, filters, selection } = list;
+const detailCount = computed(() => list.countChanged(['eDocumentStatus', 'documentType', 'scenario', 'kind', 'currency', 'minTotal', 'maxTotal']));
+const isOutgoing = computed(() => filters.invoiceType === 0);
 
-async function fetchInvoices() {
-    loading.value = true;
-    try {
-        const type = activeTab.value; // 0=Outgoing, 1=Incoming
-        const { data } = await api.get('/finance/invoices', { params: { type, pageSize: 50 } });
-        invoices.value = data.items ?? data ?? [];
-    } finally {
-        loading.value = false;
-    }
+const busy = ref<string | null>(null);
+
+onMounted(list.load);
+
+function onTab(value: string | number) {
+    filters.invoiceType = Number(value);
+    list.apply();
 }
 
-async function onTabChange(index: string | number) {
-    activeTab.value = Number(index);
-    await fetchInvoices();
+function goToDetail(event: { data: InvoiceSummary; originalEvent: Event }) {
+    // Ticking a row or pressing one of its buttons is not opening it.
+    if ((event.originalEvent.target as HTMLElement | null)?.closest('button, a, .p-checkbox, [data-pc-section="rowcheckbox"]')) return;
+    router.push({ name: 'invoice-detail', params: { id: event.data.id } });
 }
 
-function statusLabel(s: number) {
-    const labels: Record<number, string> = { 0: 'Taslak', 1: 'Kesildi', 2: 'Iptal' };
-    return labels[s] ?? s;
-}
-
-function statusSeverity(s: number) {
-    const map: Record<number, string> = { 0: 'warn', 1: 'success', 2: 'danger' };
-    return map[s] ?? 'info';
-}
-
-function formatDate(d: string) {
-    return d ? new Date(d).toLocaleDateString('tr-TR') : '-';
-}
-
-/** Issued outgoing e-invoices and e-archive invoices can go to the integrator. */
-function canSendEDocument(row: any) {
-    return row.status === 1 && row.invoiceType === 0 && (row.documentType === 1 || row.documentType === 2) && auth.hasPermission('einvoice.send');
-}
+const canSendRow = (row: InvoiceSummary) => canSend.value && isSendable(row) && !row.eDocument;
+const hasPdf = (row: InvoiceSummary) => !!row.eDocument?.sentAt;
 
 // Asking twice returns the same submission, so the button is safe on an invoice already sent.
-async function sendEDocument(row: any) {
-    sending.value = row.id;
+async function sendEDocument(row: InvoiceSummary) {
+    busy.value = `${row.id}:send`;
     try {
         const { data } = await api.post<Submission>(`/einvoice/invoices/${row.id}/send`);
         toast.add({
@@ -62,58 +95,239 @@ async function sendEDocument(row: any) {
             detail: data.detail ?? (data.status === 1 ? 'Arka planda entegratöre gönderilecek.' : undefined),
             life: 4000
         });
+        list.replaceRow({ ...row, eDocument: { status: data.status, providerStatus: data.providerStatus, detail: data.detail, queuedAt: data.queuedAt, sentAt: data.sentAt } });
     } catch (error) {
         toast.add({ severity: 'error', summary: 'E-belge gönderilemedi', detail: errorMessage(error), life: 6000 });
     } finally {
-        sending.value = null;
+        busy.value = null;
     }
 }
 
-function goToNew() {
-    router.push({ name: 'invoice-new' });
+async function downloadPdf(row: InvoiceSummary) {
+    busy.value = `${row.id}:pdf`;
+    try {
+        await downloadFile(`/einvoice/invoices/${row.id}/pdf`, `${row.documentNumber}.pdf`);
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'PDF indirilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
 }
 
-function goToDetail(id: string) {
-    router.push({ name: 'invoice-detail', params: { id } });
+async function copyEttn(ettn: string) {
+    try {
+        await navigator.clipboard.writeText(ettn);
+        toast.add({ severity: 'info', summary: 'ETTN kopyalandı', detail: ettn, life: 2500 });
+    } catch {
+        toast.add({ severity: 'warn', summary: 'Kopyalanamadı', detail: ettn, life: 5000 });
+    }
 }
+
+// Bulk actions on the selected rows.
+const sendableSelected = computed(() => selection.value.filter((r) => canSendRow(r)));
+const pdfSelected = computed(() => selection.value.filter(hasPdf));
+
+interface BulkSendResult {
+    queued: number;
+    skipped: number;
+    items: { invoiceId: string; queued: boolean; status: number | null; reason: string | null }[];
+}
+
+async function bulkSend() {
+    const chosen = selection.value;
+    const notEligible = chosen.filter((r) => !canSendRow(r));
+    const ids = chosen.filter((r) => canSendRow(r)).map((r) => r.id);
+    if (!ids.length) {
+        toast.add({ severity: 'warn', summary: 'Gönderilecek fatura yok', detail: 'Seçili faturaların hiçbiri gönderilebilir durumda değil (kesilmiş, gönderilmemiş e-fatura/e-arşiv olmalı).', life: 6000 });
+        return;
+    }
+
+    busy.value = 'bulk:send';
+    try {
+        const { data } = await api.post<BulkSendResult>('/einvoice/invoices/bulk-send', { ids });
+        const numberOf = (id: string) => chosen.find((r) => r.id === id)?.documentNumber ?? 'Fatura';
+        const reasons = data.items.filter((i) => !i.queued).map((i) => `${numberOf(i.invoiceId)}: ${i.reason}`);
+        const skipped = data.skipped + notEligible.length;
+        if (notEligible.length) reasons.unshift(`${notEligible.length} fatura uygun olmadığı için seçimden çıkarıldı.`);
+        toast.add({
+            severity: skipped ? 'warn' : 'success',
+            summary: `${data.queued} fatura gönderime alındı${skipped ? `, ${skipped} atlandı` : ''}`,
+            detail: reasons.slice(0, 5).join('\n') + (reasons.length > 5 ? `\n… ve ${reasons.length - 5} daha` : ''),
+            life: skipped ? 10000 : 4000
+        });
+        await list.load();
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Toplu gönderim yapılamadı', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+async function bulkPdf() {
+    const ids = pdfSelected.value.map((r) => r.id);
+    if (!ids.length) {
+        toast.add({ severity: 'warn', summary: 'PDF yok', detail: 'Yalnızca entegratöre gönderilmiş faturaların PDF’i indirilebilir.', life: 5000 });
+        return;
+    }
+
+    busy.value = 'bulk:pdf';
+    try {
+        await downloadPost('/einvoice/documents/bulk-pdf', { ids }, 'faturalar.zip');
+        if (ids.length < selection.value.length) {
+            toast.add({ severity: 'info', summary: `${ids.length} faturanın PDF’i indirildi`, detail: `${selection.value.length - ids.length} fatura henüz gönderilmediği için atlandı.`, life: 5000 });
+        }
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'PDF’ler indirilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+async function exportCsv() {
+    busy.value = 'export';
+    try {
+        await downloadFile('/finance/invoices/export', 'faturalar.csv', list.params());
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Excel’e aktarılamadı', detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
 </script>
 
 <template>
     <div class="card">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-2xl font-bold">Faturalar</h2>
-            <Button label="Yeni Fatura" icon="pi pi-plus" @click="goToNew" />
+            <Button label="Yeni Fatura" icon="pi pi-plus" @click="router.push({ name: 'invoice-new' })" />
         </div>
 
-        <Tabs :value="activeTab" @update:value="onTabChange">
+        <Tabs :value="filters.invoiceType" @update:value="onTab">
             <TabList>
-                <Tab :value="0">Satis Faturalari</Tab>
-                <Tab :value="1">Alis Faturalari</Tab>
+                <Tab :value="0">Satış Faturaları</Tab>
+                <Tab :value="1">Alış Faturaları</Tab>
             </TabList>
         </Tabs>
 
-        <DataTable :value="invoices" :loading="loading" paginator :rows="20" dataKey="id" class="mt-3"
-            @row-click="(e) => goToDetail(e.data.id)" rowHover>
-            <Column field="documentNumber" header="Belge No" sortable />
-            <Column field="customerName" header="Musteri / Tedarikci" />
-            <Column header="Fatura Tarihi">
+        <div class="mt-3">
+            <ListToolbar :selectedCount="selection.length" :detailCount="detailCount" :loading="loading" @filter="list.apply" @clear="list.clear"
+                @clear-selection="selection = []">
+                <template #quick>
+                    <PeriodFilter v-model="filters.period" placeholder="Dönem" @change="list.apply" />
+                    <IconField>
+                        <InputIcon class="pi pi-search" />
+                        <InputText v-model="filters.q" placeholder="Belge no, unvan, VKN" maxlength="100" class="w-64" aria-label="Ara" />
+                    </IconField>
+                    <Select v-model="filters.status" :options="invoiceStatusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar"
+                        showClear class="w-40" aria-label="Durum" @change="list.apply" />
+                </template>
+                <template #actions>
+                    <Button label="Excel’e aktar" icon="pi pi-file-excel" outlined severity="secondary" :loading="busy === 'export'" @click="exportCsv" />
+                </template>
+                <template #detail>
+                    <div class="flex flex-col gap-1">
+                        <label class="font-semibold" for="f-doc-type">Belge türü</label>
+                        <Select id="f-doc-type" v-model="filters.documentType" :options="documentTypeOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="font-semibold" for="f-scenario">Senaryo</label>
+                        <Select id="f-scenario" v-model="filters.scenario" :options="scenarioOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="font-semibold" for="f-kind">Fatura tipi</label>
+                        <Select id="f-kind" v-model="filters.kind" :options="kindOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="font-semibold" for="f-currency">Para birimi</label>
+                        <Select id="f-currency" v-model="filters.currency" :options="currencyOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <span class="font-semibold">Tutar aralığı (ödenecek)</span>
+                        <div class="flex gap-2">
+                            <InputNumber v-model="filters.minTotal" placeholder="En az" :min="0" :maxFractionDigits="2" locale="tr-TR" inputClass="w-full" aria-label="En az tutar" />
+                            <InputNumber v-model="filters.maxTotal" placeholder="En çok" :min="0" :maxFractionDigits="2" locale="tr-TR" inputClass="w-full" aria-label="En çok tutar" />
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="font-semibold" for="f-edoc">E-belge durumu</label>
+                        <Select id="f-edoc" v-model="filters.eDocumentStatus" :options="eDocumentFilterOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                    </div>
+                </template>
+                <template #bulk>
+                    <Button v-if="isOutgoing && canSend" label="E-belge gönder" icon="pi pi-send" size="small" :disabled="!sendableSelected.length"
+                        :loading="busy === 'bulk:send'" v-tooltip.bottom="`${sendableSelected.length} fatura gönderilebilir`" @click="bulkSend" />
+                    <Button v-if="isOutgoing && canReadEDocuments" label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :disabled="!pdfSelected.length"
+                        :loading="busy === 'bulk:pdf'" v-tooltip.bottom="`${pdfSelected.length} faturanın PDF’i var`" @click="bulkPdf" />
+                </template>
+            </ListToolbar>
+        </div>
+
+        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id" rowHover class="cursor-pointer" size="small" scrollable @page="list.onPage" @row-click="goToDetail">
+            <template #empty>
+                <div class="text-center text-muted-color py-6">Bu ölçütlere uyan fatura yok.</div>
+            </template>
+            <Column selectionMode="multiple" headerStyle="width: 3rem" />
+            <Column header="Belge Tipi">
+                <template #body="{ data }">{{ labelOf(documentTypeOptions, data.documentType) }}</template>
+            </Column>
+            <Column header="Belge No">
+                <template #body="{ data }">
+                    <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
+                    <span v-else class="text-muted-color">Taslak</span>
+                </template>
+            </Column>
+            <Column header="Tarih">
                 <template #body="{ data }">{{ formatDate(data.invoiceDate) }}</template>
             </Column>
-            <Column header="Vade">
-                <template #body="{ data }">{{ formatDate(data.dueDate) }}</template>
+            <Column header="Fatura Tipi">
+                <template #body="{ data }">{{ labelOf(kindOptions, data.kind) }}</template>
             </Column>
-            <Column header="Toplam" class="text-right">
-                <template #body="{ data }">{{ data.total?.toFixed(2) }} ₺</template>
+            <Column header="Senaryo">
+                <template #body="{ data }">{{ data.scenario ? labelOf(scenarioOptions, data.scenario) : '-' }}</template>
+            </Column>
+            <Column header="Unvan" style="min-width: 14rem">
+                <template #body="{ data }">{{ data.customerName || '-' }}</template>
+            </Column>
+            <Column header="VKN/TCKN">
+                <template #body="{ data }">{{ data.taxNumber || '-' }}</template>
+            </Column>
+            <Column header="Tutar" class="text-right" headerClass="justify-end">
+                <template #body="{ data }">
+                    <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
+                </template>
+            </Column>
+            <Column header="Para Birimi">
+                <template #body="{ data }">{{ currencyCodes[data.currency] ?? '-' }}</template>
             </Column>
             <Column header="Durum">
                 <template #body="{ data }">
-                    <Tag :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
+                    <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />
+                    <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
+                        v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
+                        {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
+                    </div>
+                    <div v-else-if="isSendable(data)" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
                 </template>
             </Column>
-            <Column v-if="activeTab === 0" style="width: 4rem">
+            <Column header="ETTN">
                 <template #body="{ data }">
-                    <Button v-if="canSendEDocument(data)" v-tooltip.left="'E-belge gönder'" icon="pi pi-send" text rounded
-                        :loading="sending === data.id" aria-label="E-belge gönder" @click.stop="sendEDocument(data)" />
+                    <a v-if="data.ettn" class="font-mono text-xs cursor-copy text-primary" v-tooltip.left="`${data.ettn} — kopyalamak için tıklayın`"
+                        @click.stop="copyEttn(data.ettn)">{{ shortEttn(data.ettn) }}</a>
+                    <span v-else class="text-muted-color">-</span>
+                </template>
+            </Column>
+            <Column v-if="isOutgoing" style="width: 6rem">
+                <template #body="{ data }">
+                    <div class="flex justify-end">
+                        <Button v-if="hasPdf(data) && canReadEDocuments" v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir"
+                            :loading="busy === `${data.id}:pdf`" @click.stop="downloadPdf(data)" />
+                        <Button v-if="canSendRow(data)" v-tooltip.left="'E-belge gönder'" icon="pi pi-send" text rounded aria-label="E-belge gönder"
+                            :loading="busy === `${data.id}:send`" @click.stop="sendEDocument(data)" />
+                    </div>
                 </template>
             </Column>
         </DataTable>

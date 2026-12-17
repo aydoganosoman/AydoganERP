@@ -3,6 +3,10 @@ import { computed, onMounted, ref } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import PeriodFilter from '@/components/list/PeriodFilter.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { defaultPeriod, type Period } from '@/lib/period';
 import {
     downloadFile,
     errorMessage,
@@ -12,7 +16,6 @@ import {
     statusWord,
     type InboxSync,
     type IncomingDespatch,
-    type Paged,
     type ReceivedDespatchLine
 } from '@/lib/einvoice';
 
@@ -22,35 +25,21 @@ const toast = useToast();
 const auth = useAuthStore();
 const canAnswer = computed(() => auth.hasPermission('einvoice.answer'));
 
-const rows = ref<IncomingDespatch[]>([]);
-const total = ref(0);
-const loading = ref(false);
-const first = ref(0);
-const pageSize = ref(20);
-const status = ref<number | null>(null);
-const search = ref('');
+type DespatchInboxFilters = { period: Period; search: string; status: number | null };
+// The period is the day of arrival.
+const list = useServerList<IncomingDespatch, DespatchInboxFilters>({
+    url: '/einvoice/despatch-inbox',
+    filters: () => ({ period: defaultPeriod(), search: '', status: null }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'Gelen irsaliyeler okunamadı', detail: errorMessage(error), life: 5000 })
+});
+const { rows, total, loading, first, pageSize, filters, selection } = list;
+const load = list.load;
 const sync = ref<InboxSync | null>(null);
 const syncing = ref(false);
 const busy = ref<string | null>(null);
 const statusOptions = Object.entries(incomingDespatchStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }));
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(() => Promise.all([load(), loadSync()]));
-
-async function load() {
-    loading.value = true;
-    try {
-        const { data } = await api.get<Paged<IncomingDespatch>>('/einvoice/despatch-inbox', {
-            params: { status: status.value ?? undefined, search: search.value.trim() || undefined, page: first.value / pageSize.value + 1, pageSize: pageSize.value }
-        });
-        rows.value = data.items;
-        total.value = data.totalCount;
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Gelen irsaliyeler okunamadı', detail: errorMessage(error), life: 5000 });
-    } finally {
-        loading.value = false;
-    }
-}
 
 async function loadSync() {
     try {
@@ -73,18 +62,6 @@ async function syncNow() {
         syncing.value = false;
         await Promise.all([load(), loadSync()]);
     }
-}
-
-function onPage(event: { first: number; rows: number }) {
-    first.value = event.first;
-    pageSize.value = event.rows;
-    load();
-}
-
-function onFilter() {
-    first.value = 0;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(load, 300);
 }
 
 async function download(row: IncomingDespatch, kind: 'pdf' | 'xml') {
@@ -150,7 +127,7 @@ async function sendAnswer() {
                 rejectReason: l.rejectReason.trim() || null
             }))
         });
-        rows.value = rows.value.map((r) => (r.id === data.id ? data : r));
+        list.replaceRow(data);
         toast.add({ severity: 'success', summary: `${data.documentNumber} yanıtlandı`, life: 3000 });
         answering.value = null;
     } catch (error) {
@@ -168,21 +145,30 @@ async function sendAnswer() {
                 <h2 class="text-2xl font-bold">Gelen İrsaliyeler</h2>
                 <div v-if="sync?.lastSyncedAt" class="text-sm text-muted-color">Son okuma {{ formatDateTime(sync.lastSyncedAt) }}</div>
             </div>
-            <div class="flex gap-2">
-                <IconField>
-                    <InputIcon class="pi pi-search" />
-                    <InputText v-model="search" placeholder="Belge no, gönderen, VKN" @input="onFilter" />
-                </IconField>
-                <Select v-model="status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear class="w-44" @change="onFilter" />
-                <Button label="Şimdi eşitle" icon="pi pi-sync" outlined :loading="syncing" @click="syncNow" />
-            </div>
+            <Button label="Şimdi eşitle" icon="pi pi-sync" outlined :loading="syncing" @click="syncNow" />
         </div>
 
         <Message v-if="sync?.despatchError" severity="warn" class="mb-3">İrsaliye gelen kutusu okunamadı: {{ sync.despatchError }}</Message>
 
-        <DataTable :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="[20, 50, 100]" dataKey="id" rowHover @page="onPage">
-            <template #empty>Gelen irsaliye yok.</template>
+        <ListToolbar :selectedCount="selection.length" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
+            <template #quick>
+                <PeriodFilter v-model="filters.period" placeholder="Geliş tarihi" @change="list.apply" />
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="filters.search" placeholder="Belge no, gönderen, VKN" maxlength="100" class="w-64" aria-label="Ara" />
+                </IconField>
+                <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
+                    class="w-44" aria-label="Durum" @change="list.apply" />
+            </template>
+        </ListToolbar>
+
+        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id" rowHover @page="list.onPage">
+            <template #empty>
+                <div class="text-center text-muted-color py-6">Bu ölçütlere uyan gelen irsaliye yok.</div>
+            </template>
+            <Column selectionMode="multiple" headerStyle="width: 3rem" />
             <Column header="Belge No">
                 <template #body="{ data }">
                     <div class="font-medium">{{ data.documentNumber }}</div>

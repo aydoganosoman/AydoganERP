@@ -4,7 +4,11 @@ import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
-import { documentKinds, downloadFile, errorMessage, formatDateTime, statusWord, submissionPath, submissionStatuses, type Paged, type Submission } from '@/lib/einvoice';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import PeriodFilter from '@/components/list/PeriodFilter.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { defaultPeriod, type Period } from '@/lib/period';
+import { documentKinds, downloadFile, downloadPost, errorMessage, formatDateTime, statusWord, submissionPath, submissionStatuses, type Submission } from '@/lib/einvoice';
 
 // Every e-document the company sent, newest first, with what went wrong where something did.
 const router = useRouter();
@@ -12,42 +16,31 @@ const toast = useToast();
 const auth = useAuthStore();
 const canSend = computed(() => auth.hasPermission('einvoice.send'));
 
-const rows = ref<Submission[]>([]);
-const total = ref(0);
-const loading = ref(false);
-const first = ref(0);
-const pageSize = ref(20);
-const status = ref<number | null>(null);
-const busy = ref<string | null>(null);
-
 const statusOptions = Object.entries(submissionStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }));
 
-onMounted(load);
+type SubmissionFilters = { period: Period; search: string; status: number | null };
+const list = useServerList<Submission, SubmissionFilters>({
+    url: '/einvoice/submissions',
+    filters: () => ({ period: defaultPeriod(), search: '', status: null }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'Gönderimler okunamadı', detail: errorMessage(error), life: 5000 })
+});
+const { rows, total, loading, first, pageSize, filters, selection } = list;
+const busy = ref<string | null>(null);
+const sentSelected = computed(() => selection.value.filter((s) => s.sentAt));
 
-async function load() {
-    loading.value = true;
+onMounted(list.load);
+
+async function bulkPdf() {
+    const ids = sentSelected.value.map((s) => s.invoiceId);
+    if (!ids.length) return;
+    busy.value = 'bulk:pdf';
     try {
-        const { data } = await api.get<Paged<Submission>>('/einvoice/submissions', {
-            params: { status: status.value ?? undefined, page: first.value / pageSize.value + 1, pageSize: pageSize.value }
-        });
-        rows.value = data.items;
-        total.value = data.totalCount;
+        await downloadPost('/einvoice/documents/bulk-pdf', { ids }, 'belgeler.zip');
     } catch (error) {
-        toast.add({ severity: 'error', summary: 'Gönderimler okunamadı', detail: errorMessage(error), life: 5000 });
+        toast.add({ severity: 'error', summary: 'PDF’ler indirilemedi', detail: errorMessage(error), life: 6000 });
     } finally {
-        loading.value = false;
+        busy.value = null;
     }
-}
-
-function onPage(event: { first: number; rows: number }) {
-    first.value = event.first;
-    pageSize.value = event.rows;
-    load();
-}
-
-function onFilter() {
-    first.value = 0;
-    load();
 }
 
 async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
@@ -58,7 +51,7 @@ async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
             return;
         }
         const { data } = await api.post<Submission>(`${submissionPath(row)}/${action}`);
-        rows.value = rows.value.map((r) => (r.id === data.id ? data : r));
+        list.replaceRow({ ...data, receiverName: row.receiverName, receiverTaxNumber: row.receiverTaxNumber });
     } catch (error) {
         toast.add({ severity: 'error', summary: 'İşlem yapılamadı', detail: errorMessage(error), life: 6000 });
     } finally {
@@ -71,19 +64,41 @@ async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
     <div class="card">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <h2 class="text-2xl font-bold">E-Belge Gönderimleri</h2>
-            <div class="flex gap-2">
-                <Select v-model="status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear class="w-48" @change="onFilter" />
-                <Button icon="pi pi-refresh" outlined aria-label="Listeyi yenile" @click="load" />
-            </div>
+            <Button icon="pi pi-refresh" outlined aria-label="Listeyi yenile" v-tooltip.left="'Listeyi yenile'" @click="list.load" />
         </div>
 
-        <DataTable :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="[20, 50, 100]" dataKey="id" rowHover @page="onPage">
-            <template #empty>Henüz gönderilmiş e-belge yok.</template>
+        <ListToolbar :selectedCount="selection.length" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
+            <template #quick>
+                <PeriodFilter v-model="filters.period" placeholder="Kuyruk tarihi" @change="list.apply" />
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="filters.search" placeholder="Belge no, alıcı, VKN" maxlength="100" class="w-64" aria-label="Ara" />
+                </IconField>
+                <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
+                    class="w-48" aria-label="Durum" @change="list.apply" />
+            </template>
+            <template #bulk>
+                <Button label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :disabled="!sentSelected.length" :loading="busy === 'bulk:pdf'" @click="bulkPdf" />
+            </template>
+        </ListToolbar>
+
+        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id" rowHover @page="list.onPage">
+            <template #empty>
+                <div class="text-center text-muted-color py-6">Bu ölçütlere uyan gönderim yok.</div>
+            </template>
+            <Column selectionMode="multiple" headerStyle="width: 3rem" />
             <Column header="Belge No">
                 <template #body="{ data }">
                     <a class="text-primary cursor-pointer font-medium" @click="router.push({ name: data.documentKind === 3 ? 'despatch-detail' : 'invoice-detail', params: { id: data.invoiceId } })">{{ data.documentNumber }}</a>
                     <div class="text-xs text-muted-color">{{ data.ettn }}</div>
+                </template>
+            </Column>
+            <Column header="Alıcı">
+                <template #body="{ data }">
+                    <div>{{ data.receiverName || '-' }}</div>
+                    <div v-if="data.receiverTaxNumber" class="text-xs text-muted-color">{{ data.receiverTaxNumber }}</div>
                 </template>
             </Column>
             <Column header="Tür">

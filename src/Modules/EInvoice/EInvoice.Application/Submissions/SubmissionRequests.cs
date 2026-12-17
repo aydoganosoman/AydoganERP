@@ -168,8 +168,10 @@ public class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, Submissi
     }
 }
 
-public record ListSubmissionsQuery(SubmissionStatus? Status, int Page = 1, int PageSize = 20)
-    : IRequest<PagedResult<SubmissionDto>>, IEInvoiceRequest;
+/// <param name="From">First queue day in Turkey's calendar; <paramref name="To"/> is the last, included.</param>
+/// <param name="Search">Part of the document number, or of the receiver's name or tax number.</param>
+public record ListSubmissionsQuery(SubmissionStatus? Status, int Page = 1, int PageSize = 20, DateOnly? From = null,
+    DateOnly? To = null, string? Search = null) : IRequest<PagedResult<SubmissionDto>>, IEInvoiceRequest;
 
 public class ListSubmissionsValidator : AbstractValidator<ListSubmissionsQuery>
 {
@@ -178,14 +180,22 @@ public class ListSubmissionsValidator : AbstractValidator<ListSubmissionsQuery>
         RuleFor(q => q.Status).IsInEnum();
         RuleFor(q => q.Page).GreaterThan(0);
         RuleFor(q => q.PageSize).InclusiveBetween(1, 100);
+        RuleFor(q => q.Search).MaximumLength(100);
+        RuleFor(q => q.To).GreaterThanOrEqualTo(q => q.From).When(q => q.From.HasValue && q.To.HasValue)
+            .WithMessage("Bitiş tarihi başlangıçtan önce olamaz.");
     }
 }
 
 public class ListSubmissionsHandler : IRequestHandler<ListSubmissionsQuery, PagedResult<SubmissionDto>>
 {
     private readonly IEInvoiceDbContext _db;
+    private readonly IDocumentPartyDirectory? _parties;
 
-    public ListSubmissionsHandler(IEInvoiceDbContext db) => _db = db;
+    public ListSubmissionsHandler(IEInvoiceDbContext db, IEnumerable<IDocumentPartyDirectory> parties)
+    {
+        _db = db;
+        _parties = parties.FirstOrDefault();
+    }
 
     public async Task<PagedResult<SubmissionDto>> Handle(ListSubmissionsQuery request, CancellationToken cancellationToken)
     {
@@ -195,13 +205,57 @@ public class ListSubmissionsHandler : IRequestHandler<ListSubmissionsQuery, Page
             query = query.Where(s => s.Status == request.Status.Value);
         }
 
+        var from = TurkeyDateRange.StartUtc(request.From);
+        if (from.HasValue)
+        {
+            query = query.Where(s => s.QueuedAt >= from.Value);
+        }
+
+        var to = TurkeyDateRange.EndUtcExclusive(request.To);
+        if (to.HasValue)
+        {
+            query = query.Where(s => s.QueuedAt < to.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var text = request.Search.Trim();
+            var pattern = "%" + text.ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var byParty = _parties is null ? [] : (await _parties.FindAsync(text, cancellationToken)).ToList();
+            query = query.Where(s => EF.Functions.Like(s.DocumentNumber.ToLower(), pattern, "\\") || byParty.Contains(s.InvoiceId));
+        }
+
         var total = await query.CountAsync(cancellationToken);
-        var items = await query.OrderByDescending(s => s.QueuedAt)
+        var items = await query.OrderByDescending(s => s.QueuedAt).ThenByDescending(s => s.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        return new PagedResult<SubmissionDto>(items.Select(SubmissionDto.From).ToList(), request.Page, request.PageSize, total);
+        var names = _parties is null || items.Count == 0
+            ? new Dictionary<Guid, DocumentPartyName>()
+            : await _parties.GetAsync(items.Select(s => s.InvoiceId).ToList(), cancellationToken);
+
+        var dtos = items.Select(s => names.TryGetValue(s.InvoiceId, out var party)
+            ? SubmissionDto.From(s) with { ReceiverName = party.Name, ReceiverTaxNumber = party.TaxNumber }
+            : SubmissionDto.From(s)).ToList();
+        return new PagedResult<SubmissionDto>(dtos, request.Page, request.PageSize, total);
+    }
+}
+
+/// <summary>The submissions of the given documents; documents never sent are left out.</summary>
+public record GetSubmissionsQuery(IReadOnlyCollection<Guid> DocumentIds) : IRequest<IReadOnlyList<SubmissionDto>>, IEInvoiceRequest;
+
+public class GetSubmissionsHandler : IRequestHandler<GetSubmissionsQuery, IReadOnlyList<SubmissionDto>>
+{
+    private readonly IEInvoiceDbContext _db;
+
+    public GetSubmissionsHandler(IEInvoiceDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<SubmissionDto>> Handle(GetSubmissionsQuery request, CancellationToken cancellationToken)
+    {
+        var ids = request.DocumentIds.ToList();
+        var submissions = await _db.Submissions.AsNoTracking().Where(s => ids.Contains(s.InvoiceId)).ToListAsync(cancellationToken);
+        return submissions.Select(SubmissionDto.From).ToList();
     }
 }
 

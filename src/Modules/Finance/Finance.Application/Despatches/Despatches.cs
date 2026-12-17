@@ -251,7 +251,9 @@ public class DeleteDespatchHandler : IRequestHandler<DeleteDespatchCommand, bool
     }
 }
 
-public record ListDespatchesQuery(int Page = 1, int PageSize = 20, DespatchStatus? Status = null, string? Search = null)
+/// <param name="From">First despatch day in Turkey's calendar; <paramref name="To"/> is the last, included.</param>
+public record ListDespatchesQuery(int Page = 1, int PageSize = 20, DespatchStatus? Status = null, string? Search = null,
+    DateOnly? From = null, DateOnly? To = null)
     : IRequest<PagedResult<DespatchSummaryDto>>, IFinanceRequest;
 
 public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
@@ -261,6 +263,8 @@ public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, 100);
         RuleFor(q => q.Search).MaximumLength(100);
+        RuleFor(q => q.To).GreaterThanOrEqualTo(q => q.From).When(q => q.From.HasValue && q.To.HasValue)
+            .WithMessage("Bitiş tarihi başlangıçtan önce olamaz.");
     }
 }
 
@@ -282,12 +286,26 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
         {
             var pattern = "%" + request.Search.Trim().ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
             query = query.Where(d => EF.Functions.Like((d.CustomerName ?? "").ToLower(), pattern, "\\")
-                                     || EF.Functions.Like((d.DocumentNumber ?? "").ToLower(), pattern, "\\"));
+                                     || EF.Functions.Like((d.DocumentNumber ?? "").ToLower(), pattern, "\\")
+                                     || EF.Functions.Like(d.Party.TaxNumber ?? "", pattern, "\\"));
+        }
+
+        var from = TurkeyDateRange.StartUtc(request.From);
+        if (from.HasValue)
+        {
+            query = query.Where(d => d.DespatchDate >= from.Value);
+        }
+
+        var to = TurkeyDateRange.EndUtcExclusive(request.To);
+        if (to.HasValue)
+        {
+            query = query.Where(d => d.DespatchDate < to.Value);
         }
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderByDescending(d => d.DespatchDate)
+            .ThenByDescending(d => d.DocumentNumber)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(d => new DespatchSummaryDto(d.Id, d.DocumentNumber, d.Status, d.Ettn, d.DespatchDate, d.ShipmentDate,

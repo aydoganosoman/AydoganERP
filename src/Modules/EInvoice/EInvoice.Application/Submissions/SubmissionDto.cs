@@ -18,7 +18,9 @@ public record SubmissionDto(
     DateTime? NextAttemptAt,
     bool CanRetry,
     bool CanCancel,
-    int DocumentKind)
+    int DocumentKind,
+    string? ReceiverName = null,
+    string? ReceiverTaxNumber = null)
 {
     public static SubmissionDto From(EInvoiceSubmission s) =>
         new(s.Id, s.InvoiceId, s.DocumentNumber, s.Ettn, s.ProviderKey, s.Status, s.ProviderStatus, s.Detail,

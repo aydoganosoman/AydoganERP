@@ -22,6 +22,9 @@ export interface Submission {
     canCancel: boolean;
     /** 1 e-invoice, 2 e-archive, 3 e-despatch; for a despatch invoiceId is the despatch's id. */
     documentKind: number;
+    /** Filled in by the submissions list. */
+    receiverName?: string | null;
+    receiverTaxNumber?: string | null;
 }
 
 export const documentKinds: Record<number, string> = { 1: 'E-Fatura', 2: 'E-Arşiv', 3: 'E-İrsaliye' };
@@ -201,8 +204,24 @@ export function errorMessage(error: any, fallback = 'İşlem tamamlanamadı.'): 
 }
 
 /** Downloads a file the API serves, under the name it gives. */
-export async function downloadFile(path: string, fallbackName: string) {
-    const response = await api.get(path, { responseType: 'blob' });
+export async function downloadFile(path: string, fallbackName: string, params?: Record<string, unknown>) {
+    try {
+        saveBlob(await api.get(path, { responseType: 'blob', params }), fallbackName);
+    } catch (error) {
+        throw await readBlobError(error);
+    }
+}
+
+/** Posts a request whose answer is a file (e.g. a zip of PDFs) and saves it. */
+export async function downloadPost(path: string, body: unknown, fallbackName: string) {
+    try {
+        saveBlob(await api.post(path, body, { responseType: 'blob' }), fallbackName);
+    } catch (error) {
+        throw await readBlobError(error);
+    }
+}
+
+function saveBlob(response: { data: Blob; headers: Record<string, any> }, fallbackName: string) {
     const disposition: string = response.headers['content-disposition'] ?? '';
     const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
     const name = match ? decodeURIComponent(match[1] ?? match[2]) : fallbackName;
@@ -213,4 +232,17 @@ export async function downloadFile(path: string, fallbackName: string) {
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** A failed blob request carries its ProblemDetails as a Blob; reads it so errorMessage can show it. */
+async function readBlobError(error: any) {
+    const data = error?.response?.data;
+    if (data instanceof Blob) {
+        try {
+            error.response.data = JSON.parse(await data.text());
+        } catch {
+            // Not JSON; errorMessage falls back to the status.
+        }
+    }
+    return error;
 }

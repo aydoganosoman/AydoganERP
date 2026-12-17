@@ -10,8 +10,9 @@ using Microsoft.EntityFrameworkCore;
 namespace EInvoice.Application.Inbox;
 
 /// <param name="Search">Matches the document number, the sender's name or tax number.</param>
-public record ListIncomingDespatchesQuery(IncomingDespatchStatus? Status, string? Search, int Page = 1, int PageSize = 20)
-    : IRequest<PagedResult<IncomingDespatchDto>>, IEInvoiceRequest;
+/// <param name="ReceivedFrom">Received at or after; <paramref name="ReceivedTo"/> is exclusive.</param>
+public record ListIncomingDespatchesQuery(IncomingDespatchStatus? Status, string? Search, int Page = 1, int PageSize = 20,
+    DateTime? ReceivedFrom = null, DateTime? ReceivedTo = null) : IRequest<PagedResult<IncomingDespatchDto>>, IEInvoiceRequest;
 
 public class ListIncomingDespatchesValidator : AbstractValidator<ListIncomingDespatchesQuery>
 {
@@ -50,6 +51,16 @@ public class ListIncomingDespatchesHandler : IRequestHandler<ListIncomingDespatc
             query = query.Where(d => EF.Functions.Like(d.DocumentNumber.ToLower(), pattern, "\\")
                                      || EF.Functions.Like(d.SenderName.ToLower(), pattern, "\\")
                                      || EF.Functions.Like(d.SenderTaxNumber, pattern, "\\"));
+        }
+
+        if (request.ReceivedFrom.HasValue)
+        {
+            query = query.Where(d => d.ReceivedAt >= request.ReceivedFrom.Value);
+        }
+
+        if (request.ReceivedTo.HasValue)
+        {
+            query = query.Where(d => d.ReceivedAt < request.ReceivedTo.Value);
         }
 
         var total = await query.CountAsync(cancellationToken);

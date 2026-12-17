@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
@@ -73,9 +74,23 @@ public class EInvoiceModule : ICarterModule
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("einvoice.read");
 
+        // Selected invoices at once; each is queued or skipped on its own, with the reason.
+        app.MapPost("/api/einvoice/invoices/bulk-send", async (BulkDocumentsRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new BulkSendInvoicesCommand(body.Ids ?? []), ct)))
+            .RequirePermission("einvoice.send");
+
+        // The PDFs of the selected sent documents (invoices or despatches) in one zip.
+        app.MapPost("/api/einvoice/documents/bulk-pdf", async (BulkDocumentsRequest body, ISender sender, CancellationToken ct) =>
+        {
+            var file = await sender.Send(new BulkDocumentPdfQuery(body.Ids ?? []), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("einvoice.read");
+
+        // from/to are queue days in Turkey's calendar, both included; search matches the number or the receiver.
         app.MapGet("/api/einvoice/submissions", async (ISender sender, CancellationToken ct,
-                SubmissionStatus? status = null, int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListSubmissionsQuery(status, page, pageSize), ct)))
+                SubmissionStatus? status = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null,
+                string? search = null) =>
+            Results.Ok(await sender.Send(new ListSubmissionsQuery(status, page, pageSize, from, to, search), ct)))
             .RequirePermission("einvoice.read");
 
         app.MapGet("/api/einvoice/taxpayers/{taxNumber}", async (string taxNumber, ISender sender, CancellationToken ct) =>
@@ -84,9 +99,12 @@ public class EInvoiceModule : ICarterModule
     
         var inbox = app.MapGroup("/api/einvoice/inbox");
 
+        // from/to are days of arrival in Turkey's calendar, both included; receivedFrom/receivedTo are instants.
         inbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingInvoiceStatus? status = null, string? search = null,
-                DateTime? receivedFrom = null, DateTime? receivedTo = null, int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListIncomingInvoicesQuery(status, search, receivedFrom, receivedTo, page, pageSize), ct)))
+                DateTime? receivedFrom = null, DateTime? receivedTo = null, DateOnly? from = null, DateOnly? to = null,
+                int page = 1, int pageSize = 20) =>
+            Results.Ok(await sender.Send(new ListIncomingInvoicesQuery(status, search,
+                receivedFrom ?? TurkeyDateRange.StartUtc(from), receivedTo ?? TurkeyDateRange.EndUtcExclusive(to), page, pageSize), ct)))
             .RequirePermission("einvoice.read");
 
         // The worker reads every company's inbox on its own; this reads it now, and says if another read is running.
@@ -138,8 +156,9 @@ public class EInvoiceModule : ICarterModule
         var despatchInbox = app.MapGroup("/api/einvoice/despatch-inbox");
 
         despatchInbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingDespatchStatus? status = null,
-                string? search = null, int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListIncomingDespatchesQuery(status, search, page, pageSize), ct)))
+                string? search = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null) =>
+            Results.Ok(await sender.Send(new ListIncomingDespatchesQuery(status, search, page, pageSize,
+                TurkeyDateRange.StartUtc(from), TurkeyDateRange.EndUtcExclusive(to)), ct)))
             .RequirePermission("einvoice.read");
 
         despatchInbox.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -173,3 +192,5 @@ public record RejectIncomingInvoiceRequest(string? Reason);
 public record ReceiptAdviceRequest(DateTime DeliveredAt, string? Note, IReadOnlyList<ReceiptLineInput>? Lines);
 
 public record CancelEArchiveRequest(string? Reason);
+
+public record BulkDocumentsRequest(IReadOnlyList<Guid>? Ids);

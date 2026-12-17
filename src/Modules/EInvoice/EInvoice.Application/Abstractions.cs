@@ -3,6 +3,7 @@ using BuildingBlocks.Domain.Interfaces;
 using EInvoice.Abstractions;
 using EInvoice.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace EInvoice.Application;
@@ -14,6 +15,7 @@ public interface IEInvoiceDbContext
     DbSet<InboxSync> InboxSyncs { get; }
     DbSet<IncomingDespatch> IncomingDespatches { get; }
     DatabaseFacade Database { get; }
+    ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

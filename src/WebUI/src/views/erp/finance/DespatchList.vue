@@ -1,72 +1,88 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import api from '@/lib/axios';
-import type { Paged } from '@/lib/einvoice';
+import { useToast } from 'primevue/usetoast';
+import { useAuthStore } from '@/stores/auth';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import PeriodFilter from '@/components/list/PeriodFilter.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { defaultPeriod, type Period } from '@/lib/period';
+import { downloadPost, errorMessage, formatDate } from '@/lib/einvoice';
 
 // Despatch advices (sevk irsaliyeleri), newest first; issued ones can go out as e-İrsaliye.
 const router = useRouter();
-const rows = ref<any[]>([]);
-const total = ref(0);
-const loading = ref(true);
-const pageSize = ref(20);
-const first = ref(0);
-const search = ref('');
-const status = ref<number | null>(null);
+const toast = useToast();
+const auth = useAuthStore();
+const canReadEDocuments = computed(() => auth.hasPermission('einvoice.read'));
+
 const statusOptions = [
     { label: 'Taslak', value: 0 },
     { label: 'Kesildi', value: 1 }
 ];
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(load);
+type DespatchFilters = { period: Period; search: string; status: number | null };
+const list = useServerList<any, DespatchFilters>({
+    url: '/finance/despatches',
+    filters: () => ({ period: defaultPeriod(), search: '', status: null }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'İrsaliyeler okunamadı', detail: errorMessage(error), life: 5000 })
+});
+const { rows, total, loading, first, pageSize, filters, selection } = list;
+const busy = ref<string | null>(null);
 
-async function load() {
-    loading.value = true;
+onMounted(list.load);
+
+function goToDetail(event: { data: any; originalEvent: Event }) {
+    if ((event.originalEvent.target as HTMLElement | null)?.closest('button, a, .p-checkbox, [data-pc-section="rowcheckbox"]')) return;
+    router.push({ name: 'despatch-detail', params: { id: event.data.id } });
+}
+
+// Only despatches sent as e-İrsaliye have a PDF; the zip lists the others in a text file.
+async function bulkPdf() {
+    const ids = selection.value.filter((r) => r.status === 1).map((r) => r.id);
+    if (!ids.length) {
+        toast.add({ severity: 'warn', summary: 'PDF yok', detail: 'Yalnızca kesilip gönderilmiş irsaliyelerin PDF’i indirilebilir.', life: 5000 });
+        return;
+    }
+    busy.value = 'bulk:pdf';
     try {
-        const { data } = await api.get<Paged<any>>('/finance/despatches', {
-            params: { page: first.value / pageSize.value + 1, pageSize: pageSize.value, status: status.value ?? undefined, search: search.value.trim() || undefined }
-        });
-        rows.value = data.items;
-        total.value = data.totalCount;
+        await downloadPost('/einvoice/documents/bulk-pdf', { ids }, 'irsaliyeler.zip');
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'PDF’ler indirilemedi', detail: errorMessage(error), life: 6000 });
     } finally {
-        loading.value = false;
+        busy.value = null;
     }
 }
-
-function onPage(event: { first: number; rows: number }) {
-    first.value = event.first;
-    pageSize.value = event.rows;
-    load();
-}
-
-function onFilter() {
-    first.value = 0;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(load, 300);
-}
-
-const formatDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('tr-TR') : '-');
 </script>
 
 <template>
     <div class="card">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <h2 class="text-2xl font-bold">İrsaliyeler</h2>
-            <div class="flex gap-2">
-                <IconField>
-                    <InputIcon class="pi pi-search" />
-                    <InputText v-model="search" placeholder="Belge no veya alıcı" @input="onFilter" />
-                </IconField>
-                <Select v-model="status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear class="w-40" @change="onFilter" />
-                <Button label="Yeni İrsaliye" icon="pi pi-plus" @click="router.push({ name: 'despatch-new' })" />
-            </div>
+            <Button label="Yeni İrsaliye" icon="pi pi-plus" @click="router.push({ name: 'despatch-new' })" />
         </div>
 
-        <DataTable :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="[20, 50, 100]" dataKey="id" rowHover @page="onPage"
-            @row-click="(e) => router.push({ name: 'despatch-detail', params: { id: e.data.id } })">
-            <template #empty>Henüz irsaliye yok.</template>
+        <ListToolbar :selectedCount="selection.length" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
+            <template #quick>
+                <PeriodFilter v-model="filters.period" @change="list.apply" />
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="filters.search" placeholder="Belge no, alıcı, VKN" maxlength="100" class="w-64" aria-label="Ara" />
+                </IconField>
+                <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
+                    class="w-40" aria-label="Durum" @change="list.apply" />
+            </template>
+            <template #bulk>
+                <Button v-if="canReadEDocuments" label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :loading="busy === 'bulk:pdf'" @click="bulkPdf" />
+            </template>
+        </ListToolbar>
+
+        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id" rowHover class="cursor-pointer" @page="list.onPage" @row-click="goToDetail">
+            <template #empty>
+                <div class="text-center text-muted-color py-6">Bu ölçütlere uyan irsaliye yok.</div>
+            </template>
+            <Column selectionMode="multiple" headerStyle="width: 3rem" />
             <Column header="Belge No">
                 <template #body="{ data }">{{ data.documentNumber ?? 'Taslak' }}</template>
             </Column>

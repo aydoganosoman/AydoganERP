@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
+using BuildingBlocks.Domain.Common;
 using Carter;
 using Finance.Application.Despatches;
 using Finance.Application.Invoices;
@@ -17,11 +18,19 @@ public class FinanceModule : ICarterModule
     {
         var group = app.MapGroup("/api/finance/invoices");
 
-        group.MapGet("/", async (ISender sender, CancellationToken ct,
-            int page = 1, int pageSize = 20,
-            InvoiceType? type = null, InvoiceStatus? status = null) =>
-            Results.Ok(await sender.Send(new ListInvoicesQuery(page, pageSize, type, status), ct)))
+        // Filters: invoiceType (or type), from/to (invoice days, both included), q (number, party, tax number),
+        // status, eDocumentStatus, documentType, scenario, kind, currency, minTotal/maxTotal.
+        group.MapGet("/", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct,
+                int page = 1, int pageSize = 20) =>
+            Results.Ok(await sender.Send(new ListInvoicesQuery(filter.ToFilter(), page, pageSize), ct)))
             .RequirePermission("finance.read");
+
+        // The same filters, every matching invoice, as CSV for Excel.
+        group.MapGet("/export", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct) =>
+        {
+            var file = await sender.Send(new ExportInvoicesQuery(filter.ToFilter()), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("finance.read");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
@@ -58,8 +67,8 @@ public class FinanceModule : ICarterModule
         var despatches = app.MapGroup("/api/finance/despatches");
 
         despatches.MapGet("/", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 20,
-                DespatchStatus? status = null, string? search = null) =>
-            Results.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search), ct)))
+                DespatchStatus? status = null, string? search = null, DateOnly? from = null, DateOnly? to = null) =>
+            Results.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search, from, to), ct)))
             .RequirePermission("finance.read");
 
         despatches.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -89,3 +98,23 @@ public class FinanceModule : ICarterModule
 }
 
 public record IssueInvoiceRequest(string? DocumentNumber);
+
+/// <summary>The invoice list's query string. <c>type</c> is the older name of <c>invoiceType</c>.</summary>
+public record InvoiceListParameters(
+    InvoiceType? InvoiceType,
+    InvoiceType? Type,
+    DateOnly? From,
+    DateOnly? To,
+    string? Q,
+    InvoiceStatus? Status,
+    EDocumentFilter? EDocumentStatus,
+    EDocumentType? DocumentType,
+    InvoiceScenario? Scenario,
+    InvoiceKind? Kind,
+    CurrencyCode? Currency,
+    decimal? MinTotal,
+    decimal? MaxTotal)
+{
+    public InvoiceListFilter ToFilter() =>
+        new(InvoiceType ?? Type, From, To, Q, Status, EDocumentStatus, DocumentType, Scenario, Kind, Currency, MinTotal, MaxTotal);
+}

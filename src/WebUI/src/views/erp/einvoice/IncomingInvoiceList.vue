@@ -5,6 +5,10 @@ import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import PeriodFilter from '@/components/list/PeriodFilter.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { defaultPeriod, type Period } from '@/lib/period';
 import {
     downloadFile,
     errorMessage,
@@ -16,7 +20,6 @@ import {
     statusWord,
     type InboxSync,
     type IncomingInvoice,
-    type Paged,
     type PurchaseRecordResult
 } from '@/lib/einvoice';
 
@@ -29,14 +32,15 @@ const canAnswer = computed(() => auth.hasPermission('einvoice.answer'));
 const canRecordPurchase = computed(() => auth.hasPermission('finance.create'));
 const router = useRouter();
 
-const rows = ref<IncomingInvoice[]>([]);
-const total = ref(0);
-const loading = ref(false);
-const first = ref(0);
-const pageSize = ref(20);
-const status = ref<number | null>(null);
-const search = ref('');
-const period = ref<Date[] | null>(null);
+type InboxFilters = { period: Period; search: string; status: number | null };
+// The period is the day of arrival (geliş tarihi).
+const list = useServerList<IncomingInvoice, InboxFilters>({
+    url: '/einvoice/inbox',
+    filters: () => ({ period: defaultPeriod(), search: '', status: null }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'Gelen faturalar okunamadı', detail: errorMessage(error), life: 5000 })
+});
+const { rows, total, loading, first, pageSize, filters, selection } = list;
+const load = list.load;
 const sync = ref<InboxSync | null>(null);
 const syncing = ref(false);
 const busy = ref<string | null>(null);
@@ -45,31 +49,9 @@ const rejecting = ref<IncomingInvoice | null>(null);
 const rejectReason = ref('');
 
 const statusOptions = Object.entries(incomingStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }));
+const answerableSelected = computed(() => selection.value.filter((r) => r.canAnswer));
 
 onMounted(() => Promise.all([load(), loadSync()]));
-
-async function load() {
-    loading.value = true;
-    try {
-        const [from, to] = period.value ?? [];
-        const { data } = await api.get<Paged<IncomingInvoice>>('/einvoice/inbox', {
-            params: {
-                status: status.value ?? undefined,
-                search: search.value.trim() || undefined,
-                receivedFrom: from ? startOfDay(from).toISOString() : undefined,
-                receivedTo: to ? startOfDay(addDays(to, 1)).toISOString() : from ? startOfDay(addDays(from, 1)).toISOString() : undefined,
-                page: first.value / pageSize.value + 1,
-                pageSize: pageSize.value
-            }
-        });
-        rows.value = data.items;
-        total.value = data.totalCount;
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Gelen faturalar okunamadı', detail: errorMessage(error), life: 5000 });
-    } finally {
-        loading.value = false;
-    }
-}
 
 async function loadSync() {
     try {
@@ -104,19 +86,8 @@ async function syncNow() {
     }
 }
 
-function onPage(event: { first: number; rows: number }) {
-    first.value = event.first;
-    pageSize.value = event.rows;
-    load();
-}
-
-function onFilter() {
-    first.value = 0;
-    load();
-}
-
 function replace(updated: IncomingInvoice) {
-    rows.value = rows.value.map((r) => (r.id === updated.id ? updated : r));
+    list.replaceRow(updated);
 }
 
 async function act(row: IncomingInvoice, action: 'pdf' | 'xml' | 'refresh' | 'accept', failure: string) {
@@ -205,14 +176,40 @@ function daysLeft(row: IncomingInvoice): string | null {
     return hours < 24 ? `${Math.max(0, Math.floor(hours))} saat kaldı` : `${Math.floor(hours / 24)} gün kaldı`;
 }
 
-function startOfDay(date: Date) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(date: Date, days: number) {
-    const copy = new Date(date);
-    copy.setDate(copy.getDate() + days);
-    return copy;
+// Accepts each selected invoice that still awaits an answer, one by one; one failing does not stop the others.
+function bulkAccept() {
+    const chosen = answerableSelected.value;
+    if (!chosen.length) return;
+    const skipped = selection.value.length - chosen.length;
+    confirm.require({
+        header: 'Seçili faturaları kabul et',
+        message: `${chosen.length} fatura kabul edilecek${skipped ? ` (${skipped} fatura yanıtlanamaz durumda olduğu için atlanacak)` : ''}. Bu yanıt geri alınamaz.`,
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: 'Kabul et',
+        rejectLabel: 'Vazgeç',
+        rejectProps: { severity: 'secondary', outlined: true },
+        accept: async () => {
+            busy.value = 'bulk:accept';
+            const failures: string[] = [];
+            let accepted = 0;
+            for (const row of chosen) {
+                try {
+                    replace((await api.post<IncomingInvoice>(`/einvoice/inbox/${row.id}/accept`)).data);
+                    accepted++;
+                } catch (error) {
+                    failures.push(`${row.documentNumber}: ${errorMessage(error)}`);
+                }
+            }
+            busy.value = null;
+            selection.value = [];
+            toast.add({
+                severity: failures.length ? 'warn' : 'success',
+                summary: `${accepted} fatura kabul edildi${failures.length ? `, ${failures.length} kabul edilemedi` : ''}`,
+                detail: failures.slice(0, 5).join('\n') || undefined,
+                life: failures.length ? 10000 : 4000
+            });
+        }
+    });
 }
 </script>
 
@@ -234,20 +231,29 @@ function addDays(date: Date, days: number) {
             Son eşitleme başarısız ({{ sync.failures }}. kez): {{ sync.lastError }}
         </Message>
 
-        <div class="flex flex-wrap gap-2 mb-3">
-            <IconField class="grow md:grow-0">
-                <InputIcon class="pi pi-search" />
-                <InputText v-model="search" placeholder="Belge no, satıcı, VKN" class="w-full md:w-72" @keydown.enter="onFilter" />
-            </IconField>
-            <Select v-model="status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear class="w-48" @change="onFilter" />
-            <DatePicker v-model="period" selectionMode="range" dateFormat="dd.mm.yy" placeholder="Geliş tarihi" showButtonBar showIcon class="w-64"
-                @update:modelValue="onFilter" />
-            <Button icon="pi pi-filter" label="Filtrele" outlined @click="onFilter" />
-        </div>
+        <ListToolbar :selectedCount="selection.length" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
+            <template #quick>
+                <PeriodFilter v-model="filters.period" placeholder="Geliş tarihi" @change="list.apply" />
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="filters.search" placeholder="Belge no, satıcı, VKN" maxlength="100" class="w-64" aria-label="Ara" />
+                </IconField>
+                <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
+                    class="w-48" aria-label="Durum" @change="list.apply" />
+            </template>
+            <template #bulk>
+                <Button v-if="canAnswer" label="Toplu kabul et" icon="pi pi-check" size="small" severity="success" :disabled="!answerableSelected.length"
+                    :loading="busy === 'bulk:accept'" v-tooltip.bottom="`${answerableSelected.length} fatura yanıtlanabilir`" @click="bulkAccept" />
+            </template>
+        </ListToolbar>
 
-        <DataTable :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="[20, 50, 100]" dataKey="id" rowHover @page="onPage">
-            <template #empty>Gelen fatura yok.</template>
+        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id" rowHover @page="list.onPage">
+            <template #empty>
+                <div class="text-center text-muted-color py-6">Bu ölçütlere uyan gelen fatura yok.</div>
+            </template>
+            <Column selectionMode="multiple" headerStyle="width: 3rem" />
             <Column header="Belge No">
                 <template #body="{ data }">
                     <div class="font-medium">{{ data.documentNumber }}</div>
