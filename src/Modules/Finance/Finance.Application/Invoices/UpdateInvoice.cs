@@ -23,7 +23,8 @@ public record UpdateInvoiceCommand(
     string? Notes = null,
     string? ReturnInvoiceNumber = null,
     DateTime? ReturnInvoiceDate = null,
-    IReadOnlyList<InvoiceLineItem>? Lines = null)
+    IReadOnlyList<InvoiceLineItem>? Lines = null,
+    string? PaymentIban = null)
     : IRequest<InvoiceDto>, IFinanceRequest, IInvoiceInput;
 
 public class UpdateInvoiceValidator : InvoiceInputValidator<UpdateInvoiceCommand>;

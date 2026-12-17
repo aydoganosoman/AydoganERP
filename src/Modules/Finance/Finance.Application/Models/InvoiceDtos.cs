@@ -75,7 +75,8 @@ public record InvoiceDto(
     decimal PayableTotal,
     string? Notes,
     IReadOnlyList<InvoiceLineDto> Lines,
-    IReadOnlyList<string> IssueProblems)
+    IReadOnlyList<string> IssueProblems,
+    string? PaymentIban)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
     public static InvoiceDto From(Invoice invoice) =>
@@ -85,7 +86,7 @@ public record InvoiceDto(
             invoice.ExchangeRate, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate, invoice.SubTotal,
             invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total, invoice.PayableTotal,
             invoice.Notes, invoice.Lines.OrderBy(l => l.LineNumber).Select(InvoiceLineDto.From).ToList(),
-            invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : []);
+            invoice.Status == InvoiceStatus.Draft ? invoice.GetIssueProblems() : [], invoice.PaymentIban);
 }
 
 public record InvoiceSummaryDto(

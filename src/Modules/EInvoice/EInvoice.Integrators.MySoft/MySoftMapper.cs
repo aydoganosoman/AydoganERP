@@ -10,10 +10,17 @@ internal static class MySoftMapper
     /// <summary>Turkey has no daylight saving since 2016; GİB dates are local.</summary>
     private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
 
-    public static MySoftInvoiceRequest ToRequest(InvoiceDocument document, string? connectorGuid)
+    public static MySoftInvoiceRequest ToRequest(InvoiceDocument document, string? connectorGuid, string? sellerTaxNumber)
     {
         var local = document.IssueDateUtc + TurkeyOffset;
         var buyer = document.Buyer;
+        var country = buyer.Country.ToUpper(CultureInfo.GetCultureInfo("tr-TR"));
+        // A public-sector invoice is paid by the institution itself, into the account it names.
+        var publicSector = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Public };
+        if (publicSector && document.PaymentIban is null)
+        {
+            throw new IntegratorRejectedException("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
+        }
 
         return new MySoftInvoiceRequest
         {
@@ -36,12 +43,21 @@ internal static class MySoftMapper
             // E-archive goes to no inbox, so it carries no alias.
             PkAlias = document.DocumentKind == EDocumentKind.EInvoice ? buyer.PkAlias : null,
             ReferanceKey = document.DocumentNumber,
+            TenantIdentifierNumber = string.IsNullOrWhiteSpace(sellerTaxNumber) ? null : sellerTaxNumber.Trim(),
+            PublicServicePayeeVKN = publicSector ? buyer.TaxNumber : null,
+            PublicServicePayeePartyName = publicSector ? buyer.Name : null,
+            PublicServicePayeeCountry = publicSector ? country : null,
+            PublicServicePayeeCity = publicSector ? buyer.City : null,
+            PublicServicePayeeCitysubdivision = publicSector ? buyer.District : null,
+            PaymentMeans = publicSector
+                ? [new MySoftPaymentMeans("42", "BANKA", new MySoftFinancialAccount(document.CurrencyCode, document.PaymentIban!, ""))]
+                : [],
             InvoiceAccount = new MySoftAccount
             {
                 VknTckn = buyer.TaxNumber,
                 AccountName = buyer.Name,
                 TaxOfficeName = buyer.TaxOffice,
-                CountryName = buyer.Country.ToUpper(CultureInfo.GetCultureInfo("tr-TR")),
+                CountryName = country,
                 CityName = buyer.City,
                 CitySubdivision = buyer.District,
                 StreetName = buyer.AddressLine,

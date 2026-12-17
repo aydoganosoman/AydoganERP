@@ -33,6 +33,9 @@ public sealed class FakeBienServer : HttpMessageHandler
     public ConcurrentQueue<Uri> Requests { get; } = new();
     public ConcurrentQueue<XDocument> Envelopes { get; } = new();
 
+    /// <summary>E-archive cancellations as received: the invoice id and the cancel date as written.</summary>
+    public ConcurrentQueue<(string InvoiceId, string CancelDate)> Cancellations { get; } = new();
+
     /// <summary>Schema errors of the requests received; a test that sends something asserts it stays empty.</summary>
     public ConcurrentQueue<string> SchemaErrors { get; } = new();
 
@@ -81,6 +84,7 @@ public sealed class FakeBienServer : HttpMessageHandler
             "GetInboxInvoicePdf" => InboxPdf(username, call),
             "SendDocumentResponse" => Answer(username, call),
             "SetInvoicesTaken" => Taken(username, call),
+            "CancelEArchiveInvoice" => Cancel(call),
             _ => Fault("s:Client", "Unknown operation.")
         };
     }
@@ -232,6 +236,23 @@ public sealed class FakeBienServer : HttpMessageHandler
         }
 
         return Result("SetInvoicesTaken", true, null, flag: true);
+    }
+
+    /// <summary>Only a sent e-archive invoice that stands can be cancelled; Bien knows it by its ETTN.</summary>
+    private HttpResponseMessage Cancel(XElement call)
+    {
+        var request = call.Element(Tns + "request")!;
+        var id = request.Attribute("InvoiceId")!.Value;
+        Cancellations.Enqueue((id, request.Attribute("CancelDate")!.Value));
+
+        var sent = SentInvoices.FirstOrDefault(i => Ettn(i).ToString() == id);
+        if (sent is null || sent.Element(Tns + "Scenario")!.Value != "eArchive")
+        {
+            return Result("CancelEArchiveInvoice", false, $"İptal edilecek e-arşiv fatura bulunamadı.{Username}");
+        }
+
+        _statuses[Ettn(sent)] = "EArchivedCanceled";
+        return Result("CancelEArchiveInvoice", true, null, flag: true);
     }
 
     private static DateTime TurkeyTimeToUtc(string value) =>

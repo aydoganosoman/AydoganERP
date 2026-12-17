@@ -209,6 +209,21 @@ public class BienIntegrator : IEInvoiceIntegrator
         }
     }
 
+    /// <summary>Bien takes the ETTN as the invoice's id here, and the cancel time as Turkey's time.</summary>
+    public async Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc,
+        CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(Endpoint(account), account, "CancelEArchiveInvoice",
+            new XElement(Service + "request",
+                new XAttribute("InvoiceId", ettn.ToString()),
+                new XAttribute("CancelDate", BienTime(cancelledAtUtc))),
+            cancellationToken);
+        if (!Succeeded(result) || string.Equals(result.Attribute("Value")?.Value, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not cancel the e-archive invoice.");
+        }
+    }
+
     internal const int InboxPageSize = 100;
 
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";

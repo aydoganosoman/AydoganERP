@@ -91,6 +91,37 @@ public class SubmissionProcessor
         return SubmissionDto.From(submission);
     }
 
+    /// <summary>
+    /// Cancels a sent e-archive invoice at GİB, then the invoice itself. GİB is asked first: an invoice cancelled
+    /// here but standing at GİB would be worse than the other way round, which a second try puts right.
+    /// </summary>
+    public async Task<SubmissionDto> CancelEArchiveAsync(Guid invoiceId, string? reason, CancellationToken cancellationToken)
+    {
+        var submission = await LoadAsync(s => s.InvoiceId == invoiceId, cancellationToken)
+            ?? throw new NotFoundException(nameof(EInvoiceSubmission), invoiceId);
+
+        if (submission.Status != SubmissionStatus.Cancelled)
+        {
+            if (!submission.CanCancel)
+            {
+                submission.MarkCancelled(reason, Now); // throws with the reason it cannot be
+            }
+
+            var (account, integrator) = await ConnectAsync(submission.ProviderKey, cancellationToken);
+            await CallAsync(async () =>
+            {
+                await integrator.CancelEArchiveAsync(account, submission.Ettn, Now, cancellationToken);
+                return true;
+            }, cancellationToken);
+
+            submission.MarkCancelled(reason, Now);
+            await SaveAsync(cancellationToken);
+        }
+
+        await _documents.MarkCancelledAsync(invoiceId, cancellationToken);
+        return SubmissionDto.From(submission);
+    }
+
     public async Task<DocumentFile> GetPdfAsync(Guid invoiceId, CancellationToken cancellationToken)
     {
         var submission = await LoadAsync(s => s.InvoiceId == invoiceId, cancellationToken)

@@ -28,6 +28,12 @@ public interface IEInvoiceIntegrator
     Task<DocumentFile> GetPdfAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Cancels a sent e-archive invoice at GİB. Throws <see cref="IntegratorRejectedException"/> when the integrator
+    /// refuses it, for example because the cancellation period has passed, or cannot cancel e-archive invoices.
+    /// </summary>
+    Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc, CancellationToken cancellationToken);
+
     /// <summary>GİB's registry entry for a tax number; null when it is not an e-invoice taxpayer.</summary>
     Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken);
 
@@ -56,7 +62,8 @@ public interface IEInvoiceIntegrator
 
 /// <summary>Invoices that reached the integrator between <paramref name="ReceivedFrom"/> and <paramref name="ReceivedTo"/> (UTC).</summary>
 /// <param name="Cursor">Null for the first page; otherwise the <see cref="InboxPage.NextCursor"/> of the previous one.</param>
-public record InboxQuery(DateTime ReceivedFrom, DateTime ReceivedTo, string? Cursor);
+/// <param name="CompanyTaxNumber">The receiving company's VKN, for integrator accounts that serve several companies.</param>
+public record InboxQuery(DateTime ReceivedFrom, DateTime ReceivedTo, string? Cursor, string? CompanyTaxNumber = null);
 
 public record InboxPage(IReadOnlyList<InboxItem> Items, string? NextCursor);
 

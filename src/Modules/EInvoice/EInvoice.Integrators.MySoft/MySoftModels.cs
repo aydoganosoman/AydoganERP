@@ -47,6 +47,14 @@ internal sealed class MySoftInvoiceRequest
     public List<MySoftNote> Notes { get; init; } = [];
     public string? PkAlias { get; init; }
     public required string ReferanceKey { get; init; }
+    /// <summary>The issuing company's VKN, so an account that serves several companies sends from the right one.</summary>
+    public string? TenantIdentifierNumber { get; init; }
+    public string? PublicServicePayeeVKN { get; init; }
+    public string? PublicServicePayeePartyName { get; init; }
+    public string? PublicServicePayeeCountry { get; init; }
+    public string? PublicServicePayeeCity { get; init; }
+    public string? PublicServicePayeeCitysubdivision { get; init; }
+    public List<MySoftPaymentMeans> PaymentMeans { get; init; } = [];
     public required MySoftAccount InvoiceAccount { get; init; }
     [JsonPropertyName("isAddPayableAmountString")]
     public bool IsAddPayableAmountString { get; init; } = true;
@@ -56,6 +64,10 @@ internal sealed class MySoftInvoiceRequest
 }
 
 internal sealed record MySoftNote(string Note);
+
+internal sealed record MySoftPaymentMeans(string PaymentMeansCode, string PaymentChannelCode, MySoftFinancialAccount PayeeFinancialAccount);
+
+internal sealed record MySoftFinancialAccount(string CurrencyCode, string ID, string PaymentNote);
 
 internal sealed class MySoftAccount
 {

@@ -164,6 +164,23 @@ public class RefreshSubmissionHandler : IRequestHandler<RefreshSubmissionCommand
         _processor.RefreshAsync(request.InvoiceId, cancellationToken);
 }
 
+public record CancelEArchiveCommand(Guid InvoiceId, string? Reason) : IRequest<SubmissionDto>;
+
+public class CancelEArchiveValidator : AbstractValidator<CancelEArchiveCommand>
+{
+    public CancelEArchiveValidator() => RuleFor(c => c.Reason).MaximumLength(500);
+}
+
+public class CancelEArchiveHandler : IRequestHandler<CancelEArchiveCommand, SubmissionDto>
+{
+    private readonly SubmissionProcessor _processor;
+
+    public CancelEArchiveHandler(SubmissionProcessor processor) => _processor = processor;
+
+    public Task<SubmissionDto> Handle(CancelEArchiveCommand request, CancellationToken cancellationToken) =>
+        _processor.CancelEArchiveAsync(request.InvoiceId, request.Reason, cancellationToken);
+}
+
 public record GetDocumentPdfQuery(Guid InvoiceId) : IRequest<DocumentFile>;
 
 public class GetDocumentPdfHandler : IRequestHandler<GetDocumentPdfQuery, DocumentFile>

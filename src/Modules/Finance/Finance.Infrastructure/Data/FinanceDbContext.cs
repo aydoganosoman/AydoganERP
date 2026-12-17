@@ -35,6 +35,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.Property(e => e.CustomerName).HasMaxLength(250);
             entity.Property(e => e.Notes).HasMaxLength(2000);
             entity.Property(e => e.ReturnInvoiceNumber).HasMaxLength(50);
+            entity.Property(e => e.PaymentIban).HasMaxLength(34);
             entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
             foreach (var amount in new[] { nameof(Invoice.SubTotal), nameof(Invoice.DiscountTotal), nameof(Invoice.VatTotal),
                          nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal) })

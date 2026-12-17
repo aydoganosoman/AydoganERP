@@ -50,6 +50,7 @@ public static class UblInvoiceWriter
             Basic("IssueTime", local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
             Basic("InvoiceTypeCode", InvoiceTypeCode(document.Kind)),
             string.IsNullOrWhiteSpace(document.Notes) ? null : Basic("Note", document.Notes.Trim()),
+            Basic("Note", AmountInWords.Note(document.PayableTotal, currency)),
             Basic("DocumentCurrencyCode", currency),
             Basic("LineCountNumeric", lines.Count.ToString(CultureInfo.InvariantCulture)),
             BillingReference(document),
@@ -61,6 +62,7 @@ public static class UblInvoiceWriter
             new XElement(Cac + "AccountingCustomerParty",
                 Party(buyer.TaxNumber, buyer.Name, buyer.TaxOffice, buyer.Country, buyer.City, buyer.District,
                     buyer.AddressLine, buyer.Email, buyer.Phone, null)),
+            PaymentMeans(document, currency),
             foreign
                 ? new XElement(Cac + "PricingExchangeRate",
                     Basic("SourceCurrencyCode", currency),
@@ -124,6 +126,27 @@ public static class UblInvoiceWriter
         DocumentInvoiceKind.ExportRegistered => "IHRACKAYITLI",
         _ => throw new IntegratorRejectedException($"The invoice kind {kind} has no UBL-TR type.")
     };
+
+    /// <summary>
+    /// A public-sector (KAMU) invoice names the account the institution pays into, as a bank transfer (code 42).
+    /// Finance does not issue one without it; the check here keeps a stray document from going out without it.
+    /// </summary>
+    private static XElement? PaymentMeans(InvoiceDocument document, string currency)
+    {
+        if (document.DocumentKind != EDocumentKind.EInvoice || document.Scenario != DocumentScenario.Public)
+        {
+            return null;
+        }
+
+        var iban = document.PaymentIban
+                   ?? throw new IntegratorRejectedException("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
+        return new XElement(Cac + "PaymentMeans",
+            Basic("PaymentMeansCode", "42"),
+            Basic("PaymentChannelCode", "BANKA"),
+            new XElement(Cac + "PayeeFinancialAccount",
+                Basic("ID", iban),
+                Basic("CurrencyCode", currency)));
+    }
 
     /// <summary>A return names the invoice it returns.</summary>
     private static XElement? BillingReference(InvoiceDocument document) =>

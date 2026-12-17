@@ -12,7 +12,7 @@ namespace AydoganERP.Tests.Integration;
 public class EInvoiceApiTests
 {
     // Values of EInvoice.Domain.SubmissionStatus.
-    private const int Queued = 1, Processing = 2, Delivered = 3, Failed = 6;
+    private const int Queued = 1, Processing = 2, Delivered = 3, Failed = 6, Cancelled = 7;
 
     // Values of TenantManagement.Domain.Entities.EInvoiceProvider.
     private const int MySoftProvider = 1, BienProvider = 2;
@@ -211,6 +211,100 @@ public class EInvoiceApiTests
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.DoesNotContain("Yanlis-Sifre-9", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Bien_SentEArchive_IsCancelledAtGib_AndTheInvoiceWithIt()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        await FillInCompanyAsync(account.Token);
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
+        var sent = await WaitForStatusAsync(account.Token, invoice.Id, Processing);
+        Assert.True(sent.GetProperty("canCancel").GetBoolean());
+
+        var cancelled = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token,
+            new { reason = "Yanlış tutar" });
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        var body = await cancelled.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(Cancelled, body.GetProperty("status").GetInt32());
+        Assert.Equal("Yanlış tutar", body.GetProperty("detail").GetString());
+        Assert.False(body.GetProperty("canCancel").GetBoolean());
+        Assert.Contains(_fixture.Bien.Cancellations, c => c.InvoiceId == invoice.Ettn.ToString());
+        Assert.Empty(_fixture.Bien.SchemaErrors);
+
+        var financeInvoice = await (await SendAsync(HttpMethod.Get, $"/api/finance/invoices/{invoice.Id}", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, financeInvoice.GetProperty("status").GetInt32());
+
+        // Asking again changes nothing and does not go to Bien twice.
+        var calls = _fixture.Bien.Cancellations.Count(c => c.InvoiceId == invoice.Ettn.ToString());
+        var again = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(calls, _fixture.Bien.Cancellations.Count(c => c.InvoiceId == invoice.Ettn.ToString()));
+    }
+
+    [Fact]
+    public async Task Cancel_ThroughMySoft_IsRefusedWithTheReason_AndTheInvoiceStands()
+    {
+        var account = await ReadyAccountAsync();
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
+        await WaitForStatusAsync(account.Token, invoice.Id, Processing);
+
+        var refused = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Contains("not supported", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(Processing, (await GetSubmissionAsync(account.Token, invoice.Id)).GetProperty("status").GetInt32());
+        var financeInvoice = await (await SendAsync(HttpMethod.Get, $"/api/finance/invoices/{invoice.Id}", account.Token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, financeInvoice.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task UnsentDocument_CannotBeCancelled()
+    {
+        var account = await ReadyAccountAsync();
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+
+        var notFound = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/cancel", account.Token);
+
+        Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
+    }
+
+    [Fact]
+    public async Task PublicSectorInvoice_NeedsAValidIban_ToBeIssued()
+    {
+        var account = await RegisterAsync();
+        var draft = new
+        {
+            invoiceType = 0,
+            invoiceDate = "2026-12-17T09:00:00Z",
+            documentType = 1,
+            scenario = 6,
+            party = new { taxNumber = "1234567890", name = "Kamu Kurumu", taxOffice = "Çankaya", city = "Ankara", district = "Çankaya", pkAlias = "urn:mail:defaultpk@kamu.gov.tr" },
+            lines = new[] { new { description = "Hizmet", quantity = 1m, unitPrice = 100m, vatRate = 20m } },
+            paymentIban = (string?)null
+        };
+
+        var created = await SendAsync(HttpMethod.Post, "/api/finance/invoices", account.Token, draft);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains(body.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("IBAN"));
+
+        var invalid = await SendAsync(HttpMethod.Post, "/api/finance/invoices", account.Token,
+            draft with { paymentIban = "TR330006100519786457841327" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        var valid = await SendAsync(HttpMethod.Post, "/api/finance/invoices", account.Token,
+            draft with { paymentIban = "TR33 0006 1005 1978 6457 8413 26" });
+        var validBody = await valid.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("TR330006100519786457841326", validBody.GetProperty("paymentIban").GetString());
+        Assert.DoesNotContain(validBody.GetProperty("issueProblems").EnumerateArray(), p => p.GetString()!.Contains("IBAN"));
     }
 
     private async Task<JsonElement> WaitForStatusAsync(string token, Guid invoiceId, int status)

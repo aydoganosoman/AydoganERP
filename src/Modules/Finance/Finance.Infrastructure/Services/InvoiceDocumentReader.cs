@@ -37,6 +37,39 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
         }
     }
 
+    public async Task MarkCancelledAsync(Guid invoiceId, CancellationToken cancellationToken = default)
+    {
+        var ownTransaction = _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        try
+        {
+            var invoice = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId
+                    && i.InvoiceType == InvoiceType.Outgoing
+                    && i.DocumentType != EDocumentType.None
+                    && i.Status != InvoiceStatus.Draft, cancellationToken)
+                ?? throw new InvalidOperationException($"Invoice {invoiceId} is not an issued e-document of this company.");
+
+            if (invoice.Status != InvoiceStatus.Cancelled)
+            {
+                invoice.Cancel();
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.CommitAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.DisposeAsync();
+            }
+        }
+    }
+
     private static InvoiceDocument ToDocument(Invoice invoice)
     {
         var party = invoice.Party;
@@ -56,6 +89,6 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             (DocumentInvoiceKind)(int)invoice.Kind, invoice.InvoiceDate, invoice.Currency.ToString().ToUpperInvariant(),
             invoice.ExchangeRate, buyer, invoice.Notes, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate,
             invoice.SubTotal, invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total,
-            invoice.PayableTotal, lines);
+            invoice.PayableTotal, lines, invoice.PaymentIban);
     }
 }

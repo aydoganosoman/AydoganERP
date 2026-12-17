@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth';
 import { downloadFile, errorMessage, formatDateTime, isMoving, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
 
 // The e-document journey of one issued invoice: send it, follow its status, fetch its PDF.
-const props = defineProps<{ invoiceId: string; documentNumber?: string | null }>();
+const props = defineProps<{ invoiceId: string; documentNumber?: string | null; cancelled?: boolean }>();
+const emit = defineEmits<{ cancelled: [] }>();
 
 const toast = useToast();
 const auth = useAuthStore();
@@ -14,7 +15,9 @@ const canSend = computed(() => auth.hasPermission('einvoice.send'));
 
 const submission = ref<Submission | null>(null);
 const loaded = ref(false);
-const busy = ref<'' | 'send' | 'retry' | 'refresh' | 'pdf'>('');
+const busy = ref<'' | 'send' | 'retry' | 'refresh' | 'pdf' | 'cancel'>('');
+const cancelling = ref(false);
+const cancelReason = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const status = computed(() => (submission.value ? statusWord(submissionStatuses, submission.value.status) : null));
@@ -76,6 +79,16 @@ const refresh = () =>
         submission.value = data;
     }, 'Durum yenilenemedi');
 
+// GİB cancels the e-archive invoice first; the invoice is then marked cancelled here too.
+const cancel = () =>
+    run('cancel', async () => {
+        const { data } = await api.post<Submission>(`/einvoice/invoices/${props.invoiceId}/cancel`, { reason: cancelReason.value.trim() || null });
+        submission.value = data;
+        cancelling.value = false;
+        toast.add({ severity: 'success', summary: 'E-arşiv fatura iptal edildi', life: 4000 });
+        emit('cancelled');
+    }, 'İptal edilemedi');
+
 const pdf = () =>
     run('pdf', () => downloadFile(`/einvoice/invoices/${props.invoiceId}/pdf`, `${props.documentNumber ?? props.invoiceId}.pdf`),
         'PDF indirilemedi');
@@ -99,10 +112,12 @@ const pdf = () =>
             </div>
 
             <div class="flex gap-2">
-                <Button v-if="!submission && canSend" label="E-belge gönder" icon="pi pi-send" :loading="busy === 'send'" @click="send" />
+                <Button v-if="!submission && canSend && !cancelled" label="E-belge gönder" icon="pi pi-send" :loading="busy === 'send'" @click="send" />
                 <Button v-if="submission?.canRetry && canSend" label="Yeniden dene" icon="pi pi-replay" severity="warn" :loading="busy === 'retry'" @click="retry" />
                 <Button v-if="isSent" label="Durumu yenile" icon="pi pi-refresh" outlined :loading="busy === 'refresh'" @click="refresh" />
                 <Button v-if="isSent" label="PDF" icon="pi pi-file-pdf" outlined :loading="busy === 'pdf'" @click="pdf" />
+                <Button v-if="submission?.canCancel && canSend" label="İptal et" icon="pi pi-ban" severity="danger" outlined
+                    @click="(cancelReason = '', (cancelling = true))" />
             </div>
         </div>
 
@@ -113,5 +128,17 @@ const pdf = () =>
             </div>
         </Message>
         <div v-if="submission?.providerStatus" class="text-xs text-muted-color mt-2">Entegratör durumu: {{ submission.providerStatus }}</div>
+
+        <Dialog v-model:visible="cancelling" modal header="E-arşiv faturayı iptal et" :style="{ width: '32rem' }">
+            <p class="mb-3">
+                <b>{{ documentNumber }}</b> GİB'de iptal edilecek ve fatura iptal durumuna geçecek. Bu işlem geri alınamaz.
+            </p>
+            <label for="cancel-reason" class="font-semibold block mb-1">Gerekçe</label>
+            <Textarea id="cancel-reason" v-model="cancelReason" rows="2" maxlength="500" class="w-full" />
+            <template #footer>
+                <Button label="Vazgeç" severity="secondary" outlined @click="cancelling = false" />
+                <Button label="İptal et" icon="pi pi-ban" severity="danger" :loading="busy === 'cancel'" @click="cancel" />
+            </template>
+        </Dialog>
     </div>
 </template>

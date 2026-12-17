@@ -83,7 +83,8 @@ public record InvoiceDocument(
     decimal WithholdingTotal,
     decimal Total,
     decimal PayableTotal,
-    IReadOnlyList<InvoiceDocumentLine> Lines);
+    IReadOnlyList<InvoiceDocumentLine> Lines,
+    string? PaymentIban = null);
 
 /// <summary>Read access to issued e-documents for the module that sends them. Runs under the current company.</summary>
 public interface IInvoiceDocumentReader
@@ -93,4 +94,10 @@ public interface IInvoiceDocumentReader
     /// otherwise null.
     /// </summary>
     Task<InvoiceDocument?> GetIssuedEDocumentAsync(Guid invoiceId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks an issued e-document of the current company cancelled after GİB cancelled it. Does nothing when it
+    /// already is; throws when it is not an issued or cancelled e-document of the company.
+    /// </summary>
+    Task MarkCancelledAsync(Guid invoiceId, CancellationToken cancellationToken = default);
 }

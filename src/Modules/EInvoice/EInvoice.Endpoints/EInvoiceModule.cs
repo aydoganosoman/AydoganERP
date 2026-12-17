@@ -36,6 +36,10 @@ public class EInvoiceModule : ICarterModule
             Results.Ok(await sender.Send(new RefreshSubmissionCommand(invoiceId), ct)))
             .RequirePermission("einvoice.read");
 
+        invoices.MapPost("/cancel", async (Guid invoiceId, CancelEArchiveRequest? body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CancelEArchiveCommand(invoiceId, body?.Reason), ct)))
+            .RequirePermission("einvoice.send");
+
         invoices.MapGet("/pdf", async (Guid invoiceId, ISender sender, CancellationToken ct) =>
         {
             var file = await sender.Send(new GetDocumentPdfQuery(invoiceId), ct);
@@ -94,3 +98,5 @@ public class EInvoiceModule : ICarterModule
 }
 
 public record RejectIncomingInvoiceRequest(string? Reason);
+
+public record CancelEArchiveRequest(string? Reason);

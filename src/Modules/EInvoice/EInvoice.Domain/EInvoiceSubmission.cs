@@ -194,6 +194,32 @@ public class EInvoiceSubmission : ICompanyEntity
         NextAttemptAt = now - SentAt!.Value > StatusFollowUp ? null : now + PollDelay(StatusChecks);
     }
 
+    /// <summary>
+    /// A sent e-archive invoice can be cancelled at GİB while it stands. An e-invoice cannot: its buyer rejects it
+    /// or a return invoice undoes it.
+    /// </summary>
+    public bool CanCancel => DocumentKind == EArchiveKind && IsSent
+        && Status is not (SubmissionStatus.Cancelled or SubmissionStatus.Failed or SubmissionStatus.Rejected);
+
+    /// <summary>Records a cancellation the integrator confirmed.</summary>
+    public void MarkCancelled(string? reason, DateTime now)
+    {
+        if (!CanCancel)
+        {
+            throw new DomainException(DocumentKind == EArchiveKind
+                ? $"A {Status} e-archive invoice cannot be cancelled."
+                : "Only e-archive invoices can be cancelled; an e-invoice is rejected by its buyer or undone by a return invoice.");
+        }
+
+        Status = SubmissionStatus.Cancelled;
+        Detail = Truncate(string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
+        LastCheckedAt = now;
+        LeasedUntil = null;
+        NextAttemptAt = null;
+    }
+
+    private const int EArchiveKind = 2;
+
     /// <summary>True when no later status can arrive without someone acting.</summary>
     public bool IsSettled() => Status switch
     {

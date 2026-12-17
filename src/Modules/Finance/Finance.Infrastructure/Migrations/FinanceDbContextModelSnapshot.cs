@@ -75,6 +75,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<decimal>("PayableTotal")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("PaymentIban")
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)");
+
                     b.Property<DateTime?>("ReturnInvoiceDate")
                         .HasColumnType("timestamp with time zone");
 

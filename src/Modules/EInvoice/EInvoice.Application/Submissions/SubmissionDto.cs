@@ -16,10 +16,11 @@ public record SubmissionDto(
     DateTime? SentAt,
     DateTime? LastCheckedAt,
     DateTime? NextAttemptAt,
-    bool CanRetry)
+    bool CanRetry,
+    bool CanCancel)
 {
     public static SubmissionDto From(EInvoiceSubmission s) =>
         new(s.Id, s.InvoiceId, s.DocumentNumber, s.Ettn, s.ProviderKey, s.Status, s.ProviderStatus, s.Detail,
             s.SendAttempts, s.QueuedAt, s.SentAt, s.LastCheckedAt, s.NextAttemptAt,
-            s.Status == SubmissionStatus.Failed && !s.IsSent);
+            s.Status == SubmissionStatus.Failed && !s.IsSent, s.CanCancel);
 }

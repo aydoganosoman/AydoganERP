@@ -16,7 +16,8 @@ public sealed record InvoiceHeader(
     DateTime? DueDate = null,
     string? Notes = null,
     string? ReturnInvoiceNumber = null,
-    DateTime? ReturnInvoiceDate = null);
+    DateTime? ReturnInvoiceDate = null,
+    string? PaymentIban = null);
 
 public class Invoice : ICompanyEntity
 {
@@ -55,6 +56,8 @@ public class Invoice : ICompanyEntity
     /// <summary>What the buyer pays the seller: total minus withheld VAT.</summary>
     public decimal PayableTotal { get; private set; }
     public string? Notes { get; private set; }
+    /// <summary>The seller's account the buyer pays into; a public-sector (KAMU) e-invoice must name one.</summary>
+    public string? PaymentIban { get; private set; }
     public List<InvoiceLine> Lines { get; private set; } = new();
 
     public bool IsEDocument => DocumentType != EDocumentType.None;
@@ -87,6 +90,8 @@ public class Invoice : ICompanyEntity
         Guard.Against(header.ExchangeRate <= 0, "Exchange rate must be positive.");
         Guard.Against(header.Currency == CurrencyCode.Try && header.ExchangeRate != 1,
             "A Turkish lira invoice has an exchange rate of 1.");
+        var iban = Iban.Normalize(header.PaymentIban);
+        Guard.Against(iban is not null && !Iban.IsValid(iban), "The payment IBAN is not valid.");
 
         var party = header.Party.Normalized();
         InvoiceDate = ToUtc(header.InvoiceDate);
@@ -101,6 +106,7 @@ public class Invoice : ICompanyEntity
         Currency = header.Currency;
         ExchangeRate = header.ExchangeRate;
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
+        PaymentIban = iban;
         ReturnInvoiceNumber = string.IsNullOrWhiteSpace(header.ReturnInvoiceNumber) ? null : header.ReturnInvoiceNumber.Trim();
         ReturnInvoiceDate = header.ReturnInvoiceDate.HasValue ? ToUtc(header.ReturnInvoiceDate.Value.Date) : null;
     }
@@ -187,6 +193,8 @@ public class Invoice : ICompanyEntity
                 problems.Add("An export invoice must be of the exception kind.");
             if (Scenario == InvoiceScenario.Export && Currency == CurrencyCode.Try)
                 problems.Add("An export invoice must be in a foreign currency.");
+            if (Scenario == InvoiceScenario.Public && PaymentIban == null)
+                problems.Add("A public-sector (KAMU) invoice needs the IBAN the buyer pays into.");
         }
 
         if (Lines.Any(l => l.VatRate == 0 && l.VatExemptionCode == null))

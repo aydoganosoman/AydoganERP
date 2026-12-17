@@ -51,10 +51,15 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
     public string ProviderKey => Key;
 
+    /// <summary>Not wired yet: the reference project has no MySoft call for it to follow.</summary>
+    public Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc,
+        CancellationToken cancellationToken) =>
+        throw new IntegratorRejectedException("Cancelling e-archive invoices through MySoft is not supported yet.");
+
     public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
         CancellationToken cancellationToken)
     {
-        var request = MySoftMapper.ToRequest(document, account.ConnectorGuid);
+        var request = MySoftMapper.ToRequest(document, account.ConnectorGuid, seller.TaxNumber);
         var result = await SendAsync<MySoftSendResult>(account,
             () => new HttpRequestMessage(HttpMethod.Post, "api/InvoiceOutbox/invoiceOutbox") { Content = JsonContent.Create(request, options: RequestJson) },
             cancellationToken);
@@ -127,7 +132,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
     {
         var after = query.Cursor is { } cursor ? long.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture) : 0;
         var request = new MySoftInboxQuery(MySoftMapper.TurkeyDate(query.ReceivedFrom), MySoftMapper.TurkeyDate(query.ReceivedTo),
-            null, false, 0, after, InboxPageSize, null);
+            null, false, 0, after, InboxPageSize, query.CompanyTaxNumber);
         var result = await SendAsync<List<MySoftInboxItem>>(account,
             () => new HttpRequestMessage(HttpMethod.Post, "api/InvoiceInbox/getInvoiceInboxWithHeaderInfoListForPeriod")
             {

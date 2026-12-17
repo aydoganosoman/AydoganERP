@@ -54,6 +54,7 @@ public interface IInvoiceInput
     string? Notes { get; }
     string? ReturnInvoiceNumber { get; }
     DateTime? ReturnInvoiceDate { get; }
+    string? PaymentIban { get; }
     IReadOnlyList<InvoiceLineItem>? Lines { get; }
 }
 
@@ -62,7 +63,8 @@ internal static class InvoiceInputMapping
     public static InvoiceHeader ToHeader(this IInvoiceInput input) =>
         new(input.InvoiceDate, input.CustomerId, (input.Party ?? new InvoicePartyInput()).ToDomain(),
             input.DocumentType, input.Scenario, input.Kind, input.Currency, input.ExchangeRate,
-            input.DueDate, input.Notes, input.ReturnInvoiceNumber, input.ReturnInvoiceDate);
+            input.DueDate, input.Notes, input.ReturnInvoiceNumber, input.ReturnInvoiceDate,
+            input.PaymentIban);
 
     public static IEnumerable<InvoiceLineData> ToLines(this IInvoiceInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());
@@ -81,6 +83,9 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
         RuleFor(c => c.ExchangeRate).GreaterThan(0);
         RuleFor(c => c.Notes).MaximumLength(2000);
         RuleFor(c => c.ReturnInvoiceNumber).MaximumLength(50);
+        RuleFor(c => c.PaymentIban)
+            .Must(iban => Iban.Normalize(iban) is not { } value || Iban.IsValid(value))
+            .WithMessage("The payment IBAN is not valid.");
 
         RuleFor(c => c.Party!).ChildRules(party =>
         {

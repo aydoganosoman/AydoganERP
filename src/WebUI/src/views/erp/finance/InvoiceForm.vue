@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '@/lib/axios';
 import { useToast } from 'primevue/usetoast';
@@ -64,6 +64,7 @@ const form = ref({
     returnInvoiceDate: '',
     party: emptyParty(),
     notes: '',
+    paymentIban: '',
     lines: [] as any[]
 });
 
@@ -91,6 +92,7 @@ async function load() {
         returnInvoiceDate: data.returnInvoiceDate?.split('T')[0] ?? '',
         party: { ...emptyParty(), ...data.party },
         notes: data.notes ?? '',
+        paymentIban: data.paymentIban ?? '',
         lines: data.lines?.map((l: any) => ({ ...l })) ?? []
     };
 }
@@ -121,6 +123,7 @@ function payload() {
     return {
         ...blankToNull(form.value),
         scenario: form.value.documentType === 1 ? form.value.scenario : null,
+        paymentIban: isPublic.value ? form.value.paymentIban.replace(/\s/g, '') || null : null,
         party: blankToNull(form.value.party),
         lines: form.value.lines.map(blankToNull)
     };
@@ -158,9 +161,24 @@ const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
 
+// A public-sector (KAMU) e-invoice names the account the institution pays into; the company's accounts are offered.
+const isPublic = computed(() => form.value.invoiceType === 0 && form.value.documentType === 1 && form.value.scenario === 6);
+const bankAccounts = ref<{ label: string; value: string }[] | null>(null);
+watch(isPublic, async (needed) => {
+    if (!needed || bankAccounts.value) return;
+    try {
+        const { data } = await api.get<any[]>('/company-settings/bank-accounts/');
+        bankAccounts.value = data
+            .filter((a) => a.isActive)
+            .map((a) => ({ label: `${a.bankName} — ${a.iban}`, value: a.iban }));
+    } catch {
+        bankAccounts.value = [];
+    }
+}, { immediate: true });
+
 // An issued outgoing e-invoice or e-archive invoice goes to the integrator from here.
 const showEDocument = computed(
-    () => !isNew.value && invoice.value?.status === 1 && invoice.value?.invoiceType === 0 && [1, 2].includes(invoice.value?.documentType) && auth.hasPermission('einvoice.read')
+    () => !isNew.value && [1, 2].includes(invoice.value?.status) && invoice.value?.invoiceType === 0 && [1, 2].includes(invoice.value?.documentType) && auth.hasPermission('einvoice.read')
 );
 
 // GİB's registry says whether the buyer receives e-invoices: then it is an e-invoice to one of its inboxes,
@@ -235,7 +253,8 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
             </ul>
         </Message>
 
-        <EDocumentPanel v-if="showEDocument" :invoiceId="String(route.params.id)" :documentNumber="invoice?.documentNumber" />
+        <EDocumentPanel v-if="showEDocument" :invoiceId="String(route.params.id)" :documentNumber="invoice?.documentNumber"
+            :cancelled="invoice?.status === 2" @cancelled="load" />
 
         <div class="grid grid-cols-4 gap-4 mb-6">
             <div class="flex flex-col gap-1">
@@ -269,6 +288,11 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Kur</label>
                 <InputNumber v-model="form.exchangeRate" :minFractionDigits="4" :disabled="!isDraft || form.currency === 0" />
+            </div>
+            <div v-if="isPublic" class="flex flex-col gap-1 col-span-2">
+                <label class="font-semibold">Ödeme IBAN'ı *</label>
+                <Select v-model="form.paymentIban" :options="bankAccounts ?? []" optionLabel="label" optionValue="value" editable
+                    placeholder="Banka hesabı seçin veya IBAN yazın" :disabled="!isDraft" />
             </div>
             <template v-if="isReturn">
                 <div class="flex flex-col gap-1">

@@ -43,6 +43,7 @@ public class InboxService
     private const int MaxPages = 500;
 
     private readonly IEInvoiceDbContext _db;
+    private readonly ITenantDirectory _companies;
     private readonly IEInvoiceCredentialStore _credentials;
     private readonly IntegratorRegistry _integrators;
     private readonly ITenantContext _tenant;
@@ -51,9 +52,11 @@ public class InboxService
     private readonly ILogger<InboxService> _logger;
 
     public InboxService(IEInvoiceDbContext db, IEInvoiceCredentialStore credentials, IntegratorRegistry integrators,
-        ITenantContext tenant, TimeProvider time, IOptions<InboxSyncOptions> options, ILogger<InboxService> logger)
+        ITenantDirectory companies, ITenantContext tenant, TimeProvider time, IOptions<InboxSyncOptions> options,
+        ILogger<InboxService> logger)
     {
         _db = db;
+        _companies = companies;
         _credentials = credentials;
         _integrators = integrators;
         _tenant = tenant;
@@ -92,6 +95,7 @@ public class InboxService
         }
 
         var (from, to) = sync.Window(account.ProviderKey, Now);
+        var taxNumber = (await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken))?.TaxNumber;
         var added = new List<Guid>();
         var updated = 0;
         try
@@ -104,7 +108,7 @@ public class InboxService
                     throw new IntegratorUnavailableException($"The integrator listed more than {MaxPages} pages.");
                 }
 
-                var result = await integrator.ListInboxAsync(account, new InboxQuery(from, to, cursor), cancellationToken);
+                var result = await integrator.ListInboxAsync(account, new InboxQuery(from, to, cursor, taxNumber), cancellationToken);
                 var (pageAdded, pageUpdated) = await StoreAsync(account.ProviderKey, result.Items, cancellationToken);
                 added.AddRange(pageAdded);
                 updated += pageUpdated;

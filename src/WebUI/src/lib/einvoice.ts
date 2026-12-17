@@ -19,6 +19,7 @@ export interface Submission {
     lastCheckedAt: string | null;
     nextAttemptAt: string | null;
     canRetry: boolean;
+    canCancel: boolean;
 }
 
 export interface IncomingInvoice {
