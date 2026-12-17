@@ -196,6 +196,7 @@ builder.Services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredSe
 builder.Services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
 builder.Services.AddScoped<IPurchaseInvoiceImporter, PurchaseInvoiceImporter>();
 builder.Services.AddScoped<IDespatchDocumentReader, DespatchDocumentReader>();
+builder.Services.AddScoped<IFinanceDashboardReader, FinanceDashboardReader>();
 
 // E-documents: the module, its background sender, and one registration per supported integrator.
 builder.Services.AddEInvoiceModule(builder.Configuration);

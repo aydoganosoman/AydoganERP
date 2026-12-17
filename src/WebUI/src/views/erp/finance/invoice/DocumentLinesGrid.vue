@@ -16,14 +16,16 @@ const props = withDefaults(
         priced?: boolean;
         /** Allow withholding (tevkifat) on lines; only a withholding invoice has it. */
         withholding?: boolean;
+        /** Values a new line opens with, e.g. the company's default VAT rate and unit. */
+        lineDefaults?: Partial<EditableLine> | null;
     }>(),
-    { disabled: false, amounts: null, priced: true, withholding: false }
+    { disabled: false, amounts: null, priced: true, withholding: false, lineDefaults: null }
 );
 
 const { options: unitOptions } = useUnitCodes();
 
 function addLine() {
-    lines.value.push(newLine());
+    lines.value.push({ ...newLine(), ...props.lineDefaults });
 }
 
 function copyLine(index: number) {

@@ -13,6 +13,7 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
     public DbSet<CompanyBankAccount> BankAccounts => Set<CompanyBankAccount>();
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
+    public DbSet<CompanyDefaults> CompanyDefaults => Set<CompanyDefaults>();
 
     public CompanySettingsDbContext(DbContextOptions<CompanySettingsDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -52,6 +53,16 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.ToTable("document_series_counters", Schema);
             entity.HasKey(e => new { e.SeriesId, e.Year });
             entity.HasOne<DocumentSeries>().WithMany().HasForeignKey(e => e.SeriesId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CompanyDefaults>(entity =>
+        {
+            entity.ToTable("company_defaults", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.VatRate).HasPrecision(5, 2);
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
         });
     }
 }

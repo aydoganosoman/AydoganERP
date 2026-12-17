@@ -6,6 +6,7 @@ import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
+import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
 import { useAuthStore } from '@/stores/auth';
 
 const route = useRoute();
@@ -71,7 +72,16 @@ async function load() {
     error.value = '';
     try {
         if (isNew.value) {
-            form.value = emptyForm();
+            // A new card opens with the company's VAT rate, price basis, unit and currency.
+            const d = await loadCompanyDefaults();
+            form.value = {
+                ...emptyForm(),
+                unitCode: d.defaultUnitCode,
+                currency: d.defaultCurrency,
+                priceIncludesVat: d.defaultPriceIncludesVat,
+                purchaseVatRate: d.defaultVatRate,
+                salesVatRate: d.defaultVatRate
+            };
             title.value = '';
         } else {
             const { data } = await api.get<Product>(`/products/${route.params.id}`);

@@ -27,6 +27,7 @@ public class CompanySettingsApiTests
     [InlineData("bank_accounts")]
     [InlineData("document_series")]
     [InlineData("document_series_counters")]
+    [InlineData("company_defaults")]
     public async Task EveryTable_HasForcedCompanyRls(string table)
     {
         Assert.True(await PostgresFixture.ScalarAsync<bool>(_fixture.AppAdminConnection,
