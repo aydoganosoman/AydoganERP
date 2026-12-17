@@ -241,6 +241,41 @@ internal static class MySoftMapper
             item.TaxExclusiveAmount, item.TaxTotalTra, item.PayableAmount, ToInboxStatus(item.InvoiceStatusText, null));
     }
 
+    public static DespatchInboxItem ToDespatchInboxItem(MySoftDespatchInboxItem item)
+    {
+        if (!Guid.TryParse(item.Ettn, out var ettn))
+        {
+            throw new IntegratorUnavailableException($"MySoft listed a despatch without a valid ETTN ({item.Ettn ?? "none"}).");
+        }
+
+        var issued = DateTime.TryParse(item.DocDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var docDate)
+            ? DateOnly.FromDateTime(docDate)
+            : DateOnly.MinValue;
+        var state = item.DespatchStatusText?.Trim().ToUpperInvariant() switch
+        {
+            "YANITLANDI" or "ISLENDI" => DespatchInboxState.Answered,
+            "IPTAL_EDILDI" => DespatchInboxState.Cancelled,
+            _ => DespatchInboxState.AwaitingReceipt
+        };
+        return new DespatchInboxItem(ettn, item.DocNo ?? "", issued,
+            ToUtc(item.CreateDate) ?? DateTime.SpecifyKind(docDate - TurkeyOffset, DateTimeKind.Utc),
+            item.VknTckn ?? "", item.AccountName ?? "", state, item.DespatchStatusText);
+    }
+
+    public static MySoftReceiptRequest ToReceiptRequest(ReceiptAdvice advice)
+    {
+        var issued = advice.IssuedAtUtc + TurkeyOffset;
+        var delivered = advice.DeliveredAtUtc + TurkeyOffset;
+        return new MySoftReceiptRequest(advice.DespatchEttn.ToString(), advice.LocalId.ToString(),
+            issued.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), issued.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            delivered.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), delivered.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            advice.Note, "SEVK", advice.LocalId.ToString(),
+            string.IsNullOrWhiteSpace(advice.CompanyTaxNumber) ? null : advice.CompanyTaxNumber.Trim(),
+            advice.Lines.Select((l, i) => new MySoftReceiptLine(
+                int.TryParse(l.LineId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : i + 1,
+                l.ReceivedQuantity, l.OversupplyQuantity, l.RejectedQuantity, l.ShortQuantity, l.RejectReason, l.ItemName, l.UnitCode)).ToList());
+    }
+
     /// <summary>The query's days, in Turkey's calendar.</summary>
     public static string TurkeyDate(DateTime utc) =>
         (DateTime.SpecifyKind(utc, DateTimeKind.Utc) + TurkeyOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

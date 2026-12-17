@@ -13,6 +13,7 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
     public DbSet<EInvoiceSubmission> Submissions => Set<EInvoiceSubmission>();
     public DbSet<IncomingInvoice> IncomingInvoices => Set<IncomingInvoice>();
     public DbSet<InboxSync> InboxSyncs => Set<InboxSync>();
+    public DbSet<IncomingDespatch> IncomingDespatches => Set<IncomingDespatch>();
 
     public EInvoiceDbContext(DbContextOptions<EInvoiceDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -68,6 +69,22 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceivedAt });
         });
 
+        modelBuilder.Entity<IncomingDespatch>(entity =>
+        {
+            entity.ToTable("incoming_despatches", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ProviderKey).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.SenderTaxNumber).HasMaxLength(11).IsRequired();
+            entity.Property(e => e.SenderName).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ProviderStatus).HasMaxLength(200);
+            entity.Property(e => e.ReceiptNote).HasMaxLength(500);
+            entity.Property(e => e.ReceiptReference).HasMaxLength(100);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Ettn }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceivedAt });
+        });
+
         modelBuilder.Entity<InboxSync>(entity =>
         {
             entity.ToTable("inbox_syncs", Schema);
@@ -75,6 +92,7 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.ProviderKey).HasMaxLength(50);
             entity.Property(e => e.LastError).HasMaxLength(1000);
+            entity.Property(e => e.DespatchError).HasMaxLength(1000);
 
             // One per company.
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();

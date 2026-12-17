@@ -12,6 +12,7 @@ public interface IEInvoiceDbContext
     DbSet<EInvoiceSubmission> Submissions { get; }
     DbSet<IncomingInvoice> IncomingInvoices { get; }
     DbSet<InboxSync> InboxSyncs { get; }
+    DbSet<IncomingDespatch> IncomingDespatches { get; }
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -32,7 +32,8 @@ public class InboxSyncOptions
 }
 
 /// <param name="Busy">Another sync of this company's inbox was running; nothing was read.</param>
-public record InboxSyncResult(int Added, int Updated, bool Busy);
+/// <param name="DespatchesAdded">Received e-despatches seen for the first time.</param>
+public record InboxSyncResult(int Added, int Updated, bool Busy, int DespatchesAdded = 0);
 
 /// <summary>
 /// The company's received e-invoices: reads them from its integrator into <see cref="IncomingInvoice"/> records,
@@ -99,9 +100,11 @@ public class InboxService
         }
 
         var (from, to) = sync.Window(account.ProviderKey, Now);
+        var despatchWindow = sync.DespatchWindow(account.ProviderKey, Now);
         var taxNumber = (await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken))?.TaxNumber;
         var added = new List<Guid>();
         var updated = 0;
+        var despatchesAdded = 0;
         try
         {
             string? cursor = null;
@@ -125,6 +128,7 @@ public class InboxService
                 cursor = result.NextCursor;
             }
 
+            despatchesAdded = await SyncDespatchesAsync(integrator, account, sync, despatchWindow, taxNumber, cancellationToken);
             sync.Succeeded(account.ProviderKey, to, Now, _options.Interval);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -142,7 +146,168 @@ public class InboxService
 
         await SaveAsync(cancellationToken);
         await MarkTakenAsync(integrator, account, added, cancellationToken);
-        return new InboxSyncResult(added.Count, updated, false);
+        return new InboxSyncResult(added.Count, updated, false, despatchesAdded);
+    }
+
+    /// <summary>
+    /// Reads the despatch inbox after the invoices. Its failure is kept on the sync record and does not hold the
+    /// invoices back: many accounts take e-invoices but not e-despatches.
+    /// </summary>
+    private async Task<int> SyncDespatchesAsync(IEInvoiceIntegrator integrator, EInvoiceCredentials account, InboxSync sync,
+        (DateTime From, DateTime To) window, string? taxNumber, CancellationToken cancellationToken)
+    {
+        var added = 0;
+        try
+        {
+            string? cursor = null;
+            for (var page = 0; ; page++)
+            {
+                if (page == MaxPages)
+                {
+                    throw new IntegratorUnavailableException($"The integrator listed more than {MaxPages} pages of despatches.");
+                }
+
+                var result = await integrator.ListDespatchInboxAsync(account,
+                    new InboxQuery(window.From, window.To, cursor, taxNumber), cancellationToken);
+                added += await StoreDespatchesAsync(account.ProviderKey, result.Items, cancellationToken);
+                if (result.NextCursor is null || result.NextCursor == cursor)
+                {
+                    break;
+                }
+
+                cursor = result.NextCursor;
+            }
+
+            sync.DespatchesRead(window.To);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Reading the e-despatch inbox of company {CompanyId} failed", RequireCompany());
+            sync.DespatchesFailed(exception.Message);
+        }
+
+        return added;
+    }
+
+    private async Task<int> StoreDespatchesAsync(string providerKey, IReadOnlyList<DespatchInboxItem> items,
+        CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        var now = Now;
+        var ettns = items.Select(i => i.Ettn).Distinct().ToList();
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var existing = await _db.IncomingDespatches.Where(d => ettns.Contains(d.Ettn)).ToDictionaryAsync(d => d.Ettn, cancellationToken);
+
+        var added = 0;
+        foreach (var item in items.DistinctBy(i => i.Ettn))
+        {
+            if (existing.TryGetValue(item.Ettn, out var despatch))
+            {
+                despatch.Refresh(item.DocumentNumber, item.IssueDate, item.ReceivedAt, item.SenderTaxNumber, item.SenderName, now);
+                despatch.ApplyStatus(ToStatus(item.State), item.ProviderStatus, now);
+                continue;
+            }
+
+            _db.IncomingDespatches.Add(IncomingDespatch.Receive(providerKey, item.Ettn, item.DocumentNumber, item.IssueDate,
+                item.ReceivedAt, item.SenderTaxNumber, item.SenderName, ToStatus(item.State), item.ProviderStatus, now));
+            added++;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return added;
+    }
+
+    public async Task<DocumentFile> GetDespatchPdfAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var despatch = await LoadDespatchAsync(id, cancellationToken);
+        var (account, integrator) = await ConnectAsync(despatch.ProviderKey, cancellationToken);
+        var file = await CallAsync(() => integrator.GetDespatchInboxPdfAsync(account, despatch.Ettn, cancellationToken), cancellationToken);
+        return file with { FileName = $"{despatch.DocumentNumber}.pdf" };
+    }
+
+    public async Task<DocumentFile> GetDespatchUblAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var despatch = await LoadDespatchAsync(id, cancellationToken);
+        var (account, integrator) = await ConnectAsync(despatch.ProviderKey, cancellationToken);
+        var file = await CallAsync(() => integrator.GetDespatchInboxUblAsync(account, despatch.Ettn, cancellationToken), cancellationToken);
+        return file with { FileName = $"{despatch.DocumentNumber}.xml" };
+    }
+
+    /// <summary>The despatch's lines from its UBL, for the person who writes the receipt advice.</summary>
+    public async Task<IReadOnlyList<ReceivedDespatchLine>> GetDespatchLinesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var despatch = await LoadDespatchAsync(id, cancellationToken);
+        var (account, integrator) = await ConnectAsync(despatch.ProviderKey, cancellationToken);
+        return (await ReadDespatchAsync(despatch, account, integrator, cancellationToken)).Lines;
+    }
+
+    /// <summary>
+    /// Sends the receipt advice, then records it. A line left out was received in full; the quantities given are
+    /// checked against the despatch's own lines.
+    /// </summary>
+    public async Task<IncomingDespatchDto> SendReceiptAdviceAsync(Guid id, DateTime deliveredAt, string? note,
+        IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
+    {
+        var despatch = await LoadDespatchAsync(id, cancellationToken);
+        despatch.EnsureCanAnswer(deliveredAt, Now);
+        var (account, integrator) = await ConnectAsync(despatch.ProviderKey, cancellationToken);
+        var received = await ReadDespatchAsync(despatch, account, integrator, cancellationToken);
+
+        var given = lines.ToDictionary(l => l.LineId.Trim(), StringComparer.Ordinal);
+        var unknown = given.Keys.Except(received.Lines.Select(l => l.LineId)).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new DomainException($"The despatch has no line {string.Join(", ", unknown)}.");
+        }
+
+        var adviceLines = received.Lines.Select(line => given.TryGetValue(line.LineId, out var answer)
+                ? new ReceiptAdviceLine(line.LineId, line.ItemName, line.UnitCode, answer.ReceivedQuantity, answer.RejectedQuantity,
+                    answer.ShortQuantity, answer.OversupplyQuantity, string.IsNullOrWhiteSpace(answer.RejectReason) ? null : answer.RejectReason.Trim())
+                : new ReceiptAdviceLine(line.LineId, line.ItemName, line.UnitCode, line.Quantity, 0, 0, 0, null))
+            .ToList();
+        foreach (var line in adviceLines)
+        {
+            Guard.Against(line.RejectedQuantity > 0 && line.RejectReason is null, $"Line {line.LineId}: a rejection needs a reason.");
+            Guard.Against(line.ReceivedQuantity + line.RejectedQuantity + line.ShortQuantity == 0,
+                $"Line {line.LineId}: say how much was received, rejected or missing.");
+        }
+
+        var taxNumber = (await _companies.GetCompanyProfileAsync(RequireTenant(), RequireCompany(), cancellationToken))?.TaxNumber;
+        var advice = new ReceiptAdvice(despatch.Ettn, despatch.DocumentNumber, Guid.NewGuid(), Now, deliveredAt.ToUniversalTime(),
+            string.IsNullOrWhiteSpace(note) ? null : note.Trim(), taxNumber, adviceLines);
+        var reference = await CallAsync(() => integrator.SendReceiptAdviceAsync(account, advice, cancellationToken), cancellationToken);
+
+        despatch.RecordReceipt(advice.DeliveredAtUtc, advice.Note, reference, Now);
+        await SaveAsync(cancellationToken);
+        return IncomingDespatchDto.From(despatch, Now);
+    }
+
+    private async Task<ReceivedDespatch> ReadDespatchAsync(IncomingDespatch despatch, EInvoiceCredentials account,
+        IEInvoiceIntegrator integrator, CancellationToken cancellationToken)
+    {
+        var ubl = await CallAsync(() => integrator.GetDespatchInboxUblAsync(account, despatch.Ettn, cancellationToken), cancellationToken);
+        var received = UblDespatchReader.Read(ubl.Content);
+        if (received.Ettn != despatch.Ettn)
+        {
+            throw new IntegratorRejectedException($"The integrator gave the XML of another despatch ({received.Ettn}).");
+        }
+
+        return received;
+    }
+
+    private async Task<IncomingDespatch> LoadDespatchAsync(Guid id, CancellationToken cancellationToken)
+    {
+        RequireCompany();
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var despatch = await _db.IncomingDespatches.FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(IncomingDespatch), id);
+        await transaction.CommitAsync(cancellationToken);
+        return despatch;
     }
 
     public async Task<IncomingInvoiceDto> RefreshAsync(Guid id, CancellationToken cancellationToken)
@@ -331,15 +496,18 @@ public class InboxService
         }
     }
 
-    private async Task<(EInvoiceCredentials Account, IEInvoiceIntegrator Integrator)> ConnectAsync(IncomingInvoice invoice,
+    private Task<(EInvoiceCredentials Account, IEInvoiceIntegrator Integrator)> ConnectAsync(IncomingInvoice invoice,
+        CancellationToken cancellationToken) => ConnectAsync(invoice.ProviderKey, cancellationToken);
+
+    private async Task<(EInvoiceCredentials Account, IEInvoiceIntegrator Integrator)> ConnectAsync(string providerKey,
         CancellationToken cancellationToken)
     {
         var account = await _credentials.GetActiveAsync(RequireTenant(), RequireCompany(), cancellationToken)
             ?? throw new DomainException("The company has no active e-invoice account.");
-        if (!string.Equals(account.ProviderKey, invoice.ProviderKey, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(account.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase))
         {
             throw new DomainException(
-                $"This invoice arrived through '{invoice.ProviderKey}', but the company's account is now with '{account.ProviderKey}'.");
+                $"This document arrived through '{providerKey}', but the company's account is now with '{account.ProviderKey}'.");
         }
 
         var integrator = _integrators.Find(account.ProviderKey)
@@ -382,6 +550,14 @@ public class InboxService
     private Guid RequireTenant() => _tenant.TenantId ?? throw new ForbiddenAccessException();
 
     private Guid RequireCompany() => _tenant.CompanyId ?? throw new ForbiddenAccessException();
+
+    internal static IncomingDespatchStatus ToStatus(DespatchInboxState state) => state switch
+    {
+        DespatchInboxState.AwaitingReceipt => IncomingDespatchStatus.AwaitingReceipt,
+        DespatchInboxState.Answered => IncomingDespatchStatus.Answered,
+        DespatchInboxState.Cancelled => IncomingDespatchStatus.Cancelled,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null)
+    };
 
     internal static IncomingInvoiceStatus ToStatus(InboxState state) => state switch
     {

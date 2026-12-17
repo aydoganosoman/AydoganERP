@@ -37,6 +37,14 @@ public class InboxSync : ICompanyEntity
     public int Failures { get; private set; }
     public string? LastError { get; private set; }
 
+    /// <summary>
+    /// Everything received before this has been read from the despatch inbox. Kept apart from <see cref="SyncedUntil"/>
+    /// so a company whose account does not take e-despatches still gets its invoices.
+    /// </summary>
+    public DateTime? DespatchesSyncedUntil { get; private set; }
+
+    public string? DespatchError { get; private set; }
+
     public static InboxSync Create(DateTime now) => new() { Id = Guid.CreateVersion7(), NextSyncAt = now };
 
     /// <summary>The period the next read covers, for <paramref name="providerKey"/>.</summary>
@@ -47,6 +55,23 @@ public class InboxSync : ICompanyEntity
             : now - InitialLookback;
         return (from, now);
     }
+
+    /// <summary>The period the next read of the despatch inbox covers; call it before <see cref="Succeeded"/>.</summary>
+    public (DateTime From, DateTime To) DespatchWindow(string providerKey, DateTime now)
+    {
+        var from = DespatchesSyncedUntil is { } until && string.Equals(ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase)
+            ? until - Overlap
+            : now - InitialLookback;
+        return (from, now);
+    }
+
+    public void DespatchesRead(DateTime syncedUntil)
+    {
+        DespatchesSyncedUntil = syncedUntil;
+        DespatchError = null;
+    }
+
+    public void DespatchesFailed(string error) => DespatchError = error is { Length: > 1000 } ? error[..1000] : error;
 
     public void Succeeded(string providerKey, DateTime syncedUntil, DateTime now, TimeSpan interval)
     {

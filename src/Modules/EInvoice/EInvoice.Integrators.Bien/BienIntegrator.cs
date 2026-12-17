@@ -200,6 +200,136 @@ public class BienIntegrator : IEInvoiceIntegrator
             : null);
     }
 
+    /// <summary>
+    /// Pages the despatch inbox like the invoice one, over the time Bien received them. In this list DespatchId is the
+    /// ETTN and DespatchNumber the document number; the despatch calls take the ETTN.
+    /// </summary>
+    public async Task<DespatchInboxPage> ListDespatchInboxAsync(EInvoiceCredentials account, InboxQuery query,
+        CancellationToken cancellationToken)
+    {
+        var pageIndex = query.Cursor is { } cursor ? int.Parse(cursor, CultureInfo.InvariantCulture) : 0;
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "GetInboxDespatchList",
+            new XElement(Service + "query",
+                new XAttribute(XNamespace.Xmlns + "i", Xsi),
+                new XAttribute("PageIndex", pageIndex),
+                new XAttribute("PageSize", InboxPageSize),
+                new XAttribute("OnlyNewestDespatches", "false"),
+                Nil("ExecutionStartDate"),
+                Nil("ExecutionEndDate"),
+                Nil("ActualDespatchStartDate"),
+                Nil("ActualDespatchEndDate"),
+                new XElement(Service + "CreateStartDate", BienTime(query.ReceivedFrom)),
+                new XElement(Service + "CreateEndDate", BienTime(query.ReceivedTo)),
+                new XElement(Service + "SortColumn", "CreateDate"),
+                new XElement(Service + "SortMode", "Ascending"),
+                Nil("IsArchived")),
+            cancellationToken, DespatchContract);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not list the despatch inbox.");
+        }
+
+        var page = result.Element(Service + "Value");
+        var items = page?.Elements(Service + "Items").Select(ToDespatchInboxItem).ToList() ?? [];
+        var totalPages = int.TryParse(page?.Attribute("TotalPages")?.Value, out var pages) ? pages : 0;
+        return new DespatchInboxPage(items, pageIndex + 1 < totalPages && items.Count > 0
+            ? (pageIndex + 1).ToString(CultureInfo.InvariantCulture)
+            : null);
+    }
+
+    public async Task<DocumentFile> GetDespatchInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "GetInboxDespatchPdf",
+            new XElement(Service + "despatchId", ettn.ToString()), cancellationToken, DespatchContract);
+        return new DocumentFile(DespatchData(result, account, "Bien has no PDF for this despatch."), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task<DocumentFile> GetDespatchInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "GetInboxDespatchesData",
+            new XElement(Service + "query",
+                new XAttribute(XNamespace.Xmlns + "i", Xsi),
+                new XAttribute("PageIndex", 0),
+                new XAttribute("PageSize", 1),
+                new XAttribute("SetTaken", "false"),
+                new XAttribute("OnlyNewestDespatches", "false"),
+                Nil("ExecutionStartDate"),
+                Nil("ExecutionEndDate"),
+                Nil("ActualDespatchStartDate"),
+                Nil("ActualDespatchEndDate"),
+                Nil("CreateStartDate"),
+                Nil("CreateEndDate"),
+                new XElement(Service + "DespatchIds", ettn.ToString())),
+            cancellationToken, DespatchContract);
+        return new DocumentFile(DespatchData(result, account, "Bien has no XML for this despatch."), "application/xml", $"{ettn}.xml");
+    }
+
+    /// <summary>Bien writes the receipt advice's UBL and number itself from what it is told per line.</summary>
+    public async Task<string?> SendReceiptAdviceAsync(EInvoiceCredentials account, ReceiptAdvice advice, CancellationToken cancellationToken)
+    {
+        var info = new XElement(Service + "ReceiptAdviceInfo",
+            new XElement(Service + "LocalDocumentId", advice.LocalId.ToString()),
+            new XElement(Service + "InboxDespatchId", advice.DespatchEttn.ToString()),
+            advice.Note is { } note ? new XElement(Service + "Note", note) : null,
+            new XElement(Service + "ActualDeliveryDate", BienTime(advice.DeliveredAtUtc)),
+            advice.Lines.Select(line => new XElement(Service + "ReceiptAdviceLineInfos",
+                new XElement(Service + "LineId", line.LineId),
+                new XElement(Service + "ReceivedQuantity", XmlConvert.ToString(line.ReceivedQuantity)),
+                new XElement(Service + "RejectedQuantity", XmlConvert.ToString(line.RejectedQuantity)),
+                line.RejectReason is { } reason ? new XElement(Service + "RejectReason", reason) : null,
+                new XElement(Service + "ShortQuantity", XmlConvert.ToString(line.ShortQuantity)),
+                new XElement(Service + "OversupplyQuantity", XmlConvert.ToString(line.OversupplyQuantity)))),
+            new XElement(Service + "IssueDate", BienTime(advice.IssuedAtUtc)));
+
+        var result = await _soap.CallAsync(DespatchEndpoint(account), account, "SendReceiptAdvice",
+            new XElement(Service + "receiptAdvices", info), cancellationToken, DespatchContract);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien refused the receipt advice.");
+        }
+
+        return advice.LocalId.ToString();
+    }
+
+    /// <summary>The despatch service's files come paged: Value/Items/Data.</summary>
+    private static byte[] DespatchData(XElement result, EInvoiceCredentials account, string missing)
+    {
+        var data = Succeeded(result)
+            ? result.Element(Service + "Value")?.Element(Service + "Items")?.Element(Service + "Data")?.Value
+            : null;
+        if (string.IsNullOrWhiteSpace(data))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? missing);
+        }
+
+        return Convert.FromBase64String(data);
+    }
+
+    internal static DespatchInboxItem ToDespatchInboxItem(XElement item)
+    {
+        string? Text(string name) => item.Element(Service + name)?.Value is { Length: > 0 } value ? value.Trim() : null;
+
+        var ettn = Guid.Parse(Text("DespatchId") ?? throw new IntegratorUnavailableException("Bien listed a despatch without an ETTN."));
+        var issued = DateTime.TryParse(Text("IssueDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var issue)
+            ? DateOnly.FromDateTime(issue)
+            : DateOnly.MinValue;
+        var received = DateTime.TryParse(Text("CreateDateUtc"), CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var created)
+            ? created
+            : DateTime.SpecifyKind(issue, DateTimeKind.Utc);
+
+        var status = Text("StatusEnum") ?? "";
+        var state = status switch
+        {
+            "Approved" or "PartialApproved" => DespatchInboxState.Answered,
+            "Canceled" or "Deleted" => DespatchInboxState.Cancelled,
+            _ => DespatchInboxState.AwaitingReceipt
+        };
+        var code = Text("StatusCode");
+        return new DespatchInboxItem(ettn, Text("DespatchNumber") ?? "", issued, received, Text("TargetTcknVkn") ?? "",
+            Text("TargetTitle") ?? "", state, code is null or "0" ? status : $"{status} ({code})");
+    }
+
     public async Task<InboxStatus?> GetInboxStatusAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
     {
         var result = await _soap.CallAsync(Endpoint(account), account, "QueryInboxInvoiceStatus",

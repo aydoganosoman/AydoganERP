@@ -36,13 +36,45 @@ public record IncomingInvoiceDto(
 }
 
 /// <summary>Where the company's inbox sync stands; all null before its first run.</summary>
-public record InboxSyncDto(DateTime? LastSyncedAt, DateTime? NextSyncAt, DateTime? SyncedUntil, int Failures, string? LastError)
+/// <param name="DespatchError">Why the despatch inbox could not be read last time; invoices are read regardless.</param>
+public record InboxSyncDto(DateTime? LastSyncedAt, DateTime? NextSyncAt, DateTime? SyncedUntil, int Failures, string? LastError,
+    string? DespatchError = null)
 {
     public static InboxSyncDto From(InboxSync? s) =>
         s is null
             ? new InboxSyncDto(null, null, null, 0, null)
-            : new InboxSyncDto(s.LastSyncedAt, s.NextSyncAt, s.SyncedUntil, s.Failures, s.LastError);
+            : new InboxSyncDto(s.LastSyncedAt, s.NextSyncAt, s.SyncedUntil, s.Failures, s.LastError, s.DespatchError);
 }
+
+public record IncomingDespatchDto(
+    Guid Id,
+    string ProviderKey,
+    Guid Ettn,
+    string DocumentNumber,
+    DateOnly IssueDate,
+    DateTime ReceivedAt,
+    string SenderTaxNumber,
+    string SenderName,
+    IncomingDespatchStatus Status,
+    string? ProviderStatus,
+    DateTime? AnsweredAt,
+    DateTime? DeliveredAt,
+    string? ReceiptNote,
+    bool CanAnswer)
+{
+    public static IncomingDespatchDto From(IncomingDespatch d, DateTime now) => new(d.Id, d.ProviderKey, d.Ettn, d.DocumentNumber,
+        d.IssueDate, d.ReceivedAt, d.SenderTaxNumber, d.SenderName, d.Status, d.ProviderStatus, d.AnsweredAt, d.DeliveredAt,
+        d.ReceiptNote, d.Status == IncomingDespatchStatus.AwaitingReceipt);
+}
+
+/// <summary>One line of a receipt advice; a despatch line not given was received in full.</summary>
+public record ReceiptLineInput(
+    string LineId,
+    decimal ReceivedQuantity,
+    decimal RejectedQuantity = 0,
+    decimal ShortQuantity = 0,
+    decimal OversupplyQuantity = 0,
+    string? RejectReason = null);
 
 /// <param name="Issued">False when the purchase invoice was kept as a draft, or had been recorded before.</param>
 public record PurchaseRecordResult(Guid PurchaseInvoiceId, bool Issued, IReadOnlyList<string> Problems, IncomingInvoiceDto Invoice);

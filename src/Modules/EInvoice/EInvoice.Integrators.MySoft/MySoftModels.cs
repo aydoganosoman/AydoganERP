@@ -236,3 +236,21 @@ internal sealed record MySoftDespatchStatus(
     string? EnvelopeIdentifier,
     int EnvelopeStatusCode,
     string? EnvelopeStatusText);
+
+internal sealed record MySoftDespatchInboxQuery(string StartDate, string EndDate, string? PkAlias, bool IsUseDocDate,
+    long AfterValue, int Limit, string? TenantIdentifierNumber);
+
+internal sealed record MySoftDespatchInboxItem(long Id, string? DespatchStatusText, string? Ettn, string? DocNo, string? DocDate,
+    string? VknTckn, string? AccountName, string? CreateDate);
+
+internal sealed record MySoftDespatchInboxUbl(string? EnvelopeIdentifier, byte[]? DespatchTypeStrAsZip);
+
+/// <summary>A receipt advice for api/ReceiptOutbox/receiptOutbox; MySoft writes and numbers its UBL.</summary>
+internal sealed record MySoftReceiptRequest(string DespatchEttn, string Ettn, string DocDate, string DocTime,
+    string ActualDeliveryDate, string ActualDeliveryTime, string? Note, string ReceiptAdviceTypeCode, string ReferanceKey,
+    string? TenantIdentifierNumber, List<MySoftReceiptLine> DetailList);
+
+internal sealed record MySoftReceiptLine(int LineNumber, decimal ReceivedQuantity, decimal OversupplyQuantity,
+    decimal RejectedQuantity, decimal ShortQuantity, string? RejectReason, string ItemName, string UnitIsoCode);
+
+internal sealed record MySoftReceiptResult(string? ReceiptETTN, string? DocNo);

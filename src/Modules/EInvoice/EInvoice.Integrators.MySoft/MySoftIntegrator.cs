@@ -236,6 +236,70 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         }
     }
 
+    public async Task<DespatchInboxPage> ListDespatchInboxAsync(EInvoiceCredentials account, InboxQuery query,
+        CancellationToken cancellationToken)
+    {
+        var after = query.Cursor is { } cursor ? long.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        var request = new MySoftDespatchInboxQuery(MySoftMapper.TurkeyDate(query.ReceivedFrom), MySoftMapper.TurkeyDate(query.ReceivedTo),
+            null, false, after, InboxPageSize, query.CompanyTaxNumber);
+        var result = await SendAsync<List<MySoftDespatchInboxItem>>(account,
+            () => new HttpRequestMessage(HttpMethod.Post, "api/DespatchInbox/getDespatchInboxWithHeaderInfoListForPeriod")
+            {
+                Content = JsonContent.Create(request, options: RequestJson)
+            },
+            cancellationToken);
+        if (!result.Succeed)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft did not list the despatch inbox."));
+        }
+
+        var rows = result.Data ?? [];
+        return new DespatchInboxPage(rows.Select(MySoftMapper.ToDespatchInboxItem).ToList(), rows.Count >= InboxPageSize
+            ? rows.Max(r => r.Id).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null);
+    }
+
+    public async Task<DocumentFile> GetDespatchInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<byte[]>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/DespatchInbox/getDespatchInboxPdfAsZip?despatchETTN={ettn}"),
+            cancellationToken);
+        if (result is not { Succeed: true, Data.Length: > 0 })
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this despatch."));
+        }
+
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task<DocumentFile> GetDespatchInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<MySoftDespatchInboxUbl>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/DespatchInbox/getDespatchInboxUBLXMLWithEnvelopeInfoAsZip?despatchETTN={ettn}"),
+            cancellationToken);
+        if (result is not { Succeed: true, Data.DespatchTypeStrAsZip.Length: > 0 })
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft has no XML for this despatch."));
+        }
+
+        return new DocumentFile(Extract(result.Data.DespatchTypeStrAsZip, ".xml", "MySoft's archive holds no XML."),
+            "application/xml", $"{ettn}.xml");
+    }
+
+    public async Task<string?> SendReceiptAdviceAsync(EInvoiceCredentials account, ReceiptAdvice advice, CancellationToken cancellationToken)
+    {
+        var request = MySoftMapper.ToReceiptRequest(advice);
+        var result = await SendAsync<MySoftReceiptResult>(account,
+            () => new HttpRequestMessage(HttpMethod.Post, "api/ReceiptOutbox/receiptOutbox") { Content = JsonContent.Create(request, options: RequestJson) },
+            cancellationToken);
+        if (!result.Succeed)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft refused the receipt advice."));
+        }
+
+        return result.Data?.DocNo ?? result.Data?.ReceiptETTN;
+    }
+
     /// <summary>MySoft takes one invoice per call.</summary>
     public async Task MarkInboxTakenAsync(EInvoiceCredentials account, IReadOnlyCollection<Guid> ettns,
         CancellationToken cancellationToken)
