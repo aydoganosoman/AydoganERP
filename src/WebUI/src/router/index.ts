@@ -145,11 +145,13 @@ const router = createRouter({
                 {
                     path: '/settings/users',
                     name: 'users',
+                    meta: { permission: 'user.read' },
                     component: () => import('@/views/erp/access/Users.vue')
                 },
                 {
                     path: '/settings/roles',
                     name: 'roles',
+                    meta: { permission: 'role.read' },
                     component: () => import('@/views/erp/access/Roles.vue')
                 },
                 // Platform administration: the global SuperAdmin only, with or without a tenant open.

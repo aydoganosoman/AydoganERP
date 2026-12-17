@@ -86,8 +86,8 @@ const items: MenuItem[] = [
                 label: 'Yonetim',
                 icon: 'pi pi-fw pi-shield',
                 items: [
-                    { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users' },
-                    { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles' }
+                    { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
+                    { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles', permission: 'role.read' }
                 ]
             }
         ]
