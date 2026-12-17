@@ -3,6 +3,7 @@ import { useLayout } from '@/layout/composables/layout';
 import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
 import AppConfigurator from './AppConfigurator.vue';
+import ContextSwitcher from './ContextSwitcher.vue';
 
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 const auth = useAuthStore();
@@ -51,14 +52,10 @@ function handleLogout() {
 
             <div class="layout-topbar-menu hidden lg:block">
                 <div class="layout-topbar-menu-content">
-                    <span v-if="auth.currentCompanyName" class="flex items-center gap-2 px-3 text-muted-color text-sm">
-                        <i class="pi pi-building"></i>
-                        {{ auth.currentCompanyName }}
-                        <span v-if="auth.currentTenantName" class="text-xs opacity-70">({{ auth.currentTenantName }})</span>
-                    </span>
+                    <ContextSwitcher />
                     <button type="button" class="layout-topbar-action" @click="handleLogout">
                         <i class="pi pi-sign-out"></i>
-                        <span>Cikis</span>
+                        <span>Çıkış</span>
                     </button>
                 </div>
             </div>

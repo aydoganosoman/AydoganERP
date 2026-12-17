@@ -53,7 +53,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     async function exchangeToken(tenantId: string, companyId?: string) {
-        const { data } = await api.post('/identity/token', { tenantId, companyId });
+        // Always exchange the user token: a tenant token belongs to the tenant being left.
+        const headers = userToken.value ? { Authorization: `Bearer ${userToken.value}` } : undefined;
+        const { data } = await api.post('/identity/token', { tenantId, companyId }, { headers });
         tenantToken.value = data.accessToken;
         currentTenantId.value = data.tenantId;
         currentTenantName.value = data.tenantName;

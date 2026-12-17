@@ -11,7 +11,9 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
     const auth = useAuthStore();
-    if (auth.tenantToken) {
+    if (config.headers.Authorization) {
+        // The caller chose the token, e.g. the user token for switching tenants.
+    } else if (auth.tenantToken) {
         config.headers.Authorization = `Bearer ${auth.tenantToken}`;
     } else if (auth.userToken) {
         config.headers.Authorization = `Bearer ${auth.userToken}`;
