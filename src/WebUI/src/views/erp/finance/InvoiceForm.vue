@@ -3,6 +3,7 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '@/lib/axios';
 import { useToast } from 'primevue/usetoast';
+import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
 import { errorMessage, type Taxpayer } from '@/lib/einvoice';
@@ -227,6 +228,44 @@ async function lookUpTaxpayer() {
     }
 }
 const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value?.status ?? 0]);
+
+// A draft, or an issued invoice that is not an outgoing e-document, is cancelled here; an issued
+// outgoing e-document is cancelled at GİB through the e-document panel instead.
+const confirm = useConfirm();
+const cancelling = ref(false);
+const canCancel = computed(
+    () =>
+        !isNew.value &&
+        !!invoice.value &&
+        invoice.value.status !== 2 &&
+        auth.hasPermission('finance.update') &&
+        (invoice.value.status === 0 || invoice.value.invoiceType !== 0 || invoice.value.documentType === 0)
+);
+
+function cancelInvoice() {
+    const draft = invoice.value?.status === 0;
+    confirm.require({
+        header: draft ? 'Taslağı iptal et' : 'Faturayı iptal et',
+        message: draft
+            ? 'Taslak fatura iptal edilecek ve bir daha düzenlenemeyecek. Devam edilsin mi?'
+            : 'Kesilmiş fatura iptal edilecek. Bu işlem geri alınamaz. Devam edilsin mi?',
+        icon: 'pi pi-exclamation-triangle',
+        rejectProps: { label: 'Vazgeç', severity: 'secondary', outlined: true },
+        acceptProps: { label: 'İptal et', severity: 'danger' },
+        accept: async () => {
+            cancelling.value = true;
+            try {
+                await api.delete(`/finance/invoices/${route.params.id}`);
+                toast.add({ severity: 'success', summary: 'Fatura iptal edildi.', life: 3000 });
+                await load();
+            } catch (error) {
+                toast.add({ severity: 'error', summary: 'Fatura iptal edilemedi', detail: errorMessage(error), life: 8000 });
+            } finally {
+                cancelling.value = false;
+            }
+        }
+    });
+}
 </script>
 
 <template>
@@ -240,6 +279,7 @@ const statusLabel = computed(() => ['Taslak', 'Kesildi', 'İptal'][invoice.value
             </div>
             <div class="flex gap-2 items-center">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'invoices' })" />
+                <Button v-if="canCancel" label="İptal Et" icon="pi pi-ban" severity="danger" outlined :loading="cancelling" @click="cancelInvoice" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
                 <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" placeholder="Tedarikçi belge no" />
                 <Button v-if="!isNew && isDraft" label="Fatura Kes" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
