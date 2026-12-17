@@ -19,6 +19,9 @@ public class TenantDirectory : ITenantDirectory
         _db = db;
     }
 
+    public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        _db.Tenants.AsNoTracking().AnyAsync(t => t.Id == tenantId && t.IsActive, cancellationToken);
+
     public async Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         return await _db.Companies.AsNoTracking()

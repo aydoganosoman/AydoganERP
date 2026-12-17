@@ -6,18 +6,26 @@ import AppMenuItem from './AppMenuItem.vue';
 const auth = useAuthStore();
 
 // An item with a permission shows only to users who hold it; a group left empty is hidden.
+// Platform items show only to the global SuperAdmin; tenant items only once a tenant is open.
 interface MenuItem {
     label: string;
     icon?: string;
     to?: string;
     permission?: string;
+    superAdmin?: boolean;
     separator?: boolean;
     items?: MenuItem[];
 }
 
-function visible(items: MenuItem[]): MenuItem[] {
+function allowed(item: MenuItem, topLevel: boolean): boolean {
+    if (item.superAdmin) return auth.isGlobalSuperAdmin;
+    if (topLevel && !auth.isAuthenticated) return false;
+    return !item.permission || auth.hasPermission(item.permission);
+}
+
+function visible(items: MenuItem[], topLevel = false): MenuItem[] {
     return items
-        .filter((item) => !item.permission || auth.hasPermission(item.permission))
+        .filter((item) => allowed(item, topLevel))
         .map((item) => (item.items ? { ...item, items: visible(item.items) } : item))
         .filter((item) => !item.items || item.items.length > 0);
 }
@@ -86,7 +94,15 @@ const items: MenuItem[] = [
     }
 ];
 
-const model = computed(() => visible(items));
+const platformItems: MenuItem[] = [
+    {
+        label: 'Yönetim',
+        superAdmin: true,
+        items: [{ label: 'Kiracılar', icon: 'pi pi-fw pi-globe', to: '/admin/tenants', superAdmin: true }]
+    }
+];
+
+const model = computed(() => visible([...items, ...platformItems], true));
 </script>
 
 <template>

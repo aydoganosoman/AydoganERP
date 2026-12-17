@@ -146,6 +146,19 @@ const router = createRouter({
                     name: 'roles',
                     component: () => import('@/views/erp/access/Roles.vue')
                 },
+                // Platform administration: the global SuperAdmin only, with or without a tenant open.
+                {
+                    path: '/admin/tenants',
+                    name: 'admin-tenants',
+                    component: () => import('@/views/admin/TenantList.vue'),
+                    meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
+                },
+                {
+                    path: '/admin/tenants/:id',
+                    name: 'admin-tenant-detail',
+                    component: () => import('@/views/admin/TenantDetail.vue'),
+                    meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
+                },
                 // Pages
                 {
                     path: '/pages/notfound',
@@ -200,6 +213,11 @@ router.beforeEach((to) => {
 
     if (to.meta.requiresUserAuth && !auth.isUserAuthenticated) {
         return { name: 'login' };
+    }
+
+    // The server refuses these calls anyway; the guard keeps the screens out of reach.
+    if (to.meta.superAdmin && !auth.isGlobalSuperAdmin) {
+        return { name: 'accessDenied' };
     }
 
     // Pages that need a permission the user lacks would only show errors.

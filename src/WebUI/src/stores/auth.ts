@@ -6,6 +6,8 @@ export interface TenantMembership {
     tenantId: string;
     tenantName: string;
     subdomain: string;
+    /** False while the tenant is suspended; its users cannot enter it. */
+    isActive: boolean;
 }
 
 export interface CompanyInfo {
@@ -35,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isAuthenticated = computed(() => !!tenantToken.value);
     const isUserAuthenticated = computed(() => !!userToken.value);
+    const isGlobalSuperAdmin = computed(() => isUserAuthenticated.value && !!user.value?.isGlobalSuperAdmin);
 
     async function login(email: string, password: string) {
         const { data } = await api.post('/identity/login', { email, password });
@@ -74,6 +77,22 @@ export const useAuthStore = defineStore('auth', () => {
 
     function hasPermission(permission: string): boolean {
         return permissions.value.includes(permission);
+    }
+
+    /** Drops the tenant session and keeps the user signed in, e.g. when the tenant was suspended. */
+    function leaveTenant() {
+        tenantToken.value = null;
+        currentTenantId.value = null;
+        currentTenantName.value = null;
+        currentCompanyId.value = null;
+        currentCompanyName.value = null;
+        companies.value = [];
+        permissions.value = [];
+        roles.value = [];
+
+        for (const key of ['tenantToken', 'currentTenantId', 'currentTenantName', 'currentCompanyId', 'currentCompanyName', 'companies', 'permissions', 'roles']) {
+            localStorage.removeItem(key);
+        }
     }
 
     function logout() {
@@ -116,9 +135,11 @@ export const useAuthStore = defineStore('auth', () => {
         roles,
         isAuthenticated,
         isUserAuthenticated,
+        isGlobalSuperAdmin,
         login,
         exchangeToken,
         hasPermission,
+        leaveTenant,
         logout
     };
 });

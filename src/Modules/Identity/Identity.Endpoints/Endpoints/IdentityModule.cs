@@ -96,7 +96,8 @@ public class IdentityModule : ICarterModule
                 .Select(tu => new TenantMembershipDto(
                     tu.TenantId,
                     tu.Tenant.Name,
-                    tu.Tenant.Subdomain
+                    tu.Tenant.Subdomain,
+                    tu.Tenant.IsActive
                 ))
                 .ToListAsync();
 
@@ -140,6 +141,13 @@ public class IdentityModule : ICarterModule
             if (tenant == null)
             {
                 return Results.BadRequest("Kiracı bulunamadı.");
+            }
+
+            // A suspended tenant stays closed to its own users; the global SuperAdmin may still enter it.
+            if (!tenant.IsActive && !user.IsGlobalSuperAdmin)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: TenantSuspended.Message,
+                    extensions: new Dictionary<string, object?> { [TenantSuspended.CodeKey] = TenantSuspended.Code });
             }
 
             var activeCompanies = await directory.GetActiveCompaniesAsync(request.TenantId, cancellationToken);
@@ -216,7 +224,16 @@ public record RegisterRequest(
 
 public record LoginRequest(string Email, string Password);
 
-public record TenantMembershipDto(Guid TenantId, string TenantName, string Subdomain);
+public record TenantMembershipDto(Guid TenantId, string TenantName, string Subdomain, bool IsActive);
+
+public static class TenantSuspended
+{
+    public const string Message = "Bu kiracı askıya alınmış. Lütfen sistem yöneticisiyle iletişime geçin.";
+
+    /// <summary>A machine-readable marker, so clients need not match the message.</summary>
+    public const string CodeKey = "code";
+    public const string Code = "tenant_suspended";
+}
 
 public record LoginResponse(
     Guid UserId, 

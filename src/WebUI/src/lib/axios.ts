@@ -22,13 +22,25 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
+        const auth = useAuthStore();
         if (error.response?.status === 401) {
-            const auth = useAuthStore();
             auth.logout();
             router.push({ name: 'login' });
+        } else if (error.response?.status === 403 && auth.tenantToken && isTenantSuspended(error.response.data)) {
+            // The tenant was suspended while this session was open: its token no longer works.
+            const suspendedId = auth.currentTenantId;
+            auth.leaveTenant();
+            auth.tenantMemberships = auth.tenantMemberships.map((m) => (m.tenantId === suspendedId ? { ...m, isActive: false } : m));
+            localStorage.setItem('tenantMemberships', JSON.stringify(auth.tenantMemberships));
+            router.push({ name: 'select-tenant', query: { suspended: '1' } });
         }
         return Promise.reject(error);
     }
 );
+
+/** The server marks the refusal of a suspended tenant with this code. */
+export function isTenantSuspended(data: any): boolean {
+    return data?.code === 'tenant_suspended';
+}
 
 export default api;

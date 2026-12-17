@@ -1,6 +1,17 @@
 using System;
+using System.Collections.Generic;
 
 namespace TenantManagement.Domain.Entities;
+
+/// <summary>The plans a tenant can be on.</summary>
+public static class TenantPlans
+{
+    public const string Basic = "Basic";
+    public const string Standard = "Standard";
+    public const string Enterprise = "Enterprise";
+
+    public static readonly IReadOnlyList<string> All = [Basic, Standard, Enterprise];
+}
 
 public class Tenant
 {

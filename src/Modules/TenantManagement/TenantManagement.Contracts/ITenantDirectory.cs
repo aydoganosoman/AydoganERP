@@ -25,6 +25,9 @@ public record CompanyProfile(
 /// <summary>Read access for modules that need a tenant's structure before a tenant context exists.</summary>
 public interface ITenantDirectory
 {
+    /// <summary>False for a suspended tenant and for one that does not exist.</summary>
+    Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     /// <summary>Returns the tenant's active companies.</summary>
     Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

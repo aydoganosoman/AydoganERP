@@ -162,6 +162,7 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("MasterDb")));
 
 builder.Services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
+builder.Services.AddScoped<ITenantMemberDirectory, TenantMemberDirectory>();
 builder.Services.AddScoped<AccessGuard>();
 
 // Register Inventory DbContext (with RLS)
