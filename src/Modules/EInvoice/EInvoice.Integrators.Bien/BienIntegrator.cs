@@ -117,6 +117,200 @@ public class BienIntegrator : IEInvoiceIntegrator
     }
 
     /// <summary>
+    /// Pages by Bien's own page index, over the time Bien received the invoices. In Bien's list InvoiceId is the
+    /// document number and DocumentId the ETTN, as its test service shows; every other inbox call takes the ETTN.
+    /// </summary>
+    public async Task<InboxPage> ListInboxAsync(EInvoiceCredentials account, InboxQuery query, CancellationToken cancellationToken)
+    {
+        var pageIndex = query.Cursor is { } cursor ? int.Parse(cursor, CultureInfo.InvariantCulture) : 0;
+        var result = await _soap.CallAsync(Endpoint(account), account, "GetInboxInvoiceList",
+            // The schema asks for every nillable element; an archived invoice is listed too, so IsArchived is nil.
+            new XElement(Service + "query",
+                new XAttribute(XNamespace.Xmlns + "i", Xsi),
+                new XAttribute("PageIndex", pageIndex),
+                new XAttribute("PageSize", InboxPageSize),
+                new XAttribute("OnlyNewestInvoices", "false"),
+                Nil("ExecutionStartDate"),
+                Nil("ExecutionEndDate"),
+                new XElement(Service + "CreateStartDate", BienTime(query.ReceivedFrom)),
+                new XElement(Service + "CreateEndDate", BienTime(query.ReceivedTo)),
+                Nil("Status"),
+                new XElement(Service + "SortColumn", "CreateDate"),
+                new XElement(Service + "SortMode", "Ascending"),
+                Nil("IsArchived"),
+                new XElement(Service + "IncludeTagList", "false")),
+            cancellationToken);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not list the inbox.");
+        }
+
+        var page = result.Element(Service + "Value");
+        var items = page?.Elements(Service + "Items").Select(ToInboxItem).ToList() ?? [];
+        var totalPages = int.TryParse(page?.Attribute("TotalPages")?.Value, out var pages) ? pages : 0;
+        return new InboxPage(items, pageIndex + 1 < totalPages && items.Count > 0
+            ? (pageIndex + 1).ToString(CultureInfo.InvariantCulture)
+            : null);
+    }
+
+    public async Task<InboxStatus?> GetInboxStatusAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(Endpoint(account), account, "QueryInboxInvoiceStatus",
+            new XElement(Service + "invoiceIds", new XElement(Service + "string", ettn.ToString())), cancellationToken);
+        var status = Succeeded(result) ? result.Element(Service + "Value") : null;
+        return status is null
+            ? null
+            : ToInboxStatus(status.Attribute("Status")?.Value, status.Attribute("StatusCode")?.Value, status.Attribute("Message")?.Value);
+    }
+
+    public async Task<DocumentFile> GetInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(Endpoint(account), account, "GetInboxInvoicePdf",
+            new XElement(Service + "invoiceId", ettn.ToString()), cancellationToken);
+        var data = Succeeded(result) ? result.Element(Service + "Value")?.Element(Service + "Data")?.Value : null;
+        if (string.IsNullOrWhiteSpace(data))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no PDF for this invoice.");
+        }
+
+        return new DocumentFile(Convert.FromBase64String(data), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task AnswerInboxAsync(EInvoiceCredentials account, Guid ettn, InboxAnswer answer, string? reason,
+        CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(Endpoint(account), account, "SendDocumentResponse",
+            new XElement(Service + "responses",
+                new XElement(Service + "DocumentResponseInfo",
+                    new XElement(Service + "InvoiceId", ettn.ToString()),
+                    new XElement(Service + "ResponseStatus", answer == InboxAnswer.Accept ? "Approved" : "Declined"),
+                    string.IsNullOrWhiteSpace(reason) ? null : new XElement(Service + "Reason", reason.Trim()))),
+            cancellationToken);
+        if (!Succeeded(result) || !IsTrue(result.Attribute("Value")))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not take the answer.");
+        }
+    }
+
+    public async Task MarkInboxTakenAsync(EInvoiceCredentials account, IReadOnlyCollection<Guid> ettns,
+        CancellationToken cancellationToken)
+    {
+        if (ettns.Count == 0)
+        {
+            return;
+        }
+
+        var result = await _soap.CallAsync(Endpoint(account), account, "SetInvoicesTaken",
+            new XElement(Service + "invoices", ettns.Select(e => new XElement(Service + "string", e.ToString()))),
+            cancellationToken);
+        if (!Succeeded(result))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien did not mark the invoices taken.");
+        }
+    }
+
+    internal const int InboxPageSize = 100;
+
+    private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
+
+    private static XElement Nil(string name) => new(Service + name, new XAttribute(Xsi + "nil", "true"));
+
+    /// <summary>One item of Bien's inbox list. Its CreateDateUtc is in UTC; ExecutionDate is the issue time in Turkey.</summary>
+    internal static InboxItem ToInboxItem(XElement item)
+    {
+        string? Text(string name) => item.Element(Service + name)?.Value is { Length: > 0 } value ? value.Trim() : null;
+        decimal Amount(string name) =>
+            decimal.TryParse(Text(name), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? amount : 0m;
+
+        var ettn = Guid.Parse(Text("DocumentId") ?? throw new IntegratorUnavailableException("Bien listed an invoice without an ETTN."));
+        var issued = DateTime.TryParse(Text("ExecutionDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var execution)
+            ? DateOnly.FromDateTime(execution)
+            : DateOnly.MinValue;
+        var received = DateTime.TryParse(Text("CreateDateUtc"), CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var created)
+            ? created
+            : DateTime.SpecifyKind(execution, DateTimeKind.Utc);
+
+        return new InboxItem(
+            ettn,
+            Text("InvoiceId") ?? "",
+            ToProfile(Text("Type")),
+            ToInvoiceTypeCode(Text("InvoiceTipType")),
+            issued,
+            received,
+            Text("TargetTcknVkn") ?? "",
+            Text("TargetTitle") ?? "",
+            Text("DocumentCurrencyCode") ?? "TRY",
+            Amount("ExchangeRate") is > 0 and var rate ? rate : null,
+            Amount("TaxExclusiveAmount"),
+            Amount("TaxTotal"),
+            Amount("PayableAmount"),
+            ToInboxStatus(Text("Status"), Text("StatusCode"), Text("Message")));
+    }
+
+    /// <summary>Bien's InvoiceStatus values, as they stand for an invoice this company received.</summary>
+    internal static InboxStatus ToInboxStatus(string? status, string? code, string? message)
+    {
+        var name = status ?? "";
+        var state = name switch
+        {
+            "WaitingForAprovement" => InboxState.AwaitingAnswer,
+            "Approved" => InboxState.Accepted,
+            "Declined" or "Return" => InboxState.Rejected,
+            "Canceled" or "EArchivedCanceled" => InboxState.Cancelled,
+            _ => InboxState.Received
+        };
+
+        return new InboxStatus(state, code is null or "0" ? name : $"{name} ({code})",
+            string.IsNullOrWhiteSpace(message) ? null : message.Trim());
+    }
+
+    /// <summary>Bien's InvoiceTypes are GİB's profiles under other names.</summary>
+    private static string ToProfile(string? type) => type switch
+    {
+        "BaseInvoice" => "TEMELFATURA",
+        "ComercialInvoice" => "TICARIFATURA",
+        "InvoiceWithPassanger" => "YOLCUBERABERFATURA",
+        "Export" => "IHRACAT",
+        "eArchive" => "EARSIVFATURA",
+        "Hks" => "HKS",
+        "PublicAdministration" => "KAMU",
+        "Energy" => "ENERJI",
+        "MedicineAndMedicalDevices" => "ILAC_TIBBICIHAZ",
+        "InvestmentIncentive" => "YATIRIMTESVIK",
+        "IdisSystem" => "IDIS",
+        _ => type ?? "TEMELFATURA"
+    };
+
+    /// <summary>Bien's InvoiceTipType values are GİB's invoice types under other names.</summary>
+    private static string? ToInvoiceTypeCode(string? type) => type switch
+    {
+        null => null,
+        "Sales" => "SATIS",
+        "Return" => "IADE",
+        "Tax" => "TEVKIFAT",
+        "Exception" => "ISTISNA",
+        "TaxBase" => "OZELMATRAH",
+        "ExportSaved" => "IHRACKAYITLI",
+        "Sgk" => "SGK",
+        "Broker" => "KOMISYONCU",
+        "HksSales" => "HKSSATIS",
+        "HksBroker" => "HKSKOMISYONCU",
+        "WithholdingReturn" => "TEVKIFATIADE",
+        "Accomodation" => "KONAKLAMAVERGISI",
+        "Charge" => "SARJ",
+        "ChargeInstant" => "SARJANLIK",
+        "TechSupport" => "TEKNOLOJIDESTEK",
+        _ => type
+    };
+
+    /// <summary>Bien reads its query dates without a zone, as Turkey's time.</summary>
+    private static string BienTime(DateTime utc) =>
+        (DateTime.SpecifyKind(utc, DateTimeKind.Utc) + TurkeyOffset).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+
+    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
+
+    /// <summary>
     /// The scenario is chosen by us, not left to Bien: the document's series and number already belong to
     /// e-invoice or e-archive. E-archive goes to no inbox, so it carries no alias. Bien's own e-mails stay off.
     /// </summary>

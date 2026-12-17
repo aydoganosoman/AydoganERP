@@ -10,6 +10,8 @@ namespace EInvoice.Application;
 public interface IEInvoiceDbContext
 {
     DbSet<EInvoiceSubmission> Submissions { get; }
+    DbSet<IncomingInvoice> IncomingInvoices { get; }
+    DbSet<InboxSync> InboxSyncs { get; }
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

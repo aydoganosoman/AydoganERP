@@ -117,6 +117,91 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         return new TaxpayerInfo(result.Data.IdentifierNumber, result.Data.GibAccountName ?? "", aliases);
     }
 
+    internal const int InboxPageSize = 100;
+
+    /// <summary>
+    /// Pages by MySoft's own ids: each page asks for those after the last id read. MySoft's period is whole days
+    /// of receipt; the caller's overlap absorbs the rounding.
+    /// </summary>
+    public async Task<InboxPage> ListInboxAsync(EInvoiceCredentials account, InboxQuery query, CancellationToken cancellationToken)
+    {
+        var after = query.Cursor is { } cursor ? long.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        var request = new MySoftInboxQuery(MySoftMapper.TurkeyDate(query.ReceivedFrom), MySoftMapper.TurkeyDate(query.ReceivedTo),
+            null, false, 0, after, InboxPageSize, null);
+        var result = await SendAsync<List<MySoftInboxItem>>(account,
+            () => new HttpRequestMessage(HttpMethod.Post, "api/InvoiceInbox/getInvoiceInboxWithHeaderInfoListForPeriod")
+            {
+                Content = JsonContent.Create(request, options: RequestJson)
+            },
+            cancellationToken);
+
+        if (!result.Succeed)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft did not list the inbox."));
+        }
+
+        var rows = result.Data ?? [];
+        var items = rows.Select(MySoftMapper.ToInboxItem).ToList();
+        return new InboxPage(items, rows.Count >= InboxPageSize
+            ? rows.Max(r => r.Id).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null);
+    }
+
+    public async Task<InboxStatus?> GetInboxStatusAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<MySoftInboxStatus>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceInbox/getInvoiceInboxStatus?invoiceETTN={ettn}"),
+            cancellationToken);
+
+        return result is { Succeed: true, Data: { } status }
+            ? MySoftMapper.ToInboxStatus(status.InvoiceStatusText, status.EnvelopeStatusText)
+            : null;
+    }
+
+    public async Task<DocumentFile> GetInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<byte[]>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceInbox/getInvoiceInboxPdfAsZip?invoiceETTN={ettn}"),
+            cancellationToken);
+
+        if (result is not { Succeed: true, Data.Length: > 0 })
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this invoice."));
+        }
+
+        return new DocumentFile(ExtractPdf(result.Data), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task AnswerInboxAsync(EInvoiceCredentials account, Guid ettn, InboxAnswer answer, string? reason,
+        CancellationToken cancellationToken)
+    {
+        var path = answer == InboxAnswer.Accept
+            ? $"api/InvoiceInbox/acceptInvoice?invoiceETTN={ettn}"
+            : $"api/InvoiceInbox/denyInvoice?invoiceETTN={ettn}&rejectReason={Uri.EscapeDataString(reason?.Trim() ?? "")}";
+        var result = await SendAsync<bool>(account, () => new HttpRequestMessage(HttpMethod.Get, path), cancellationToken);
+
+        if (!result.Succeed || !result.Data)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft did not take the answer."));
+        }
+    }
+
+    /// <summary>MySoft takes one invoice per call.</summary>
+    public async Task MarkInboxTakenAsync(EInvoiceCredentials account, IReadOnlyCollection<Guid> ettns,
+        CancellationToken cancellationToken)
+    {
+        foreach (var ettn in ettns)
+        {
+            var result = await SendAsync<bool>(account,
+                () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceInbox/invoiceInboxSavedByCustomer?invoiceETTN={ettn}"),
+                cancellationToken);
+            if (!result.Succeed)
+            {
+                throw new IntegratorRejectedException(Describe(result, "MySoft did not mark the invoice taken."));
+            }
+        }
+    }
+
     /// <summary>Calls the API with a cached token, logging in again once if the token was refused.</summary>
     private async Task<MySoftResult<T>> SendAsync<T>(EInvoiceCredentials account, Func<HttpRequestMessage> createRequest,
         CancellationToken cancellationToken)

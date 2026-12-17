@@ -1,6 +1,8 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using EInvoice.Abstractions;
+using EInvoice.Application.Inbox;
 using EInvoice.Application.Submissions;
 using EInvoice.Domain;
 using Microsoft.AspNetCore.Builder;
@@ -48,5 +50,47 @@ public class EInvoiceModule : ICarterModule
         app.MapGet("/api/einvoice/taxpayers/{taxNumber}", async (string taxNumber, ISender sender, CancellationToken ct) =>
             await sender.Send(new FindTaxpayerQuery(taxNumber), ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NotFound())
             .RequirePermission("einvoice.read");
+    
+        var inbox = app.MapGroup("/api/einvoice/inbox");
+
+        inbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingInvoiceStatus? status = null, string? search = null,
+                DateTime? receivedFrom = null, DateTime? receivedTo = null, int page = 1, int pageSize = 20) =>
+            Results.Ok(await sender.Send(new ListIncomingInvoicesQuery(status, search, receivedFrom, receivedTo, page, pageSize), ct)))
+            .RequirePermission("einvoice.read");
+
+        // The worker reads every company's inbox on its own; this reads it now, and says if another read is running.
+        inbox.MapPost("/sync", async (ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new SyncInboxCommand(), ct);
+            return result.Busy ? Results.Conflict(result) : Results.Ok(result);
+        }).RequirePermission("einvoice.read");
+
+        inbox.MapGet("/sync", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetInboxSyncQuery(), ct)))
+            .RequirePermission("einvoice.read");
+
+        inbox.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetIncomingInvoiceQuery(id), ct)))
+            .RequirePermission("einvoice.read");
+
+        inbox.MapPost("/{id:guid}/refresh", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RefreshIncomingInvoiceCommand(id), ct)))
+            .RequirePermission("einvoice.read");
+
+        inbox.MapGet("/{id:guid}/pdf", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            var file = await sender.Send(new GetIncomingInvoicePdfQuery(id), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("einvoice.read");
+
+        inbox.MapPost("/{id:guid}/accept", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new AnswerIncomingInvoiceCommand(id, InboxAnswer.Accept, null), ct)))
+            .RequirePermission("einvoice.answer");
+
+        inbox.MapPost("/{id:guid}/reject", async (Guid id, RejectIncomingInvoiceRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new AnswerIncomingInvoiceCommand(id, InboxAnswer.Reject, body.Reason), ct)))
+            .RequirePermission("einvoice.answer");
     }
 }
+
+public record RejectIncomingInvoiceRequest(string? Reason);

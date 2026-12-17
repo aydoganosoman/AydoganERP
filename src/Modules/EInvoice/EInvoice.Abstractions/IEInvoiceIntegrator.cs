@@ -30,6 +30,76 @@ public interface IEInvoiceIntegrator
 
     /// <summary>GİB's registry entry for a tax number; null when it is not an e-invoice taxpayer.</summary>
     Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One page of the e-invoices the company received in a period. Pass the returned
+    /// <see cref="InboxPage.NextCursor"/> back for the next page; it is null on the last one.
+    /// </summary>
+    Task<InboxPage> ListInboxAsync(EInvoiceCredentials account, InboxQuery query, CancellationToken cancellationToken);
+
+    /// <summary>A received invoice's current state; null when the integrator does not know the ETTN.</summary>
+    Task<InboxStatus?> GetInboxStatusAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken);
+
+    /// <summary>A received invoice as its seller issued it. Throws <see cref="IntegratorRejectedException"/> when it is unknown.</summary>
+    Task<DocumentFile> GetInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Accepts or rejects a received commercial invoice. Throws <see cref="IntegratorRejectedException"/> when the
+    /// integrator or GİB refuses the answer, for instance after the answer period.
+    /// </summary>
+    Task AnswerInboxAsync(EInvoiceCredentials account, Guid ettn, InboxAnswer answer, string? reason,
+        CancellationToken cancellationToken);
+
+    /// <summary>Tells the integrator these invoices were taken into the ERP, so they no longer show as new.</summary>
+    Task MarkInboxTakenAsync(EInvoiceCredentials account, IReadOnlyCollection<Guid> ettns, CancellationToken cancellationToken);
+}
+
+/// <summary>Invoices that reached the integrator between <paramref name="ReceivedFrom"/> and <paramref name="ReceivedTo"/> (UTC).</summary>
+/// <param name="Cursor">Null for the first page; otherwise the <see cref="InboxPage.NextCursor"/> of the previous one.</param>
+public record InboxQuery(DateTime ReceivedFrom, DateTime ReceivedTo, string? Cursor);
+
+public record InboxPage(IReadOnlyList<InboxItem> Items, string? NextCursor);
+
+/// <summary>One received invoice as the integrator lists it.</summary>
+/// <param name="Profile">GİB's profile code, e.g. TICARIFATURA or TEMELFATURA.</param>
+/// <param name="InvoiceTypeCode">GİB's invoice type code, e.g. SATIS or IADE.</param>
+/// <param name="ReceivedAt">When the integrator received it, in UTC.</param>
+public record InboxItem(
+    Guid Ettn,
+    string DocumentNumber,
+    string Profile,
+    string? InvoiceTypeCode,
+    DateOnly IssueDate,
+    DateTime ReceivedAt,
+    string SenderTaxNumber,
+    string SenderName,
+    string Currency,
+    decimal? ExchangeRate,
+    decimal TaxExclusiveAmount,
+    decimal TaxTotal,
+    decimal PayableAmount,
+    InboxStatus Status);
+
+public enum InboxState
+{
+    /// <summary>Received; nothing is expected from the company.</summary>
+    Received = 1,
+
+    /// <summary>A commercial invoice waiting for the company to accept or reject it.</summary>
+    AwaitingAnswer = 2,
+
+    Accepted = 3,
+    Rejected = 4,
+    Cancelled = 5
+}
+
+/// <param name="ProviderStatus">The integrator's own status text, kept for support.</param>
+public record InboxStatus(InboxState State, string? ProviderStatus, string? Detail);
+
+public enum InboxAnswer
+{
+    Accept = 1,
+    Reject = 2
 }
 
 /// <summary>

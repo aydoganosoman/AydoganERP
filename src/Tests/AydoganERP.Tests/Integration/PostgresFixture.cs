@@ -72,6 +72,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Seed__SuperAdminEmail", SuperAdminEmail);
         Environment.SetEnvironmentVariable("Seed__SuperAdminPassword", SuperAdminPassword);
         Environment.SetEnvironmentVariable("EInvoice__Dispatcher__IdleDelay", "00:00:00.200");
+        Environment.SetEnvironmentVariable("EInvoice__Inbox__IdleDelay", "00:00:00.300");
 
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {

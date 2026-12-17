@@ -18,6 +18,13 @@ public sealed class FakeMySoftServer : HttpMessageHandler
     public const string KnownTaxpayer = "1111111111";
 
     private readonly ConcurrentDictionary<string, string> _statuses = new();
+    private readonly ConcurrentDictionary<string, string> _usernames = new();
+
+    /// <summary>Received invoices, by username; statuses are MySoft's words, e.g. YANIT_BEKLENIYOR.</summary>
+    public FakeInbox Inbox { get; } = new();
+
+    /// <summary>The inbox list requests received, as sent.</summary>
+    public ConcurrentQueue<JsonObject> InboxQueries { get; } = new();
 
     public ConcurrentQueue<JsonObject> SentDocuments { get; } = new();
     public ConcurrentQueue<Uri> Requests { get; } = new();
@@ -38,10 +45,15 @@ public sealed class FakeMySoftServer : HttpMessageHandler
         if (path.EndsWith("/oauth/token"))
         {
             var form = await request.Content!.ReadAsStringAsync(cancellationToken);
-            Interlocked.Increment(ref Logins);
-            return form.Contains("password=" + Uri.EscapeDataString(Password)) && form.Contains("grant_type=password")
-                ? Json(new { access_token = "token-" + Logins, token_type = "bearer", expires_in = 3600 })
-                : Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+            var login = Interlocked.Increment(ref Logins);
+            if (!form.Contains("password=" + Uri.EscapeDataString(Password)) || !form.Contains("grant_type=password"))
+            {
+                return Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+            }
+
+            var token = "token-" + login;
+            _usernames[token] = System.Web.HttpUtility.ParseQueryString(form)["username"] ?? "";
+            return Json(new { access_token = token, token_type = "bearer", expires_in = 3600 });
         }
 
         if (request.Headers.Authorization?.Parameter?.StartsWith("token-") != true)
@@ -56,8 +68,62 @@ public sealed class FakeMySoftServer : HttpMessageHandler
         }
 
         var ettn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["invoiceETTN"];
+        var username = _usernames.GetValueOrDefault(request.Headers.Authorization.Parameter!) ?? "";
+        var received = Guid.TryParse(ettn, out var receivedEttn) ? Inbox.Find(username, receivedEttn) : null;
         switch (path)
         {
+            case "/api/InvoiceInbox/getInvoiceInboxWithHeaderInfoListForPeriod":
+            {
+                var query = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                InboxQueries.Enqueue(query);
+                var from = DateOnly.Parse(query["StartDate"]!.GetValue<string>());
+                var to = DateOnly.Parse(query["EndDate"]!.GetValue<string>());
+                var after = query["AfterValue"]!.GetValue<long>();
+                var limit = query["Limit"]!.GetValue<int>();
+                var rows = Inbox.Of(username)
+                    .Where(i => i.Id > after && DateOnly.FromDateTime(i.ReceivedAt.AddHours(3)) is var day && day >= from && day <= to)
+                    .Take(limit)
+                    .Select(i => new
+                    {
+                        id = i.Id, profile = i.Profile, invoiceStatusText = i.Status, invoiceType = "SATIS", ettn = i.Ettn.ToString(),
+                        docNo = i.Number, docDate = i.IssueDate.ToString("yyyy-MM-dd") + "T00:00:00", pkAlias = "urn:mail:defaultpk@firma.com",
+                        gbAlias = "urn:mail:defaultgb@satici.com", vknTckn = i.SenderTaxNumber, accountName = i.SenderName,
+                        lineExtensionAmount = i.TaxExclusiveAmount, taxExclusiveAmount = i.TaxExclusiveAmount,
+                        taxInclusiveAmount = i.PayableAmount, payableRoundingAmount = 0m, payableAmount = i.PayableAmount,
+                        allowanceTotalAmount = 0m, taxTotalTra = i.TaxTotal, currencyCode = i.Currency, currencyRate = 1m,
+                        createDate = i.ReceivedAt.AddHours(3).ToString("yyyy-MM-dd'T'HH:mm:ss"), referanceKey = (string?)null
+                    })
+                    .ToList();
+                return Result(rows);
+            }
+            case "/api/InvoiceInbox/getInvoiceInboxStatus":
+                return received is null
+                    ? Result<object?>(null, false, "Belge bulunamadı.", "E404")
+                    : Result(new { id = received.Id, invoiceETTN = ettn, docNo = received.Number, invoiceStatusText = received.Status,
+                        envelopeStatusCode = "1300", envelopeStatusText = "Başarıyla tamamlandı", eDocumentType = 1 });
+            case "/api/InvoiceInbox/getInvoiceInboxPdfAsZip":
+                return received is null ? Result<object?>(null, false, "Belge bulunamadı.", "E404") : Result(ZipWithPdf(ettn!));
+            case "/api/InvoiceInbox/acceptInvoice":
+            case "/api/InvoiceInbox/denyInvoice":
+            {
+                if (received is not { Status: "YANIT_BEKLENIYOR" })
+                {
+                    return Result(false, false, "Fatura yanıt beklemiyor.", "E409");
+                }
+
+                var accept = path.EndsWith("acceptInvoice");
+                received.Answer = accept ? "KABUL" : "RED";
+                received.Reason = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["rejectReason"];
+                received.Status = accept ? "KABUL_KUYRUGUNDA" : "RED_KUYRUGUNDA";
+                return Result(true);
+            }
+            case "/api/InvoiceInbox/invoiceInboxSavedByCustomer":
+                if (received is not null)
+                {
+                    received.Taken = true;
+                }
+
+                return Result(received is not null);
             case "/api/InvoiceOutbox/invoiceOutbox":
             {
                 var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();

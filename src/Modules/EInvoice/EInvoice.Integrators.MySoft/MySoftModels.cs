@@ -110,3 +110,39 @@ internal sealed record MySoftAllowance(
     int SequenceNumeric,
     decimal Amount,
     decimal BaseAmount);
+
+/// <summary>The inbox list request. AfterValue is the last Id read, for the next page.</summary>
+internal sealed record MySoftInboxQuery(
+    string StartDate,
+    string EndDate,
+    string? PkAlias,
+    bool IsUseDocDate,
+    int CessionStatus,
+    long AfterValue,
+    int Limit,
+    string? TenantIdentifierNumber);
+
+internal sealed record MySoftInboxItem(
+    long Id,
+    string? Profile,
+    string? InvoiceStatusText,
+    string? InvoiceType,
+    string? Ettn,
+    string? DocNo,
+    string? DocDate,
+    string? VknTckn,
+    string? AccountName,
+    decimal TaxExclusiveAmount,
+    decimal TaxTotalTra,
+    decimal PayableAmount,
+    string? CurrencyCode,
+    decimal CurrencyRate,
+    string? CreateDate);
+
+internal sealed record MySoftInboxStatus(
+    long Id,
+    string? InvoiceETTN,
+    string? DocNo,
+    string? InvoiceStatusText,
+    string? EnvelopeStatusCode,
+    string? EnvelopeStatusText);

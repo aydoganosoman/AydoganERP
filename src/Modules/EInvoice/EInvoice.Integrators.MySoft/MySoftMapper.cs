@@ -130,4 +130,54 @@ internal static class MySoftMapper
             : $"{status.InvoiceStatusText} (GİB {status.GibEnvelopeStatusCode})";
         return new DocumentStatus(state, providerStatus, detail);
     }
+
+    /// <summary>MySoft's status words, as they stand for an invoice this company received.</summary>
+    public static InboxStatus ToInboxStatus(string? statusText, string? detail)
+    {
+        var text = statusText?.Trim().ToUpperInvariant();
+        var state = text switch
+        {
+            "YANIT_BEKLENIYOR" => InboxState.AwaitingAnswer,
+            "KABUL" or "KABUL_KUYRUGUNDA" => InboxState.Accepted,
+            "RED" or "RED_KUYRUGUNDA" => InboxState.Rejected,
+            "IPTAL_EDILDI" => InboxState.Cancelled,
+            _ => InboxState.Received
+        };
+
+        return new InboxStatus(state, statusText, string.IsNullOrWhiteSpace(detail) ? null : detail.Trim());
+    }
+
+    public static InboxItem ToInboxItem(MySoftInboxItem item)
+    {
+        if (!Guid.TryParse(item.Ettn, out var ettn))
+        {
+            throw new IntegratorUnavailableException($"MySoft listed an invoice without a valid ETTN ({item.Ettn ?? "none"}).");
+        }
+
+        var issued = DateTime.TryParse(item.DocDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var docDate)
+            ? DateOnly.FromDateTime(docDate)
+            : DateOnly.MinValue;
+        return new InboxItem(ettn, item.DocNo ?? "", item.Profile ?? "TEMELFATURA", item.InvoiceType, issued,
+            ToUtc(item.CreateDate) ?? DateTime.SpecifyKind(docDate - TurkeyOffset, DateTimeKind.Utc),
+            item.VknTckn ?? "", item.AccountName ?? "", item.CurrencyCode ?? "TRY",
+            item.CurrencyRate > 0 ? item.CurrencyRate : null,
+            item.TaxExclusiveAmount, item.TaxTotalTra, item.PayableAmount, ToInboxStatus(item.InvoiceStatusText, null));
+    }
+
+    /// <summary>The query's days, in Turkey's calendar.</summary>
+    public static string TurkeyDate(DateTime utc) =>
+        (DateTime.SpecifyKind(utc, DateTimeKind.Utc) + TurkeyOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>MySoft's times carry no zone unless they say so; without one they are Turkey's.</summary>
+    private static DateTime? ToUtc(string? value)
+    {
+        if (!DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            return null;
+        }
+
+        var time = value!.IndexOfAny(['T', ' ']);
+        var hasZone = value.EndsWith('Z') || (time >= 0 && value.LastIndexOfAny(['+', '-']) > time);
+        return hasZone ? parsed.UtcDateTime : DateTime.SpecifyKind(parsed.DateTime - TurkeyOffset, DateTimeKind.Utc);
+    }
 }

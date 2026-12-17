@@ -36,6 +36,9 @@ public sealed class FakeBienServer : HttpMessageHandler
     /// <summary>Schema errors of the requests received; a test that sends something asserts it stays empty.</summary>
     public ConcurrentQueue<string> SchemaErrors { get; } = new();
 
+    /// <summary>Received invoices, by username; statuses are Bien's InvoiceStatus words.</summary>
+    public FakeInbox Inbox { get; } = new();
+
     public void SetStatus(Guid ettn, string status) => _statuses[ettn] = status;
 
     public int SendCount(Guid ettn) => SentInvoices.Count(i => Ettn(i) == ettn);
@@ -50,8 +53,10 @@ public sealed class FakeBienServer : HttpMessageHandler
         var envelope = XDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
         Envelopes.Enqueue(envelope);
 
+        // Any username works with the password, so tests can each have an inbox of their own.
         var token = envelope.Descendants(Wsse + "UsernameToken").SingleOrDefault();
-        if (token?.Element(Wsse + "Username")?.Value != Username || token.Element(Wsse + "Password")?.Value != Password)
+        var username = token?.Element(Wsse + "Username")?.Value;
+        if (string.IsNullOrEmpty(username) || token!.Element(Wsse + "Password")?.Value != Password)
         {
             // What Bien's test service answers.
             return Fault("s:Client", $"Bu sisteme erişmek için gerekli yetkiniz yok, Kullanıcı: {token?.Element(Wsse + "Username")?.Value}, Ip: 203.0.113.7");
@@ -71,6 +76,11 @@ public sealed class FakeBienServer : HttpMessageHandler
             "QueryOutboxInvoiceStatus" => Status(call),
             "GetOutboxInvoicePdf" => PdfOf(call),
             "GetUserAliasses" => Aliases(call),
+            "GetInboxInvoiceList" => InboxList(username, call),
+            "QueryInboxInvoiceStatus" => InboxStatus(username, call),
+            "GetInboxInvoicePdf" => InboxPdf(username, call),
+            "SendDocumentResponse" => Answer(username, call),
+            "SetInvoicesTaken" => Taken(username, call),
             _ => Fault("s:Client", "Unknown operation.")
         };
     }
@@ -145,13 +155,97 @@ public sealed class FakeBienServer : HttpMessageHandler
             Alias("urn:mail:defaultgb@kayitli.com", "SenderboxAliases", true, "")));
     }
 
+    /// <summary>Bien reads the query's dates as Turkey's time; items come in the order and shape its test service lists them.</summary>
+    private HttpResponseMessage InboxList(string username, XElement call)
+    {
+        var query = call.Element(Tns + "query")!;
+        var from = TurkeyTimeToUtc(query.Element(Tns + "CreateStartDate")!.Value);
+        var to = TurkeyTimeToUtc(query.Element(Tns + "CreateEndDate")!.Value);
+        var pageIndex = int.Parse(query.Attribute("PageIndex")!.Value);
+        var pageSize = int.Parse(query.Attribute("PageSize")!.Value);
+
+        var matching = Inbox.Of(username).Where(i => i.ReceivedAt >= from && i.ReceivedAt <= to).OrderBy(i => i.ReceivedAt).ToList();
+        var totalPages = (matching.Count + pageSize - 1) / pageSize;
+        var page = matching.Skip(pageIndex * pageSize).Take(pageSize);
+
+        static XElement E(string name, object value) => new(Tns + name, value);
+        return Result("GetInboxInvoiceList", true, null, new XElement(Tns + "Value",
+            new XAttribute("PageIndex", pageIndex), new XAttribute("PageSize", pageSize),
+            new XAttribute("TotalCount", matching.Count), new XAttribute("TotalPages", totalPages),
+            page.Select(i => new XElement(Tns + "Items",
+                E("InvoiceId", i.Number), E("DocumentId", i.Ettn), E("Type", i.Profile == "TICARIFATURA" ? "ComercialInvoice" : "BaseInvoice"),
+                E("TypeCode", 1), E("TargetTcknVkn", i.SenderTaxNumber), E("TargetTitle", i.SenderName),
+                E("EnvelopeIdentifier", Guid.NewGuid()), E("Status", i.Status), E("StatusCode", 1000),
+                E("EnvelopeStatus", "CompletedSuccessfully"), E("EnvelopeStatusCode", 1300),
+                E("CreateDateUtc", i.ReceivedAt.ToString("yyyy-MM-dd'T'HH:mm:ss.ff")),
+                E("ExecutionDate", i.IssueDate.ToString("yyyy-MM-dd") + "T16:34:00"),
+                E("PayableAmount", i.PayableAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)),
+                E("TaxTotal", i.TaxTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)),
+                E("TaxExclusiveAmount", i.TaxExclusiveAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)),
+                E("DocumentCurrencyCode", i.Currency), E("ExchangeRate", "0.0000"),
+                E("IsArchived", "false"), E("InvoiceTipType", "Sales"), E("InvoiceTipTypeCode", 0),
+                E("IsNew", i.Taken ? "false" : "true"), E("IsSeen", "false")))));
+    }
+
+    private HttpResponseMessage InboxStatus(string username, XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "invoiceIds")!.Element(Tns + "string")!.Value);
+        return Inbox.Find(username, ettn) is { } invoice
+            ? Result("QueryInboxInvoiceStatus", true, null, new XElement(Tns + "Value",
+                new XAttribute("Status", invoice.Status), new XAttribute("StatusCode", "1000"), new XAttribute("InvoiceId", ettn)))
+            : Result("QueryInboxInvoiceStatus", true, null);
+    }
+
+    private HttpResponseMessage InboxPdf(string username, XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "invoiceId")!.Value);
+        return Inbox.Find(username, ettn) is not null
+            ? Result("GetInboxInvoicePdf", true, null, new XElement(Tns + "Value",
+                new XAttribute("InvoiceId", ettn), new XElement(Tns + "Data", Convert.ToBase64String(Pdf(ettn)))))
+            : Result("GetInboxInvoicePdf", false, $"İlgili fatura bulunamadı. Fatura Id:{ettn}.{username.ToUpperInvariant()}\r\n");
+    }
+
+    private HttpResponseMessage Answer(string username, XElement call)
+    {
+        var response = call.Element(Tns + "responses")!.Element(Tns + "DocumentResponseInfo")!;
+        var invoice = Inbox.Find(username, Guid.Parse(response.Element(Tns + "InvoiceId")!.Value));
+        if (invoice is null || invoice.Status != "WaitingForAprovement")
+        {
+            return Result("SendDocumentResponse", false, $"Fatura yanıt verilebilir durumda değil..{username.ToUpperInvariant()}",
+                flag: false);
+        }
+
+        invoice.Answer = response.Element(Tns + "ResponseStatus")!.Value;
+        invoice.Reason = response.Element(Tns + "Reason")?.Value;
+        invoice.Status = invoice.Answer;
+        return Result("SendDocumentResponse", true, null, flag: true);
+    }
+
+    private HttpResponseMessage Taken(string username, XElement call)
+    {
+        foreach (var id in call.Element(Tns + "invoices")!.Elements(Tns + "string"))
+        {
+            if (Inbox.Find(username, Guid.Parse(id.Value)) is { } invoice)
+            {
+                invoice.Taken = true;
+            }
+        }
+
+        return Result("SetInvoicesTaken", true, null, flag: true);
+    }
+
+    private static DateTime TurkeyTimeToUtc(string value) =>
+        DateTime.SpecifyKind(DateTime.Parse(value, System.Globalization.CultureInfo.InvariantCulture) - TimeSpan.FromHours(3), DateTimeKind.Utc);
+
     private static Guid Ettn(XElement info) => Guid.Parse(Ubl(info).Element(Cbc + "UUID")!.Value);
 
-    private static HttpResponseMessage Result(string operation, bool succeeded, string? message, XElement? value = null) =>
+    private static HttpResponseMessage Result(string operation, bool succeeded, string? message, XElement? value = null,
+        bool? flag = null) =>
         Xml(HttpStatusCode.OK, new XElement(Tns + operation + "Response",
             new XElement(Tns + operation + "Result",
                 new XAttribute("IsSucceded", succeeded ? "true" : "false"),
                 message is null ? null : new XAttribute("Message", message),
+                flag is null ? null : new XAttribute("Value", flag.Value ? "true" : "false"),
                 value)));
 
     private static HttpResponseMessage Fault(string code, string reason) =>

@@ -1,4 +1,5 @@
 using EInvoice.Application;
+using EInvoice.Application.Inbox;
 using EInvoice.Application.Submissions;
 using EInvoice.Infrastructure.Data;
 using EInvoice.Infrastructure.Services;
@@ -24,6 +25,10 @@ public static class DependencyInjection
 
         services.Configure<SubmissionDispatcherOptions>(configuration.GetSection("EInvoice:Dispatcher"));
         services.AddHostedService<SubmissionDispatcher>();
+
+        services.AddScoped<InboxService>();
+        services.Configure<InboxSyncOptions>(configuration.GetSection(InboxSyncOptions.Section));
+        services.AddHostedService<InboxSyncWorker>();
         return services;
     }
 }
