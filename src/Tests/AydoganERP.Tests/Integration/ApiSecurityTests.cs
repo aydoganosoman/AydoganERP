@@ -228,6 +228,19 @@ public class ApiSecurityTests
         return body.GetProperty("items").GetArrayLength();
     }
 
+    [Theory]
+    [InlineData("/api/stock-movements")]
+    [InlineData("/api/stock-movements?page=2&pageSize=10")]
+    public async Task StockMovements_ListWithOrWithoutPaging(string path)
+    {
+        var account = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Get, path, account.TenantToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Array, (await response.Content.ReadFromJsonAsync<JsonElement>()).ValueKind);
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";

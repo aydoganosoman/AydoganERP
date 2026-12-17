@@ -45,8 +45,9 @@ public class InventoryModule : ICarterModule
         // ── Stock Movements ──────────────────────────────────────────
         var movements = app.MapGroup("/api/stock-movements");
 
-        movements.MapGet("/", async (Guid? productId, int page, int pageSize, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListStockMovementsQuery(productId, page < 1 ? 1 : page, pageSize < 1 ? 50 : pageSize), ct)))
+        // Paging is optional: a plain GET returns the first page.
+        movements.MapGet("/", async (Guid? productId, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListStockMovementsQuery(productId, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50), ct)))
             .RequirePermission("product.read");
 
         movements.MapPost("/", async (CreateStockMovementCommand command, ISender sender, CancellationToken ct) =>
