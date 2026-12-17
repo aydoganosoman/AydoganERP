@@ -22,6 +22,12 @@ const router = createRouter({
                     component: () => import('@/views/erp/customers/CustomerList.vue')
                 },
                 {
+                    path: '/customers/new',
+                    name: 'customer-new',
+                    component: () => import('@/views/erp/customers/CustomerDetail.vue'),
+                    meta: { permission: 'customer.create' }
+                },
+                {
                     path: '/customers/:id',
                     name: 'customer-detail',
                     component: () => import('@/views/erp/customers/CustomerDetail.vue')
