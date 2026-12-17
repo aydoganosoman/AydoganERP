@@ -62,7 +62,10 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceType, e.DocumentNumber })
                 .IsUnique()
                 .HasFilter("\"DocumentNumber\" IS NOT NULL");
-            entity.HasIndex(e => e.Ettn).IsUnique().HasFilter("\"Ettn\" IS NOT NULL");
+            // Per company and direction: a sender and its buyer may both keep their books here.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceType, e.Ettn })
+                .IsUnique()
+                .HasFilter("\"Ettn\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceDate });
             entity.HasMany(e => e.Lines)
                 .WithOne()

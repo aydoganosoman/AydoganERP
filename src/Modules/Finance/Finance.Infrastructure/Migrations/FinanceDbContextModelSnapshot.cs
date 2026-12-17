@@ -109,10 +109,6 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Ettn")
-                        .IsUnique()
-                        .HasFilter("\"Ettn\" IS NOT NULL");
-
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "InvoiceDate");
@@ -120,6 +116,10 @@ namespace Finance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CompanyId", "InvoiceType", "DocumentNumber")
                         .IsUnique()
                         .HasFilter("\"DocumentNumber\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "InvoiceType", "Ettn")
+                        .IsUnique()
+                        .HasFilter("\"Ettn\" IS NOT NULL");
 
                     b.ToTable("invoices", "finance");
                 });

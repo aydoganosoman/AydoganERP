@@ -176,6 +176,20 @@ public class BienIntegrator : IEInvoiceIntegrator
         return new DocumentFile(Convert.FromBase64String(data), "application/pdf", $"{ettn}.pdf");
     }
 
+    /// <summary>Bien gives the invoice's XML as it arrived, by its ETTN.</summary>
+    public async Task<DocumentFile> GetInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await _soap.CallAsync(Endpoint(account), account, "GetInboxInvoiceData",
+            new XElement(Service + "invoiceId", ettn.ToString()), cancellationToken);
+        var data = Succeeded(result) ? result.Element(Service + "Value")?.Element(Service + "Data")?.Value : null;
+        if (string.IsNullOrWhiteSpace(data))
+        {
+            throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien has no XML for this invoice.");
+        }
+
+        return new DocumentFile(Convert.FromBase64String(data), "application/xml", $"{ettn}.xml");
+    }
+
     public async Task AnswerInboxAsync(EInvoiceCredentials account, Guid ettn, InboxAnswer answer, string? reason,
         CancellationToken cancellationToken)
     {

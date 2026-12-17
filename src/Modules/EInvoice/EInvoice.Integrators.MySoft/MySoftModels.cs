@@ -65,6 +65,9 @@ internal sealed class MySoftInvoiceRequest
 
 internal sealed record MySoftNote(string Note);
 
+/// <summary>The UBL of a received invoice with its envelope; only the zipped invoice is used.</summary>
+internal sealed record MySoftInboxUbl(string? EnvelopeIdentifier, byte[]? InvoiceTypeStrAsZip);
+
 internal sealed record MySoftPaymentMeans(string PaymentMeansCode, string PaymentChannelCode, MySoftFinancialAccount PayeeFinancialAccount);
 
 internal sealed record MySoftFinancialAccount(string CurrencyCode, string ID, string PaymentNote);

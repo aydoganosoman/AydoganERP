@@ -49,6 +49,9 @@ public interface IEInvoiceIntegrator
     /// <summary>A received invoice as its seller issued it. Throws <see cref="IntegratorRejectedException"/> when it is unknown.</summary>
     Task<DocumentFile> GetInboxPdfAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken);
 
+    /// <summary>A received invoice's UBL-TR XML. Throws <see cref="IntegratorRejectedException"/> when it is unknown.</summary>
+    Task<DocumentFile> GetInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken);
+
     /// <summary>
     /// Accepts or rejects a received commercial invoice. Throws <see cref="IntegratorRejectedException"/> when the
     /// integrator or GİB refuses the answer, for instance after the answer period.

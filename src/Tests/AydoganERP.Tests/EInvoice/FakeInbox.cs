@@ -21,6 +21,9 @@ public sealed class FakeInboxInvoice
     /// <summary>MySoft's numeric id, which its paging runs on.</summary>
     public long Id { get; set; }
 
+    /// <summary>The invoice's UBL as the integrator gives it; none means the integrator has no XML for it.</summary>
+    public byte[]? Xml { get; set; }
+
     public string? Answer { get; set; }
     public string? Reason { get; set; }
     public bool Taken { get; set; }

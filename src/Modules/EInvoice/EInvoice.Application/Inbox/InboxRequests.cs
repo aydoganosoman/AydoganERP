@@ -147,6 +147,31 @@ public class GetIncomingInvoicePdfHandler : IRequestHandler<GetIncomingInvoicePd
         _inbox.GetPdfAsync(request.Id, cancellationToken);
 }
 
+public record GetIncomingInvoiceUblQuery(Guid Id) : IRequest<DocumentFile>;
+
+public class GetIncomingInvoiceUblHandler : IRequestHandler<GetIncomingInvoiceUblQuery, DocumentFile>
+{
+    private readonly InboxService _inbox;
+
+    public GetIncomingInvoiceUblHandler(InboxService inbox) => _inbox = inbox;
+
+    public Task<DocumentFile> Handle(GetIncomingInvoiceUblQuery request, CancellationToken cancellationToken) =>
+        _inbox.GetUblAsync(request.Id, cancellationToken);
+}
+
+/// <summary>Records a received invoice as the company's purchase invoice, once.</summary>
+public record RecordPurchaseInvoiceCommand(Guid Id) : IRequest<PurchaseRecordResult>;
+
+public class RecordPurchaseInvoiceHandler : IRequestHandler<RecordPurchaseInvoiceCommand, PurchaseRecordResult>
+{
+    private readonly InboxService _inbox;
+
+    public RecordPurchaseInvoiceHandler(InboxService inbox) => _inbox = inbox;
+
+    public Task<PurchaseRecordResult> Handle(RecordPurchaseInvoiceCommand request, CancellationToken cancellationToken) =>
+        _inbox.RecordPurchaseAsync(request.Id, cancellationToken);
+}
+
 /// <summary>Accepts or rejects a received commercial invoice; a rejection needs a reason.</summary>
 public record AnswerIncomingInvoiceCommand(Guid Id, InboxAnswer Answer, string? Reason) : IRequest<IncomingInvoiceDto>;
 

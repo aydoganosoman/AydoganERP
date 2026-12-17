@@ -228,6 +228,16 @@ public class Invoice : ICompanyEntity
         Status = InvoiceStatus.Issued;
     }
 
+    /// <summary>An incoming e-document keeps the ETTN its seller gave it, so it is recorded only once.</summary>
+    public void RecordReceivedEttn(Guid ettn)
+    {
+        EnsureDraft();
+        Guard.Against(InvoiceType != InvoiceType.Incoming, "Only an incoming invoice takes its seller's ETTN.");
+        Guard.Against(!IsEDocument, "Only an e-document has an ETTN.");
+        Guard.Against(ettn == Guid.Empty, "The ETTN is required.");
+        Ettn = ettn;
+    }
+
     public void Cancel()
     {
         Guard.Against(Status == InvoiceStatus.Cancelled, "Invoice is already cancelled.");

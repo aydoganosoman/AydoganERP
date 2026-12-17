@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
@@ -15,7 +16,8 @@ import {
     statusWord,
     type InboxSync,
     type IncomingInvoice,
-    type Paged
+    type Paged,
+    type PurchaseRecordResult
 } from '@/lib/einvoice';
 
 // The e-invoices other companies sent this one. The server reads them from the integrator every few minutes;
@@ -24,6 +26,8 @@ const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
 const canAnswer = computed(() => auth.hasPermission('einvoice.answer'));
+const canRecordPurchase = computed(() => auth.hasPermission('finance.create'));
+const router = useRouter();
 
 const rows = ref<IncomingInvoice[]>([]);
 const total = ref(0);
@@ -115,11 +119,11 @@ function replace(updated: IncomingInvoice) {
     rows.value = rows.value.map((r) => (r.id === updated.id ? updated : r));
 }
 
-async function act(row: IncomingInvoice, action: 'pdf' | 'refresh' | 'accept', failure: string) {
+async function act(row: IncomingInvoice, action: 'pdf' | 'xml' | 'refresh' | 'accept', failure: string) {
     busy.value = `${row.id}:${action}`;
     try {
-        if (action === 'pdf') {
-            await downloadFile(`/einvoice/inbox/${row.id}/pdf`, `${row.documentNumber}.pdf`);
+        if (action === 'pdf' || action === 'xml') {
+            await downloadFile(`/einvoice/inbox/${row.id}/${action}`, `${row.documentNumber}.${action}`);
         } else {
             replace((await api.post<IncomingInvoice>(`/einvoice/inbox/${row.id}/${action}`)).data);
             if (action === 'accept') {
@@ -128,6 +132,35 @@ async function act(row: IncomingInvoice, action: 'pdf' | 'refresh' | 'accept', f
         }
     } catch (error) {
         toast.add({ severity: 'error', summary: failure, detail: errorMessage(error), life: 6000 });
+    } finally {
+        busy.value = null;
+    }
+}
+
+// Reads the invoice's UBL and records it in Finance. It is issued when its lines come to the seller's totals,
+// otherwise kept as a draft with the reasons, to be checked on the invoice screen.
+async function recordPurchase(row: IncomingInvoice) {
+    if (row.purchaseInvoiceId) {
+        router.push(`/finance/invoices/${row.purchaseInvoiceId}`);
+        return;
+    }
+
+    busy.value = `${row.id}:purchase`;
+    try {
+        const { data } = await api.post<PurchaseRecordResult>(`/einvoice/inbox/${row.id}/purchase`);
+        replace(data.invoice);
+        if (data.issued) {
+            toast.add({ severity: 'success', summary: `${row.documentNumber} alış faturası olarak kaydedildi`, life: 4000 });
+        } else {
+            toast.add({
+                severity: 'warn',
+                summary: 'Alış faturası taslak olarak kaydedildi',
+                detail: data.problems.join(' '),
+                life: 10000
+            });
+        }
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Alış faturası kaydedilemedi', detail: errorMessage(error), life: 6000 });
     } finally {
         busy.value = null;
     }
@@ -247,7 +280,7 @@ function addDays(date: Date, days: number) {
                     <div v-else-if="data.detail" class="text-xs text-muted-color mt-1">{{ data.detail }}</div>
                 </template>
             </Column>
-            <Column style="width: 12rem">
+            <Column style="width: 16rem">
                 <template #body="{ data }">
                     <div class="flex justify-end">
                         <template v-if="data.canAnswer && canAnswer">
@@ -260,6 +293,13 @@ function addDays(date: Date, days: number) {
                             :loading="busy === `${data.id}:refresh`" aria-label="Durumu yenile" @click="act(data, 'refresh', 'Durum yenilenemedi')" />
                         <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded
                             :loading="busy === `${data.id}:pdf`" aria-label="PDF indir" @click="act(data, 'pdf', 'PDF indirilemedi')" />
+                        <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded
+                            :loading="busy === `${data.id}:xml`" aria-label="XML indir" @click="act(data, 'xml', 'XML indirilemedi')" />
+                        <Button v-if="data.purchaseInvoiceId" v-tooltip.left="'Alış faturasını aç'" icon="pi pi-external-link" text rounded
+                            severity="success" aria-label="Alış faturasını aç" @click="recordPurchase(data)" />
+                        <Button v-else-if="canRecordPurchase && data.status !== 4 && data.status !== 5" v-tooltip.left="'Alış faturası olarak kaydet'"
+                            icon="pi pi-file-import" text rounded :loading="busy === `${data.id}:purchase`"
+                            aria-label="Alış faturası olarak kaydet" @click="recordPurchase(data)" />
                     </div>
                 </template>
             </Column>

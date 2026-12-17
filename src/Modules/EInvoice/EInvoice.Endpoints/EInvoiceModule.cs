@@ -87,6 +87,18 @@ public class EInvoiceModule : ICarterModule
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("einvoice.read");
 
+        inbox.MapGet("/{id:guid}/xml", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            var file = await sender.Send(new GetIncomingInvoiceUblQuery(id), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("einvoice.read");
+
+        // It writes a Finance invoice, so it needs both modules' permission.
+        inbox.MapPost("/{id:guid}/purchase", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RecordPurchaseInvoiceCommand(id), ct)))
+            .RequirePermission("einvoice.read")
+            .RequirePermission("finance.create");
+
         inbox.MapPost("/{id:guid}/accept", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new AnswerIncomingInvoiceCommand(id, InboxAnswer.Accept, null), ct)))
             .RequirePermission("einvoice.answer");

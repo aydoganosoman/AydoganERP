@@ -46,6 +46,14 @@ export interface IncomingInvoice {
     answerReason: string | null;
     canAnswer: boolean;
     lastSyncedAt: string;
+    purchaseInvoiceId: string | null;
+}
+
+export interface PurchaseRecordResult {
+    purchaseInvoiceId: string;
+    issued: boolean;
+    problems: string[];
+    invoice: IncomingInvoice;
 }
 
 export interface InboxSync {

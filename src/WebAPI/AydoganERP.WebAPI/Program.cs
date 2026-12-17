@@ -189,6 +189,7 @@ builder.Services.AddDbContext<FinanceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredService<FinanceDbContext>());
 builder.Services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
+builder.Services.AddScoped<IPurchaseInvoiceImporter, PurchaseInvoiceImporter>();
 
 // E-documents: the module, its background sender, and one registration per supported integrator.
 builder.Services.AddEInvoiceModule(builder.Configuration);

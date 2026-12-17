@@ -59,6 +59,7 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             entity.Property(e => e.ProviderStatus).HasMaxLength(200);
             entity.Property(e => e.Detail).HasMaxLength(1000);
             entity.Property(e => e.AnswerReason).HasMaxLength(500);
+            entity.HasIndex(e => e.PurchaseInvoiceId).HasFilter("\"PurchaseInvoiceId\" IS NOT NULL");
             entity.Ignore(e => e.IsCommercial);
             entity.Ignore(e => e.AnswerDeadline);
 

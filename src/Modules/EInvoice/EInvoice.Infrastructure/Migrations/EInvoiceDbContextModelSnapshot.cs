@@ -218,6 +218,9 @@ namespace EInvoice.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("PurchaseInvoiceId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -246,6 +249,9 @@ namespace EInvoice.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PurchaseInvoiceId")
+                        .HasFilter("\"PurchaseInvoiceId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "CompanyId", "Ettn")
                         .IsUnique();

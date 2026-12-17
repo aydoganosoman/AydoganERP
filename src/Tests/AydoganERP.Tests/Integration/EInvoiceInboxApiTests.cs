@@ -114,6 +114,86 @@ public class EInvoiceInboxApiTests
         Assert.Equal(Rejected, (await GetJsonAsync($"/api/einvoice/inbox/{id}", token)).GetProperty("status").GetInt32());
     }
 
+    [Theory]
+    [InlineData(BienProvider)]
+    [InlineData(MySoftProvider)]
+    public async Task ReceivedInvoice_IsRecordedAsAnIssuedPurchaseInvoice_Once(int provider)
+    {
+        var username = NewUsername();
+        var inbox = provider == BienProvider ? _fixture.Bien.Inbox : _fixture.MySoft.Inbox;
+        var received = new FakeInboxInvoice { Status = provider == BienProvider ? "SentToGib" : "ALICIYA_ULASTI", Profile = "TEMELFATURA" };
+        received.Xml = UblInvoiceReaderTests.Xml(EDocumentSamples.Document() with { Ettn = received.Ettn, DocumentNumber = "SAT2026000000077" });
+        inbox.Add(username, received);
+        var token = await AccountAsync(username, provider);
+        var id = (await WaitForInboxAsync(token, 1))[0].GetProperty("id").GetGuid();
+
+        var xml = await SendAsync(HttpMethod.Get, $"/api/einvoice/inbox/{id}/xml", token);
+        Assert.Equal("application/xml", xml.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(received.Xml, await xml.Content.ReadAsByteArrayAsync());
+
+        var recorded = await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token);
+        Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
+        var result = await recorded.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("issued").GetBoolean(), result.ToString());
+        var purchaseId = result.GetProperty("purchaseInvoiceId").GetGuid();
+        Assert.Equal(purchaseId, result.GetProperty("invoice").GetProperty("purchaseInvoiceId").GetGuid());
+
+        var purchase = await GetJsonAsync($"/api/finance/invoices/{purchaseId}", token);
+        Assert.Equal(1, purchase.GetProperty("invoiceType").GetInt32()); // incoming
+        Assert.Equal(1, purchase.GetProperty("status").GetInt32()); // issued
+        Assert.Equal("SAT2026000000077", purchase.GetProperty("documentNumber").GetString());
+        Assert.Equal(received.Ettn, purchase.GetProperty("ettn").GetGuid());
+        Assert.Equal(107.99m, purchase.GetProperty("payableTotal").GetDecimal());
+        Assert.Equal("9876543210", purchase.GetProperty("party").GetProperty("taxNumber").GetString());
+        Assert.Single(purchase.GetProperty("lines").EnumerateArray());
+
+        // Again: the same invoice, not a second one.
+        var again = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(purchaseId, again.GetProperty("purchaseInvoiceId").GetGuid());
+        var incoming = await GetJsonAsync("/api/finance/invoices?type=1", token);
+        Assert.Equal(1, incoming.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task ReceivedInvoice_WhoseLinesDoNotComeToItsTotals_IsKeptAsADraftWithTheReason()
+    {
+        var username = NewUsername();
+        var received = new FakeInboxInvoice { Status = "SentToGib", Profile = "TEMELFATURA" };
+        var document = EDocumentSamples.Document() with { Ettn = received.Ettn, PayableTotal = 120m };
+        received.Xml = UblInvoiceReaderTests.Xml(document);
+        _fixture.Bien.Inbox.Add(username, received);
+        var token = await AccountAsync(username, BienProvider);
+        var id = (await WaitForInboxAsync(token, 1))[0].GetProperty("id").GetGuid();
+
+        var result = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(result.GetProperty("issued").GetBoolean());
+        Assert.Contains(result.GetProperty("problems").EnumerateArray(), p => p.GetString()!.Contains("120.00"));
+        var purchase = await GetJsonAsync($"/api/finance/invoices/{result.GetProperty("purchaseInvoiceId").GetGuid()}", token);
+        Assert.Equal(0, purchase.GetProperty("status").GetInt32()); // draft
+    }
+
+    [Fact]
+    public async Task RejectedInvoice_IsNotRecorded_AndOneWithoutXmlSaysSo()
+    {
+        var username = NewUsername();
+        var rejected = _fixture.Bien.Inbox.Add(username, new FakeInboxInvoice { Status = "Declined", Number = "RED2026000000001" });
+        var withoutXml = _fixture.Bien.Inbox.Add(username, new FakeInboxInvoice { Status = "SentToGib", Profile = "TEMELFATURA", Number = "YOK2026000000001" });
+        var token = await AccountAsync(username, BienProvider);
+        var rows = await WaitForInboxAsync(token, 2);
+        Guid IdOf(string number) => rows.First(r => r.GetProperty("documentNumber").GetString() == number).GetProperty("id").GetGuid();
+
+        var refused = await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{IdOf("RED2026000000001")}/purchase", token);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        var noXml = await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{IdOf("YOK2026000000001")}/purchase", token);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, noXml.StatusCode);
+        Assert.DoesNotContain(username.ToUpperInvariant(), await noXml.Content.ReadAsStringAsync());
+        Assert.Equal(0, (await GetJsonAsync("/api/finance/invoices?type=1", token)).GetProperty("totalCount").GetInt32());
+    }
+
     [Fact]
     public async Task Pdf_IsFetchedFromTheIntegrator_AndRefreshReadsTheLatestStatus()
     {

@@ -66,6 +66,28 @@ public class IncomingInvoice : ICompanyEntity
 
     public DateTime LastSyncedAt { get; private set; }
 
+    /// <summary>The purchase invoice Finance recorded for it, once someone has recorded one.</summary>
+    public Guid? PurchaseInvoiceId { get; private set; }
+
+    /// <summary>A rejected or cancelled invoice owes nothing, so it is not recorded as a purchase.</summary>
+    public void EnsureCanRecordPurchase()
+    {
+        if (Status is IncomingInvoiceStatus.Rejected or IncomingInvoiceStatus.Cancelled)
+        {
+            throw new DomainException($"A {Status.ToString().ToLowerInvariant()} invoice is not recorded as a purchase.");
+        }
+    }
+
+    public void LinkPurchase(Guid purchaseInvoiceId)
+    {
+        if (PurchaseInvoiceId is { } existing && existing != purchaseInvoiceId)
+        {
+            throw new DomainException("A purchase invoice is already recorded for this invoice.");
+        }
+
+        PurchaseInvoiceId = purchaseInvoiceId;
+    }
+
     public bool IsCommercial => string.Equals(Profile, CommercialProfile, StringComparison.OrdinalIgnoreCase);
 
     public DateTime? AnswerDeadline => IsCommercial ? ReceivedAt + AnswerPeriod : null;

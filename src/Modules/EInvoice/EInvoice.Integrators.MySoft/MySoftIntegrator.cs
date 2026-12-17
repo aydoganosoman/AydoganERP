@@ -100,7 +100,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this document."));
         }
 
-        return new DocumentFile(ExtractPdf(result.Data), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
     }
 
     public async Task<TaxpayerInfo?> FindTaxpayerAsync(EInvoiceCredentials account, string taxNumber, CancellationToken cancellationToken)
@@ -174,7 +174,22 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             throw new IntegratorRejectedException(Describe(result, "MySoft has no PDF for this invoice."));
         }
 
-        return new DocumentFile(ExtractPdf(result.Data), "application/pdf", $"{ettn}.pdf");
+        return new DocumentFile(Extract(result.Data, ".pdf", "MySoft's archive holds no PDF."), "application/pdf", $"{ettn}.pdf");
+    }
+
+    public async Task<DocumentFile> GetInboxUblAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync<MySoftInboxUbl>(account,
+            () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceInbox/getInvoiceInboxUBLXMLWithEnvelopeInfoAsZip?invoiceETTN={ettn}"),
+            cancellationToken);
+
+        if (result is not { Succeed: true, Data.InvoiceTypeStrAsZip.Length: > 0 })
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft has no XML for this invoice."));
+        }
+
+        return new DocumentFile(Extract(result.Data.InvoiceTypeStrAsZip, ".xml", "MySoft's archive holds no XML."),
+            "application/xml", $"{ettn}.xml");
     }
 
     public async Task AnswerInboxAsync(EInvoiceCredentials account, Guid ettn, InboxAnswer answer, string? reason,
@@ -308,7 +323,11 @@ public class MySoftIntegrator : IEInvoiceIntegrator
     }
 
     /// <summary>The PDF comes zipped; an unzipped answer is taken as it is.</summary>
-    private static byte[] ExtractPdf(byte[] content)
+    /// <summary>Largest file taken out of an archive; a real invoice is far smaller.</summary>
+    private const int MaxExtractedBytes = 20 * 1024 * 1024;
+
+    /// <summary>MySoft zips its files; one that is not a zip is taken as the file itself.</summary>
+    private static byte[] Extract(byte[] content, string extension, string missing)
     {
         if (content.Length < 4 || content[0] != 'P' || content[1] != 'K')
         {
@@ -316,12 +335,21 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         }
 
         using var archive = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
-        var entry = archive.Entries.FirstOrDefault(e => e.FullName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            ?? throw new IntegratorRejectedException("MySoft's archive holds no PDF.");
+        var entry = archive.Entries.FirstOrDefault(e => e.FullName.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            ?? throw new IntegratorRejectedException(missing);
         using var stream = entry.Open();
-        using var pdf = new MemoryStream();
-        stream.CopyTo(pdf);
-        return pdf.ToArray();
+        using var file = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (file.Length + read > MaxExtractedBytes)
+            {
+                throw new IntegratorRejectedException("MySoft's archive holds a file too large to be an invoice.");
+            }
+            file.Write(buffer, 0, read);
+        }
+        return file.ToArray();
     }
 
     private HttpClient CreateClient(EInvoiceCredentials account)

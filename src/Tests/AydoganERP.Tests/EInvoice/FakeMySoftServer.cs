@@ -103,6 +103,10 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                         envelopeStatusCode = "1300", envelopeStatusText = "Başarıyla tamamlandı", eDocumentType = 1 });
             case "/api/InvoiceInbox/getInvoiceInboxPdfAsZip":
                 return received is null ? Result<object?>(null, false, "Belge bulunamadı.", "E404") : Result(ZipWithPdf(ettn!));
+            case "/api/InvoiceInbox/getInvoiceInboxUBLXMLWithEnvelopeInfoAsZip":
+                return received is { Xml: { } xml }
+                    ? Result(new { envelopeIdentifier = Guid.NewGuid(), envelopeStatusCode = 1300, invoiceTypeStrAsZip = Zip(ettn + ".xml", xml) })
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
             case "/api/InvoiceInbox/acceptInvoice":
             case "/api/InvoiceInbox/denyInvoice":
             {
@@ -177,11 +181,16 @@ public sealed class FakeMySoftServer : HttpMessageHandler
 
     private static byte[] ZipWithPdf(string ettn)
     {
+        return Zip(ettn + ".pdf", Pdf(ettn));
+    }
+
+    private static byte[] Zip(string name, byte[] content)
+    {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            using var entry = zip.CreateEntry(ettn + ".pdf").Open();
-            entry.Write(Pdf(ettn));
+            using var entry = zip.CreateEntry(name).Open();
+            entry.Write(content);
         }
 
         return buffer.ToArray();

@@ -82,6 +82,7 @@ public sealed class FakeBienServer : HttpMessageHandler
             "GetInboxInvoiceList" => InboxList(username, call),
             "QueryInboxInvoiceStatus" => InboxStatus(username, call),
             "GetInboxInvoicePdf" => InboxPdf(username, call),
+            "GetInboxInvoiceData" => InboxXml(username, call),
             "SendDocumentResponse" => Answer(username, call),
             "SetInvoicesTaken" => Taken(username, call),
             "CancelEArchiveInvoice" => Cancel(call),
@@ -207,6 +208,15 @@ public sealed class FakeBienServer : HttpMessageHandler
             ? Result("GetInboxInvoicePdf", true, null, new XElement(Tns + "Value",
                 new XAttribute("InvoiceId", ettn), new XElement(Tns + "Data", Convert.ToBase64String(Pdf(ettn)))))
             : Result("GetInboxInvoicePdf", false, $"İlgili fatura bulunamadı. Fatura Id:{ettn}.{username.ToUpperInvariant()}\r\n");
+    }
+
+    private HttpResponseMessage InboxXml(string username, XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "invoiceId")!.Value);
+        return Inbox.Find(username, ettn) is { Xml: { } xml }
+            ? Result("GetInboxInvoiceData", true, null, new XElement(Tns + "Value",
+                new XAttribute("InvoiceId", ettn), new XElement(Tns + "Data", Convert.ToBase64String(xml))))
+            : Result("GetInboxInvoiceData", false, $"İlgili fatura bulunamadı. Fatura Id:{ettn}.{username.ToUpperInvariant()}\r\n");
     }
 
     private HttpResponseMessage Answer(string username, XElement call)

@@ -3,6 +3,8 @@ using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using EInvoice.Abstractions;
 using EInvoice.Domain;
+using EInvoice.Ubl;
+using Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -44,6 +46,7 @@ public class InboxService
 
     private readonly IEInvoiceDbContext _db;
     private readonly ITenantDirectory _companies;
+    private readonly IPurchaseInvoiceImporter _purchases;
     private readonly IEInvoiceCredentialStore _credentials;
     private readonly IntegratorRegistry _integrators;
     private readonly ITenantContext _tenant;
@@ -52,9 +55,10 @@ public class InboxService
     private readonly ILogger<InboxService> _logger;
 
     public InboxService(IEInvoiceDbContext db, IEInvoiceCredentialStore credentials, IntegratorRegistry integrators,
-        ITenantDirectory companies, ITenantContext tenant, TimeProvider time, IOptions<InboxSyncOptions> options,
-        ILogger<InboxService> logger)
+        ITenantDirectory companies, IPurchaseInvoiceImporter purchases, ITenantContext tenant, TimeProvider time,
+        IOptions<InboxSyncOptions> options, ILogger<InboxService> logger)
     {
+        _purchases = purchases;
         _db = db;
         _companies = companies;
         _credentials = credentials;
@@ -163,6 +167,41 @@ public class InboxService
         var (account, integrator) = await ConnectAsync(invoice, cancellationToken);
         var file = await CallAsync(() => integrator.GetInboxPdfAsync(account, invoice.Ettn, cancellationToken), cancellationToken);
         return file with { FileName = $"{invoice.DocumentNumber}.pdf" };
+    }
+
+    public async Task<DocumentFile> GetUblAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var invoice = await LoadAsync(id, cancellationToken);
+        var (account, integrator) = await ConnectAsync(invoice, cancellationToken);
+        var file = await CallAsync(() => integrator.GetInboxUblAsync(account, invoice.Ettn, cancellationToken), cancellationToken);
+        return file with { FileName = $"{invoice.DocumentNumber}.xml" };
+    }
+
+    /// <summary>
+    /// Records the invoice as a purchase invoice from its UBL, once. It is issued when its lines come to the
+    /// seller's totals, otherwise kept as a draft with the reasons.
+    /// </summary>
+    public async Task<PurchaseRecordResult> RecordPurchaseAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var invoice = await LoadAsync(id, cancellationToken);
+        if (invoice.PurchaseInvoiceId is { } recorded)
+        {
+            return new PurchaseRecordResult(recorded, false, [], IncomingInvoiceDto.From(invoice, Now));
+        }
+
+        invoice.EnsureCanRecordPurchase();
+        var (account, integrator) = await ConnectAsync(invoice, cancellationToken);
+        var ubl = await CallAsync(() => integrator.GetInboxUblAsync(account, invoice.Ettn, cancellationToken), cancellationToken);
+        var draft = UblInvoiceReader.Read(ubl.Content);
+        if (draft.Ettn != invoice.Ettn)
+        {
+            throw new IntegratorRejectedException($"The integrator gave the XML of another invoice ({draft.Ettn}).");
+        }
+
+        var result = await _purchases.ImportAsync(draft, cancellationToken);
+        invoice.LinkPurchase(result.InvoiceId);
+        await SaveAsync(cancellationToken);
+        return new PurchaseRecordResult(result.InvoiceId, result.Issued, result.Problems, IncomingInvoiceDto.From(invoice, Now));
     }
 
     /// <summary>Sends the answer through the integrator, then records it.</summary>
