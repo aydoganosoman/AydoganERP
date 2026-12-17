@@ -1,73 +1,185 @@
+using System.Text.RegularExpressions;
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 
 namespace Inventory.Domain.Entities;
 
-public enum ProductType { Goods = 0, Service = 1 }
-
-public class Product : ICompanyEntity
+public enum ProductType
 {
+    Goods = 0,
+    Service = 1,
+}
+
+/// <summary>The editable fields of a product card; the code (SKU) and opening stock are set only at creation.</summary>
+public sealed record ProductData(
+    string Name,
+    string UnitCode = Product.DefaultUnitCode,
+    decimal SalesPrice = 0,
+    decimal PurchasePrice = 0,
+    CurrencyCode Currency = CurrencyCode.Try,
+    bool PriceIncludesVat = false,
+    decimal PurchaseVatRate = Product.DefaultVatRate,
+    decimal SalesVatRate = Product.DefaultVatRate,
+    string? VatExemptionCode = null,
+    string? WithholdingCode = null,
+    string? Name2 = null,
+    string? Description = null,
+    string? Barcode = null,
+    string? Brand = null,
+    string? Gtip = null,
+    ProductType ProductType = ProductType.Goods,
+    Guid? CategoryId = null,
+    bool TrackSerial = false,
+    bool TrackLot = false
+);
+
+public partial class Product : ICompanyEntity
+{
+    /// <summary>UN/ECE Rec 20 code for "piece" (adet), the GİB default.</summary>
+    public const string DefaultUnitCode = "C62";
+
+    /// <summary>The general VAT rate in Türkiye.</summary>
+    public const decimal DefaultVatRate = 20;
+
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public string Name { get; private set; } = null!;
+
+    /// <summary>A second name, e.g. the supplier's or a foreign-language name.</summary>
+    public string? Name2 { get; private set; }
     public string Sku { get; private set; } = null!;
     public string? Description { get; private set; }
     public string? Barcode { get; private set; }
-    public string? Unit { get; private set; }
+
+    /// <summary>UN/ECE Rec 20 unit code as GİB expects on e-documents (C62, KGM, LTR...).</summary>
+    public string UnitCode { get; private set; } = DefaultUnitCode;
     public ProductType ProductType { get; private set; }
     public Guid? CategoryId { get; private set; }
-    public decimal Price { get; private set; }
+    public string? Brand { get; private set; }
+
+    /// <summary>Gümrük tarife istatistik pozisyonu, up to 12 digits without separators.</summary>
+    public string? Gtip { get; private set; }
+    public decimal PurchasePrice { get; private set; }
+    public decimal SalesPrice { get; private set; }
+    public CurrencyCode Currency { get; private set; }
+
+    /// <summary>True when the prices above already contain VAT.</summary>
+    public bool PriceIncludesVat { get; private set; }
+    public decimal PurchaseVatRate { get; private set; }
+    public decimal SalesVatRate { get; private set; }
+
+    /// <summary>GİB VAT exemption reason code; only meaningful when the sales VAT rate is 0.</summary>
+    public string? VatExemptionCode { get; private set; }
+
+    /// <summary>GİB withholding (tevkifat) code applied by default on sales.</summary>
+    public string? WithholdingCode { get; private set; }
+    public bool TrackSerial { get; private set; }
+    public bool TrackLot { get; private set; }
     public int StockQuantity { get; private set; }
     public bool IsActive { get; private set; }
 
     private Product() { }
 
-    public Product(Guid id, string name, string sku, decimal price, int stockQuantity,
-        string? description = null, string? barcode = null, string? unit = null,
-        ProductType productType = ProductType.Goods, Guid? categoryId = null)
+    public Product(Guid id, string sku, ProductData data, int stockQuantity = 0)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Product name cannot be empty.", nameof(name));
-        if (string.IsNullOrWhiteSpace(sku)) throw new ArgumentException("Sku cannot be empty.", nameof(sku));
-        if (price < 0) throw new ArgumentException("Price cannot be negative.", nameof(price));
+        Guard.Against(string.IsNullOrWhiteSpace(sku), "Stok kodu boş olamaz.");
+        Guard.Against(stockQuantity < 0, "Başlangıç stoğu negatif olamaz.");
 
         Id = id;
-        Name = name.Trim();
-        Sku = sku.ToUpperInvariant();
-        Price = price;
+        Sku = sku.Trim().ToUpperInvariant();
         StockQuantity = stockQuantity;
-        Description = description?.Trim();
-        Barcode = barcode?.Trim();
-        Unit = unit?.Trim();
-        ProductType = productType;
-        CategoryId = categoryId;
         IsActive = true;
+        Apply(data);
     }
 
-    public void Update(string name, decimal price, string? description, string? barcode,
-        string? unit, ProductType productType, Guid? categoryId)
-    {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Product name cannot be empty.", nameof(name));
-        if (price < 0) throw new ArgumentException("Price cannot be negative.", nameof(price));
-        Name = name.Trim();
-        Price = price;
-        Description = description?.Trim();
-        Barcode = barcode?.Trim();
-        Unit = unit?.Trim();
-        ProductType = productType;
-        CategoryId = categoryId;
-    }
+    /// <summary>Shorthand for a goods card with only a name and a sales price.</summary>
+    public Product(Guid id, string name, string sku, decimal salesPrice, int stockQuantity)
+        : this(id, sku, new ProductData(name, SalesPrice: salesPrice), stockQuantity) { }
+
+    public void Update(ProductData data) => Apply(data);
 
     public void SetActive(bool isActive) => IsActive = isActive;
 
     public void UpdatePrice(decimal newPrice)
     {
-        if (newPrice < 0) throw new ArgumentException("Price cannot be negative.", nameof(newPrice));
-        Price = newPrice;
+        Guard.Against(newPrice < 0, "Satış fiyatı negatif olamaz.");
+        SalesPrice = newPrice;
     }
 
     public void AdjustStock(int quantity)
     {
-        if (StockQuantity + quantity < 0) throw new InvalidOperationException("Insufficient stock.");
+        if (StockQuantity + quantity < 0)
+            throw new InvalidOperationException("Insufficient stock.");
         StockQuantity += quantity;
     }
+
+    private void Apply(ProductData data)
+    {
+        Guard.Against(string.IsNullOrWhiteSpace(data.Name), "Ürün adı boş olamaz.");
+        Guard.Against(data.PurchasePrice < 0, "Alış fiyatı negatif olamaz.");
+        Guard.Against(data.SalesPrice < 0, "Satış fiyatı negatif olamaz.");
+        Guard.Against(!Enum.IsDefined(data.Currency), "Para birimi geçersiz.");
+        Guard.Against(!Enum.IsDefined(data.ProductType), "Ürün türü geçersiz.");
+        Guard.Against(data.PurchaseVatRate is < 0 or > 100, "Alış KDV oranı 0 ile 100 arasında olmalı.");
+        Guard.Against(data.SalesVatRate is < 0 or > 100, "Satış KDV oranı 0 ile 100 arasında olmalı.");
+
+        var unitCode = Clean(data.UnitCode)?.ToUpperInvariant() ?? DefaultUnitCode;
+        Guard.Against(!CodePattern().IsMatch(unitCode), "Birim kodu geçersiz.");
+
+        var exemption = Clean(data.VatExemptionCode);
+        Guard.Against(
+            exemption is not null && data.SalesVatRate != 0,
+            "KDV istisna kodu yalnızca satış KDV oranı %0 iken girilebilir."
+        );
+        Guard.Against(
+            exemption is not null && !TaxCodePattern().IsMatch(exemption),
+            "KDV istisna kodu 3 haneli bir sayı olmalı."
+        );
+
+        var withholding = Clean(data.WithholdingCode);
+        Guard.Against(
+            withholding is not null && !TaxCodePattern().IsMatch(withholding),
+            "Tevkifat kodu 3 haneli bir sayı olmalı."
+        );
+
+        var gtip = Clean(data.Gtip)?.Replace(".", "").Replace(" ", "");
+        Guard.Against(gtip is not null && !GtipPattern().IsMatch(gtip), "GTİP en fazla 12 haneli bir sayı olmalı.");
+
+        Guard.Against(
+            data.ProductType == ProductType.Service && (data.TrackSerial || data.TrackLot),
+            "Hizmet kartlarında seri veya lot takibi yapılamaz."
+        );
+
+        Name = data.Name.Trim();
+        Name2 = Clean(data.Name2);
+        Description = Clean(data.Description);
+        Barcode = Clean(data.Barcode);
+        UnitCode = unitCode;
+        ProductType = data.ProductType;
+        CategoryId = data.CategoryId;
+        Brand = Clean(data.Brand);
+        Gtip = gtip;
+        PurchasePrice = data.PurchasePrice;
+        SalesPrice = data.SalesPrice;
+        Currency = data.Currency;
+        PriceIncludesVat = data.PriceIncludesVat;
+        PurchaseVatRate = data.PurchaseVatRate;
+        SalesVatRate = data.SalesVatRate;
+        VatExemptionCode = exemption;
+        WithholdingCode = withholding;
+        TrackSerial = data.TrackSerial;
+        TrackLot = data.TrackLot;
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    [GeneratedRegex("^[A-Z0-9]{1,10}$")]
+    private static partial Regex CodePattern();
+
+    [GeneratedRegex("^[0-9]{3}$")]
+    private static partial Regex TaxCodePattern();
+
+    [GeneratedRegex("^[0-9]{1,12}$")]
+    private static partial Regex GtipPattern();
 }

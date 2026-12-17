@@ -41,8 +41,8 @@ async function fetchMovements() {
 }
 
 async function fetchProducts() {
-    const { data } = await api.get('/products');
-    products.value = Array.isArray(data) ? data : (data.items ?? []);
+    const { data } = await api.get('/products', { params: { pageSize: 100 } });
+    products.value = data.items;
 }
 
 function openNew() {
@@ -82,10 +82,10 @@ function productName(id: string) {
         </div>
 
         <DataTable :value="movements" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 60rem">
-            <Column header="Urun">
+            <Column header="Ürün">
                 <template #body="{ data }">{{ productName(data.productId) }}</template>
             </Column>
-            <Column header="Hareket Turu">
+            <Column header="Hareket Türü">
                 <template #body="{ data }">{{ movementTypeLabel(data.movementType) }}</template>
             </Column>
             <Column field="quantity" header="Miktar" sortable>
@@ -105,11 +105,11 @@ function productName(id: string) {
     <Dialog v-model:visible="dialogVisible" header="Yeni Stok Hareketi" modal style="width: 32rem">
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Urun *</label>
-                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Urun seciniz" filter />
+                <label class="font-semibold">Ürün *</label>
+                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Ürün seçiniz" filter />
             </div>
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Hareket Turu *</label>
+                <label class="font-semibold">Hareket Türü *</label>
                 <Select v-model="form.movementType" :options="movementTypeOptions" optionLabel="label" optionValue="value" />
             </div>
             <div class="flex flex-col gap-1">
@@ -126,7 +126,7 @@ function productName(id: string) {
             </div>
         </div>
         <template #footer>
-            <Button label="Iptal" text @click="dialogVisible = false" />
+            <Button label="İptal" text @click="dialogVisible = false" />
             <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="save" />
         </template>
     </Dialog>

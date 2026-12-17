@@ -164,7 +164,7 @@ public class ApiSecurityTests
         var account = await RegisterAsync();
 
         var response = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
-            new { name, sku, price, stockQuantity = stock });
+            new { name, sku, salesPrice = price, stockQuantity = stock });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -175,7 +175,7 @@ public class ApiSecurityTests
     public async Task CreateProduct_WithDuplicateSku_ReturnsConflict()
     {
         var account = await RegisterAsync();
-        var product = new { name = "Urun", sku = "AYNI-SKU", price = 1, stockQuantity = 1 };
+        var product = new { name = "Urun", sku = "AYNI-SKU", salesPrice = 1, stockQuantity = 1 };
 
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, product)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, product)).StatusCode);
@@ -186,7 +186,7 @@ public class ApiSecurityTests
     {
         var first = await RegisterAsync();
         var second = await RegisterAsync();
-        var product = new { name = "Urun", sku = "ORTAK-SKU", price = 1, stockQuantity = 1 };
+        var product = new { name = "Urun", sku = "ORTAK-SKU", salesPrice = 1, stockQuantity = 1 };
 
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", first.TenantToken, product)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", second.TenantToken, product)).StatusCode);
@@ -209,7 +209,7 @@ public class ApiSecurityTests
         }
     }
 
-    private static object NewProduct() => new { name = "Urun", sku = Guid.NewGuid().ToString("N"), price = 10.5, stockQuantity = 3 };
+    private static object NewProduct() => new { name = "Urun", sku = Guid.NewGuid().ToString("N"), salesPrice = 10.5, stockQuantity = 3 };
 
     private static object NewTenant() => new { name = "Firma", subdomain = Unique("t"), customDomain = (string?)null, plan = "Standard", adminEmail = Unique("a") + "@test.local" };
 
@@ -225,7 +225,7 @@ public class ApiSecurityTests
     {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetArrayLength();
+        return body.GetProperty("items").GetArrayLength();
     }
 
     private async Task<Account> RegisterAsync(object? extra = null)

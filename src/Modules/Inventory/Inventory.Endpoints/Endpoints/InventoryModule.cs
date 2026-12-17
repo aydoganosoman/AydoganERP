@@ -18,8 +18,14 @@ public class InventoryModule : ICarterModule
         // ── Products ─────────────────────────────────────────────────
         var products = app.MapGroup("/api/products");
 
-        products.MapGet("/", async (bool? isActive, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListProductsQuery(isActive), ct)))
+        products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, ISender sender, CancellationToken ct,
+                int page = 1, int pageSize = 20) =>
+            Results.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize), ct)))
+            .RequirePermission("product.read");
+
+        // For invoice and despatch line pickers: active products only, at most 20.
+        products.MapGet("/lookup", async (string? q, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new LookupProductsQuery(q), ct)))
             .RequirePermission("product.read");
 
         products.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>

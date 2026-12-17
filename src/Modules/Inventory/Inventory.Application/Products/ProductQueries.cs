@@ -1,0 +1,103 @@
+using BuildingBlocks.Application.Common.Models;
+using BuildingBlocks.Application.Messaging;
+using FluentValidation;
+using Inventory.Application.Abstractions;
+using Inventory.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Inventory.Application.Products;
+
+internal static class ProductSearch
+{
+    /// <summary>Case-insensitive match on name, code or barcode.</summary>
+    public static IQueryable<Product> Matching(this IQueryable<Product> products, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return products;
+
+        var pattern = "%" + search.Trim().ToLowerInvariant().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        return products.Where(p =>
+            EF.Functions.Like(p.Name.ToLower(), pattern, "\\")
+            || EF.Functions.Like(p.Sku.ToLower(), pattern, "\\")
+            || EF.Functions.Like((p.Barcode ?? "").ToLower(), pattern, "\\")
+        );
+    }
+}
+
+public record ListProductsQuery(
+    string? Search = null,
+    bool? IsActive = null,
+    bool? TrackSerial = null,
+    int Page = 1,
+    int PageSize = 20
+) : IRequest<PagedResult<ProductDto>>, IInventoryRequest;
+
+public class ListProductsValidator : AbstractValidator<ListProductsQuery>
+{
+    public ListProductsValidator()
+    {
+        RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
+        RuleFor(q => q.PageSize).InclusiveBetween(1, 100);
+        RuleFor(q => q.Search).MaximumLength(100);
+    }
+}
+
+public class ListProductsHandler(IInventoryDbContext db) : IRequestHandler<ListProductsQuery, PagedResult<ProductDto>>
+{
+    public async Task<PagedResult<ProductDto>> Handle(ListProductsQuery request, CancellationToken cancellationToken)
+    {
+        var query = db.Products.AsNoTracking().Matching(request.Search);
+
+        if (request.IsActive.HasValue)
+            query = query.Where(p => p.IsActive == request.IsActive.Value);
+        if (request.TrackSerial.HasValue)
+            query = query.Where(p => p.TrackSerial == request.TrackSerial.Value);
+
+        var total = await query.CountAsync(cancellationToken);
+        var products = await query
+            .OrderBy(p => p.Sku)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<ProductDto>(products.Select(ProductDto.From).ToList(), request.Page, request.PageSize, total);
+    }
+}
+
+/// <summary>Active products for picking on invoice and despatch lines; at most 20.</summary>
+public record LookupProductsQuery(string? Search = null) : IRequest<IReadOnlyList<ProductLookupDto>>, IInventoryRequest;
+
+public class LookupProductsValidator : AbstractValidator<LookupProductsQuery>
+{
+    public LookupProductsValidator()
+    {
+        RuleFor(q => q.Search).MaximumLength(100);
+    }
+}
+
+public class LookupProductsHandler(IInventoryDbContext db) : IRequestHandler<LookupProductsQuery, IReadOnlyList<ProductLookupDto>>
+{
+    public const int Limit = 20;
+
+    public async Task<IReadOnlyList<ProductLookupDto>> Handle(LookupProductsQuery request, CancellationToken cancellationToken) =>
+        await db
+            .Products.AsNoTracking()
+            .Where(p => p.IsActive)
+            .Matching(request.Search)
+            .OrderBy(p => p.Name)
+            .Take(Limit)
+            .Select(p => new ProductLookupDto(
+                p.Id,
+                p.Sku,
+                p.Name,
+                p.Barcode,
+                p.UnitCode,
+                p.SalesPrice,
+                p.PriceIncludesVat,
+                p.SalesVatRate,
+                p.VatExemptionCode,
+                p.WithholdingCode,
+                p.Currency
+            ))
+            .ToListAsync(cancellationToken);
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Carter;
@@ -12,6 +13,8 @@ namespace SystemReference.Endpoints.Endpoints;
 
 public class SystemReferenceModule : ICarterModule
 {
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/system-reference");
@@ -32,6 +35,42 @@ public class SystemReferenceModule : ICarterModule
                 .ToListAsync();
 
             return Results.Ok(districts);
+        });
+
+        // 3. GİB unit codes (UN/ECE Rec 20) for product cards and document lines
+        group.MapGet("/unit-codes", async (SystemReferenceDbContext db) =>
+        {
+            var units = await db.UnitCodes.AsNoTracking()
+                .OrderBy(u => u.SortOrder)
+                .Select(u => new { u.Code, u.Name })
+                .ToListAsync();
+            return Results.Ok(units);
+        });
+
+        // 4. Tax offices, optionally searched by name or code and filtered by city (plate code or city id)
+        group.MapGet("/tax-offices", async (string? q, string? cityPlateCode, Guid? cityId, SystemReferenceDbContext db) =>
+        {
+            var plate = cityPlateCode?.Trim();
+            if (cityId.HasValue)
+            {
+                plate = await db.Cities.Where(c => c.Id == cityId.Value).Select(c => c.PlateCode).FirstOrDefaultAsync();
+                if (plate is null)
+                    return Results.Ok(Array.Empty<object>());
+            }
+
+            var query = db.TaxOffices.AsNoTracking();
+            if (!string.IsNullOrEmpty(plate))
+                query = query.Where(t => t.CityPlateCode == plate.PadLeft(2, '0'));
+
+            // A few hundred rows at most: search in memory so Turkish casing (İ/ı) matches.
+            var offices = await query.ToListAsync();
+            var term = q?.Trim().ToLower(Turkish);
+            var result = offices
+                .Where(t => string.IsNullOrEmpty(term) || t.Name.ToLower(Turkish).Contains(term) || t.Code.StartsWith(term))
+                .OrderBy(t => t.CityName, StringComparer.Create(Turkish, false))
+                .ThenBy(t => t.Name, StringComparer.Create(Turkish, false))
+                .Select(t => new { t.Code, t.Name, t.CityPlateCode, t.CityName });
+            return Results.Ok(result);
         });
     }
 }

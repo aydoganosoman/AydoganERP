@@ -46,7 +46,7 @@ const items: MenuItem[] = [
     {
         label: 'Stok',
         items: [
-            { label: 'Urunler', icon: 'pi pi-fw pi-box', to: '/inventory/products' },
+            { label: 'Ürünler', icon: 'pi pi-fw pi-box', to: '/inventory/products' },
             { label: 'Stok Hareketleri', icon: 'pi pi-fw pi-arrows-v', to: '/inventory/stock-movements' },
             { label: 'Seri No Takip', icon: 'pi pi-fw pi-barcode', to: '/inventory/serial-inventory' }
         ]

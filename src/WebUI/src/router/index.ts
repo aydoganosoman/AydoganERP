@@ -39,6 +39,17 @@ const router = createRouter({
                     component: () => import('@/views/erp/inventory/ProductList.vue')
                 },
                 {
+                    path: '/inventory/products/new',
+                    name: 'product-new',
+                    component: () => import('@/views/erp/inventory/ProductDetail.vue'),
+                    meta: { permission: 'product.create' }
+                },
+                {
+                    path: '/inventory/products/:id',
+                    name: 'product-detail',
+                    component: () => import('@/views/erp/inventory/ProductDetail.vue')
+                },
+                {
                     path: '/inventory/stock-movements',
                     name: 'stock-movements',
                     component: () => import('@/views/erp/inventory/StockMovementList.vue')

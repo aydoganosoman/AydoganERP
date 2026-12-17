@@ -11,9 +11,9 @@ const products = ref<any[]>([]);
 const statusOptions = [
     { label: 'Mevcut', value: 0 },
     { label: 'Rezerve', value: 1 },
-    { label: 'Satildi', value: 2 },
-    { label: 'Iade', value: 3 },
-    { label: 'Hasarli', value: 4 }
+    { label: 'Satıldı', value: 2 },
+    { label: 'İade', value: 3 },
+    { label: 'Hasarlı', value: 4 }
 ];
 
 const form = ref({ productId: '', serialNumber: '' });
@@ -33,8 +33,9 @@ async function fetchSerials() {
 }
 
 async function fetchProducts() {
-    const { data } = await api.get('/products');
-    products.value = Array.isArray(data) ? data : (data.items ?? []);
+    // Only products whose card tracks serial numbers can have serials registered.
+    const { data } = await api.get('/products', { params: { trackSerial: true, pageSize: 100 } });
+    products.value = data.items;
 }
 
 async function save() {
@@ -70,7 +71,7 @@ function productName(id: string) {
         </div>
 
         <DataTable :value="serials" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
-            <Column header="Urun">
+            <Column header="Ürün">
                 <template #body="{ data }">{{ productName(data.productId) }}</template>
             </Column>
             <Column field="serialNumber" header="Seri No" sortable />
@@ -88,8 +89,8 @@ function productName(id: string) {
     <Dialog v-model:visible="dialogVisible" header="Seri No Kaydet" modal style="width: 28rem">
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Urun *</label>
-                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Urun seciniz" filter />
+                <label class="font-semibold">Ürün *</label>
+                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Ürün seçiniz" filter />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Seri Numarasi *</label>
@@ -97,7 +98,7 @@ function productName(id: string) {
             </div>
         </div>
         <template #footer>
-            <Button label="Iptal" text @click="dialogVisible = false" />
+            <Button label="İptal" text @click="dialogVisible = false" />
             <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="save" />
         </template>
     </Dialog>
