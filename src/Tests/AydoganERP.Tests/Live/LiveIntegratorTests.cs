@@ -131,14 +131,24 @@ public class LiveIntegratorTests
             "Barbaros Blv. 10", "info@firma.test", null, null, null, null);
         var now = DateTime.UtcNow.AddMinutes(-5);
         var sequence = Random.Shared.NextInt64(1, 999_999_999);
-        var archive = EDocumentSamples.Document("Test Kişi", "11111111111", EDocumentKind.EArchive) with
+        // The series must be one the account may use; AYDOGAN_LIVE_SERIES picks it, AYDOGAN_LIVE_KIND=EInvoice sends an
+        // e-invoice to Bien's own mailbox instead of an e-archive invoice.
+        var series = Environment.GetEnvironmentVariable("AYDOGAN_LIVE_SERIES") is { Length: 3 } chosen ? chosen.ToUpperInvariant() : "TSA";
+        var kind = Environment.GetEnvironmentVariable("AYDOGAN_LIVE_KIND") == "EInvoice" ? EDocumentKind.EInvoice : EDocumentKind.EArchive;
+        var archive = kind == EDocumentKind.EInvoice
+            ? EDocumentSamples.Document("BİEN TEKNOLOJİ ANONİM ŞİRKETİ", "1700318993")
+            : EDocumentSamples.Document("Test Kişi", "11111111111", EDocumentKind.EArchive);
+        archive = archive with
         {
-            DocumentNumber = $"TSA{now.Year}{sequence:000000000}",
+            DocumentNumber = $"{series}{now.Year}{sequence:000000000}",
             Ettn = Guid.NewGuid(),
             IssueDateUtc = now
         };
-        archive = archive with { Buyer = archive.Buyer with { PkAlias = null } };
-        _output.WriteLine($"Sending e-archive {archive.DocumentNumber}, ETTN {archive.Ettn}");
+        archive = archive with
+        {
+            Buyer = archive.Buyer with { PkAlias = kind == EDocumentKind.EInvoice ? "urn:mail:defaultpk@bienteknoloji.com.tr" : null }
+        };
+        _output.WriteLine($"Sending {kind} {archive.DocumentNumber}, ETTN {archive.Ettn}");
 
         var sent = await bien.SendAsync(account, archive, seller, CancellationToken.None);
         _output.WriteLine($"Sent: reference {sent.ProviderReference}, message {sent.Message ?? "-"}");
@@ -146,7 +156,7 @@ public class LiveIntegratorTests
         DocumentStatus? status = null;
         for (var attempt = 0; attempt < 6; attempt++)
         {
-            status = await bien.GetStatusAsync(account, archive.Ettn, EDocumentKind.EArchive, CancellationToken.None);
+            status = await bien.GetStatusAsync(account, archive.Ettn, kind, CancellationToken.None);
             _output.WriteLine($"Status: {status?.State.ToString() ?? "unknown"} ({status?.ProviderStatus}) {status?.Detail}");
             if (status is { State: not DocumentState.Processing })
             {
@@ -156,7 +166,7 @@ public class LiveIntegratorTests
             await Task.Delay(TimeSpan.FromSeconds(5));
         }
 
-        var pdf = await bien.GetPdfAsync(account, archive.Ettn, EDocumentKind.EArchive, CancellationToken.None);
+        var pdf = await bien.GetPdfAsync(account, archive.Ettn, kind, CancellationToken.None);
         _output.WriteLine($"PDF: {pdf.ContentType}, {pdf.Content.Length} bytes");
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.NotEqual(DocumentState.Failed, status?.State);
