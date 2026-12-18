@@ -3,7 +3,7 @@
 
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
 WORKDIR /app
-EXPOSE 8080
+EXPOSE 5051
 
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
@@ -14,6 +14,6 @@ RUN dotnet publish src/WebAPI/AydoganERP.WebAPI/AydoganERP.WebAPI.csproj -c Rele
 FROM base AS final
 WORKDIR /app
 COPY --from=build /app/publish .
-ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_URLS=http://+:5051
 USER $APP_UID
 ENTRYPOINT ["dotnet", "AydoganERP.WebAPI.dll"]
