@@ -232,6 +232,94 @@ public class LiveIntegratorTests
         Assert.Equal("application/pdf", pdf.ContentType);
     }
 
+    /// <summary>
+    /// Sends one e-invoice to MySoft's own test mailbox. Needs AYDOGAN_LIVE_SEND=1; AYDOGAN_LIVE_SERIES picks the series.
+    /// </summary>
+    [Fact]
+    public Task MySoft_SendsAnEInvoice_AndReadsItsStatusAndPdf() => SendToMySoftAsync(EDocumentKind.EInvoice);
+
+    /// <summary>The same for an e-despatch, to MySoft's despatch test mailbox.</summary>
+    [Fact]
+    public Task MySoft_SendsAnEDespatch_AndReadsItsStatusAndPdf() => SendToMySoftAsync(EDocumentKind.EDespatch);
+
+    private async Task SendToMySoftAsync(EDocumentKind kind)
+    {
+        var section = Settings()?.GetSection("MySoft");
+        if (Environment.GetEnvironmentVariable("AYDOGAN_LIVE_SEND") != "1" || section is null
+            || string.IsNullOrWhiteSpace(section["Username"]) || string.IsNullOrWhiteSpace(section["TaxNumber"]))
+        {
+            _output.WriteLine("MySoft send: needs AYDOGAN_LIVE=1, AYDOGAN_LIVE_SEND=1 and a test account with a TaxNumber; skipped.");
+            return;
+        }
+
+        var mysoft = Create("MySoft", section["Url"]);
+        var account = new EInvoiceCredentials("mysoft", section["Username"]!, section["Password"]!, section["ConnectorGuid"], true);
+        var taxNumber = section["TaxNumber"]!;
+        var seller = new SellerParty("Test Firma A.Ş.", taxNumber, "Beşiktaş", "İstanbul", "Beşiktaş",
+            "Barbaros Blv. 10", "info@firma.test", null, null, null, null);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        var despatched = kind == EDocumentKind.EDespatch;
+        var series = Environment.GetEnvironmentVariable("AYDOGAN_LIVE_SERIES") is { Length: 3 } chosen
+            ? chosen.ToUpperInvariant()
+            : despatched ? "TSI" : "TSA";
+        var number = $"{series}{now.Year}{Random.Shared.NextInt64(1, 999_999_999):000000000}";
+        var ettn = Guid.NewGuid();
+        // The account sends to itself: its own registry entry names the buyer and the test mailbox.
+        var entry = await mysoft.FindTaxpayerAsync(account, taxNumber, CancellationToken.None);
+        Assert.NotNull(entry);
+        var alias = Environment.GetEnvironmentVariable("AYDOGAN_LIVE_PK")
+            ?? (despatched ? "urn:mail:defaultdespatchpk@mysoft.com.tr" : "urn:mail:demopk@mysoft.com.tr");
+        Assert.Contains(alias, entry.Aliases);
+        _output.WriteLine($"Sending {kind} {number}, ETTN {ettn}, to {alias}");
+
+        SendResult sent;
+        if (despatched)
+        {
+            var despatch = EDespatchTests.Document() with
+            {
+                DocumentNumber = number, Ettn = ettn, IssueDateUtc = now, ShipmentDateUtc = now.AddMinutes(1)
+            };
+            var receiver = despatch.Receiver with { TaxNumber = taxNumber, Name = entry.Name, PkAlias = alias };
+            despatch = despatch with { Receiver = receiver, DeliveryAddress = receiver };
+            sent = await mysoft.SendDespatchAsync(account, despatch, seller, CancellationToken.None);
+        }
+        else
+        {
+            var invoice = EDocumentSamples.Document(entry.Name, taxNumber) with
+            {
+                DocumentNumber = number, Ettn = ettn, IssueDateUtc = now
+            };
+            invoice = invoice with { Buyer = invoice.Buyer with { PkAlias = alias } };
+            sent = await mysoft.SendAsync(account, invoice, seller, CancellationToken.None);
+        }
+
+        _output.WriteLine($"Sent: reference {sent.ProviderReference}, message {sent.Message ?? "-"}");
+
+        DocumentStatus? status = null;
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            status = await mysoft.GetStatusAsync(account, ettn, kind, CancellationToken.None);
+            _output.WriteLine($"Status: {status?.State.ToString() ?? "unknown"} ({status?.ProviderStatus}) {status?.Detail}");
+            if (status is { State: not DocumentState.Processing })
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.NotEqual(DocumentState.Failed, status?.State);
+        if (status is null or { State: DocumentState.Processing })
+        {
+            _output.WriteLine("MySoft is still processing the document; its PDF was not asked for.");
+            return;
+        }
+
+        var pdf = await mysoft.GetPdfAsync(account, ettn, kind, CancellationToken.None);
+        _output.WriteLine($"PDF: {pdf.ContentType}, {pdf.Content.Length} bytes");
+        Assert.Equal("application/pdf", pdf.ContentType);
+    }
+
     private async Task RunAsync(string provider)
     {
         var section = Settings()?.GetSection(provider);
