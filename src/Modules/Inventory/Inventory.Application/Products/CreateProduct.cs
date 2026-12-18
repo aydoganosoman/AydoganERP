@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Abstractions;
+using Inventory.Application.Barcodes;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Products;
@@ -60,6 +61,7 @@ public class CreateProductValidator : AbstractValidator<CreateProductCommand>
     public CreateProductValidator()
     {
         Include(new ProductFieldsValidator());
+        RuleFor(c => c.Barcodes).MustFitTheirKind();
         RuleFor(c => c.Sku).NotEmpty().MaximumLength(50);
         RuleFor(c => c.StockQuantity).GreaterThanOrEqualTo(0);
     }

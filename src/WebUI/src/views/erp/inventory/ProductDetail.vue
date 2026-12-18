@@ -91,6 +91,52 @@ function makePrimary(row: BarcodeRow) {
     barcodeRows.value.filter((b) => b.unitId === row.unitId).forEach((b) => (b.isPrimary = b === row));
 }
 
+/** Fills the row with the next free barcode of its kind; an ITF-14 on a further unit is derived from the base unit's EAN-13 when there is one. */
+const generating = ref<BarcodeRow | null>(null);
+async function generateBarcode(row: BarcodeRow) {
+    const kind = barcodeSymbologies.find((s) => s.value === row.symbology)?.api;
+    if (!kind) {
+        error.value = 'Barkod üretmek için önce bir tür seçin.';
+        return;
+    }
+    error.value = '';
+    generating.value = row;
+    try {
+        const baseEan = barcodeRows.value.find((b) => b.unitId === null && b.symbology === 1 && b.value.trim().length === 13)?.value.trim();
+        const { data } = await api.get<{ value: string }>('/barcodes/next', {
+            params: { type: kind, ...(kind === 'Itf14' && baseEan ? { fromEan13: baseEan } : {}) }
+        });
+        row.value = data.value;
+    } catch (e) {
+        error.value = apiErrorMessage(e, 'Barkod üretilemedi.');
+    } finally {
+        generating.value = null;
+    }
+}
+
+// Preview and label of one barcode, drawn by the API as SVG.
+const label = ref<{ visible: boolean; svg: string; value: string }>({ visible: false, svg: '', value: '' });
+async function showLabel(row: BarcodeRow) {
+    const kind = barcodeSymbologies.find((s) => s.value === row.symbology)?.api ?? 'Code128';
+    error.value = '';
+    try {
+        const { data } = await api.get<string>('/barcodes/render', { params: { type: kind, value: row.value.trim() }, responseType: 'text' });
+        label.value = { visible: true, svg: data, value: row.value.trim() };
+    } catch (e) {
+        error.value = apiErrorMessage(e, 'Barkod çizilemedi.');
+    }
+}
+
+function printLabel() {
+    const w = window.open('', '_blank', 'width=420,height=320');
+    if (!w) return;
+    const name = form.value.name.replace(/[<>&]/g, '');
+    w.document.write(`<html><head><title>Etiket</title><style>body{font-family:sans-serif;text-align:center;margin:16px}svg{max-width:100%}</style></head><body><div>${name}</div>${label.value.svg}</body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+}
+
 const unitRowsValid = computed(
     () =>
         unitRows.value.every((u) => u.unitCode && (u.multiplier ?? 0) > 0) &&
@@ -407,8 +453,10 @@ async function save() {
                                             <Checkbox :modelValue="data.isPrimary" binary @update:modelValue="data.isPrimary ? (data.isPrimary = false) : makePrimary(data)" />
                                         </template>
                                     </Column>
-                                    <Column style="width: 4rem">
+                                    <Column style="width: 9rem">
                                         <template #body="{ data }">
+                                            <Button icon="pi pi-bolt" text rounded v-tooltip.top="'Türe göre barkod üret'" aria-label="Barkod üret" :loading="generating === data" @click="generateBarcode(data)" />
+                                            <Button icon="pi pi-eye" text rounded v-tooltip.top="'Önizle / etiket'" aria-label="Önizle" :disabled="!data.value.trim()" @click="showLabel(data)" />
                                             <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Barkodu sil" @click="removeBarcode(data)" />
                                         </template>
                                     </Column>
@@ -420,5 +468,15 @@ async function save() {
                 </TabPanels>
             </Tabs>
         </form>
+        <Dialog v-model:visible="label.visible" header="Barkod etiketi" modal style="width: 28rem">
+            <div class="flex flex-col items-center gap-3">
+                <div class="font-medium">{{ form.name }}</div>
+                <div class="w-full flex justify-center" v-html="label.svg"></div>
+            </div>
+            <template #footer>
+                <Button label="Kapat" text @click="label.visible = false" />
+                <Button label="Yazdır" icon="pi pi-print" @click="printLabel" />
+            </template>
+        </Dialog>
     </div>
 </template>

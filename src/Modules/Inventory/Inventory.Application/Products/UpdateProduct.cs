@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Abstractions;
+using Inventory.Application.Barcodes;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -62,6 +63,7 @@ public class UpdateProductValidator : AbstractValidator<UpdateProductCommand>
     public UpdateProductValidator()
     {
         Include(new ProductFieldsValidator());
+        RuleFor(c => c.Barcodes).MustFitTheirKind();
     }
 }
 

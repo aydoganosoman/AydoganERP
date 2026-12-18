@@ -312,18 +312,18 @@ public class ApiSecurityTests
             units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } },
             barcodes = new object[]
             {
-                new { unitId = (Guid?)null, value = "8690000000011", symbology = 1, isPrimary = true },
-                new { unitId = (Guid?)cartonId, value = "18690000000018", symbology = 6, isPrimary = true }
+                new { unitId = (Guid?)null, value = "4006381333931", symbology = 1, isPrimary = true },
+                new { unitId = (Guid?)cartonId, value = "15400141288763", symbology = 6, isPrimary = true }
             }
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var product = await created.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("8690000000011", product.GetProperty("barcode").GetString());
+        Assert.Equal("4006381333931", product.GetProperty("barcode").GetString());
         Assert.Equal(115m, product.GetProperty("units")[0].GetProperty("salesPrice").GetDecimal());
         var id = product.GetProperty("id").GetGuid();
 
         // Either unit's barcode finds the product, in the list and in the line picker.
-        foreach (var scan in new[] { "8690000000011", "18690000000018" })
+        foreach (var scan in new[] { "4006381333931", "15400141288763" })
         {
             var list = await (await SendAsync(HttpMethod.Get, $"/api/products?q={scan}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal(id, list.GetProperty("items")[0].GetProperty("id").GetGuid());
@@ -334,7 +334,7 @@ public class ApiSecurityTests
         // A barcode is unique within the company.
         var clash = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
         {
-            name = "Baska", sku = "SU-2", barcode = "18690000000018"
+            name = "Baska", sku = "SU-2", barcode = "15400141288763"
         });
         Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
 
@@ -381,6 +381,50 @@ public class ApiSecurityTests
         var wrong = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
             new { productId = id, quantity = 1, movementType = 0, unitCode = "PA" });
         Assert.False(wrong.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Barcodes_AreGeneratedUniquely_RenderedAndCheckedAgainstTheirKind()
+    {
+        var account = await RegisterAsync();
+
+        var first = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var value = first.GetProperty("value").GetString()!;
+        Assert.Equal(13, value.Length);
+        Assert.StartsWith("20", value);
+        Assert.Equal(1, first.GetProperty("symbology").GetInt32());
+
+        // The generated value is taken by a product, so the next request moves on.
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Su", sku = "BC-1", barcodes = new[] { new { unitId = (Guid?)null, value, symbology = 1, isPrimary = true } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var second = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(value, second.GetProperty("value").GetString());
+
+        var carton = await (await SendAsync(HttpMethod.Get, $"/api/barcodes/next?type=Itf14&fromEan13={value}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(14, carton.GetProperty("value").GetString()!.Length);
+
+        var svg = await SendAsync(HttpMethod.Get, $"/api/barcodes/render?type=Ean13&value={value}", account.TenantToken);
+        Assert.Equal("image/svg+xml", svg.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("<svg", await svg.Content.ReadAsStringAsync());
+
+        // A value that does not fit its kind is refused on render and on save.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, "/api/barcodes/render?type=Ean13&value=4006381333932", account.TenantToken)).StatusCode);
+        var bad = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Bozuk", sku = "BC-2", barcodes = new[] { new { unitId = (Guid?)null, value = "4006381333932", symbology = 1, isPrimary = true } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        // A hand-entered value (kind "other") is not checked.
+        var free = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Serbest", sku = "BC-3", barcodes = new[] { new { unitId = (Guid?)null, value = "ANY-THING", symbology = 0, isPrimary = true } }
+        });
+        Assert.Equal(HttpStatusCode.Created, free.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13")).StatusCode);
     }
 
     private async Task<Account> RegisterAsync(object? extra = null)

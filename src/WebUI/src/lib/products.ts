@@ -1,14 +1,14 @@
 /** Barcode kinds the card can hold; the numbers are the API's BarcodeSymbology. */
 export const barcodeSymbologies = [
-    { value: 0, label: 'Diğer / elle girilen' },
-    { value: 1, label: 'EAN-13' },
-    { value: 2, label: 'EAN-8' },
-    { value: 3, label: 'UPC-A' },
-    { value: 4, label: 'Code 128' },
-    { value: 5, label: 'Code 39' },
-    { value: 6, label: 'ITF-14' },
-    { value: 7, label: 'QR Kod' },
-    { value: 8, label: 'Data Matrix' }
+    { value: 0, label: 'Diğer / elle girilen', api: null },
+    { value: 1, label: 'EAN-13', api: 'Ean13' },
+    { value: 2, label: 'EAN-8', api: 'Ean8' },
+    { value: 3, label: 'UPC-A', api: 'UpcA' },
+    { value: 4, label: 'Code 128', api: 'Code128' },
+    { value: 5, label: 'Code 39', api: 'Code39' },
+    { value: 6, label: 'ITF-14', api: 'Itf14' },
+    { value: 7, label: 'QR Kod', api: 'QrCode' },
+    { value: 8, label: 'Data Matrix', api: 'DataMatrix' }
 ];
 
 /** A further unit of a product; the base unit is the card's own unitCode and prices. */
