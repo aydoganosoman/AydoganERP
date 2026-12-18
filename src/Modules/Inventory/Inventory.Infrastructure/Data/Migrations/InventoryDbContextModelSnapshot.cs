@@ -28,10 +28,6 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Barcode")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<string>("Brand")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -119,16 +115,97 @@ namespace Inventory.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CompanyId", "Barcode")
-                        .IsUnique()
-                        .HasFilter("\"Barcode\" IS NOT NULL");
-
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "Sku")
                         .IsUnique();
 
                     b.ToTable("products", "inventory");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductBarcode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProductUnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Symbology")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductUnitId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Value")
+                        .IsUnique();
+
+                    b.ToTable("product_barcodes", "inventory");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Multiplier")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PurchasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("SalesPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "UnitCode")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("product_units", "inventory");
                 });
 
             modelBuilder.Entity("Inventory.Domain.Entities.SerialInventory", b =>
@@ -204,6 +281,36 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
                     b.ToTable("stock_movements", "inventory");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductBarcode", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.Product", null)
+                        .WithMany("Barcodes")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Inventory.Domain.Entities.ProductUnit", null)
+                        .WithMany()
+                        .HasForeignKey("ProductUnitId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductUnit", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.Product", null)
+                        .WithMany("Units")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.Product", b =>
+                {
+                    b.Navigation("Barcodes");
+
+                    b.Navigation("Units");
                 });
 #pragma warning restore 612, 618
         }

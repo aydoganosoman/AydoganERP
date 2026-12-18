@@ -7,6 +7,8 @@ namespace Inventory.Application.Abstractions;
 public interface IInventoryDbContext
 {
     DbSet<Product> Products { get; }
+    DbSet<ProductUnit> ProductUnits { get; }
+    DbSet<ProductBarcode> ProductBarcodes { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<Inventory.Domain.Entities.SerialInventory> SerialInventories { get; }
     DatabaseFacade Database { get; }

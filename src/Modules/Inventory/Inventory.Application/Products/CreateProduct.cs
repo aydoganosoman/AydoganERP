@@ -27,7 +27,9 @@ public record CreateProductCommand(
     ProductType ProductType = ProductType.Goods,
     Guid? CategoryId = null,
     bool TrackSerial = false,
-    bool TrackLot = false
+    bool TrackLot = false,
+    IReadOnlyList<ProductUnitInput>? Units = null,
+    IReadOnlyList<ProductBarcodeInput>? Barcodes = null
 ) : IRequest<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -44,7 +46,6 @@ public record CreateProductCommand(
             WithholdingCode,
             Name2,
             Description,
-            Barcode,
             Brand,
             Gtip,
             ProductType,
@@ -69,6 +70,7 @@ public class CreateProductHandler(IInventoryDbContext db) : IRequestHandler<Crea
     public async Task<ProductDto> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
         var product = new Product(Guid.NewGuid(), request.Sku, request.ToData(), request.StockQuantity);
+        product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
 
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);

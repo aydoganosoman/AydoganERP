@@ -24,7 +24,6 @@ public sealed record ProductData(
     string? WithholdingCode = null,
     string? Name2 = null,
     string? Description = null,
-    string? Barcode = null,
     string? Brand = null,
     string? Gtip = null,
     ProductType ProductType = ProductType.Goods,
@@ -50,7 +49,6 @@ public partial class Product : ICompanyEntity
     public string? Name2 { get; private set; }
     public string Sku { get; private set; } = null!;
     public string? Description { get; private set; }
-    public string? Barcode { get; private set; }
 
     /// <summary>UN/ECE Rec 20 unit code as GİB expects on e-documents (C62, KGM, LTR...).</summary>
     public string UnitCode { get; private set; } = DefaultUnitCode;
@@ -154,7 +152,6 @@ public partial class Product : ICompanyEntity
         Name = data.Name.Trim();
         Name2 = Clean(data.Name2);
         Description = Clean(data.Description);
-        Barcode = Clean(data.Barcode);
         UnitCode = unitCode;
         ProductType = data.ProductType;
         CategoryId = data.CategoryId;

@@ -13,7 +13,7 @@ public class GetProductByIdHandler(IInventoryDbContext db) : IRequestHandler<Get
     public async Task<ProductDto> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
         var product =
-            await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
+            await db.Products.AsNoTracking().Include(p => p.Units).Include(p => p.Barcodes).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Product), request.Id);
 
         return ProductDto.From(product);

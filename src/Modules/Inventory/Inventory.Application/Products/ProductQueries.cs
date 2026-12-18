@@ -19,7 +19,7 @@ internal static class ProductSearch
         return products.Where(p =>
             EF.Functions.Like(p.Name.ToLower(), pattern, "\\")
             || EF.Functions.Like(p.Sku.ToLower(), pattern, "\\")
-            || EF.Functions.Like((p.Barcode ?? "").ToLower(), pattern, "\\")
+            || p.Barcodes.Any(b => EF.Functions.Like(b.Value.ToLower(), pattern, "\\"))
         );
     }
 }
@@ -55,6 +55,8 @@ public class ListProductsHandler(IInventoryDbContext db) : IRequestHandler<ListP
 
         var total = await query.CountAsync(cancellationToken);
         var products = await query
+            .Include(p => p.Units)
+            .Include(p => p.Barcodes)
             .OrderBy(p => p.Sku)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
@@ -90,7 +92,7 @@ public class LookupProductsHandler(IInventoryDbContext db) : IRequestHandler<Loo
                 p.Id,
                 p.Sku,
                 p.Name,
-                p.Barcode,
+                p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).Select(b => b.Value).FirstOrDefault(),
                 p.UnitCode,
                 p.SalesPrice,
                 p.PriceIncludesVat,

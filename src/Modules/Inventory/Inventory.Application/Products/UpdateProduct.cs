@@ -4,6 +4,7 @@ using BuildingBlocks.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Application.Products;
 
@@ -28,7 +29,9 @@ public record UpdateProductCommand(
     ProductType ProductType = ProductType.Goods,
     Guid? CategoryId = null,
     bool TrackSerial = false,
-    bool TrackLot = false
+    bool TrackLot = false,
+    IReadOnlyList<ProductUnitInput>? Units = null,
+    IReadOnlyList<ProductBarcodeInput>? Barcodes = null
 ) : IRequest<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -45,7 +48,6 @@ public record UpdateProductCommand(
             WithholdingCode,
             Name2,
             Description,
-            Barcode,
             Brand,
             Gtip,
             ProductType,
@@ -68,10 +70,11 @@ public class UpdateProductHandler(IInventoryDbContext db) : IRequestHandler<Upda
     public async Task<ProductDto> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
         var product =
-            await db.Products.FindAsync([request.Id], cancellationToken)
+            await db.Products.Include(p => p.Units).Include(p => p.Barcodes).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Product), request.Id);
 
         product.Update(request.ToData());
+        product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
         product.SetActive(request.IsActive);
 
         await db.SaveChangesAsync(cancellationToken);

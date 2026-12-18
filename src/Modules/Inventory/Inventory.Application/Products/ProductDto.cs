@@ -26,7 +26,9 @@ public record ProductDto(
     bool TrackSerial,
     bool TrackLot,
     int StockQuantity,
-    bool IsActive
+    bool IsActive,
+    IReadOnlyList<ProductUnitDto> Units,
+    IReadOnlyList<ProductBarcodeDto> Barcodes
 )
 {
     public static ProductDto From(Product p) =>
@@ -53,9 +55,17 @@ public record ProductDto(
             p.TrackSerial,
             p.TrackLot,
             p.StockQuantity,
-            p.IsActive
+            p.IsActive,
+            p.Units.OrderBy(u => u.Multiplier).ThenBy(u => u.UnitCode).Select(u => new ProductUnitDto(u.Id, u.UnitCode, u.Multiplier, u.SalesPrice, u.PurchasePrice)).ToList(),
+            p.Barcodes.OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).Select(b => new ProductBarcodeDto(b.Id, b.ProductUnitId, b.Value, b.Symbology, b.IsPrimary)).ToList()
         );
 }
+
+/// <summary>An additional unit of a product; the base unit is the product's own UnitCode and prices.</summary>
+public record ProductUnitDto(Guid Id, string UnitCode, decimal Multiplier, decimal SalesPrice, decimal PurchasePrice);
+
+/// <summary>A barcode of the base unit (UnitId null) or of an additional unit.</summary>
+public record ProductBarcodeDto(Guid Id, Guid? UnitId, string Value, BarcodeSymbology Symbology, bool IsPrimary);
 
 /// <summary>What an invoice or despatch line needs to fill itself from a product.</summary>
 public record ProductLookupDto(

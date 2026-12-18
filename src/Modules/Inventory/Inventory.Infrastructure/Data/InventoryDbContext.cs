@@ -9,6 +9,8 @@ namespace Inventory.Infrastructure.Data;
 public class InventoryDbContext : TenantDbContext, IInventoryDbContext
 {
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
+    public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
 
@@ -28,7 +30,6 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
             entity.Property(e => e.Sku).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(1000);
-            entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.Name2).HasMaxLength(150);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Brand).HasMaxLength(100);
@@ -46,9 +47,40 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.Property(e => e.CompanyId).IsRequired();
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Sku }).IsUnique();
-            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Barcode })
-                .IsUnique()
-                .HasFilter("\"Barcode\" IS NOT NULL");
+            entity.Ignore(e => e.Barcode);
+            entity.HasMany(e => e.Units).WithOne().HasForeignKey(u => u.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.Barcodes).WithOne().HasForeignKey(b => b.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProductUnit>(entity =>
+        {
+            entity.ToTable("product_units", "inventory");
+            entity.HasKey(e => e.Id);
+            // Ids are chosen by the domain; without this EF takes a new child with a set id for an existing row.
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Multiplier).HasPrecision(18, 6).IsRequired();
+            entity.Property(e => e.SalesPrice).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.PurchasePrice).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasIndex(e => new { e.ProductId, e.UnitCode }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProductBarcode>(entity =>
+        {
+            entity.ToTable("product_barcodes", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Value).HasMaxLength(Product.MaxBarcodeLength).IsRequired();
+            entity.Property(e => e.Symbology).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+            entity.HasOne<ProductUnit>().WithMany().HasForeignKey(e => e.ProductUnitId).OnDelete(DeleteBehavior.Cascade);
+
+            // A scan must find one product and one unit within the company.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Value }).IsUnique();
         });
 
         modelBuilder.Entity<StockMovement>(entity =>

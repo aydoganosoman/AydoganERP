@@ -301,6 +301,54 @@ public class ApiSecurityTests
         Assert.Equal(units.Count, units.Distinct().Count());
     }
 
+    [Fact]
+    public async Task Product_WithUnitsAndBarcodes_IsSavedFoundBySearchAndUpdated()
+    {
+        var account = await RegisterAsync();
+        var cartonId = Guid.NewGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Su", sku = "SU-1", salesPrice = 10, purchasePrice = 6, unitCode = "C62",
+            units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } },
+            barcodes = new object[]
+            {
+                new { unitId = (Guid?)null, value = "8690000000011", symbology = 1, isPrimary = true },
+                new { unitId = (Guid?)cartonId, value = "18690000000018", symbology = 6, isPrimary = true }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var product = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("8690000000011", product.GetProperty("barcode").GetString());
+        Assert.Equal(115m, product.GetProperty("units")[0].GetProperty("salesPrice").GetDecimal());
+        var id = product.GetProperty("id").GetGuid();
+
+        // Either unit's barcode finds the product, in the list and in the line picker.
+        foreach (var scan in new[] { "8690000000011", "18690000000018" })
+        {
+            var list = await (await SendAsync(HttpMethod.Get, $"/api/products?q={scan}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(id, list.GetProperty("items")[0].GetProperty("id").GetGuid());
+            var lookup = await (await SendAsync(HttpMethod.Get, $"/api/products/lookup?q={scan}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(id, lookup[0].GetProperty("id").GetGuid());
+        }
+
+        // A barcode is unique within the company.
+        var clash = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Baska", sku = "SU-2", barcode = "18690000000018"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
+
+        // Saving the card with new lists replaces the old ones; the old single-barcode field still sets the base unit.
+        var updated = await SendAsync(HttpMethod.Put, $"/api/products/{id}", account.TenantToken, new
+        {
+            name = "Su", salesPrice = 10, units = Array.Empty<object>(), barcode = "PLAIN-1"
+        });
+        Assert.True(updated.IsSuccessStatusCode, await updated.Content.ReadAsStringAsync());
+        var after = await (await SendAsync(HttpMethod.Get, $"/api/products/{id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, after.GetProperty("units").GetArrayLength());
+        Assert.Equal("PLAIN-1", Assert.Single(after.GetProperty("barcodes").EnumerateArray()).GetProperty("value").GetString());
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";
