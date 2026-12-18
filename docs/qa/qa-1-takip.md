@@ -1,0 +1,64 @@
+# QA-1 Takip Listesi
+
+Kaynaklar:
+- AI QA raporu (19.12.2026): [qa-1-rapor-2026-12-19.md](qa-1-rapor-2026-12-19.md) — madde kodları `BUG-xx`
+- Önceki oturumun eksik listesi — madde kodları `L-xx` (listedeki numara)
+
+Durum: `[ ]` yapılmadı · `[~]` devam ediyor · `[x]` bitti · `[-]` yapılmayacak / ertelendi
+
+Her maddenin yanına commit hash'i ve kısa not yazılır.
+
+## Kritik
+
+- [~] **K1 — BUG-06** Belge serisi: ilk seri otomatik `Varsayılan` (sunucu + arayüz), mesajlar ayrıştırıldı — kodlandı, commit bekliyor. Kararlar: irsaliye `Seri` seçicisi ertelendi (K1b), yeni kiracıya otomatik seri açılmayacak (kiracı kendi ekler)
+- [ ] **K1b** İrsaliye formuna `Seri` seçici (ertelendi)
+- [ ] **K2 — BUG-02** Alış faturasında ürün araması ve satır, `purchasePrice` ve `purchaseVatRate` ile dolsun
+- [ ] **K3 — BUG-03** Tarih varsayılanları yerel saat (Europe/Istanbul); gösterge paneli saatleri tutarlı
+- [ ] **K4 — BUG-01 + L-02** Fatura/irsaliye kesilince ve başlangıç stoğu girilince stok hareketi oluşsun (birimli harekete bağlı)
+- [ ] **K5 — BUG-04** Hareket türü yönü belirlesin (Satış/Tedarikçiye İade çıkış); yalnızca Düzeltme'de +/- seçimi; Hizmet kartları listede olmasın
+
+## Orta
+
+- [ ] **O1 — L-01** Fatura satırında birim seçilince fiyat gelsin; birim seçici ürünün kendi birimlerini göstersin
+- [ ] **O2 — BUG-05 + L-03** Seri/lot takipli üründe başlangıç stoğu ve seri adedi mutabakatı
+- [ ] **O3 — BUG-07** Müşteri formu ve girişte alan bazlı validasyon mesajları
+- [ ] **O4 — L-05** EAN-13 öneki şirket ayarı + kalıcı barkod sayacı
+- [ ] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın
+- [ ] **O6 — BUG-08** Hizmet türünde Başlangıç stoğu ve GTİP alanları kapansın
+
+## Düşük
+
+- [ ] **D1** Türkçe karakter ve çeviri düzeltmeleri (menü, giriş, stok/seri modalları, PrimeVue İngilizce metinleri)
+- [ ] **D2** Ürün listesine Mevcut Stok sütunu
+- [ ] **D3** Alış sekmesinden `Yeni Fatura` yönü Alış gelsin
+- [ ] **D4** Gerçek kişide Ad+Soyad'dan Ad/Unvan otomatik dolsun
+- [ ] **D5** Boş tablolara bilgi metni
+- [ ] **D6** Konsol 404'leri (einvoice invoices/despatches, einvoice hesabı)
+- [ ] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı)
+
+## Etiket / barkod doğrulama (basıma geçmeden)
+
+- [ ] **E1 — L-09** SVG çıktılarını gerçek okuyucuyla tara
+- [ ] **E2 — L-08** Code 39 desen tablosunu doğrula
+- [ ] **E3 — L-07** Etiket yazdırma (boyut, toplu, fiyat/raf etiketi)
+- [ ] **E4 — L-04** Barkod okutma: irsaliye formu ve "Bulunamadı" mesajı elle denensin
+- [ ] **E5 — L-06** "Diğer" barkod türü ve eski kayıtların doğrulaması
+- [ ] **E6 — L-10** Ürün listesinde tüm barkodların görünümü
+
+## Veri ve referans listeleri
+
+- [ ] **V1 — L-14** GİB birim listesi (~2.153)
+- [ ] **V2 — L-15** Vergi daireleri (Eskişehir, malmüdürlükleri)
+- [ ] **V3 — L-16** Elle denenmemiş arayüz akışları (vergi/istisna/tevkifat seçicileri, toplu ekranlar, kiracı yönetimi)
+- [-] **V4 — L-17** Ülke/banka/Incoterms listeleri (kullanıcı istemedi)
+
+## Temizlik ve çalışma ağacı
+
+- [ ] **T1 — L-12** Dev DB test verisi (`ui-222614693@test.local`, "Su 0,5 L"); demo ortamındaki QA verisi de karar bekliyor
+- [ ] **T2** `.dockerignore` değişikliği (kullanıcının, commit'lere katılmadı)
+- [ ] **T3** Hiçbir commit push edilmedi
+
+## Notlar
+
+- Önerilen ilk tur: K1, K2, K3 (küçük, bağımsız, belge kesmeyi etkiliyor). K4 ayrı bir iş.
+- QA ortamı: `demo-erp.aydogan-yazilim.com`.

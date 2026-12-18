@@ -579,7 +579,8 @@ function cancelInvoice() {
                                 <label class="font-semibold text-sm">Seri</label>
                                 <Select v-model="form.documentSeriesId" :options="seriesOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
                                     placeholder="Varsayılan seri" showClear fluid />
-                                <small v-if="isDraft && !seriesOptions.length" class="text-muted-color">Bu belge türü için listelenebilen seri yok; varsayılan seri kullanılır.</small>
+                                <small v-if="isDraft && !seriesOptions.length" class="text-red-500">Bu belge türü için tanımlı seri yok; kesmeden önce Ayarlar &gt; Belge Serileri'nden bir seri ekleyin.</small>
+                                <small v-else-if="isDraft && !seriesOptions.some((s) => s.isDefault) && !form.documentSeriesId" class="text-red-500">Bu belge türünün varsayılan serisi yok; bir seri seçin ya da Belge Serileri'nden varsayılan yapın.</small>
                             </div>
                             <ClassificationFields v-model:categoryId="form.categoryId" v-model:folderId="form.folderId" v-model:tagIds="form.tagIds"
                                 :options="classificationOptions" :disabled="!isDraft && !canClassify" />

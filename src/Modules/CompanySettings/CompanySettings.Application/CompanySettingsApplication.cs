@@ -216,6 +216,11 @@ internal static class DefaultSeries
         others.ForEach(s => s.UnsetDefault());
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>True when no other active series of this type is the default, so the given one should become it.</summary>
+    public static async Task<bool> LacksDefaultAsync(this ICompanySettingsDbContext db, DocumentSeries series, CancellationToken cancellationToken) =>
+        !await db.DocumentSeries.AnyAsync(
+            s => s.DocumentType == series.DocumentType && s.IsDefault && s.IsActive && s.Id != series.Id, cancellationToken);
 }
 
 public record CreateDocumentSeriesCommand(DocumentType DocumentType, string Prefix, bool IsDefault = false)
@@ -242,7 +247,8 @@ public class CreateDocumentSeriesHandler : IRequestHandler<CreateDocumentSeriesC
     public async Task<DocumentSeriesDto> Handle(CreateDocumentSeriesCommand request, CancellationToken cancellationToken)
     {
         var series = new DocumentSeries(Guid.NewGuid(), request.DocumentType, request.Prefix);
-        series.SetFlags(request.IsDefault, isActive: true);
+        // Numbering falls back to the type's default series, so the first one of a type must be it.
+        series.SetFlags(request.IsDefault || await _db.LacksDefaultAsync(series, cancellationToken), isActive: true);
 
         if (series.IsDefault)
         {
@@ -288,8 +294,10 @@ public class UpdateDocumentSeriesHandler : IRequestHandler<UpdateDocumentSeriesC
             throw Rejection.Of(nameof(request.Prefix), "Numara vermiş bir serinin öneki değiştirilemez.");
         }
 
+        // Reactivating a series when the type has no default makes it the default.
+        var reactivated = request.IsActive && !series.IsActive;
         series.ChangePrefix(request.Prefix);
-        series.SetFlags(request.IsDefault, request.IsActive);
+        series.SetFlags(request.IsDefault || (reactivated && await _db.LacksDefaultAsync(series, cancellationToken)), request.IsActive);
         if (series.IsDefault)
         {
             await _db.ClearOthersAsync(series, cancellationToken);

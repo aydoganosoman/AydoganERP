@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
@@ -61,6 +61,15 @@ function openNew(documentType = 0) {
     error.value = '';
     dialogVisible.value = true;
 }
+
+// The type can be changed while the dialog is open; the first series of a type is its default.
+watch(
+    () => form.value.documentType,
+    (type) => {
+        if (editing.value) return;
+        form.value.isDefault = !series.value.some((s) => s.documentType === type && s.isDefault);
+    }
+);
 
 function openEdit(s: Series) {
     editing.value = s;
