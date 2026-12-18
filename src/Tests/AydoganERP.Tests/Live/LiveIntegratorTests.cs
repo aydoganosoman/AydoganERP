@@ -220,8 +220,9 @@ public class LiveIntegratorTests
             await Task.Delay(TimeSpan.FromSeconds(5));
         }
 
-        Assert.NotEqual(DocumentState.Failed, status?.State);
-        if (status is null or { State: DocumentState.Processing })
+        Assert.NotNull(status);
+        Assert.NotEqual(DocumentState.Failed, status.State);
+        if (status.State == DocumentState.Processing)
         {
             _output.WriteLine("MySoft is still processing the document; its PDF was not asked for.");
             return;
@@ -308,8 +309,9 @@ public class LiveIntegratorTests
             await Task.Delay(TimeSpan.FromSeconds(5));
         }
 
-        Assert.NotEqual(DocumentState.Failed, status?.State);
-        if (status is null or { State: DocumentState.Processing })
+        Assert.NotNull(status);
+        Assert.NotEqual(DocumentState.Failed, status.State);
+        if (status.State == DocumentState.Processing)
         {
             _output.WriteLine("MySoft is still processing the document; its PDF was not asked for.");
             return;
