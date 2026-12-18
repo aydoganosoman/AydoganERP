@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/WebAPI/AydoganERP.WebAPI",
+        "--launch-profile",
+        "http"
+      ],
+      "port": 5182,
+      "env": {
+        "Seed__SuperAdminPassword": "Local-Admin-56ada6dd"
+      }
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "src/WebUI",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    }
+  ]
+}
