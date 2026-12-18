@@ -14,6 +14,8 @@ import { useCompanyDefaults } from '@/lib/useCompanyDefaults';
 import PartyPicker from './invoice/PartyPicker.vue';
 import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
+import ClassificationFields from '@/components/classification/ClassificationFields.vue';
+import { useClassificationOptions } from '@/lib/classification';
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -88,6 +90,9 @@ function emptyForm() {
         despatchReferences: [] as DespatchReference[],
         orderNumber: '',
         orderDate: '',
+        categoryId: null as string | null,
+        folderId: null as string | null,
+        tagIds: [] as string[],
         lines: [] as EditableLine[]
     };
 }
@@ -148,6 +153,9 @@ async function load() {
         despatchReferences: (data.despatchReferences ?? []).map((r: any) => ({ number: r.number, date: dateOf(r.date) })),
         orderNumber: data.orderNumber ?? '',
         orderDate: dateOf(data.orderDate),
+        categoryId: data.categoryId ?? null,
+        folderId: data.folderId ?? null,
+        tagIds: [...(data.tagIds ?? [])],
         lines: (data.lines ?? []).map((l: any) => ({
             productId: l.productId ?? null,
             productCode: l.productCode ?? '',
@@ -216,6 +224,36 @@ async function save() {
         }
     } finally {
         saving.value = false;
+    }
+}
+
+// --- Classification: internal, so it is saved on its own once the invoice is issued -------------------------
+const { options: classificationOptions } = useClassificationOptions();
+const canClassify = computed(() => auth.hasPermission('finance.update'));
+const savingClassification = ref(false);
+const classificationChanged = computed(
+    () =>
+        !!invoice.value &&
+        ((invoice.value.categoryId ?? null) !== form.value.categoryId ||
+            (invoice.value.folderId ?? null) !== form.value.folderId ||
+            JSON.stringify(invoice.value.tagIds ?? []) !== JSON.stringify(form.value.tagIds))
+);
+
+async function saveClassification() {
+    savingClassification.value = true;
+    try {
+        const { data } = await api.put(`/finance/invoices/${route.params.id}/classification`, {
+            categoryId: form.value.categoryId,
+            folderId: form.value.folderId,
+            tagIds: form.value.tagIds
+        });
+        invoice.value = { ...invoice.value, categoryId: data.categoryId, folderId: data.folderId, tagIds: data.tagIds };
+        form.value.tagIds = [...data.tagIds];
+        toast.add({ severity: 'success', summary: 'Sınıflandırma kaydedildi', life: 2500 });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Sınıflandırma kaydedilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        savingClassification.value = false;
     }
 }
 
@@ -542,6 +580,13 @@ function cancelInvoice() {
                                 <Select v-model="form.documentSeriesId" :options="seriesOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
                                     placeholder="Varsayılan seri" showClear fluid />
                                 <small v-if="isDraft && !seriesOptions.length" class="text-muted-color">Bu belge türü için listelenebilen seri yok; varsayılan seri kullanılır.</small>
+                            </div>
+                            <ClassificationFields v-model:categoryId="form.categoryId" v-model:folderId="form.folderId" v-model:tagIds="form.tagIds"
+                                :options="classificationOptions" :disabled="!isDraft && !canClassify" />
+                            <div v-if="!isDraft && canClassify" class="col-span-2 flex items-center justify-end gap-2">
+                                <small class="text-muted-color">Sınıflandırma iç bilgidir; kesilmiş faturada da değiştirilebilir.</small>
+                                <Button label="Sınıflandırmayı kaydet" icon="pi pi-tags" size="small" outlined :disabled="!classificationChanged"
+                                    :loading="savingClassification" @click="saveClassification" />
                             </div>
                         </div>
                     </div>

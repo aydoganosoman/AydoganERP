@@ -95,11 +95,13 @@ public class EInvoiceModule : ICarterModule
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("einvoice.read");
 
-        // from/to are queue days in Turkey's calendar, both included; search matches the number or the receiver.
+        // from/to are queue days in Turkey's calendar, both included; search matches the number or the receiver;
+        // status is one status or several separated by commas (e.g. 6,5 for failed or rejected).
         app.MapGet("/api/einvoice/submissions", async (ISender sender, CancellationToken ct,
-                SubmissionStatus? status = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null,
+                string? status = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null,
                 string? search = null) =>
-            Results.Ok(await sender.Send(new ListSubmissionsQuery(status, page, pageSize, from, to, search), ct)))
+            Results.Ok(await sender.Send(new ListSubmissionsQuery(ListSubmissionsQuery.ParseStatuses(status), page, pageSize, from,
+                to, search), ct)))
             .RequirePermission("einvoice.read");
 
         app.MapGet("/api/einvoice/taxpayers/{taxNumber}", async (string taxNumber, ISender sender, CancellationToken ct) =>

@@ -61,7 +61,7 @@ public sealed record DespatchHeader(
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
 /// It carries quantities; a price is optional and only printed.
 /// </summary>
-public class Despatch : ICompanyEntity
+public class Despatch : ICompanyEntity, IClassifiedDocument
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
@@ -90,6 +90,24 @@ public class Despatch : ICompanyEntity
 
     public string? Notes { get; private set; }
     public List<DespatchLine> Lines { get; private set; } = new();
+
+    /// <summary>The shared module's category the company files it under; not printed, not sent.</summary>
+    public Guid? CategoryId { get; private set; }
+
+    /// <summary>The shared module's folder it is kept in; not printed, not sent.</summary>
+    public Guid? FolderId { get; private set; }
+
+    /// <summary>The shared module's tags on it; not printed, not sent.</summary>
+    public List<Guid> TagIds { get; private set; } = new();
+
+    /// <summary>Allowed in any status: the classification is the company's own and never reaches GİB.</summary>
+    public void Classify(DocumentClassification classification)
+    {
+        var normalized = classification.Normalized();
+        CategoryId = normalized.CategoryId;
+        FolderId = normalized.FolderId;
+        TagIds = normalized.TagIds!.ToList();
+    }
 
     private Despatch() { }
 

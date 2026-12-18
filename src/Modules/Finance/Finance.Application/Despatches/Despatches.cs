@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
+using Finance.Application.Classification;
 using Finance.Application.Invoices;
 using Finance.Application.Models;
 using Finance.Contracts;
@@ -10,6 +11,7 @@ using Finance.Domain.Entities;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using Shared.Contracts;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Finance.Application.Despatches;
@@ -144,7 +146,10 @@ public record CreateDespatchCommand(
     string? Notes = null,
     IReadOnlyList<DespatchLineItem>? Lines = null,
     string? DeliveryPostalCode = null,
-    Guid? DeliveryBranchId = null)
+    Guid? DeliveryBranchId = null,
+    Guid? CategoryId = null,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class CreateDespatchValidator : DespatchInputValidator<CreateDespatchCommand>;
@@ -152,13 +157,21 @@ public class CreateDespatchValidator : DespatchInputValidator<CreateDespatchComm
 public class CreateDespatchHandler : IRequestHandler<CreateDespatchCommand, DespatchDto>
 {
     private readonly IFinanceDbContext _db;
+    private readonly IClassificationDirectory? _directory;
 
-    public CreateDespatchHandler(IFinanceDbContext db) => _db = db;
+    public CreateDespatchHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    {
+        _db = db;
+        _directory = directory.FirstOrDefault();
+    }
 
     public async Task<DespatchDto> Handle(CreateDespatchCommand request, CancellationToken cancellationToken)
     {
         var despatch = Despatch.Create(request.ToHeader());
         despatch.ReplaceLines(request.ToLines());
+        var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();
+        await Classifications.EnsureKnownAsync(_directory, classification, cancellationToken);
+        despatch.Classify(classification);
         _db.Despatches.Add(despatch);
         await _db.SaveChangesAsync(cancellationToken);
         return DespatchDto.From(despatch);
@@ -177,7 +190,10 @@ public record UpdateDespatchCommand(
     string? Notes = null,
     IReadOnlyList<DespatchLineItem>? Lines = null,
     string? DeliveryPostalCode = null,
-    Guid? DeliveryBranchId = null)
+    Guid? DeliveryBranchId = null,
+    Guid? CategoryId = null,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null)
     : IRequest<DespatchDto>, IFinanceRequest, IDespatchInput;
 
 public class UpdateDespatchValidator : DespatchInputValidator<UpdateDespatchCommand>;
@@ -185,14 +201,22 @@ public class UpdateDespatchValidator : DespatchInputValidator<UpdateDespatchComm
 public class UpdateDespatchHandler : IRequestHandler<UpdateDespatchCommand, DespatchDto>
 {
     private readonly IFinanceDbContext _db;
+    private readonly IClassificationDirectory? _directory;
 
-    public UpdateDespatchHandler(IFinanceDbContext db) => _db = db;
+    public UpdateDespatchHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    {
+        _db = db;
+        _directory = directory.FirstOrDefault();
+    }
 
     public async Task<DespatchDto> Handle(UpdateDespatchCommand request, CancellationToken cancellationToken)
     {
         var despatch = await DespatchQueries.LoadAsync(_db, request.Id, cancellationToken);
         despatch.UpdateHeader(request.ToHeader());
         despatch.ReplaceLines(request.ToLines());
+        var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();
+        await Classifications.EnsureKnownAsync(_directory, classification, cancellationToken);
+        despatch.Classify(classification);
         await _db.SaveChangesAsync(cancellationToken);
         return DespatchDto.From(despatch);
     }
@@ -258,8 +282,10 @@ public class DeleteDespatchHandler : IRequestHandler<DeleteDespatchCommand, bool
 
 /// <param name="From">First despatch day in Turkey's calendar; <paramref name="To"/> is the last, included.</param>
 /// <param name="Invoiced">True for despatches billed on an invoice, false for those not yet billed.</param>
+/// <param name="TagIds">Despatches carrying any of these tags.</param>
 public record ListDespatchesQuery(int Page = 1, int PageSize = 20, DespatchStatus? Status = null, string? Search = null,
-    DateOnly? From = null, DateOnly? To = null, bool? Invoiced = null)
+    DateOnly? From = null, DateOnly? To = null, bool? Invoiced = null, Guid? CategoryId = null, Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null)
     : IRequest<PagedResult<DespatchSummaryDto>>, IFinanceRequest;
 
 public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
@@ -269,6 +295,7 @@ public class ListDespatchesValidator : AbstractValidator<ListDespatchesQuery>
         RuleFor(q => q.Page).GreaterThanOrEqualTo(1);
         RuleFor(q => q.PageSize).InclusiveBetween(1, 100);
         RuleFor(q => q.Search).MaximumLength(100);
+        RuleFor(q => q.TagIds).Must(t => t == null || t.Count <= 50).WithMessage("En fazla 50 etiketle filtrelenebilir.");
         RuleFor(q => q.To).GreaterThanOrEqualTo(q => q.From).When(q => q.From.HasValue && q.To.HasValue)
             .WithMessage("Bitiş tarihi başlangıçtan önce olamaz.");
     }
@@ -278,11 +305,14 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
 {
     private readonly IFinanceDbContext _db;
     private readonly IEDocumentStates? _eDocuments;
+    private readonly IClassificationDirectory? _classifications;
 
-    public ListDespatchesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments)
+    public ListDespatchesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments,
+        IEnumerable<IClassificationDirectory> classifications)
     {
         _db = db;
         _eDocuments = eDocuments.FirstOrDefault();
+        _classifications = classifications.FirstOrDefault();
     }
 
     public async Task<PagedResult<DespatchSummaryDto>> Handle(ListDespatchesQuery request, CancellationToken cancellationToken)
@@ -296,6 +326,22 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
         if (request.Invoiced.HasValue)
         {
             query = request.Invoiced.Value ? query.Where(d => d.InvoiceId != null) : query.Where(d => d.InvoiceId == null);
+        }
+
+        if (request.CategoryId.HasValue)
+        {
+            query = query.Where(d => d.CategoryId == request.CategoryId.Value);
+        }
+
+        if (request.FolderId.HasValue)
+        {
+            query = query.Where(d => d.FolderId == request.FolderId.Value);
+        }
+
+        if (request.TagIds is { Count: > 0 })
+        {
+            var tagIds = request.TagIds.ToList();
+            query = query.Where(d => d.TagIds.Any(t => tagIds.Contains(t)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -326,8 +372,16 @@ public class ListDespatchesHandler : IRequestHandler<ListDespatchesQuery, PagedR
             .Take(request.PageSize)
             .Select(d => new DespatchSummaryDto(d.Id, d.DocumentNumber, d.Status, d.Ettn, d.DespatchDate, d.ShipmentDate,
                 d.CustomerId, d.CustomerName, d.Party.TaxNumber, d.Lines.Count, d.InvoiceId,
-                _db.Invoices.Where(i => i.Id == d.InvoiceId).Select(i => i.DocumentNumber).FirstOrDefault(), null))
+                _db.Invoices.Where(i => i.Id == d.InvoiceId).Select(i => i.DocumentNumber).FirstOrDefault(), null,
+                d.CategoryId, d.FolderId, d.TagIds, null))
             .ToListAsync(cancellationToken);
+
+        var labeler = await Classifications.LabelerAsync(_classifications,
+            items.Any(d => d.CategoryId.HasValue || d.FolderId.HasValue || d.TagIds.Count > 0), cancellationToken);
+        if (labeler is not null)
+        {
+            items = items.Select(d => d with { Classification = labeler.Label(d.CategoryId, d.FolderId, d.TagIds) }).ToList();
+        }
 
         // Only issued despatches can have been sent.
         var issued = items.Where(d => d.Status == DespatchStatus.Issued).Select(d => d.Id).ToList();
@@ -412,7 +466,10 @@ public record DespatchDto(
     string? DeliveryPostalCode,
     Guid? DeliveryBranchId,
     Guid? InvoiceId,
-    string? InvoiceNumber)
+    string? InvoiceNumber,
+    Guid? CategoryId,
+    Guid? FolderId,
+    IReadOnlyList<Guid> TagIds)
 {
     public static DespatchDto From(Despatch d, string? invoiceNumber = null)
     {
@@ -433,7 +490,10 @@ public record DespatchDto(
             d.DeliveryPostalCode,
             d.DeliveryBranchId,
             d.InvoiceId,
-            invoiceNumber);
+            invoiceNumber,
+            d.CategoryId,
+            d.FolderId,
+            d.TagIds.ToList());
     }
 }
 
@@ -450,4 +510,8 @@ public record DespatchSummaryDto(
     int LineCount,
     Guid? InvoiceId,
     string? InvoiceNumber,
-    InvoiceEDocumentDto? EDocument);
+    InvoiceEDocumentDto? EDocument,
+    Guid? CategoryId,
+    Guid? FolderId,
+    IReadOnlyList<Guid> TagIds,
+    ClassificationLabelsDto? Classification);

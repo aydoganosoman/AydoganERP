@@ -170,14 +170,41 @@ public class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, Submissi
 
 /// <param name="From">First queue day in Turkey's calendar; <paramref name="To"/> is the last, included.</param>
 /// <param name="Search">Part of the document number, or of the receiver's name or tax number.</param>
-public record ListSubmissionsQuery(SubmissionStatus? Status, int Page = 1, int PageSize = 20, DateOnly? From = null,
-    DateOnly? To = null, string? Search = null) : IRequest<PagedResult<SubmissionDto>>, IEInvoiceRequest;
+/// <param name="Statuses">Submissions in any of these statuses; all when null or empty.</param>
+public record ListSubmissionsQuery(IReadOnlyList<SubmissionStatus>? Statuses, int Page = 1, int PageSize = 20, DateOnly? From = null,
+    DateOnly? To = null, string? Search = null) : IRequest<PagedResult<SubmissionDto>>, IEInvoiceRequest
+{
+    /// <summary>
+    /// Reads a query string's status: one value or several separated by commas ("6,5"), as numbers or names.
+    /// Unknown values are a validation error.
+    /// </summary>
+    public static IReadOnlyList<SubmissionStatus> ParseStatuses(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        var statuses = new List<SubmissionStatus>();
+        foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Enum.TryParse<SubmissionStatus>(part, true, out var status) || !Enum.IsDefined(status))
+            {
+                throw new ValidationException(new[] { new ValidationFailure("status", $"'{part}' bilinen bir gönderim durumu değil.") });
+            }
+
+            statuses.Add(status);
+        }
+
+        return statuses.Distinct().ToList();
+    }
+}
 
 public class ListSubmissionsValidator : AbstractValidator<ListSubmissionsQuery>
 {
     public ListSubmissionsValidator()
     {
-        RuleFor(q => q.Status).IsInEnum();
+        RuleForEach(q => q.Statuses).IsInEnum();
         RuleFor(q => q.Page).GreaterThan(0);
         RuleFor(q => q.PageSize).InclusiveBetween(1, 100);
         RuleFor(q => q.Search).MaximumLength(100);
@@ -200,9 +227,10 @@ public class ListSubmissionsHandler : IRequestHandler<ListSubmissionsQuery, Page
     public async Task<PagedResult<SubmissionDto>> Handle(ListSubmissionsQuery request, CancellationToken cancellationToken)
     {
         var query = _db.Submissions.AsNoTracking();
-        if (request.Status.HasValue)
+        if (request.Statuses is { Count: > 0 })
         {
-            query = query.Where(s => s.Status == request.Status.Value);
+            var statuses = request.Statuses.ToList();
+            query = query.Where(s => statuses.Contains(s.Status));
         }
 
         var from = TurkeyDateRange.StartUtc(request.From);

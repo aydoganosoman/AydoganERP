@@ -14,6 +14,8 @@ import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { lookupCustomers, type CustomerLookup, type CustomerLookupBranch } from '@/lib/customers';
 import { newLine, type EditableLine } from '@/lib/invoiceTotals';
 import { listDrivers, listVehicles, normalizePlate, type Driver, type Vehicle } from '@/lib/transport';
+import ClassificationFields from '@/components/classification/ClassificationFields.vue';
+import { useClassificationOptions } from '@/lib/classification';
 
 // A despatch advice: who receives the goods and where, how they travel, what is in them. Issued, it goes out as an
 // e-İrsaliye.
@@ -55,6 +57,9 @@ const form = ref({
     deliveryAddress: { city: '', district: '', addressLine: '' },
     deliveryPostalCode: '',
     notes: '',
+    categoryId: null as string | null,
+    folderId: null as string | null,
+    tagIds: [] as string[],
     lines: [] as EditableLine[]
 });
 
@@ -82,6 +87,9 @@ async function load() {
         deliveryAddress: { city: '', district: '', addressLine: '', ...(data.deliveryAddress ?? {}) },
         deliveryPostalCode: data.deliveryPostalCode ?? '',
         notes: data.notes ?? '',
+        categoryId: data.categoryId ?? null,
+        folderId: data.folderId ?? null,
+        tagIds: [...(data.tagIds ?? [])],
         lines: data.lines.map((l: any) => ({
             ...emptyLine(),
             productId: l.productId,
@@ -196,6 +204,9 @@ function payload() {
         deliveryAddress: form.value.otherDeliveryAddress ? blankToNull(form.value.deliveryAddress) : null,
         deliveryPostalCode: form.value.deliveryPostalCode.trim() || null,
         notes: form.value.notes || null,
+        categoryId: form.value.categoryId,
+        folderId: form.value.folderId,
+        tagIds: form.value.tagIds,
         lines: form.value.lines.map((l) =>
             blankToNull({
                 productId: l.productId ?? null,
@@ -260,6 +271,36 @@ function remove() {
 }
 
 const isDraft = computed(() => !despatch.value || despatch.value.status === 0);
+
+// --- Classification: internal, so it is saved on its own once the despatch is issued ------------------------
+const { options: classificationOptions } = useClassificationOptions();
+const canClassify = computed(() => auth.hasPermission('finance.update'));
+const savingClassification = ref(false);
+const classificationChanged = computed(
+    () =>
+        !!despatch.value &&
+        ((despatch.value.categoryId ?? null) !== form.value.categoryId ||
+            (despatch.value.folderId ?? null) !== form.value.folderId ||
+            JSON.stringify(despatch.value.tagIds ?? []) !== JSON.stringify(form.value.tagIds))
+);
+
+async function saveClassification() {
+    savingClassification.value = true;
+    try {
+        const { data } = await api.put(`/finance/despatches/${route.params.id}/classification`, {
+            categoryId: form.value.categoryId,
+            folderId: form.value.folderId,
+            tagIds: form.value.tagIds
+        });
+        despatch.value = { ...despatch.value, categoryId: data.categoryId, folderId: data.folderId, tagIds: data.tagIds };
+        form.value.tagIds = [...data.tagIds];
+        toast.add({ severity: 'success', summary: 'Sınıflandırma kaydedildi', life: 2500 });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Sınıflandırma kaydedilemedi', detail: errorMessage(error), life: 6000 });
+    } finally {
+        savingClassification.value = false;
+    }
+}
 const showEDocument = computed(() => !isNew.value && despatch.value?.status === 1 && auth.hasPermission('einvoice.read'));
 const answersVisible = ref(false);
 const total = computed(() => {
@@ -388,14 +429,21 @@ const req = (on: boolean) => (on ? 'field-required' : '');
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3 content-start">
-                            <div class="flex flex-col gap-1">
+                        <div class="grid grid-cols-2 gap-3 content-start">
+                            <div class="flex flex-col gap-1 col-span-2">
                                 <label class="font-semibold text-sm" for="despatch-date">İrsaliye Tarihi ve Saati</label>
                                 <InputText id="despatch-date" v-model="form.despatchDate" type="datetime-local" :disabled="!isDraft" class="field-required" />
                             </div>
-                            <div class="flex flex-col gap-1">
+                            <div class="flex flex-col gap-1 col-span-2">
                                 <label class="font-semibold text-sm" for="shipment-date">Fiili Sevk Tarihi ve Saati</label>
                                 <InputText id="shipment-date" v-model="form.shipmentDate" type="datetime-local" :disabled="!isDraft" class="field-required" />
+                            </div>
+                            <ClassificationFields v-model:categoryId="form.categoryId" v-model:folderId="form.folderId" v-model:tagIds="form.tagIds"
+                                :options="classificationOptions" :disabled="!isDraft && !canClassify" />
+                            <div v-if="!isDraft && canClassify" class="col-span-2 flex items-center justify-end gap-2">
+                                <small class="text-muted-color">Sınıflandırma iç bilgidir; kesilmiş irsaliyede de değiştirilebilir.</small>
+                                <Button label="Sınıflandırmayı kaydet" icon="pi pi-tags" size="small" outlined :disabled="!classificationChanged"
+                                    :loading="savingClassification" @click="saveClassification" />
                             </div>
                         </div>
                     </div>

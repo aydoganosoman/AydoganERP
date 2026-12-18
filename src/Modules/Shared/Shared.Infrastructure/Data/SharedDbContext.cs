@@ -31,6 +31,8 @@ public class SharedDbContext : TenantDbContext, ISharedDbContext
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.TenantId).IsRequired();
             e.Property(x => x.CompanyId).IsRequired();
+            // Deleting a group leaves its categories offered everywhere.
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Group>(e =>

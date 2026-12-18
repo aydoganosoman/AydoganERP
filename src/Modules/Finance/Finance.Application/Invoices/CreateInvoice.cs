@@ -1,9 +1,11 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Finance.Application.Abstractions;
+using Finance.Application.Classification;
 using Finance.Application.Models;
 using Finance.Domain.Entities;
 using FluentValidation;
+using Shared.Contracts;
 
 namespace Finance.Application.Invoices;
 
@@ -34,7 +36,10 @@ public record CreateInvoiceCommand(
     string? PaymentNote = null,
     IReadOnlyList<DocumentReferenceInput>? DespatchReferences = null,
     string? OrderNumber = null,
-    DateTime? OrderDate = null)
+    DateTime? OrderDate = null,
+    Guid? CategoryId = null,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null)
     : IRequest<InvoiceDto>, IFinanceRequest, IInvoiceInput;
 
 public class CreateInvoiceValidator : InvoiceInputValidator<CreateInvoiceCommand>
@@ -48,13 +53,21 @@ public class CreateInvoiceValidator : InvoiceInputValidator<CreateInvoiceCommand
 public class CreateInvoiceHandler : IRequestHandler<CreateInvoiceCommand, InvoiceDto>
 {
     private readonly IFinanceDbContext _db;
+    private readonly IClassificationDirectory? _directory;
 
-    public CreateInvoiceHandler(IFinanceDbContext db) => _db = db;
+    public CreateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    {
+        _db = db;
+        _directory = directory.FirstOrDefault();
+    }
 
     public async Task<InvoiceDto> Handle(CreateInvoiceCommand request, CancellationToken cancellationToken)
     {
         var invoice = Invoice.Create(request.InvoiceType, request.ToHeader());
         invoice.ReplaceLines(request.ToLines());
+        var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();
+        await Classifications.EnsureKnownAsync(_directory, classification, cancellationToken);
+        invoice.Classify(classification);
 
         _db.Invoices.Add(invoice);
         await _db.SaveChangesAsync(cancellationToken);

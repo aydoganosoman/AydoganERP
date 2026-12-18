@@ -8,6 +8,10 @@ import ListToolbar from '@/components/list/ListToolbar.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
 import { defaultPeriod, type Period } from '@/lib/period';
+import { useClassificationOptions } from '@/lib/classification';
+import ClassificationFilters from '@/components/classification/ClassificationFilters.vue';
+import ClassifyDialog from '@/components/classification/ClassifyDialog.vue';
+import TagChips from '@/components/classification/TagChips.vue';
 import { downloadFile, downloadPost, errorMessage, formatDate, formatMoney, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
 import {
     currencyCodes,
@@ -45,7 +49,10 @@ const list = useServerList<InvoiceSummary, InvoiceFilters>({
         kind: null,
         currency: null,
         minTotal: null,
-        maxTotal: null
+        maxTotal: null,
+        categoryId: null,
+        folderId: null,
+        tagIds: null
     }),
     onError: (error) => toast.add({ severity: 'error', summary: 'Faturalar okunamadı', detail: errorMessage(error), life: 5000 })
 });
@@ -61,12 +68,19 @@ type InvoiceFilters = {
     currency: number | null;
     minTotal: number | null;
     maxTotal: number | null;
+    categoryId: string | null;
+    folderId: string | null;
+    /** Comma-joined tag ids; an invoice with any of them matches. */
+    tagIds: string | null;
 };
 const { rows, total, loading, first, pageSize, filters, selection } = list;
-const detailCount = computed(() => list.countChanged(['eDocumentStatus', 'documentType', 'scenario', 'kind', 'currency', 'minTotal', 'maxTotal']));
+const detailCount = computed(() => list.countChanged(['eDocumentStatus', 'documentType', 'scenario', 'kind', 'currency', 'minTotal', 'maxTotal', 'categoryId', 'folderId', 'tagIds']));
 const isOutgoing = computed(() => filters.invoiceType === 0);
 
 const busy = ref<string | null>(null);
+const canClassify = computed(() => auth.hasPermission('finance.update'));
+const { options: classificationOptions } = useClassificationOptions();
+const classifyVisible = ref(false);
 
 onMounted(list.load);
 
@@ -254,8 +268,11 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                         <label class="font-semibold" for="f-edoc">E-belge durumu</label>
                         <Select id="f-edoc" v-model="filters.eDocumentStatus" :options="eDocumentFilterOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
                     </div>
+                    <ClassificationFilters v-model:categoryId="filters.categoryId" v-model:folderId="filters.folderId" v-model:tagIds="filters.tagIds"
+                        :options="classificationOptions" />
                 </template>
                 <template #bulk>
+                    <Button v-if="canClassify" label="Sınıflandır" icon="pi pi-tags" size="small" outlined @click="classifyVisible = true" />
                     <Button v-if="isOutgoing && canSend" label="E-belge gönder" icon="pi pi-send" size="small" :disabled="!sendableSelected.length"
                         :loading="busy === 'bulk:send'" v-tooltip.bottom="`${sendableSelected.length} fatura gönderilebilir`" @click="bulkSend" />
                     <Button v-if="isOutgoing && canReadEDocuments" label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :disabled="!pdfSelected.length"
@@ -278,6 +295,12 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                 <template #body="{ data }">
                     <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
                     <span v-else class="text-muted-color">Taslak</span>
+                    <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
+                        <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
+                            {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
+                        </span>
+                        <TagChips :tags="data.classification.tags" />
+                    </div>
                 </template>
             </Column>
             <Column header="Tarih">
@@ -331,5 +354,8 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                 </template>
             </Column>
         </DataTable>
+
+        <ClassifyDialog v-model:visible="classifyVisible" :ids="selection.map((r) => r.id)" :options="classificationOptions" url="/finance/invoices/classify"
+            noun="fatura" @done="list.load" />
     </div>
 </template>

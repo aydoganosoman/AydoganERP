@@ -305,12 +305,15 @@ async function changeStatus(value: number) {
     }
 }
 
-// Category groups: any Shared category, shown with its parents' names.
+// Category groups: the Shared categories offered for customers (their group is unmarked or marked "Cari"), shown
+// with their parents' names.
 const categories = ref<{ value: string; label: string }[]>([]);
 async function loadCategories() {
     if (!auth.hasPermission('shared.categories.read')) return;
     try {
-        const { data } = await api.get<{ id: string; name: string; parentId: string | null }[]>('/shared/categories');
+        const { data } = await api.get<{ id: string; name: string; parentId: string | null }[]>('/shared/categories', {
+            params: { usage: 'Customer' }
+        });
         const byId = new Map(data.map((c) => [c.id, c]));
         const path = (id: string, seen = new Set<string>()): string => {
             const c = byId.get(id);

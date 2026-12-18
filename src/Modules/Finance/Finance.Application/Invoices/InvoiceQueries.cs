@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Common.Export;
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using Finance.Application.Abstractions;
+using Finance.Application.Classification;
 using BuildingBlocks.Domain.Common;
 using Finance.Application.Models;
 using Finance.Contracts;
@@ -10,6 +11,7 @@ using Finance.Domain.Entities;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using Shared.Contracts;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Finance.Application.Invoices;
@@ -33,6 +35,7 @@ public enum EDocumentFilter
 /// <param name="From">First invoice day, in Turkey's calendar.</param>
 /// <param name="To">Last invoice day, included.</param>
 /// <param name="Q">Part of the document number, the party's name or its tax number.</param>
+/// <param name="TagIds">Invoices carrying any of these tags.</param>
 public record InvoiceListFilter(
     InvoiceType? InvoiceType = null,
     DateOnly? From = null,
@@ -45,7 +48,10 @@ public record InvoiceListFilter(
     InvoiceKind? Kind = null,
     CurrencyCode? Currency = null,
     decimal? MinTotal = null,
-    decimal? MaxTotal = null);
+    decimal? MaxTotal = null,
+    Guid? CategoryId = null,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null);
 
 public class InvoiceListFilterValidator : AbstractValidator<InvoiceListFilter>
 {
@@ -61,6 +67,7 @@ public class InvoiceListFilterValidator : AbstractValidator<InvoiceListFilter>
         RuleFor(f => f.Currency).IsInEnum();
         RuleFor(f => f.To).GreaterThanOrEqualTo(f => f.From).When(f => f.From.HasValue && f.To.HasValue)
             .WithMessage("Bitiş tarihi başlangıçtan önce olamaz.");
+        RuleFor(f => f.TagIds).Must(t => t == null || t.Count <= 50).WithMessage("En fazla 50 etiketle filtrelenebilir.");
         RuleFor(f => f.MaxTotal).GreaterThanOrEqualTo(f => f.MinTotal).When(f => f.MinTotal.HasValue && f.MaxTotal.HasValue)
             .WithMessage("En yüksek tutar en düşükten küçük olamaz.");
     }
@@ -84,11 +91,14 @@ public class ListInvoicesHandler : IRequestHandler<ListInvoicesQuery, PagedResul
 {
     private readonly IFinanceDbContext _db;
     private readonly IEDocumentStates? _eDocuments;
+    private readonly IClassificationDirectory? _classifications;
 
-    public ListInvoicesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments)
+    public ListInvoicesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments,
+        IEnumerable<IClassificationDirectory> classifications)
     {
         _db = db;
         _eDocuments = eDocuments.FirstOrDefault();
+        _classifications = classifications.FirstOrDefault();
     }
 
     public async Task<PagedResult<InvoiceSummaryDto>> Handle(ListInvoicesQuery request, CancellationToken cancellationToken)
@@ -101,7 +111,7 @@ public class ListInvoicesHandler : IRequestHandler<ListInvoicesQuery, PagedResul
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        var items = await InvoiceList.ToSummariesAsync(_eDocuments, invoices, cancellationToken);
+        var items = await InvoiceList.ToSummariesAsync(_eDocuments, _classifications, invoices, cancellationToken);
         return new PagedResult<InvoiceSummaryDto>(items, request.Page, request.PageSize, total);
     }
 }
@@ -121,12 +131,15 @@ public class ExportInvoicesHandler : IRequestHandler<ExportInvoicesQuery, Export
 
     private readonly IFinanceDbContext _db;
     private readonly IEDocumentStates? _eDocuments;
+    private readonly IClassificationDirectory? _classifications;
     private readonly TimeProvider _time;
 
-    public ExportInvoicesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments, TimeProvider time)
+    public ExportInvoicesHandler(IFinanceDbContext db, IEnumerable<IEDocumentStates> eDocuments,
+        IEnumerable<IClassificationDirectory> classifications, TimeProvider time)
     {
         _db = db;
         _eDocuments = eDocuments.FirstOrDefault();
+        _classifications = classifications.FirstOrDefault();
         _time = time;
     }
 
@@ -143,7 +156,7 @@ public class ExportInvoicesHandler : IRequestHandler<ExportInvoicesQuery, Export
         }
 
         var invoices = await InvoiceList.Order(query).ToListAsync(cancellationToken);
-        var rows = await InvoiceList.ToSummariesAsync(_eDocuments, invoices, cancellationToken);
+        var rows = await InvoiceList.ToSummariesAsync(_eDocuments, _classifications, invoices, cancellationToken);
         var today = TurkeyTime.FromUtc(_time.GetUtcNow().UtcDateTime);
         return new ExportFile(CsvExport.Write(rows, InvoiceList.CsvColumns), CsvExport.ContentType,
             $"faturalar-{today:yyyyMMdd-HHmm}.csv");
@@ -174,6 +187,16 @@ public static class InvoiceList
             query = query.Where(i => i.PayableTotal >= filter.MinTotal.Value);
         if (filter.MaxTotal.HasValue)
             query = query.Where(i => i.PayableTotal <= filter.MaxTotal.Value);
+        if (filter.CategoryId.HasValue)
+            query = query.Where(i => i.CategoryId == filter.CategoryId.Value);
+        if (filter.FolderId.HasValue)
+            query = query.Where(i => i.FolderId == filter.FolderId.Value);
+        if (filter.TagIds is { Count: > 0 })
+        {
+            // Any of the tags: the array overlap (&&) the GIN index serves.
+            var tagIds = filter.TagIds.ToList();
+            query = query.Where(i => i.TagIds.Any(t => tagIds.Contains(t)));
+        }
 
         var from = TurkeyDateRange.StartUtc(filter.From);
         if (from.HasValue)
@@ -204,8 +227,10 @@ public static class InvoiceList
         query.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.DocumentNumber).ThenByDescending(i => i.Id);
 
     public static async Task<IReadOnlyList<InvoiceSummaryDto>> ToSummariesAsync(IEDocumentStates? eDocuments,
-        IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)
+        IClassificationDirectory? classifications, IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)
     {
+        var labeler = await Classifications.LabelerAsync(classifications,
+            invoices.Any(i => i.CategoryId.HasValue || i.FolderId.HasValue || i.TagIds.Count > 0), cancellationToken);
         // Only issued e-documents can have been sent.
         var candidates = invoices.Where(i => i.DocumentType != EDocumentType.None && i.Status != InvoiceStatus.Draft)
             .Select(i => i.Id).ToList();
@@ -213,7 +238,7 @@ public static class InvoiceList
             ? new Dictionary<Guid, EDocumentState>()
             : (await eDocuments.GetAsync(candidates, cancellationToken)).ToDictionary(s => s.DocumentId);
 
-        return invoices.Select(i => InvoiceSummaryDto.From(i, states.GetValueOrDefault(i.Id))).ToList();
+        return invoices.Select(i => InvoiceSummaryDto.From(i, states.GetValueOrDefault(i.Id), labeler)).ToList();
     }
 
     private static async Task<IQueryable<Invoice>> FilterByEDocumentAsync(IQueryable<Invoice> query, IEDocumentStates? eDocuments,
@@ -300,7 +325,10 @@ public static class InvoiceList
         new("Para Birimi", i => i.Currency.ToString().ToUpperInvariant()),
         new("Fatura Durumu", i => Statuses.GetValueOrDefault(i.Status)),
         new("E-Belge Durumu", i => i.EDocument is null ? "" : EDocumentStatuses.GetValueOrDefault(i.EDocument.Status)),
-        new("ETTN", i => i.Ettn?.ToString())
+        new("ETTN", i => i.Ettn?.ToString()),
+        new("Kategori", i => i.Classification?.Category),
+        new("Klasör", i => i.Classification?.Folder),
+        new("Etiketler", i => i.Classification is null ? "" : string.Join(", ", i.Classification.Tags.Select(t => t.Name)))
     ];
 }
 

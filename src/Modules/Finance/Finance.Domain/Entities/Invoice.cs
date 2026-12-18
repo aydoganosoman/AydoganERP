@@ -34,7 +34,7 @@ public sealed record InvoiceHeader(
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
 
-public class Invoice : ICompanyEntity
+public class Invoice : ICompanyEntity, IClassifiedDocument
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
@@ -101,6 +101,24 @@ public class Invoice : ICompanyEntity
     public DateTime? OrderDate { get; private set; }
 
     public List<InvoiceLine> Lines { get; private set; } = new();
+
+    /// <summary>The shared module's category the company files it under; not printed, not sent.</summary>
+    public Guid? CategoryId { get; private set; }
+
+    /// <summary>The shared module's folder it is kept in; not printed, not sent.</summary>
+    public Guid? FolderId { get; private set; }
+
+    /// <summary>The shared module's tags on it; not printed, not sent.</summary>
+    public List<Guid> TagIds { get; private set; } = new();
+
+    /// <summary>Allowed in any status: the classification is the company's own and never reaches GİB.</summary>
+    public void Classify(DocumentClassification classification)
+    {
+        var normalized = classification.Normalized();
+        CategoryId = normalized.CategoryId;
+        FolderId = normalized.FolderId;
+        TagIds = normalized.TagIds!.ToList();
+    }
 
     public bool IsEDocument => DocumentType != EDocumentType.None;
 

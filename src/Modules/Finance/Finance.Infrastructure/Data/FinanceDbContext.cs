@@ -74,6 +74,11 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
                 .IsUnique()
                 .HasFilter("\"Ettn\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceDate });
+            // Classification: the shared module's ids, without foreign keys across modules.
+            entity.Property(e => e.TagIds).HasColumnType("uuid[]");
+            entity.HasIndex(e => e.TagIds).HasMethod("gin");
+            entity.HasIndex(e => e.CategoryId).HasFilter("\"CategoryId\" IS NOT NULL");
+            entity.HasIndex(e => e.FolderId).HasFilter("\"FolderId\" IS NOT NULL");
             entity.HasMany(e => e.Lines)
                 .WithOne()
                 .HasForeignKey(l => l.InvoiceId)
@@ -116,6 +121,11 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DespatchDate });
             // The despatches billed on an invoice are found by it when that invoice is cancelled.
             entity.HasIndex(e => e.InvoiceId).HasFilter("\"InvoiceId\" IS NOT NULL");
+            // Classification: the shared module's ids, without foreign keys across modules.
+            entity.Property(e => e.TagIds).HasColumnType("uuid[]");
+            entity.HasIndex(e => e.TagIds).HasMethod("gin");
+            entity.HasIndex(e => e.CategoryId).HasFilter("\"CategoryId\" IS NOT NULL");
+            entity.HasIndex(e => e.FolderId).HasFilter("\"FolderId\" IS NOT NULL");
             entity.HasMany(e => e.Lines)
                 .WithOne()
                 .HasForeignKey(l => l.DespatchId)

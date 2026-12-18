@@ -11,6 +11,10 @@ import { downloadPost, errorMessage, formatDate } from '@/lib/einvoice';
 import { eDocumentWords } from '@/lib/invoices';
 import api from '@/lib/axios';
 import DespatchAnswersDialog from '@/components/einvoice/DespatchAnswersDialog.vue';
+import { useClassificationOptions } from '@/lib/classification';
+import ClassificationFilters from '@/components/classification/ClassificationFilters.vue';
+import ClassifyDialog from '@/components/classification/ClassifyDialog.vue';
+import TagChips from '@/components/classification/TagChips.vue';
 
 // Despatch advices (sevk irsaliyeleri), newest first; issued ones can go out as e-İrsaliye.
 const router = useRouter();
@@ -29,14 +33,27 @@ const invoicedOptions = [
     { label: 'Faturalandırılmış', value: 'true' }
 ];
 
-type DespatchFilters = { period: Period; search: string; status: number | null; invoiced: string | null };
+type DespatchFilters = {
+    period: Period;
+    search: string;
+    status: number | null;
+    invoiced: string | null;
+    categoryId: string | null;
+    folderId: string | null;
+    /** Comma-joined tag ids; a despatch with any of them matches. */
+    tagIds: string | null;
+};
 const list = useServerList<any, DespatchFilters>({
     url: '/finance/despatches',
-    filters: () => ({ period: defaultPeriod(), search: '', status: null, invoiced: null }),
+    filters: () => ({ period: defaultPeriod(), search: '', status: null, invoiced: null, categoryId: null, folderId: null, tagIds: null }),
     onError: (error) => toast.add({ severity: 'error', summary: 'İrsaliyeler okunamadı', detail: errorMessage(error), life: 5000 })
 });
 const { rows, total, loading, first, pageSize, filters, selection } = list;
 const busy = ref<string | null>(null);
+const detailCount = computed(() => list.countChanged(['categoryId', 'folderId', 'tagIds']));
+const canClassify = computed(() => auth.hasPermission('finance.update'));
+const { options: classificationOptions } = useClassificationOptions();
+const classifyVisible = ref(false);
 
 onMounted(list.load);
 
@@ -108,7 +125,7 @@ function showAnswers(row: any) {
             <Button label="Yeni İrsaliye" icon="pi pi-plus" @click="router.push({ name: 'despatch-new' })" />
         </div>
 
-        <ListToolbar :selectedCount="selection.length" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
+        <ListToolbar :selectedCount="selection.length" :detailCount="detailCount" :loading="loading" @filter="list.apply" @clear="list.clear" @clear-selection="selection = []">
             <template #quick>
                 <PeriodFilter v-model="filters.period" @change="list.apply" />
                 <IconField>
@@ -120,7 +137,12 @@ function showAnswers(row: any) {
                 <Select v-model="filters.invoiced" :options="invoicedOptions" optionLabel="label" optionValue="value" placeholder="Fatura: tümü" showClear
                     class="w-52" aria-label="Faturalandırma" @change="list.apply" />
             </template>
+            <template #detail>
+                <ClassificationFilters v-model:categoryId="filters.categoryId" v-model:folderId="filters.folderId" v-model:tagIds="filters.tagIds"
+                    :options="classificationOptions" />
+            </template>
             <template #bulk>
+                <Button v-if="canClassify" label="Sınıflandır" icon="pi pi-tags" size="small" outlined @click="classifyVisible = true" />
                 <Button v-if="canInvoice" label="Faturalandır" icon="pi pi-file-edit" size="small" :loading="busy === 'bulk:invoice'" @click="invoiceSelected" />
                 <Button v-if="canReadEDocuments" label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :loading="busy === 'bulk:pdf'" @click="bulkPdf" />
             </template>
@@ -134,7 +156,15 @@ function showAnswers(row: any) {
             </template>
             <Column selectionMode="multiple" headerStyle="width: 3rem" />
             <Column header="Belge No">
-                <template #body="{ data }">{{ data.documentNumber ?? 'Taslak' }}</template>
+                <template #body="{ data }">
+                    <span :class="data.documentNumber ? 'font-medium' : 'text-muted-color'">{{ data.documentNumber ?? 'Taslak' }}</span>
+                    <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
+                        <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
+                            {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
+                        </span>
+                        <TagChips :tags="data.classification.tags" />
+                    </div>
+                </template>
             </Column>
             <Column field="customerName" header="Alıcı" />
             <Column header="İrsaliye Tarihi">
@@ -170,6 +200,8 @@ function showAnswers(row: any) {
             </Column>
         </DataTable>
 
+        <ClassifyDialog v-model:visible="classifyVisible" :ids="selection.map((r) => r.id)" :options="classificationOptions"
+            url="/finance/despatches/classify" noun="irsaliye" @done="list.load" />
         <DespatchAnswersDialog v-if="answersFor" v-model:visible="answersVisible" :despatchId="answersFor.id" :documentNumber="answersFor.documentNumber" />
     </div>
 </template>

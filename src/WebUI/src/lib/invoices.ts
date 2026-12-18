@@ -1,3 +1,4 @@
+import type { ClassificationLabels } from '@/lib/classification';
 import type { Severity } from '@/lib/einvoice';
 
 // Words of the invoice list. Values match Finance.Domain's enums and Finance.Application's EDocumentFilter.
@@ -33,6 +34,11 @@ export interface InvoiceSummary {
     total: number;
     payableTotal: number;
     eDocument: InvoiceEDocument | null;
+    categoryId: string | null;
+    folderId: string | null;
+    tagIds: string[];
+    /** Names of the category, folder and tags; null when the invoice is not classified. */
+    classification: ClassificationLabels | null;
 }
 
 interface Word {

@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using BuildingBlocks.Domain.Common;
 using Carter;
+using Finance.Application.Classification;
 using Finance.Application.Despatches;
 using Finance.Application.Invoices;
 using Finance.Application.Transport;
@@ -20,7 +21,8 @@ public class FinanceModule : ICarterModule
         var group = app.MapGroup("/api/finance/invoices");
 
         // Filters: invoiceType (or type), from/to (invoice days, both included), q (number, party, tax number),
-        // status, eDocumentStatus, documentType, scenario, kind, currency, minTotal/maxTotal.
+        // status, eDocumentStatus, documentType, scenario, kind, currency, minTotal/maxTotal, categoryId, folderId and
+        // tagIds (comma-separated; any of them).
         group.MapGet("/", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
             Results.Ok(await sender.Send(new ListInvoicesQuery(filter.ToFilter(), page, pageSize), ct)))
@@ -36,6 +38,16 @@ public class FinanceModule : ICarterModule
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
             .RequirePermission("finance.read");
+
+        // Category, folder and tags: internal, so they change on an issued or cancelled invoice too.
+        group.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new SetInvoiceClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
+            .RequirePermission("finance.update");
+
+        // Classifies up to 200 selected invoices at once.
+        group.MapPost("/classify", async (BulkClassificationRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Invoice), ct)))
+            .RequirePermission("finance.update");
 
         // What an outgoing draft would be numbered if issued now; nothing is taken.
         group.MapGet("/next-number", async (ISender sender, CancellationToken ct, InvoiceType invoiceType = InvoiceType.Outgoing,
@@ -67,10 +79,27 @@ public class FinanceModule : ICarterModule
         // Despatch advices (e-irsaliye): drafts are edited, issued ones are sent by the e-document module.
         var despatches = app.MapGroup("/api/finance/despatches");
 
+        // tagIds is comma-separated; a despatch with any of them matches.
         despatches.MapGet("/", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 20,
                 DespatchStatus? status = null, string? search = null, DateOnly? from = null, DateOnly? to = null,
-                bool? invoiced = null) =>
-            Results.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search, from, to, invoiced), ct)))
+                bool? invoiced = null, Guid? categoryId = null, Guid? folderId = null, string? tagIds = null) =>
+            Results.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search, from, to, invoiced, categoryId,
+                folderId, Classifications.ParseIds(tagIds, "tagIds")), ct)))
+            .RequirePermission("finance.read");
+
+        despatches.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender,
+                CancellationToken ct) =>
+            Results.Ok(await sender.Send(new SetDespatchClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
+            .RequirePermission("finance.update");
+
+        despatches.MapPost("/classify", async (BulkClassificationRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Despatch), ct)))
+            .RequirePermission("finance.update");
+
+        // The categories (of groups for documents), folders and tags (of tag groups for documents) offered on invoices and
+        // despatches, with their paths, passive ones included.
+        app.MapGet("/api/finance/classification-options", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetDocumentClassificationOptionsQuery(), ct)))
             .RequirePermission("finance.read");
 
         // Bills the selected issued despatches of one receiver on a new sales invoice draft.
@@ -167,8 +196,31 @@ public record InvoiceListParameters(
     InvoiceKind? Kind,
     CurrencyCode? Currency,
     decimal? MinTotal,
-    decimal? MaxTotal)
+    decimal? MaxTotal,
+    Guid? CategoryId,
+    Guid? FolderId,
+    string? TagIds)
 {
     public InvoiceListFilter ToFilter() =>
-        new(InvoiceType ?? Type, From, To, Q, Status, EDocumentStatus, DocumentType, Scenario, Kind, Currency, MinTotal, MaxTotal);
+        new(InvoiceType ?? Type, From, To, Q, Status, EDocumentStatus, DocumentType, Scenario, Kind, Currency, MinTotal, MaxTotal,
+            CategoryId, FolderId, Classifications.ParseIds(TagIds, "tagIds"));
+}
+
+public record ClassificationRequest(Guid? CategoryId, Guid? FolderId, IReadOnlyList<Guid>? TagIds);
+
+/// <summary>
+/// setCategory / setFolder say whether to change them (a null id then clears it); addTagIds and removeTagIds change the
+/// tags and keep the rest.
+/// </summary>
+public record BulkClassificationRequest(
+    IReadOnlyList<Guid> Ids,
+    bool SetCategory = false,
+    Guid? CategoryId = null,
+    bool SetFolder = false,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? AddTagIds = null,
+    IReadOnlyList<Guid>? RemoveTagIds = null)
+{
+    public ClassifyDocumentsCommand ToCommand(ClassifiedDocumentKind kind) =>
+        new(kind, Ids ?? [], SetCategory, CategoryId, SetFolder, FolderId, AddTagIds, RemoveTagIds);
 }

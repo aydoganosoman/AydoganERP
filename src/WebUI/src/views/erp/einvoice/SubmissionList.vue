@@ -16,9 +16,13 @@ const toast = useToast();
 const auth = useAuthStore();
 const canSend = computed(() => auth.hasPermission('einvoice.send'));
 
-const statusOptions = Object.entries(submissionStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }));
+// One status, or '5,6' for every submission that went wrong (the dashboard's "hataya düşen" counter).
+const statusOptions: { label: string; value: number | string }[] = [
+    { label: 'Hatalı ya da reddedilen', value: '5,6' },
+    ...Object.entries(submissionStatuses).map(([value, word]) => ({ label: word.label, value: Number(value) }))
+];
 
-type SubmissionFilters = { period: Period; search: string; status: number | null };
+type SubmissionFilters = { period: Period; search: string; status: number | string | null };
 const list = useServerList<Submission, SubmissionFilters>({
     url: '/einvoice/submissions',
     filters: () => ({ period: defaultPeriod(), search: '', status: null }),
@@ -75,7 +79,7 @@ async function act(row: Submission, action: 'retry' | 'refresh' | 'pdf') {
                     <InputText v-model="filters.search" placeholder="Belge no, alıcı, VKN" maxlength="100" class="w-64" aria-label="Ara" />
                 </IconField>
                 <Select v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Tüm durumlar" showClear
-                    class="w-48" aria-label="Durum" @change="list.apply" />
+                    class="w-56" aria-label="Durum" @change="list.apply" />
             </template>
             <template #bulk>
                 <Button label="PDF indir" icon="pi pi-file-pdf" size="small" outlined :disabled="!sentSelected.length" :loading="busy === 'bulk:pdf'" @click="bulkPdf" />

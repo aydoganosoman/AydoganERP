@@ -4,6 +4,7 @@ import { useRouter, type RouteLocationRaw } from 'vue-router';
 import api from '@/lib/axios';
 import { errorMessage, formatDateTime, formatMoney, incomingDespatchStatuses, incomingStatuses, statusWord, submissionStatuses, type Severity } from '@/lib/einvoice';
 import { useAuthStore } from '@/stores/auth';
+import { toIsoDay } from '@/lib/period';
 
 interface CurrencyTotal {
     currency: string;
@@ -83,8 +84,10 @@ onMounted(async () => {
 });
 
 // --- Counters: each opens its list filtered to what it counts ------------------------------------------------
-// The lists read these query parameters: status (numeric status, several separated by commas), type (0 sale,
-// 1 purchase) and period (thisMonth).
+// The lists read their filters from these query parameters: status (numeric; the submissions list also takes several
+// separated by commas), invoiceType (0 sale, 1 purchase) and period. Pending, failed and draft cards open with
+// period=all, so the lists' default "son 1 ay" does not hide older records the counter includes. The month cards use
+// the whole calendar month, as the summary counts it, and only issued invoices.
 const counters = computed<Counter[]>(() => {
     const s = summary.value;
     if (!s) return [];
@@ -100,7 +103,7 @@ const counters = computed<Counter[]>(() => {
             detail: expiringSoon > 0 ? `${expiringSoon} tanesinin yanıt süresi dolmak üzere` : 'Yanıt süresi dolmak üzere olan yok',
             icon: 'pi pi-inbox',
             tone: expiringSoon > 0 ? 'danger' : pending(count, 'warn'),
-            to: { name: 'einvoice-inbox', query: { status: '2' } }
+            to: { name: 'einvoice-inbox', query: { status: '2', period: 'all' } }
         });
     }
     if (s.incomingDespatchesAwaitingAnswer != null) {
@@ -111,7 +114,7 @@ const counters = computed<Counter[]>(() => {
             detail: 'Alındı yanıtı gönderilmemiş',
             icon: 'pi pi-truck',
             tone: pending(s.incomingDespatchesAwaitingAnswer, 'warn'),
-            to: { name: 'einvoice-despatch-inbox', query: { status: '1' } }
+            to: { name: 'einvoice-despatch-inbox', query: { status: '1', period: 'all' } }
         });
     }
     if (s.failedSubmissions != null) {
@@ -122,7 +125,7 @@ const counters = computed<Counter[]>(() => {
             detail: 'Hatalı ya da alıcının reddettiği',
             icon: 'pi pi-exclamation-triangle',
             tone: pending(s.failedSubmissions, 'danger'),
-            to: { name: 'einvoice-submissions', query: { status: '6,5' } }
+            to: { name: 'einvoice-submissions', query: { status: '5,6', period: 'all' } }
         });
     }
     if (s.draftInvoices != null) {
@@ -133,7 +136,7 @@ const counters = computed<Counter[]>(() => {
             detail: 'Satış faturası taslakları',
             icon: 'pi pi-file-edit',
             tone: pending(s.draftInvoices, 'warn'),
-            to: { name: 'invoices', query: { type: '0', status: '0' } }
+            to: { name: 'invoices', query: { invoiceType: '0', status: '0', period: 'all' } }
         });
     }
     if (s.thisMonthSales) {
@@ -144,7 +147,7 @@ const counters = computed<Counter[]>(() => {
             detail: periodDetail(s.thisMonthSales),
             icon: 'pi pi-arrow-up-right',
             tone: 'neutral',
-            to: { name: 'invoices', query: { type: '0', period: 'thisMonth' } }
+            to: { name: 'invoices', query: { invoiceType: '0', status: '1', ...thisCalendarMonth() } }
         });
     }
     if (s.thisMonthPurchases) {
@@ -155,11 +158,21 @@ const counters = computed<Counter[]>(() => {
             detail: periodDetail(s.thisMonthPurchases),
             icon: 'pi pi-arrow-down-left',
             tone: 'neutral',
-            to: { name: 'invoices', query: { type: '1', period: 'thisMonth' } }
+            to: { name: 'invoices', query: { invoiceType: '1', status: '1', ...thisCalendarMonth() } }
         });
     }
     return list;
 });
+
+/** The whole current month as a custom period: the summary counts invoices dated later this month too. */
+function thisCalendarMonth() {
+    const today = new Date();
+    return {
+        period: 'custom',
+        from: toIsoDay(new Date(today.getFullYear(), today.getMonth(), 1)),
+        to: toIsoDay(new Date(today.getFullYear(), today.getMonth() + 1, 0))
+    };
+}
 
 /** "3 fatura" and, when other currencies are in it, their own totals; the headline is the TRY equivalent. */
 function periodDetail(t: PeriodTotals) {

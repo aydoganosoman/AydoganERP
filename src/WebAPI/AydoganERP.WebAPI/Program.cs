@@ -209,6 +209,7 @@ builder.Services.AddBienIntegrator(builder.Configuration);
 builder.Services.AddDbContext<SharedDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<ISharedDbContext>(provider => provider.GetRequiredService<SharedDbContext>());
+builder.Services.AddScoped<Shared.Contracts.IClassificationDirectory, Shared.Infrastructure.Services.ClassificationDirectory>();
 
 // Configure JWT Authentication
 var jwtSecret = builder.Configuration["Jwt:Secret"];

@@ -71,8 +71,8 @@ const items: MenuItem[] = [
         items: [
             { label: 'Kategoriler', icon: 'pi pi-fw pi-sitemap', to: '/shared/categories' },
             { label: 'Gruplar', icon: 'pi pi-fw pi-th-large', to: '/shared/groups' },
-            { label: 'Klasorler', icon: 'pi pi-fw pi-folder', to: '/shared/folders' },
-            { label: 'Etiket Gruplari', icon: 'pi pi-fw pi-tags', to: '/shared/tag-groups' }
+            { label: 'Klasörler', icon: 'pi pi-fw pi-folder', to: '/shared/folders' },
+            { label: 'Etiket Grupları', icon: 'pi pi-fw pi-tags', to: '/shared/tag-groups' }
         ]
     },
     {

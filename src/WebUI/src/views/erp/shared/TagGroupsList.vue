@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import api from '@/lib/axios';
+import { activeFilterOptions, fromUsageFlags, toUsageFlags, usageAreaOptions, usageLabel } from '@/lib/classification';
 
 const tagGroups = ref<any[]>([]);
 const loading = ref(true);
@@ -11,7 +12,9 @@ const editingGroup = ref<any>(null);
 const editingTag = ref<any>(null);
 const selectedGroup = ref<any>(null);
 
-const groupForm = ref({ name: '' });
+const groupForm = ref({ name: '', usage: [] as number[], isActive: true });
+const active = ref<string | null>('true');
+const shown = computed(() => (active.value === null ? tagGroups.value : tagGroups.value.filter((g) => String(g.isActive) === active.value)));
 const tagForm = ref({ name: '', color: '#3B82F6' });
 
 onMounted(fetch);
@@ -28,23 +31,24 @@ async function fetch() {
 
 function openNewGroup() {
     editingGroup.value = null;
-    groupForm.value = { name: '' };
+    groupForm.value = { name: '', usage: [], isActive: true };
     groupDialog.value = true;
 }
 
 function openEditGroup(item: any) {
     editingGroup.value = item;
-    groupForm.value = { name: item.name };
+    groupForm.value = { name: item.name, usage: fromUsageFlags(item.usageArea), isActive: item.isActive };
     groupDialog.value = true;
 }
 
 async function saveGroup() {
     saving.value = true;
     try {
+        const body = { name: groupForm.value.name, usageArea: toUsageFlags(groupForm.value.usage), isActive: groupForm.value.isActive };
         if (editingGroup.value) {
-            await api.put(`/shared/tag-groups/${editingGroup.value.id}`, groupForm.value);
+            await api.put(`/shared/tag-groups/${editingGroup.value.id}`, body);
         } else {
-            await api.post('/shared/tag-groups', groupForm.value);
+            await api.post('/shared/tag-groups', body);
         }
         groupDialog.value = false;
         await fetch();
@@ -96,16 +100,24 @@ async function removeTag(id: string) {
 <template>
     <div class="card">
         <div class="flex justify-between items-center mb-4">
-            <h2 class="text-2xl font-bold">Etiket Gruplari</h2>
-            <Button label="Yeni Grup" icon="pi pi-plus" @click="openNewGroup" />
+            <h2 class="text-2xl font-bold">Etiket Grupları</h2>
+            <div class="flex items-center gap-2">
+                <SelectButton v-model="active" :options="activeFilterOptions" optionLabel="label" optionValue="value" :allowEmpty="false" aria-label="Durum" />
+                <Button label="Yeni Grup" icon="pi pi-plus" @click="openNewGroup" />
+            </div>
         </div>
 
         <div v-if="loading" class="text-center py-8"><ProgressSpinner /></div>
 
         <div v-else class="flex flex-col gap-4">
-            <div v-for="group in tagGroups" :key="group.id" class="border rounded-lg p-4">
+            <div v-if="!shown.length" class="text-center text-muted-color py-6">Etiket grubu yok.</div>
+            <div v-for="group in shown" :key="group.id" class="border rounded-lg p-4">
                 <div class="flex justify-between items-center mb-3">
-                    <h3 class="text-lg font-semibold">{{ group.name }}</h3>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-lg font-semibold m-0">{{ group.name }}</h3>
+                        <span class="text-xs text-muted-color">{{ usageLabel(group.usageArea) }}</span>
+                        <Tag v-if="!group.isActive" value="Pasif" severity="secondary" />
+                    </div>
                     <div class="flex gap-1">
                         <Button icon="pi pi-plus" label="Etiket" size="small" text @click="openNewTag(group)" />
                         <Button icon="pi pi-pencil" text rounded size="small" @click="openEditGroup(group)" />
@@ -120,24 +132,40 @@ async function removeTag(id: string) {
                         {{ tag.name }}
                         <i class="pi pi-times text-xs" @click.stop="removeTag(tag.id)"></i>
                     </span>
-                    <span v-if="!group.tags?.length" class="text-sm text-gray-400">Henuz etiket yok</span>
+                    <span v-if="!group.tags?.length" class="text-sm text-gray-400">Henüz etiket yok</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <Dialog v-model:visible="groupDialog" :header="editingGroup ? 'Grup Duzenle' : 'Yeni Etiket Grubu'" modal style="width: 24rem">
-        <div class="flex flex-col gap-1">
-            <label class="font-semibold">Ad *</label>
-            <InputText v-model="groupForm.name" />
+    <Dialog v-model:visible="groupDialog" :header="editingGroup ? 'Etiket Grubunu Düzenle' : 'Yeni Etiket Grubu'" modal style="width: 26rem">
+        <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1">
+                <label class="font-semibold" for="tag-group-name">Ad *</label>
+                <InputText id="tag-group-name" v-model="groupForm.name" maxlength="100" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="font-semibold">Kullanım Yeri</span>
+                <div class="flex flex-wrap gap-4">
+                    <div v-for="option in usageAreaOptions" :key="option.value" class="flex items-center gap-2">
+                        <Checkbox v-model="groupForm.usage" :inputId="`tag-usage-${option.value}`" :value="option.value" />
+                        <label :for="`tag-usage-${option.value}`">{{ option.label }}</label>
+                    </div>
+                </div>
+                <small class="text-muted-color">Etiketler yalnızca işaretli yerlerde sunulur; hiçbiri işaretli değilse her yerde.</small>
+            </div>
+            <div class="flex items-center gap-2">
+                <ToggleSwitch v-model="groupForm.isActive" inputId="tag-group-active" />
+                <label for="tag-group-active">Aktif</label>
+            </div>
         </div>
         <template #footer>
-            <Button label="Iptal" text @click="groupDialog = false" />
+            <Button label="Vazgeç" text @click="groupDialog = false" />
             <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="saveGroup" />
         </template>
     </Dialog>
 
-    <Dialog v-model:visible="tagDialog" :header="editingTag ? 'Etiket Duzenle' : `Etiket Ekle — ${selectedGroup?.name}`" modal style="width: 24rem">
+    <Dialog v-model:visible="tagDialog" :header="editingTag ? 'Etiketi Düzenle' : `Etiket Ekle — ${selectedGroup?.name}`" modal style="width: 24rem">
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Ad *</label>
@@ -149,7 +177,7 @@ async function removeTag(id: string) {
             </div>
         </div>
         <template #footer>
-            <Button label="Iptal" text @click="tagDialog = false" />
+            <Button label="Vazgeç" text @click="tagDialog = false" />
             <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="saveTag" />
         </template>
     </Dialog>
