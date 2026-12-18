@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import api from '@/lib/axios';
 
 const movements = ref<any[]>([]);
@@ -19,12 +19,23 @@ const movementTypeOptions = [
 const form = ref({
     productId: '',
     quantity: 0,
+    unitCode: null as string | null,
     movementType: 0,
     referenceDocument: '',
     notes: ''
 });
 
 const products = ref<any[]>([]);
+
+/** The base unit first, then the product's further units, for the unit picker. */
+const unitOptions = computed(() => {
+    const product = products.value.find((p) => p.id === form.value.productId);
+    if (!product) return [];
+    return [
+        { code: null as string | null, label: `${product.unitCode} (temel birim)` },
+        ...(product.units ?? []).map((u: any) => ({ code: u.unitCode as string | null, label: `${u.unitCode} (1 = ${u.multiplier} ${product.unitCode})` }))
+    ];
+});
 
 onMounted(async () => {
     await Promise.all([fetchMovements(), fetchProducts()]);
@@ -46,7 +57,7 @@ async function fetchProducts() {
 }
 
 function openNew() {
-    form.value = { productId: '', quantity: 0, movementType: 0, referenceDocument: '', notes: '' };
+    form.value = { productId: '', quantity: 0, unitCode: null, movementType: 0, referenceDocument: '', notes: '' };
     dialogVisible.value = true;
 }
 
@@ -91,7 +102,7 @@ function productName(id: string) {
             <Column field="quantity" header="Miktar" sortable>
                 <template #body="{ data }">
                     <span :class="data.quantity > 0 ? 'text-green-600 font-bold' : 'text-red-600 font-bold'">
-                        {{ data.quantity > 0 ? '+' : '' }}{{ data.quantity }}
+                        {{ data.quantity > 0 ? '+' : '' }}{{ data.quantity }}<span v-if="data.unitCode" class="font-normal text-muted-color"> ({{ data.unitQuantity }} {{ data.unitCode }})</span>
                     </span>
                 </template>
             </Column>
@@ -106,7 +117,7 @@ function productName(id: string) {
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Ürün *</label>
-                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Ürün seçiniz" filter />
+                <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Ürün seçiniz" filter @change="form.unitCode = null" />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Hareket Türü *</label>
@@ -114,7 +125,11 @@ function productName(id: string) {
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Miktar * (cikis icin negatif)</label>
-                <InputNumber v-model="form.quantity" showButtons />
+                <InputNumber v-model="form.quantity" :minFractionDigits="0" :maxFractionDigits="4" showButtons />
+            </div>
+            <div v-if="unitOptions.length > 1" class="flex flex-col gap-1">
+                <label class="font-semibold">Birim</label>
+                <Select v-model="form.unitCode" :options="unitOptions" optionLabel="label" optionValue="code" />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Referans Belge</label>

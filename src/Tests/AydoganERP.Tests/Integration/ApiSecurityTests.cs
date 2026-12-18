@@ -349,6 +349,40 @@ public class ApiSecurityTests
         Assert.Equal("PLAIN-1", Assert.Single(after.GetProperty("barcodes").EnumerateArray()).GetProperty("value").GetString());
     }
 
+    [Fact]
+    public async Task StockMovement_InAnotherUnit_IsConvertedToTheBaseUnit_AndFractionsAreKept()
+    {
+        var account = await RegisterAsync();
+        var cartonId = Guid.NewGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Su", sku = "SU-9", salesPrice = 10, unitCode = "C62", stockQuantity = 1.5,
+            units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // Two cartons of twelve come in; half a piece goes out.
+        var inbound = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = 2, movementType = 0, unitCode = "BX" });
+        Assert.Equal(HttpStatusCode.Created, inbound.StatusCode);
+        var movement = await inbound.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(24m, movement.GetProperty("quantity").GetDecimal());
+        Assert.Equal("BX", movement.GetProperty("unitCode").GetString());
+        Assert.Equal(2m, movement.GetProperty("unitQuantity").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = -0.5, movementType = 1 })).StatusCode);
+
+        var product = await (await SendAsync(HttpMethod.Get, $"/api/products/{id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(25m, product.GetProperty("stockQuantity").GetDecimal());
+
+        // A unit the product does not have is refused, and moves nothing.
+        var wrong = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = 1, movementType = 0, unitCode = "PA" });
+        Assert.False(wrong.IsSuccessStatusCode);
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";

@@ -2,15 +2,17 @@ using BuildingBlocks.Application.Messaging;
 using FluentValidation;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Application.StockMovements;
 
 public record CreateStockMovementCommand(
     Guid ProductId,
-    int Quantity,
+    decimal Quantity,
     StockMovementType MovementType,
     string? ReferenceDocument = null,
-    string? Notes = null)
+    string? Notes = null,
+    string? UnitCode = null)
     : IRequest<StockMovementDto>, IInventoryRequest;
 
 public class CreateStockMovementValidator : AbstractValidator<CreateStockMovementCommand>
@@ -20,6 +22,8 @@ public class CreateStockMovementValidator : AbstractValidator<CreateStockMovemen
         RuleFor(c => c.ProductId).NotEmpty();
         RuleFor(c => c.Quantity).NotEqual(0).WithMessage("Miktar sıfır olamaz.");
         RuleFor(c => c.ReferenceDocument).MaximumLength(100).When(c => c.ReferenceDocument != null);
+        RuleFor(c => c.Quantity).PrecisionScale(14, 4, false).WithMessage("Miktar en çok 4 ondalık basamak içerebilir.");
+        RuleFor(c => c.UnitCode).MaximumLength(10).When(c => c.UnitCode != null);
         RuleFor(c => c.Notes).MaximumLength(500).When(c => c.Notes != null);
     }
 }
@@ -28,14 +32,19 @@ public class CreateStockMovementHandler(IInventoryDbContext db) : IRequestHandle
 {
     public async Task<StockMovementDto> Handle(CreateStockMovementCommand request, CancellationToken cancellationToken)
     {
-        var product = await db.Products.FindAsync([request.ProductId], cancellationToken)
+        var product = await db.Products.Include(p => p.Units).FirstOrDefaultAsync(p => p.Id == request.ProductId, cancellationToken)
             ?? throw new KeyNotFoundException($"{request.ProductId} numaralı ürün bulunamadı.");
 
-        product.AdjustStock(request.Quantity);
+        // Stock is kept in the base unit; a quantity entered in another unit is converted with its multiplier.
+        var unit = product.FindUnit(request.UnitCode);
+        var baseQuantity = Math.Round(request.Quantity * (unit?.Multiplier ?? 1), 4, MidpointRounding.AwayFromZero);
+
+        product.AdjustStock(baseQuantity);
 
         var movement = new StockMovement(
-            Guid.NewGuid(), request.ProductId, request.Quantity,
-            request.MovementType, request.ReferenceDocument, request.Notes);
+            Guid.NewGuid(), request.ProductId, baseQuantity,
+            request.MovementType, request.ReferenceDocument, request.Notes,
+            unit?.UnitCode, unit is null ? null : request.Quantity);
 
         db.StockMovements.Add(movement);
         await db.SaveChangesAsync(cancellationToken);

@@ -197,4 +197,19 @@ public class DespatchInvoicingTests
 
         Assert.Equal((0m, "351"), (invoice.Lines[0].VatRate, invoice.Lines[0].VatExemptionCode!));
     }
+
+    [Fact]
+    public void Invoice_PricesALineByItsUnit_WhenTheCardHasAPriceForIt()
+    {
+        var despatch = Issued(
+            "IRS2026000000001",
+            Now,
+            lines: [new DespatchLineData(ProductId, "Su", 2, "BX"), new DespatchLineData(ProductId, "Su", 5, "C62"), new DespatchLineData(ProductId, "Su", 1, "KGM")]
+        );
+        var terms = new ProductSalesTerms(10, 20, null, new Dictionary<string, decimal> { ["BX"] = 110 });
+
+        var invoice = DespatchInvoicing.CreateInvoice([despatch], new Dictionary<Guid, ProductSalesTerms> { [ProductId] = terms }, Now);
+
+        Assert.Equal([110m, 10m, 10m], invoice.Lines.Select(l => l.UnitPrice));
+    }
 }

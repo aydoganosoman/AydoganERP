@@ -18,7 +18,14 @@ public class StockMovement : ICompanyEntity
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid ProductId { get; private set; }
-    public int Quantity { get; private set; }
+    /// <summary>Change of stock in the product's base unit.</summary>
+    public decimal Quantity { get; private set; }
+
+    /// <summary>The unit the quantity was entered in; null when it was the base unit.</summary>
+    public string? UnitCode { get; private set; }
+
+    /// <summary>The quantity as entered, in <see cref="UnitCode"/>; null when it was the base unit.</summary>
+    public decimal? UnitQuantity { get; private set; }
     public StockMovementType MovementType { get; private set; }
     public string? ReferenceDocument { get; private set; }
     public string? Notes { get; private set; }
@@ -26,8 +33,8 @@ public class StockMovement : ICompanyEntity
 
     private StockMovement() { }
 
-    public StockMovement(Guid id, Guid productId, int quantity, StockMovementType movementType,
-        string? referenceDocument = null, string? notes = null)
+    public StockMovement(Guid id, Guid productId, decimal quantity, StockMovementType movementType,
+        string? referenceDocument = null, string? notes = null, string? unitCode = null, decimal? unitQuantity = null)
     {
         if (quantity == 0) throw new ArgumentException("Quantity cannot be zero.", nameof(quantity));
 
@@ -37,6 +44,8 @@ public class StockMovement : ICompanyEntity
         MovementType = movementType;
         ReferenceDocument = referenceDocument?.Trim();
         Notes = notes?.Trim();
+        UnitCode = unitCode;
+        UnitQuantity = unitQuantity;
         MovedAt = DateTime.UtcNow;
     }
 }

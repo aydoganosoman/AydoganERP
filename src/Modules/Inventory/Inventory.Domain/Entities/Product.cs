@@ -74,12 +74,13 @@ public partial class Product : ICompanyEntity
     public string? WithholdingCode { get; private set; }
     public bool TrackSerial { get; private set; }
     public bool TrackLot { get; private set; }
-    public int StockQuantity { get; private set; }
+    /// <summary>On hand, in the base unit; fractions are allowed (kilograms, metres).</summary>
+    public decimal StockQuantity { get; private set; }
     public bool IsActive { get; private set; }
 
     private Product() { }
 
-    public Product(Guid id, string sku, ProductData data, int stockQuantity = 0)
+    public Product(Guid id, string sku, ProductData data, decimal stockQuantity = 0)
     {
         Guard.Against(string.IsNullOrWhiteSpace(sku), "Stok kodu boş olamaz.");
         Guard.Against(stockQuantity < 0, "Başlangıç stoğu negatif olamaz.");
@@ -92,7 +93,7 @@ public partial class Product : ICompanyEntity
     }
 
     /// <summary>Shorthand for a goods card with only a name and a sales price.</summary>
-    public Product(Guid id, string name, string sku, decimal salesPrice, int stockQuantity)
+    public Product(Guid id, string name, string sku, decimal salesPrice, decimal stockQuantity)
         : this(id, sku, new ProductData(name, SalesPrice: salesPrice), stockQuantity) { }
 
     public void Update(ProductData data) => Apply(data);
@@ -105,7 +106,7 @@ public partial class Product : ICompanyEntity
         SalesPrice = newPrice;
     }
 
-    public void AdjustStock(int quantity)
+    public void AdjustStock(decimal quantity)
     {
         if (StockQuantity + quantity < 0)
             throw new InvalidOperationException("Insufficient stock.");

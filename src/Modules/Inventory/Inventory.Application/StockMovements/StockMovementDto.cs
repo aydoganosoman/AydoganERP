@@ -5,13 +5,15 @@ namespace Inventory.Application.StockMovements;
 public record StockMovementDto(
     Guid Id,
     Guid ProductId,
-    int Quantity,
+    decimal Quantity,
     StockMovementType MovementType,
     string? ReferenceDocument,
     string? Notes,
-    DateTime MovedAt)
+    DateTime MovedAt,
+    string? UnitCode = null,
+    decimal? UnitQuantity = null)
 {
     public static StockMovementDto From(StockMovement sm) =>
         new(sm.Id, sm.ProductId, sm.Quantity, sm.MovementType,
-            sm.ReferenceDocument, sm.Notes, sm.MovedAt);
+            sm.ReferenceDocument, sm.Notes, sm.MovedAt, sm.UnitCode, sm.UnitQuantity);
 }

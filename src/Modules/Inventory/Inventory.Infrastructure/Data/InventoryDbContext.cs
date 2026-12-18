@@ -41,7 +41,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.Property(e => e.SalesVatRate).HasPrecision(5, 2).IsRequired();
             entity.Property(e => e.VatExemptionCode).HasMaxLength(10);
             entity.Property(e => e.WithholdingCode).HasMaxLength(10);
-            entity.Property(e => e.StockQuantity).IsRequired();
+            entity.Property(e => e.StockQuantity).HasPrecision(18, 4).IsRequired();
             entity.Property(e => e.IsActive).IsRequired();
             entity.Property(e => e.TenantId).IsRequired();
             entity.Property(e => e.CompanyId).IsRequired();
@@ -88,7 +88,9 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.ToTable("stock_movements", "inventory");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.ProductId).IsRequired();
-            entity.Property(e => e.Quantity).IsRequired();
+            entity.Property(e => e.Quantity).HasPrecision(18, 4).IsRequired();
+            entity.Property(e => e.UnitCode).HasMaxLength(10);
+            entity.Property(e => e.UnitQuantity).HasPrecision(18, 4);
             entity.Property(e => e.MovementType).IsRequired();
             entity.Property(e => e.ReferenceDocument).HasMaxLength(100);
             entity.Property(e => e.Notes).HasMaxLength(500);

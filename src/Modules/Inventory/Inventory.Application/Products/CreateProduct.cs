@@ -9,7 +9,7 @@ namespace Inventory.Application.Products;
 public record CreateProductCommand(
     string Name,
     string Sku,
-    int StockQuantity = 0,
+    decimal StockQuantity = 0,
     string? UnitCode = Product.DefaultUnitCode,
     decimal PurchasePrice = 0,
     decimal SalesPrice = 0,

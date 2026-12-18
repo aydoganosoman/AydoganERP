@@ -40,6 +40,7 @@ public class ProductSalesTerms : IProductSalesTerms
                     p.SalesVatRate,
                     p.VatExemptionCode,
                     p.Currency,
+                    Units = p.Units.Select(u => new { u.UnitCode, u.SalesPrice }).ToList(),
                 })
                 .ToListAsync(cancellationToken);
 
@@ -50,7 +51,8 @@ public class ProductSalesTerms : IProductSalesTerms
                     p.PriceIncludesVat,
                     p.SalesVatRate,
                     p.VatExemptionCode,
-                    p.Currency.ToString().ToUpperInvariant()
+                    p.Currency.ToString().ToUpperInvariant(),
+                    p.Units.Select(u => new ProductUnitPrice(u.UnitCode, u.SalesPrice)).ToList()
                 ))
                 .ToList();
         }

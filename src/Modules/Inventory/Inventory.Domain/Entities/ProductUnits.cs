@@ -92,6 +92,21 @@ public partial class Product
     }
 
     /// <summary>
+    /// An additional unit by its code; null for the base unit (or no code). An unknown code is an error, so a typo
+    /// cannot be taken for the base unit and move the wrong amount of stock.
+    /// </summary>
+    public ProductUnit? FindUnit(string? unitCode)
+    {
+        var code = unitCode?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(code) || code == UnitCode)
+            return null;
+
+        var unit = Units.FirstOrDefault(u => u.UnitCode == code);
+        Guard.Against(unit is null, $"'{code}' bu ürünün birimi değil.");
+        return unit;
+    }
+
+    /// <summary>
     /// What a save of the card does with units and barcodes: a list that is sent replaces what the product has; without a list
     /// the units stay, and the plain barcode (the older single-barcode field) sets the base unit's barcode.
     /// </summary>

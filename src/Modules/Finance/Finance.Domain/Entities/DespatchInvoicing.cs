@@ -3,7 +3,19 @@ using BuildingBlocks.Domain.Common;
 namespace Finance.Domain.Entities;
 
 /// <summary>A product card's sales terms, used for a despatch line that carries no price.</summary>
-public sealed record ProductSalesTerms(decimal UnitPrice, decimal VatRate, string? VatExemptionCode);
+public sealed record ProductSalesTerms(
+    decimal UnitPrice,
+    decimal VatRate,
+    string? VatExemptionCode,
+    IReadOnlyDictionary<string, decimal>? UnitPrices = null
+)
+{
+    /// <summary>The price for a line in the given unit: the unit's own price when the card has one, else the base price.</summary>
+    public decimal PriceFor(string? unitCode) =>
+        unitCode is not null && UnitPrices is not null && UnitPrices.TryGetValue(unitCode.Trim().ToUpperInvariant(), out var price)
+            ? price
+            : UnitPrice;
+}
 
 /// <summary>Bills issued despatches of one receiver on a single sales invoice draft.</summary>
 public static class DespatchInvoicing
@@ -85,7 +97,7 @@ public static class DespatchInvoicing
             line.ProductId,
             line.Description,
             line.Quantity,
-            line.UnitPrice ?? terms?.UnitPrice ?? 0,
+            line.UnitPrice ?? terms?.PriceFor(line.UnitCode) ?? 0,
             vatRate,
             line.ProductCode,
             line.UnitCode,

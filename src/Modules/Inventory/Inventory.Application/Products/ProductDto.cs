@@ -25,7 +25,7 @@ public record ProductDto(
     string? WithholdingCode,
     bool TrackSerial,
     bool TrackLot,
-    int StockQuantity,
+    decimal StockQuantity,
     bool IsActive,
     IReadOnlyList<ProductUnitDto> Units,
     IReadOnlyList<ProductBarcodeDto> Barcodes

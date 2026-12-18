@@ -89,13 +89,20 @@ public class InvoiceDespatchesHandler : IRequestHandler<InvoiceDespatchesCommand
             .Where(p => p.Currency == "TRY")
             .ToDictionary(
                 p => p.ProductId,
-                p => new ProductSalesTerms(
-                    p.PriceIncludesVat
-                        ? Math.Round(p.SalesPrice * 100 / (100 + p.SalesVatRate), 4, MidpointRounding.AwayFromZero)
-                        : p.SalesPrice,
-                    p.SalesVatRate,
-                    p.VatExemptionCode
-                )
+                p =>
+                {
+                    decimal WithoutVat(decimal price) =>
+                        p.PriceIncludesVat
+                            ? Math.Round(price * 100 / (100 + p.SalesVatRate), 4, MidpointRounding.AwayFromZero)
+                            : price;
+
+                    return new ProductSalesTerms(
+                        WithoutVat(p.SalesPrice),
+                        p.SalesVatRate,
+                        p.VatExemptionCode,
+                        p.UnitPrices?.ToDictionary(u => u.UnitCode, u => WithoutVat(u.SalesPrice))
+                    );
+                }
             );
     }
 }

@@ -128,4 +128,29 @@ public class ProductUnitsDomainTests
 
         Assert.Equal("KEEP", product.Barcode);
     }
+
+    [Fact]
+    public void FindUnit_ReturnsNullForTheBaseUnit_TheUnitForItsCode_AndRefusesAnUnknownCode()
+    {
+        var product = Create();
+        var carton = Carton();
+        product.ReplaceUnits([carton]);
+
+        Assert.Null(product.FindUnit(null));
+        Assert.Null(product.FindUnit(" c62 "));
+        Assert.Equal(carton.Id, product.FindUnit("bx")!.Id);
+        Assert.Throws<DomainException>(() => product.FindUnit("XX"));
+    }
+
+    [Fact]
+    public void Stock_AllowsFractions_AndRefusesToGoBelowZero()
+    {
+        var product = Create();
+
+        product.AdjustStock(2.5m);
+        product.AdjustStock(-0.25m);
+
+        Assert.Equal(2.25m, product.StockQuantity);
+        Assert.Throws<InvalidOperationException>(() => product.AdjustStock(-2.5m));
+    }
 }
