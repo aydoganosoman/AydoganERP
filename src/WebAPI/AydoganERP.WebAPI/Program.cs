@@ -315,27 +315,10 @@ using (var scope = app.Services.CreateScope())
     referenceDb.Database.SetConnectionString(appMigrationsConnection);
     referenceDb.Database.Migrate();
 
-    if (!referenceDb.Cities.Any())
+    var placesAdded = SystemReference.Infrastructure.Data.Seed.PlaceSeed.Apply(referenceDb);
+    if (placesAdded > 0)
     {
-        var istanbul = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İstanbul", "34");
-        var ankara = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "Ankara", "06");
-        var izmir = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İzmir", "35");
-
-        referenceDb.Cities.AddRange(istanbul, ankara, izmir);
-        referenceDb.SaveChanges();
-
-        var districts = new List<SystemReference.Domain.Entities.District>
-        {
-            new(Guid.NewGuid(), istanbul.Id, "Kadıköy"),
-            new(Guid.NewGuid(), istanbul.Id, "Beşiktaş"),
-            new(Guid.NewGuid(), ankara.Id, "Çankaya"),
-            new(Guid.NewGuid(), ankara.Id, "Kızılay"),
-            new(Guid.NewGuid(), izmir.Id, "Konak"),
-            new(Guid.NewGuid(), izmir.Id, "Karşıyaka")
-        };
-        referenceDb.Districts.AddRange(districts);
-        referenceDb.SaveChanges();
-        Console.WriteLine("[Seed] Seeded lookup data (Cities & Districts)");
+        Console.WriteLine($"[Seed] Seeded lookup data (Cities & Districts): {placesAdded} rows added");
     }
 
     // 4. App DB (Customers)

@@ -70,7 +70,8 @@ public class SystemReferenceModule : ICarterModule
                 .OrderBy(t => t.CityName, StringComparer.Create(Turkish, false))
                 .ThenBy(t => t.Name, StringComparer.Create(Turkish, false))
                 .Select(t => new { t.Code, t.Name, t.CityPlateCode, t.CityName });
-            return Results.Ok(result);
+            // Nothing to narrow by: a pick-list's first screenful is enough.
+            return Results.Ok(string.IsNullOrEmpty(plate) && string.IsNullOrEmpty(term) ? result.Take(100) : result);
         });
     }
 }

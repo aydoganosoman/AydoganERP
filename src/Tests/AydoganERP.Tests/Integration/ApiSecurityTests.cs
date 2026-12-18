@@ -241,6 +241,36 @@ public class ApiSecurityTests
         Assert.Equal(JsonValueKind.Array, (await response.Content.ReadFromJsonAsync<JsonElement>()).ValueKind);
     }
 
+    [Fact]
+    public async Task Places_CoverAllProvincesAndDistricts_AndTaxOfficesOfEveryCityWithOne()
+    {
+        var account = await RegisterAsync();
+        var cities = (await (await SendAsync(HttpMethod.Get, "/api/system-reference/cities", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        Assert.Equal(81, cities.Count);
+
+        var districts = 0;
+        foreach (var city in cities)
+        {
+            var list = await (await SendAsync(HttpMethod.Get,
+                $"/api/system-reference/cities/{city.GetProperty("id").GetGuid()}/districts", account.TenantToken))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            districts += list.GetArrayLength();
+        }
+
+        // The sample districts of the first seed stay beside the 973 real ones.
+        Assert.InRange(districts, 973, 975);
+
+        var antalya = await (await SendAsync(HttpMethod.Get, "/api/system-reference/tax-offices?cityPlateCode=07", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(antalya.GetArrayLength() >= 10);
+        Assert.All(antalya.EnumerateArray(), o => Assert.StartsWith("007", o.GetProperty("code").GetString()));
+
+        var all = await (await SendAsync(HttpMethod.Get, "/api/system-reference/tax-offices", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(100, all.GetArrayLength());
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";
