@@ -83,14 +83,8 @@ const items: MenuItem[] = [
             { label: 'Belge Serileri', icon: 'pi pi-fw pi-file', to: '/settings/document-series' },
             { label: 'Şoför ve Araçlar', icon: 'pi pi-fw pi-truck', to: '/settings/drivers-vehicles', permission: 'finance.read' },
             { label: 'E-Fatura Hesabi', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
-            {
-                label: 'Yonetim',
-                icon: 'pi pi-fw pi-shield',
-                items: [
-                    { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
-                    { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles', permission: 'role.read' }
-                ]
-            }
+            { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
+            { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles', permission: 'role.read' }
         ]
     }
 ];
