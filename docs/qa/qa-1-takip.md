@@ -10,7 +10,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 
 ## Kritik
 
-- [~] **K1 — BUG-06** Belge serisi: ilk seri otomatik `Varsayılan` (sunucu + arayüz), mesajlar ayrıştırıldı — kodlandı, commit bekliyor. Kararlar: irsaliye `Seri` seçicisi ertelendi (K1b), yeni kiracıya otomatik seri açılmayacak (kiracı kendi ekler)
+- [x] **K1 — BUG-06** Belge serisi: ilk seri otomatik `Varsayılan` (sunucu + arayüz), mesajlar ayrıştırıldı — kodlandı ve commit edildi (fa3719a). Kararlar: irsaliye `Seri` seçicisi ertelendi (K1b), yeni kiracıya otomatik seri açılmayacak (kiracı kendi ekler)
 - [ ] **K1b** İrsaliye formuna `Seri` seçici (ertelendi)
 - [ ] **K2 — BUG-02** Alış faturasında ürün araması ve satır, `purchasePrice` ve `purchaseVatRate` ile dolsun
 - [ ] **K3 — BUG-03** Tarih varsayılanları yerel saat (Europe/Istanbul); gösterge paneli saatleri tutarlı
