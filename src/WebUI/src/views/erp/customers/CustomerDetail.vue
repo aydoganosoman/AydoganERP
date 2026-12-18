@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { todayInTurkey } from '@/lib/turkeyTime';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
@@ -399,7 +400,7 @@ async function fetchAliases() {
     }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayInTurkey();
 const formatDateTime = (value: string | null | undefined) =>
     value ? new Date(value).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 

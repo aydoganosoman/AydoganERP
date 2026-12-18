@@ -16,6 +16,7 @@ import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
 import ClassificationFields from '@/components/classification/ClassificationFields.vue';
 import { useClassificationOptions } from '@/lib/classification';
+import { timeInTurkey, todayInTurkey } from '@/lib/turkeyTime';
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -59,8 +60,8 @@ interface DespatchReference {
     date: string;
 }
 
-const today = () => new Date().toISOString().split('T')[0];
-const nowTime = () => new Date().toTimeString().slice(0, 5);
+const today = () => todayInTurkey();
+const nowTime = () => timeInTurkey();
 
 function emptyForm() {
     return {
