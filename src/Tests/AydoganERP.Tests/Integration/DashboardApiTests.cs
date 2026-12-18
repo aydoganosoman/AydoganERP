@@ -99,6 +99,33 @@ public class DashboardApiTests
         Assert.Equal(HttpStatusCode.Forbidden, (await _accounts.SendAsync(HttpMethod.Get, Path, neither)).StatusCode);
     }
 
+    /// <summary>Each card opens a list with these filters; the list must find as many as the card shows.</summary>
+    [Fact]
+    public async Task Counters_MatchTheListsTheirCardsOpen()
+    {
+        var account = await _accounts.RegisterAsync();
+        await SeedAsync(account);
+        var summary = await _accounts.GetJsonAsync(Path, account.Token);
+
+        async Task<int> CountAsync(string url) =>
+            (await _accounts.GetJsonAsync(url, account.Token)).GetProperty("totalCount").GetInt32();
+        int Counter(string name) => summary.GetProperty(name).GetInt32();
+        int Nested(string name) => summary.GetProperty(name).GetProperty("count").GetInt32();
+
+        Assert.Equal(Nested("incomingInvoicesAwaitingAnswer"), await CountAsync("/api/einvoice/inbox?status=2"));
+        Assert.Equal(Counter("incomingDespatchesAwaitingAnswer"), await CountAsync("/api/einvoice/despatch-inbox?status=1"));
+        Assert.Equal(Counter("failedSubmissions"), await CountAsync("/api/einvoice/submissions?status=5,6"));
+        Assert.Equal(Counter("draftInvoices"), await CountAsync("/api/finance/invoices?invoiceType=0&status=0"));
+
+        var first = new DateTime(TurkeyToday.Year, TurkeyToday.Month, 1);
+        var month = string.Create(
+            CultureInfo.InvariantCulture,
+            $"from={first:yyyy-MM-dd}&to={first.AddMonths(1).AddDays(-1):yyyy-MM-dd}"
+        );
+        Assert.Equal(Nested("thisMonthSales"), await CountAsync($"/api/finance/invoices?invoiceType=0&status=1&{month}"));
+        Assert.Equal(Nested("thisMonthPurchases"), await CountAsync($"/api/finance/invoices?invoiceType=1&status=1&{month}"));
+    }
+
     /// <summary>
     /// One issued and one draft sale, one issued purchase, three incoming invoices (two awaiting an answer, one of
     /// them near its deadline), two incoming despatches (one awaiting receipt) and three submissions (two failed).
