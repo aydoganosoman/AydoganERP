@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BuildingBlocks.Application.Common.Interfaces;
@@ -33,5 +35,14 @@ public class EInvoiceCredentialStore : IEInvoiceCredentialStore
         var password = _protector.Unprotect(settings.EncryptedPassword, CompanyEInvoiceSettings.PasswordPurpose(companyId));
         return new EInvoiceCredentials(settings.Provider.ToString().ToLowerInvariant(), settings.Username, password,
             settings.ConnectorGuid, settings.IsTestMode);
+    }
+
+    public async Task<IReadOnlyList<(Guid TenantId, Guid CompanyId)>> ListActiveCompaniesAsync(CancellationToken cancellationToken = default)
+    {
+        var companies = await _db.EInvoiceSettings.AsNoTracking()
+            .Where(s => s.IsActive)
+            .Select(s => new { s.TenantId, s.CompanyId })
+            .ToListAsync(cancellationToken);
+        return companies.Select(c => (c.TenantId, c.CompanyId)).ToList();
     }
 }

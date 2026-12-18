@@ -2,9 +2,11 @@ using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Finance.Application.Abstractions;
+using Finance.Application.Classification;
 using Finance.Application.Models;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Shared.Contracts;
 
 namespace Finance.Application.Invoices;
 
@@ -23,7 +25,23 @@ public record UpdateInvoiceCommand(
     string? Notes = null,
     string? ReturnInvoiceNumber = null,
     DateTime? ReturnInvoiceDate = null,
-    IReadOnlyList<InvoiceLineItem>? Lines = null)
+    IReadOnlyList<InvoiceLineItem>? Lines = null,
+    string? PaymentIban = null,
+    decimal? InvoiceDiscountRate = null,
+    decimal? InvoiceDiscountAmount = null,
+    decimal RoundingAmount = 0,
+    TimeOnly? IssueTime = null,
+    bool ReplacesDespatch = false,
+    Guid? DocumentSeriesId = null,
+    string? PaymentMeansCode = null,
+    DateTime? PaymentDueDate = null,
+    string? PaymentNote = null,
+    IReadOnlyList<DocumentReferenceInput>? DespatchReferences = null,
+    string? OrderNumber = null,
+    DateTime? OrderDate = null,
+    Guid? CategoryId = null,
+    Guid? FolderId = null,
+    IReadOnlyList<Guid>? TagIds = null)
     : IRequest<InvoiceDto>, IFinanceRequest, IInvoiceInput;
 
 public class UpdateInvoiceValidator : InvoiceInputValidator<UpdateInvoiceCommand>;
@@ -31,8 +49,13 @@ public class UpdateInvoiceValidator : InvoiceInputValidator<UpdateInvoiceCommand
 public class UpdateInvoiceHandler : IRequestHandler<UpdateInvoiceCommand, InvoiceDto>
 {
     private readonly IFinanceDbContext _db;
+    private readonly IClassificationDirectory? _directory;
 
-    public UpdateInvoiceHandler(IFinanceDbContext db) => _db = db;
+    public UpdateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    {
+        _db = db;
+        _directory = directory.FirstOrDefault();
+    }
 
     public async Task<InvoiceDto> Handle(UpdateInvoiceCommand request, CancellationToken cancellationToken)
     {
@@ -43,6 +66,9 @@ public class UpdateInvoiceHandler : IRequestHandler<UpdateInvoiceCommand, Invoic
 
         invoice.UpdateHeader(request.ToHeader());
         invoice.ReplaceLines(request.ToLines());
+        var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();
+        await Classifications.EnsureKnownAsync(_directory, classification, cancellationToken);
+        invoice.Classify(classification);
 
         await _db.SaveChangesAsync(cancellationToken);
         return InvoiceDto.From(invoice);

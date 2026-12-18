@@ -4,6 +4,7 @@ using Identity.Domain.Entities;
 using Identity.Infrastructure.Data;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Identity.Infrastructure.Services;
 using TenantManagement.Contracts.Events;
 
 namespace Identity.Infrastructure.Consumers;
@@ -14,8 +15,6 @@ namespace Identity.Infrastructure.Consumers;
 /// </summary>
 public class TenantCreatedConsumer : IConsumer<TenantCreatedIntegrationEvent>
 {
-    private const string TenantAdminRole = "TenantAdmin";
-
     private readonly IdentityDbContext _db;
 
     public TenantCreatedConsumer(IdentityDbContext db)
@@ -28,17 +27,7 @@ public class TenantCreatedConsumer : IConsumer<TenantCreatedIntegrationEvent>
         var message = context.Message;
         var cancellationToken = context.CancellationToken;
 
-        var adminRole = await _db.Roles
-            .FirstOrDefaultAsync(r => r.Name == TenantAdminRole && r.TenantId == message.TenantId, cancellationToken);
-
-        if (adminRole == null)
-        {
-            adminRole = new Role(System.Guid.NewGuid(), TenantAdminRole, message.TenantId);
-            _db.Roles.Add(adminRole);
-
-            var permissionCodes = await _db.Permissions.Select(p => p.Code).ToListAsync(cancellationToken);
-            _db.RolePermissions.AddRange(permissionCodes.Select(code => new RolePermission(adminRole.Id, code)));
-        }
+        var adminRole = await TenantAdminRole.EnsureAsync(_db, message.TenantId, cancellationToken);
 
         if (message.OwnerUserId is { } ownerId)
         {

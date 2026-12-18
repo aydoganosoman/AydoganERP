@@ -92,7 +92,7 @@ public class ChangeUserStatusValidator : AbstractValidator<ChangeUserStatusComma
     public ChangeUserStatusValidator()
     {
         RuleFor(c => c.Status).Must(s => s is TenantUserStatus.Active or TenantUserStatus.Suspended)
-            .WithMessage("Status must be Active or Suspended.");
+            .WithMessage("Durum Active ya da Suspended olmalı.");
     }
 }
 

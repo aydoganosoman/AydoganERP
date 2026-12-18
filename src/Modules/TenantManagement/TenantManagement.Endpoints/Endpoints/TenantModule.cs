@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TenantManagement.Application.Companies;
-using TenantManagement.Contracts;
+using TenantManagement.Application.Tenants;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Endpoints.Endpoints;
@@ -16,16 +16,46 @@ public class TenantModule : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/tenants", async (CreateTenantDto dto, ITenantProvisioningService provisioning, CancellationToken cancellationToken) =>
-        {
-            var tenantId = await provisioning.CreateTenantAsync(
-                new NewTenant(dto.Name, dto.Subdomain, dto.CustomDomain, dto.Plan, OwnerUserId: null),
-                cancellationToken: cancellationToken);
+        var tenants = app.MapGroup("/api/tenants").RequireSuperAdmin();
 
-            return tenantId is null
-                ? Results.Conflict("Subdomain or custom domain is already taken.")
-                : Results.Created($"/api/tenants/{tenantId}", new { Id = tenantId });
-        }).RequireSuperAdmin();
+        tenants.MapPost("/", async (CreateTenantCommand command, ISender sender, CancellationToken cancellationToken) =>
+        {
+            var created = await sender.Send(command with { Subdomain = command.Subdomain?.Trim().ToLowerInvariant() ?? "" },
+                cancellationToken);
+
+            return created is null
+                ? Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.")
+                : Results.Created($"/api/tenants/{created.TenantId}", new { Id = created.TenantId, created.Admin });
+        });
+
+        tenants.MapPost("/{id:guid}/admins", async (Guid id, GrantTenantAdminRequest request, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(await sender.Send(new GrantTenantAdminCommand(id, request.Email), cancellationToken)));
+
+        tenants.MapGet("/", async (string? search, bool? isActive, int? page, int? pageSize, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(await sender.Send(new ListTenantsQuery(search, isActive, page ?? 1, pageSize ?? 20), cancellationToken)));
+
+        tenants.MapGet("/plans", () => Results.Ok(TenantPlans.All));
+
+        tenants.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(await sender.Send(new GetTenantQuery(id), cancellationToken)));
+
+        tenants.MapPost("/{id:guid}/suspend", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
+        {
+            await sender.Send(new SetTenantActiveCommand(id, IsActive: false), cancellationToken);
+            return Results.NoContent();
+        });
+
+        tenants.MapPost("/{id:guid}/reactivate", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
+        {
+            await sender.Send(new SetTenantActiveCommand(id, IsActive: true), cancellationToken);
+            return Results.NoContent();
+        });
+
+        tenants.MapPut("/{id:guid}/plan", async (Guid id, ChangeTenantPlanRequest request, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(new { Plan = await sender.Send(new ChangeTenantPlanCommand(id, request.Plan), cancellationToken) }));
+
+        tenants.MapPut("/{id:guid}/user-limit", async (Guid id, ChangeTenantUserLimitRequest request, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(new { UserLimit = await sender.Send(new ChangeTenantUserLimitCommand(id, request.Limit), cancellationToken) }));
 
         var companies = app.MapGroup("/api/companies");
 
@@ -71,6 +101,9 @@ public class TenantModule : ICarterModule
     }
 }
 
-public record CreateTenantDto(string Name, string Subdomain, string? CustomDomain, string Plan);
+public record GrantTenantAdminRequest(string Email);
+
+public record ChangeTenantPlanRequest(string Plan);
+public record ChangeTenantUserLimitRequest(int? Limit);
 
 public record ChangeCompanyStatusRequest(CompanyStatus Status);

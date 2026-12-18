@@ -83,17 +83,17 @@ public class InvoiceDomainTests
 
     public static TheoryData<InvoiceHeader, InvoiceLineData, string> BrokenInvoices => new()
     {
-        { Header(EDocumentType.None), Line(), "must be an e-invoice or an e-archive invoice" },
-        { Header(party: Company with { TaxNumber = "123" }), Line(), "10-digit tax number" },
-        { Header(party: Company with { TaxOffice = null }), Line(), "needs a tax office" },
-        { Header(party: Company with { City = null }), Line(), "city and district" },
-        { Header(scenario: null), Line(), "needs an e-invoice scenario" },
-        { Header(kind: InvoiceKind.Return), Line(), "name the invoice it returns" },
-        { Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception), Line(vat: 0, exemption: "301"), "foreign currency" },
-        { Header(scenario: InvoiceScenario.Export, currency: CurrencyCode.Usd, rate: 35), Line(vat: 0, exemption: "301"), "exception kind" },
-        { Header(), Line(vat: 0), "VAT exemption code" },
-        { Header(kind: InvoiceKind.Withholding), Line(), "at least one line with a withholding code" },
-        { Header(), Line(withholding: "602", withholdingRate: 50), "Only a withholding invoice" }
+        { Header(EDocumentType.None), Line(), "e-fatura ya da e-arşiv fatura olmalı" },
+        { Header(party: Company with { TaxNumber = "123" }), Line(), "10 haneli vergi numarası" },
+        { Header(party: Company with { TaxOffice = null }), Line(), "vergi dairesi gerekli" },
+        { Header(party: Company with { City = null }), Line(), "ili ve ilçesi" },
+        { Header(scenario: null), Line(), "e-fatura senaryosu gerekli" },
+        { Header(kind: InvoiceKind.Return), Line(), "iade edilen faturanın numarası" },
+        { Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception), Line(vat: 0, exemption: "301"), "yabancı para" },
+        { Header(scenario: InvoiceScenario.Export, currency: CurrencyCode.Usd, rate: 35), Line(vat: 0, exemption: "301"), "istisna tipinde" },
+        { Header(), Line(vat: 0), "KDV muafiyet kodu" },
+        { Header(kind: InvoiceKind.Withholding), Line(), "en az bir kalemde tevkifat kodu" },
+        { Header(), Line(withholding: "602", withholdingRate: 50), "Yalnızca tevkifatlı faturada" }
     };
 
     [Theory]
@@ -116,7 +116,7 @@ public class InvoiceDomainTests
             ReturnInvoiceDate = new DateTime(2026, 12, 1)
         };
 
-        Assert.Contains(Outgoing(header).GetIssueProblems(), p => p.Contains("basic scenario"));
+        Assert.Contains(Outgoing(header).GetIssueProblems(), p => p.Contains("temel senaryo"));
         Assert.Empty(Outgoing(header with { Scenario = InvoiceScenario.Basic }).GetIssueProblems());
     }
 

@@ -28,6 +28,15 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CategoryId1")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CategoryId2")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CategoryId3")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -48,6 +57,12 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.Property<int>("PartyType")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PurchaseDueDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SalesDueDays")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -65,6 +80,11 @@ namespace Customers.Infrastructure.Data.Migrations
                         {
                             b1.IsRequired();
 
+                            b1.Property<string>("BuildingNumber")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("BuildingNumber");
+
                             b1.Property<Guid?>("CityId")
                                 .HasColumnType("uuid")
                                 .HasColumnName("CityId");
@@ -73,10 +93,30 @@ namespace Customers.Infrastructure.Data.Migrations
                                 .HasColumnType("uuid")
                                 .HasColumnName("DistrictId");
 
+                            b1.Property<string>("DoorNumber")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("DoorNumber");
+
                             b1.Property<string>("Line")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)")
                                 .HasColumnName("AddressLine");
+
+                            b1.Property<string>("Neighborhood")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("Neighborhood");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(5)
+                                .HasColumnType("character varying(5)")
+                                .HasColumnName("PostalCode");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("Street");
                         });
 
                     b.ComplexProperty<Dictionary<string, object>>("Contact", "Customers.Domain.Entities.Customer.Contact#ContactInfo", b1 =>
@@ -117,6 +157,11 @@ namespace Customers.Infrastructure.Data.Migrations
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("TaxOffice");
+
+                            b1.Property<string>("TaxOfficeCode")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("TaxOfficeCode");
                         });
 
                     b.HasKey("Id");
@@ -191,6 +236,11 @@ namespace Customers.Infrastructure.Data.Migrations
                         {
                             b1.IsRequired();
 
+                            b1.Property<string>("BuildingNumber")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("BuildingNumber");
+
                             b1.Property<Guid?>("CityId")
                                 .HasColumnType("uuid")
                                 .HasColumnName("CityId");
@@ -199,10 +249,30 @@ namespace Customers.Infrastructure.Data.Migrations
                                 .HasColumnType("uuid")
                                 .HasColumnName("DistrictId");
 
+                            b1.Property<string>("DoorNumber")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("DoorNumber");
+
                             b1.Property<string>("Line")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)")
                                 .HasColumnName("AddressLine");
+
+                            b1.Property<string>("Neighborhood")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("Neighborhood");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(5)
+                                .HasColumnType("character varying(5)")
+                                .HasColumnName("PostalCode");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("Street");
                         });
 
                     b.ComplexProperty<Dictionary<string, object>>("Contact", "Customers.Domain.Entities.CustomerBranch.Contact#ContactInfo", b1 =>
@@ -284,6 +354,41 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.ToTable("customer_contacts", "customers");
                 });
 
+            modelBuilder.Entity("Customers.Domain.Entities.CustomerEInvoiceAlias", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Alias")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DocumentKind")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "Alias", "DocumentKind")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("customer_einvoice_aliases", "customers");
+                });
+
             modelBuilder.Entity("Customers.Domain.Entities.CustomerNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -291,6 +396,13 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
@@ -373,6 +485,15 @@ namespace Customers.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Customers.Domain.Entities.CustomerEInvoiceAlias", b =>
+                {
+                    b.HasOne("Customers.Domain.Entities.Customer", null)
+                        .WithMany("EInvoiceAliases")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Customers.Domain.Entities.CustomerNote", b =>
                 {
                     b.HasOne("Customers.Domain.Entities.Customer", null)
@@ -398,6 +519,8 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.Navigation("Branches");
 
                     b.Navigation("Contacts");
+
+                    b.Navigation("EInvoiceAliases");
 
                     b.Navigation("Notes");
 

@@ -22,7 +22,7 @@ public class ListStockMovementsHandler(IInventoryDbContext db) : IRequestHandler
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(sm => new StockMovementDto(sm.Id, sm.ProductId, sm.Quantity,
-                sm.MovementType, sm.ReferenceDocument, sm.Notes, sm.MovedAt))
+                sm.MovementType, sm.ReferenceDocument, sm.Notes, sm.MovedAt, sm.UnitCode, sm.UnitQuantity))
             .ToListAsync(cancellationToken);
     }
 }

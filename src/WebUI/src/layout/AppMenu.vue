@@ -1,8 +1,36 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed } from 'vue';
+import { useAuthStore } from '@/stores/auth';
 import AppMenuItem from './AppMenuItem.vue';
 
-const model = ref([
+const auth = useAuthStore();
+
+// An item with a permission shows only to users who hold it; a group left empty is hidden.
+// Platform items show only to the global SuperAdmin; tenant items only once a tenant is open.
+interface MenuItem {
+    label: string;
+    icon?: string;
+    to?: string;
+    permission?: string;
+    superAdmin?: boolean;
+    separator?: boolean;
+    items?: MenuItem[];
+}
+
+function allowed(item: MenuItem, topLevel: boolean): boolean {
+    if (item.superAdmin) return auth.isGlobalSuperAdmin;
+    if (topLevel && !auth.isAuthenticated) return false;
+    return !item.permission || auth.hasPermission(item.permission);
+}
+
+function visible(items: MenuItem[], topLevel = false): MenuItem[] {
+    return items
+        .filter((item) => allowed(item, topLevel))
+        .map((item) => (item.items ? { ...item, items: visible(item.items) } : item))
+        .filter((item) => !item.items || item.items.length > 0);
+}
+
+const items: MenuItem[] = [
     {
         label: 'Ana Sayfa',
         items: [
@@ -18,7 +46,7 @@ const model = ref([
     {
         label: 'Stok',
         items: [
-            { label: 'Urunler', icon: 'pi pi-fw pi-box', to: '/inventory/products' },
+            { label: 'Ürünler', icon: 'pi pi-fw pi-box', to: '/inventory/products' },
             { label: 'Stok Hareketleri', icon: 'pi pi-fw pi-arrows-v', to: '/inventory/stock-movements' },
             { label: 'Seri No Takip', icon: 'pi pi-fw pi-barcode', to: '/inventory/serial-inventory' }
         ]
@@ -26,7 +54,16 @@ const model = ref([
     {
         label: 'Finans',
         items: [
-            { label: 'Faturalar', icon: 'pi pi-fw pi-file-edit', to: '/finance/invoices' }
+            { label: 'Faturalar', icon: 'pi pi-fw pi-file-edit', to: '/finance/invoices' },
+            { label: 'İrsaliyeler', icon: 'pi pi-fw pi-truck', to: '/finance/despatches' }
+        ]
+    },
+    {
+        label: 'E-Belge',
+        items: [
+            { label: 'Gonderimler', icon: 'pi pi-fw pi-send', to: '/einvoice/submissions', permission: 'einvoice.read' },
+            { label: 'Gelen Faturalar', icon: 'pi pi-fw pi-inbox', to: '/einvoice/inbox', permission: 'einvoice.read' },
+            { label: 'Gelen İrsaliyeler', icon: 'pi pi-fw pi-truck', to: '/einvoice/despatch-inbox', permission: 'einvoice.read' }
         ]
     },
     {
@@ -34,8 +71,8 @@ const model = ref([
         items: [
             { label: 'Kategoriler', icon: 'pi pi-fw pi-sitemap', to: '/shared/categories' },
             { label: 'Gruplar', icon: 'pi pi-fw pi-th-large', to: '/shared/groups' },
-            { label: 'Klasorler', icon: 'pi pi-fw pi-folder', to: '/shared/folders' },
-            { label: 'Etiket Gruplari', icon: 'pi pi-fw pi-tags', to: '/shared/tag-groups' }
+            { label: 'Klasörler', icon: 'pi pi-fw pi-folder', to: '/shared/folders' },
+            { label: 'Etiket Grupları', icon: 'pi pi-fw pi-tags', to: '/shared/tag-groups' }
         ]
     },
     {
@@ -44,17 +81,23 @@ const model = ref([
             { label: 'Firma Ayarlari', icon: 'pi pi-fw pi-building', to: '/settings/company' },
             { label: 'Banka Hesaplari', icon: 'pi pi-fw pi-credit-card', to: '/settings/bank-accounts' },
             { label: 'Belge Serileri', icon: 'pi pi-fw pi-file', to: '/settings/document-series' },
-            {
-                label: 'Yonetim',
-                icon: 'pi pi-fw pi-shield',
-                items: [
-                    { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users' },
-                    { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles' }
-                ]
-            }
+            { label: 'Şoför ve Araçlar', icon: 'pi pi-fw pi-truck', to: '/settings/drivers-vehicles', permission: 'finance.read' },
+            { label: 'E-Fatura Hesabi', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
+            { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
+            { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles', permission: 'role.read' }
         ]
     }
-]);
+];
+
+const platformItems: MenuItem[] = [
+    {
+        label: 'Yönetim',
+        superAdmin: true,
+        items: [{ label: 'Kiracılar', icon: 'pi pi-fw pi-globe', to: '/admin/tenants', superAdmin: true }]
+    }
+];
+
+const model = computed(() => visible([...items, ...platformItems], true));
 </script>
 
 <template>

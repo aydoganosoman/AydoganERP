@@ -22,6 +22,12 @@ const router = createRouter({
                     component: () => import('@/views/erp/customers/CustomerList.vue')
                 },
                 {
+                    path: '/customers/new',
+                    name: 'customer-new',
+                    component: () => import('@/views/erp/customers/CustomerDetail.vue'),
+                    meta: { permission: 'customer.create' }
+                },
+                {
                     path: '/customers/:id',
                     name: 'customer-detail',
                     component: () => import('@/views/erp/customers/CustomerDetail.vue')
@@ -31,6 +37,17 @@ const router = createRouter({
                     path: '/inventory/products',
                     name: 'products',
                     component: () => import('@/views/erp/inventory/ProductList.vue')
+                },
+                {
+                    path: '/inventory/products/new',
+                    name: 'product-new',
+                    component: () => import('@/views/erp/inventory/ProductDetail.vue'),
+                    meta: { permission: 'product.create' }
+                },
+                {
+                    path: '/inventory/products/:id',
+                    name: 'product-detail',
+                    component: () => import('@/views/erp/inventory/ProductDetail.vue')
                 },
                 {
                     path: '/inventory/stock-movements',
@@ -57,6 +74,40 @@ const router = createRouter({
                     path: '/finance/invoices/:id',
                     name: 'invoice-detail',
                     component: () => import('@/views/erp/finance/InvoiceForm.vue')
+                },
+                {
+                    path: '/finance/despatches',
+                    name: 'despatches',
+                    component: () => import('@/views/erp/finance/DespatchList.vue')
+                },
+                {
+                    path: '/finance/despatches/new',
+                    name: 'despatch-new',
+                    component: () => import('@/views/erp/finance/DespatchForm.vue')
+                },
+                {
+                    path: '/finance/despatches/:id',
+                    name: 'despatch-detail',
+                    component: () => import('@/views/erp/finance/DespatchForm.vue')
+                },
+                // E-documents
+                {
+                    path: '/einvoice/submissions',
+                    name: 'einvoice-submissions',
+                    component: () => import('@/views/erp/einvoice/SubmissionList.vue'),
+                    meta: { permission: 'einvoice.read' }
+                },
+                {
+                    path: '/einvoice/inbox',
+                    name: 'einvoice-inbox',
+                    component: () => import('@/views/erp/einvoice/IncomingInvoiceList.vue'),
+                    meta: { permission: 'einvoice.read' }
+                },
+                {
+                    path: '/einvoice/despatch-inbox',
+                    name: 'einvoice-despatch-inbox',
+                    component: () => import('@/views/erp/einvoice/IncomingDespatchList.vue'),
+                    meta: { permission: 'einvoice.read' }
                 },
                 // Shared / Reference Data
                 {
@@ -91,6 +142,18 @@ const router = createRouter({
                     component: () => import('@/views/erp/settings/BankAccounts.vue')
                 },
                 {
+                    path: '/settings/einvoice',
+                    name: 'einvoice-settings',
+                    component: () => import('@/views/erp/settings/EInvoiceSettings.vue'),
+                    meta: { permission: 'einvoice.settings.manage' }
+                },
+                {
+                    path: '/settings/drivers-vehicles',
+                    name: 'drivers-vehicles',
+                    component: () => import('@/views/erp/settings/DriversVehicles.vue'),
+                    meta: { permission: 'finance.read' }
+                },
+                {
                     path: '/settings/document-series',
                     name: 'document-series',
                     component: () => import('@/views/erp/settings/DocumentSeries.vue')
@@ -99,12 +162,27 @@ const router = createRouter({
                 {
                     path: '/settings/users',
                     name: 'users',
+                    meta: { permission: 'user.read' },
                     component: () => import('@/views/erp/access/Users.vue')
                 },
                 {
                     path: '/settings/roles',
                     name: 'roles',
+                    meta: { permission: 'role.read' },
                     component: () => import('@/views/erp/access/Roles.vue')
+                },
+                // Platform administration: the global SuperAdmin only, with or without a tenant open.
+                {
+                    path: '/admin/tenants',
+                    name: 'admin-tenants',
+                    component: () => import('@/views/admin/TenantList.vue'),
+                    meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
+                },
+                {
+                    path: '/admin/tenants/:id',
+                    name: 'admin-tenant-detail',
+                    component: () => import('@/views/admin/TenantDetail.vue'),
+                    meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
                 },
                 // Pages
                 {
@@ -125,6 +203,11 @@ const router = createRouter({
             path: '/auth/login',
             name: 'login',
             component: () => import('@/views/auth/Login.vue')
+        },
+        {
+            path: '/auth/accept-invitation',
+            name: 'accept-invitation',
+            component: () => import('@/views/auth/AcceptInvitation.vue')
         },
         {
             path: '/auth/register',
@@ -160,6 +243,16 @@ router.beforeEach((to) => {
 
     if (to.meta.requiresUserAuth && !auth.isUserAuthenticated) {
         return { name: 'login' };
+    }
+
+    // The server refuses these calls anyway; the guard keeps the screens out of reach.
+    if (to.meta.superAdmin && !auth.isGlobalSuperAdmin) {
+        return { name: 'accessDenied' };
+    }
+
+    // Pages that need a permission the user lacks would only show errors.
+    if (typeof to.meta.permission === 'string' && to.meta.requiresAuth !== false && auth.isAuthenticated && !auth.hasPermission(to.meta.permission)) {
+        return { name: 'accessDenied' };
     }
 
     // Already authenticated, redirect away from login

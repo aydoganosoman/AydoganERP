@@ -18,8 +18,24 @@ public sealed class FakeMySoftServer : HttpMessageHandler
     public const string KnownTaxpayer = "1111111111";
 
     private readonly ConcurrentDictionary<string, string> _statuses = new();
+    private readonly ConcurrentDictionary<string, string> _usernames = new();
+
+    /// <summary>Received invoices, by username; statuses are MySoft's words, e.g. YANIT_BEKLENIYOR.</summary>
+    public FakeInbox Inbox { get; } = new();
+
+    /// <summary>Received despatches, by username; statuses are MySoft's words.</summary>
+    public FakeInbox Despatches { get; } = new();
+
+    /// <summary>Receipt advices as posted to the receipt outbox.</summary>
+    public ConcurrentQueue<JsonObject> ReceiptAdvices { get; } = new();
+
+    /// <summary>The inbox list requests received, as sent.</summary>
+    public ConcurrentQueue<JsonObject> InboxQueries { get; } = new();
 
     public ConcurrentQueue<JsonObject> SentDocuments { get; } = new();
+
+    /// <summary>Despatch advices as posted to the despatch outbox.</summary>
+    public ConcurrentQueue<JsonObject> SentDespatches { get; } = new();
     public ConcurrentQueue<Uri> Requests { get; } = new();
     public int Logins;
 
@@ -38,10 +54,23 @@ public sealed class FakeMySoftServer : HttpMessageHandler
         if (path.EndsWith("/oauth/token"))
         {
             var form = await request.Content!.ReadAsStringAsync(cancellationToken);
-            Interlocked.Increment(ref Logins);
-            return form.Contains("password=" + Uri.EscapeDataString(Password)) && form.Contains("grant_type=password")
-                ? Json(new { access_token = "token-" + Logins, token_type = "bearer", expires_in = 3600 })
-                : Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest);
+            var login = Interlocked.Increment(ref Logins);
+            var fields = System.Web.HttpUtility.ParseQueryString(form);
+            if (fields["grant_type"] == "password")
+            {
+                return Json(new { error = "unsupported_grant_type",
+                    error_description = "grant_type = password kullanıma kapatılmıştır. grant_type = client_credentials yapısı kullanılmalıdır." },
+                    HttpStatusCode.BadRequest);
+            }
+
+            if (fields["grant_type"] != "client_credentials" || fields["client_secret"] != Password)
+            {
+                return Json(new { error = "invalid_client" }, HttpStatusCode.BadRequest);
+            }
+
+            var token = "token-" + login;
+            _usernames[token] = fields["client_id"] ?? "";
+            return Json(new { access_token = token, token_type = "bearer", expires_in = 3600 });
         }
 
         if (request.Headers.Authorization?.Parameter?.StartsWith("token-") != true)
@@ -56,8 +85,66 @@ public sealed class FakeMySoftServer : HttpMessageHandler
         }
 
         var ettn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["invoiceETTN"];
+        var username = _usernames.GetValueOrDefault(request.Headers.Authorization.Parameter!) ?? "";
+        var received = Guid.TryParse(ettn, out var receivedEttn) ? Inbox.Find(username, receivedEttn) : null;
         switch (path)
         {
+            case "/api/InvoiceInbox/getInvoiceInboxWithHeaderInfoListForPeriod":
+            {
+                var query = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                InboxQueries.Enqueue(query);
+                var from = DateOnly.Parse(query["StartDate"]!.GetValue<string>());
+                var to = DateOnly.Parse(query["EndDate"]!.GetValue<string>());
+                var after = query["AfterValue"]!.GetValue<long>();
+                var limit = query["Limit"]!.GetValue<int>();
+                var rows = Inbox.Of(username)
+                    .Where(i => i.Id > after && DateOnly.FromDateTime(i.ReceivedAt.AddHours(3)) is var day && day >= from && day <= to)
+                    .Take(limit)
+                    .Select(i => new
+                    {
+                        id = i.Id, profile = i.Profile, invoiceStatusText = i.Status, invoiceType = "SATIS", ettn = i.Ettn.ToString(),
+                        docNo = i.Number, docDate = i.IssueDate.ToString("yyyy-MM-dd") + "T00:00:00", pkAlias = "urn:mail:defaultpk@firma.com",
+                        gbAlias = "urn:mail:defaultgb@satici.com", vknTckn = i.SenderTaxNumber, accountName = i.SenderName,
+                        lineExtensionAmount = i.TaxExclusiveAmount, taxExclusiveAmount = i.TaxExclusiveAmount,
+                        taxInclusiveAmount = i.PayableAmount, payableRoundingAmount = 0m, payableAmount = i.PayableAmount,
+                        allowanceTotalAmount = 0m, taxTotalTra = i.TaxTotal, currencyCode = i.Currency, currencyRate = 1m,
+                        createDate = i.ReceivedAt.AddHours(3).ToString("yyyy-MM-dd'T'HH:mm:ss"), referanceKey = (string?)null
+                    })
+                    .ToList();
+                return Result(rows);
+            }
+            case "/api/InvoiceInbox/getInvoiceInboxStatus":
+                return received is null
+                    ? Result<object?>(null, false, "Belge bulunamadı.", "E404")
+                    : Result(new { id = received.Id, invoiceETTN = ettn, docNo = received.Number, invoiceStatusText = received.Status,
+                        envelopeStatusCode = "1300", envelopeStatusText = "Başarıyla tamamlandı", eDocumentType = 1 });
+            case "/api/InvoiceInbox/getInvoiceInboxPdfAsZip":
+                return received is null ? Result<object?>(null, false, "Belge bulunamadı.", "E404") : Result(ZipWithPdf(ettn!));
+            case "/api/InvoiceInbox/getInvoiceInboxUBLXMLWithEnvelopeInfoAsZip":
+                return received is { Xml: { } xml }
+                    ? Result(new { envelopeIdentifier = Guid.NewGuid(), envelopeStatusCode = 1300, invoiceTypeStrAsZip = Zip(ettn + ".xml", xml) })
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
+            case "/api/InvoiceInbox/acceptInvoice":
+            case "/api/InvoiceInbox/denyInvoice":
+            {
+                if (received is not { Status: "YANIT_BEKLENIYOR" })
+                {
+                    return Result(false, false, "Fatura yanıt beklemiyor.", "E409");
+                }
+
+                var accept = path.EndsWith("acceptInvoice");
+                received.Answer = accept ? "KABUL" : "RED";
+                received.Reason = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["rejectReason"];
+                received.Status = accept ? "KABUL_KUYRUGUNDA" : "RED_KUYRUGUNDA";
+                return Result(true);
+            }
+            case "/api/InvoiceInbox/invoiceInboxSavedByCustomer":
+                if (received is not null)
+                {
+                    received.Taken = true;
+                }
+
+                return Result(received is not null);
             case "/api/InvoiceOutbox/invoiceOutbox":
             {
                 var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
@@ -77,7 +164,81 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 _statuses.TryAdd(sentEttn, "GIBE_GONDERILDI");
                 return buyer.Contains("KAYIP") && SendCount(Guid.Parse(sentEttn)) == 1
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-                    : Result(new { invoiceId = "ms-" + sentEttn[..8], invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+                    : Result(new { invoiceId = 7_000_000L + SentDocuments.Count, invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+            }
+            case "/api/DespatchInbox/getDespatchInboxWithHeaderInfoListForPeriod":
+            {
+                var query = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                var from = DateOnly.Parse(query["StartDate"]!.GetValue<string>());
+                var to = DateOnly.Parse(query["EndDate"]!.GetValue<string>());
+                var after = query["AfterValue"]!.GetValue<long>();
+                var rows = Despatches.Of(username)
+                    .Where(d => d.Id > after && DateOnly.FromDateTime(d.ReceivedAt.AddHours(3)) is var day && day >= from && day <= to)
+                    .Take(query["Limit"]!.GetValue<int>())
+                    .Select(d => new
+                    {
+                        id = d.Id, eDespatchType = "SEVK", despatchStatusText = d.Status, ettn = d.Ettn.ToString(), docNo = d.Number,
+                        docDate = d.IssueDate.ToString("yyyy-MM-dd") + "T00:00:00", vknTckn = d.SenderTaxNumber, accountName = d.SenderName,
+                        createDate = d.ReceivedAt.AddHours(3).ToString("yyyy-MM-dd'T'HH:mm:ss")
+                    })
+                    .ToList();
+                return Result(rows);
+            }
+            case "/api/DespatchInbox/getDespatchInboxPdfAsZip":
+            case "/api/DespatchInbox/getDespatchInboxUBLXMLWithEnvelopeInfoAsZip":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                var despatch = Guid.TryParse(despatchEttn, out var id) ? Despatches.Find(username, id) : null;
+                if (despatch is null)
+                {
+                    return Result<object?>(null, false, "Belge bulunamadı.", "E404");
+                }
+
+                return path.EndsWith("PdfAsZip")
+                    ? Result(ZipWithPdf(despatchEttn!))
+                    : Result(new { envelopeIdentifier = Guid.NewGuid(), despatchTypeStrAsZip = Zip(despatchEttn + ".xml", despatch.Xml!) });
+            }
+            case "/api/ReceiptOutbox/receiptOutbox":
+            {
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                var despatch = Despatches.Find(username, Guid.Parse(body["DespatchEttn"]!.GetValue<string>()));
+                if (despatch is null || despatch.Answer is not null)
+                {
+                    return Result<object?>(null, false, "İrsaliye yanıtlanamaz.", "E400");
+                }
+
+                ReceiptAdvices.Enqueue(body);
+                despatch.Answer = "receipt";
+                despatch.Status = "YANITLANDI";
+                return Result(new { receiptETTN = body["Ettn"]!.GetValue<string>(), docNo = "IYN2026000000001" });
+            }
+            case "/api/DespatchOutbox/despatchOutbox":
+            {
+                var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
+                if (body["DeliveryAccount"]!["AccountName"]!.GetValue<string>().Contains("REDDET"))
+                {
+                    return Result<object?>(null, false, "Alıcı irsaliye adresi hatalı.", "E101");
+                }
+
+                SentDespatches.Enqueue(body);
+                var sentEttn = body["Ettn"]!.GetValue<string>();
+                _statuses.TryAdd(sentEttn, "GIBE_GONDERILDI");
+                return Result(new { despatchETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+            }
+            case "/api/DespatchOutbox/getDespatchOutboxStatus":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                return despatchEttn != null && _statuses.TryGetValue(despatchEttn, out var despatchStatus)
+                    ? Result(new { id = 1, despatchETTN = despatchEttn, despatchStatusText = despatchStatus, envelopeStatusCode = 1300,
+                        envelopeStatusText = "Başarıyla tamamlandı" })
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
+            }
+            case "/api/DespatchOutbox/getDespatchOutboxPdfAsZip":
+            {
+                var despatchEttn = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["despatchETTN"];
+                return despatchEttn != null && _statuses.ContainsKey(despatchEttn)
+                    ? Result(ZipWithPdf(despatchEttn))
+                    : Result<object?>(null, false, "Belge bulunamadı.", "E404");
             }
             case "/api/InvoiceOutbox/getInvoiceOutboxStatus":
                 return ettn != null && _statuses.TryGetValue(ettn, out var status)
@@ -111,11 +272,16 @@ public sealed class FakeMySoftServer : HttpMessageHandler
 
     private static byte[] ZipWithPdf(string ettn)
     {
+        return Zip(ettn + ".pdf", Pdf(ettn));
+    }
+
+    private static byte[] Zip(string name, byte[] content)
+    {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            using var entry = zip.CreateEntry(ettn + ".pdf").Open();
-            entry.Write(Pdf(ettn));
+            using var entry = zip.CreateEntry(name).Open();
+            entry.Write(content);
         }
 
         return buffer.ToArray();

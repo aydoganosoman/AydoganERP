@@ -31,18 +31,18 @@ public class IdentityModule : ICarterModule
             var email = request.Email.ToLowerInvariant().Trim();
             if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
             {
-                return Results.BadRequest("User with this email already exists.");
+                return Results.BadRequest("Bu e-posta ile kayıtlı bir kullanıcı zaten var.");
             }
 
             if (request.Password is not { Length: >= 8 and <= 72 })
             {
-                return Results.BadRequest("Password must be between 8 and 72 characters.");
+                return Results.BadRequest("Şifre 8 ile 72 karakter arasında olmalı.");
             }
 
             var wantsTenant = !string.IsNullOrWhiteSpace(request.TenantName) && !string.IsNullOrWhiteSpace(request.Subdomain);
             if (wantsTenant && !await tenants.IsSubdomainAvailableAsync(request.Subdomain!, cancellationToken))
             {
-                return Results.BadRequest("Subdomain is already taken.");
+                return Results.BadRequest("Bu alt alan adı zaten kullanılıyor.");
             }
 
             var user = new User(Guid.NewGuid(), email, passwordHasher.HashPassword(request.Password));
@@ -65,7 +65,7 @@ public class IdentityModule : ICarterModule
                 if (tenantId is null)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return Results.Conflict("Subdomain or custom domain is already taken.");
+                    return Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.");
                 }
             }
 
@@ -90,15 +90,7 @@ public class IdentityModule : ICarterModule
                 return Results.Unauthorized();
             }
 
-            // Get tenant memberships
-            var memberships = await db.TenantUsers
-                .Where(tu => tu.UserId == user.Id && tu.Status == "Active")
-                .Select(tu => new TenantMembershipDto(
-                    tu.TenantId,
-                    tu.Tenant.Name,
-                    tu.Tenant.Subdomain
-                ))
-                .ToListAsync();
+            var memberships = await ActiveMembershipsAsync(db, user.Id, CancellationToken.None);
 
             var userToken = tokenService.GenerateUserToken(user);
 
@@ -110,6 +102,19 @@ public class IdentityModule : ICarterModule
                 memberships
             ));
         }).AllowAnonymous();
+
+        // The signed-in user's current memberships, so the app can offer tenants granted after login.
+        // Either the user token or a tenant token identifies the user.
+        group.MapGet("/memberships", [Authorize] async (HttpContext context, IdentityDbContext db, CancellationToken cancellationToken) =>
+        {
+            var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(userIdClaim, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await ActiveMembershipsAsync(db, userId, cancellationToken));
+        });
 
         // 3. Tenant Token Exchange (Exchange User JWT -> Tenant JWT)
         // Requires Authorize (Authentication header containing User JWT)
@@ -139,7 +144,14 @@ public class IdentityModule : ICarterModule
             var tenant = await db.Tenants.FindAsync(request.TenantId);
             if (tenant == null)
             {
-                return Results.BadRequest("Tenant not found.");
+                return Results.BadRequest("Kiracı bulunamadı.");
+            }
+
+            // A suspended tenant stays closed to its own users; the global SuperAdmin may still enter it.
+            if (!tenant.IsActive && !user.IsGlobalSuperAdmin)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: TenantSuspended.Message,
+                    extensions: new Dictionary<string, object?> { [TenantSuspended.CodeKey] = TenantSuspended.Code });
             }
 
             var activeCompanies = await directory.GetActiveCompaniesAsync(request.TenantId, cancellationToken);
@@ -203,6 +215,13 @@ public class IdentityModule : ICarterModule
             return Results.Ok(new TokenExchangeResponse(token, request.TenantId, tenant.Name, company.Id, company.Name, companies, roles, permissions));
         });
     }
+
+    private static Task<List<TenantMembershipDto>> ActiveMembershipsAsync(IdentityDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.TenantUsers
+            .Where(tu => tu.UserId == userId && tu.Status == "Active")
+            .OrderBy(tu => tu.Tenant.Name)
+            .Select(tu => new TenantMembershipDto(tu.TenantId, tu.Tenant.Name, tu.Tenant.Subdomain, tu.Tenant.IsActive))
+            .ToListAsync(cancellationToken);
 }
 
 public record RegisterRequest(
@@ -216,7 +235,16 @@ public record RegisterRequest(
 
 public record LoginRequest(string Email, string Password);
 
-public record TenantMembershipDto(Guid TenantId, string TenantName, string Subdomain);
+public record TenantMembershipDto(Guid TenantId, string TenantName, string Subdomain, bool IsActive);
+
+public static class TenantSuspended
+{
+    public const string Message = "Bu kiracı askıya alınmış. Lütfen sistem yöneticisiyle iletişime geçin.";
+
+    /// <summary>A machine-readable marker, so clients need not match the message.</summary>
+    public const string CodeKey = "code";
+    public const string Code = "tenant_suspended";
+}
 
 public record LoginResponse(
     Guid UserId, 

@@ -228,7 +228,7 @@ public class RlsIsolationTests
     {
         var id = Guid.NewGuid();
         await PostgresFixture.ExecuteAsync(_fixture.AppAdminConnection, $"""
-            INSERT INTO inventory.products ("Id", "TenantId", "CompanyId", "Name", "Sku", "Price", "StockQuantity")
+            INSERT INTO inventory.products ("Id", "TenantId", "CompanyId", "Name", "Sku", "SalesPrice", "StockQuantity")
             VALUES ('{id}', '{tenantId}', '{companyId ?? tenantId}', 'Seed', '{id}', 1, 1)
             """);
         return id;

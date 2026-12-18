@@ -1,5 +1,7 @@
+using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using Inventory.Application.Abstractions;
+using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Application.Products;
@@ -10,9 +12,9 @@ public class GetProductByIdHandler(IInventoryDbContext db) : IRequestHandler<Get
 {
     public async Task<ProductDto> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
-        var product = await db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
-            ?? throw new KeyNotFoundException($"Product {request.Id} not found.");
+        var product =
+            await db.Products.AsNoTracking().Include(p => p.Units).Include(p => p.Barcodes).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Product), request.Id);
 
         return ProductDto.From(product);
     }

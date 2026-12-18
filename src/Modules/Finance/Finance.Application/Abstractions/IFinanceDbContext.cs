@@ -9,6 +9,10 @@ public interface IFinanceDbContext
 {
     DbSet<Invoice> Invoices { get; }
     DbSet<InvoiceLine> InvoiceLines { get; }
+    DbSet<Despatch> Despatches { get; }
+    DbSet<DespatchLine> DespatchLines { get; }
+    DbSet<Driver> Drivers { get; }
+    DbSet<Vehicle> Vehicles { get; }
     DatabaseFacade Database { get; }
 
     /// <summary>The open request transaction, for services that must write inside it (document numbering).</summary>

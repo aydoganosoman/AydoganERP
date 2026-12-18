@@ -29,6 +29,7 @@ public class CustomerApiTests
     [InlineData("customer_contacts")]
     [InlineData("customer_numbers")]
     [InlineData("customer_notes")]
+    [InlineData("customer_einvoice_aliases")]
     public async Task EveryCustomerTable_HasForcedRls(string table)
     {
         Assert.True(await PostgresFixture.ScalarAsync<bool>(_fixture.AppAdminConnection,
@@ -271,6 +272,119 @@ public class CustomerApiTests
         Assert.Equal(3, page.GetProperty("totalCount").GetInt32());
         Assert.Equal("C", page.GetProperty("items")[0].GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, "/api/customers/?pageSize=101", token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task List_FiltersBySearchTypeAndStatus()
+    {
+        var token = await RegisterAsync();
+        await CreateAsync(token, new Dictionary<string, object?>(Minimal("F-1")) { ["customerName"] = "Deniz Gıda", ["taxNumber"] = "1111111111" });
+        await CreateAsync(token, new Dictionary<string, object?>(Minimal("F-2")) { ["customerName"] = "Kara Ltd", ["type"] = 1 });
+        var both = await CreateAsync(token, new Dictionary<string, object?>(Minimal("F-3")) { ["customerName"] = "Deniz İnşaat", ["type"] = 2 });
+        await SendAsync(HttpMethod.Patch, $"/api/customers/{both.GetProperty("id").GetString()}/status", token, new { status = 1 });
+
+        async Task<string[]> CodesAsync(string query)
+        {
+            var page = await (await SendAsync(HttpMethod.Get, "/api/customers/?" + query, token)).Content.ReadFromJsonAsync<JsonElement>();
+            return page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("code").GetString()!).ToArray();
+        }
+
+        Assert.Equal(new[] { "F-1", "F-3" }, await CodesAsync("q=deniz"));
+        Assert.Equal(new[] { "F-1" }, await CodesAsync("q=11111"));
+        Assert.Equal(new[] { "F-2" }, await CodesAsync("q=f-2"));
+        Assert.Equal(new[] { "F-2", "F-3" }, await CodesAsync("type=1"));
+        Assert.Equal(new[] { "F-1", "F-2" }, await CodesAsync("status=0"));
+        Assert.Equal(new[] { "F-1", "F-2", "F-3" }, await CodesAsync(""));
+    }
+
+    [Fact]
+    public async Task CardDetails_RoundTrip_AndLookupReturnsThem()
+    {
+        var token = await RegisterAsync();
+        var cityId = await PostgresFixture.ScalarAsync<Guid>(_fixture.AppAdminConnection,
+            """SELECT "Id" FROM system.cities ORDER BY "Name" LIMIT 1""");
+        var body = new Dictionary<string, object?>(Minimal("LK-1"))
+        {
+            ["customerName"] = "Lookup Firma",
+            ["taxNumber"] = "9876543210",
+            ["taxOffice"] = "Kadıköy",
+            ["taxOfficeCode"] = "034252",
+            ["cityId"] = cityId,
+            ["addressLine"] = "Merkez",
+            ["neighborhood"] = "Moda Mah.",
+            ["street"] = "Bahariye Cad.",
+            ["buildingNumber"] = "12",
+            ["doorNumber"] = "3",
+            ["postalCode"] = "34710",
+            ["salesDueDays"] = 30,
+            ["purchaseDueDays"] = 45,
+            ["categoryId1"] = Guid.NewGuid(),
+            ["eInvoiceAliases"] = new object[]
+            {
+                new { alias = "urn:mail:defaultpk@lookup.com", documentKind = 1, isDefault = true },
+                new { alias = "urn:mail:irsaliyepk@lookup.com", documentKind = 2, isDefault = false },
+            },
+            ["branches"] = new[] { new { name = "Depo", cityId, postalCode = "34000", addressLine = "Depo adresi" } },
+            ["notes"] = new[] { new { date = DateTime.UtcNow, note = "İlk not" } },
+        };
+        var created = await CreateAsync(token, body);
+        await CreateAsync(token, new Dictionary<string, object?>(Minimal("LK-2")) { ["customerName"] = "Lookup Pasif" });
+        var passive = (await CreateAsync(token, new Dictionary<string, object?>(Minimal("LK-3")) { ["customerName"] = "Lookup Kapalı" }))
+            .GetProperty("id").GetString();
+        await SendAsync(HttpMethod.Patch, $"/api/customers/{passive}/status", token, new { status = 1 });
+
+        var loaded = await GetAsync(token, created.GetProperty("id").GetString()!);
+        Assert.Equal("034252", loaded.GetProperty("taxInfo").GetProperty("taxOfficeCode").GetString());
+        Assert.Equal("34710", loaded.GetProperty("address").GetProperty("postalCode").GetString());
+        Assert.Equal(30, loaded.GetProperty("salesDueDays").GetInt32());
+        Assert.Equal(2, loaded.GetProperty("eInvoiceAliases").GetArrayLength());
+        var note = loaded.GetProperty("notes")[0];
+        Assert.EndsWith("@test.local", note.GetProperty("createdBy").GetString());
+        Assert.NotEqual(JsonValueKind.Null, note.GetProperty("createdAt").ValueKind);
+
+        var found = await (await SendAsync(HttpMethod.Get, "/api/customers/lookup?q=lookup", token)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(new[] { "LK-1", "LK-2" }, found.EnumerateArray().Select(c => c.GetProperty("code").GetString()).Order().ToArray());
+
+        var match = found.EnumerateArray().Single(c => c.GetProperty("code").GetString() == "LK-1");
+        Assert.Equal("Lookup Firma", match.GetProperty("name").GetString());
+        Assert.Equal("034252", match.GetProperty("taxOfficeCode").GetString());
+        Assert.Equal("Bahariye Cad.", match.GetProperty("street").GetString());
+        Assert.False(string.IsNullOrEmpty(match.GetProperty("cityName").GetString()));
+        Assert.Equal("Türkiye", match.GetProperty("country").GetString());
+        Assert.Equal(45, match.GetProperty("purchaseDueDays").GetInt32());
+        Assert.Equal("urn:mail:defaultpk@lookup.com", match.GetProperty("aliases")[0].GetProperty("alias").GetString());
+        var branch = match.GetProperty("branches")[0];
+        Assert.Equal("Depo", branch.GetProperty("name").GetString());
+        Assert.Equal("34000", branch.GetProperty("postalCode").GetString());
+        Assert.Equal(match.GetProperty("cityName").GetString(), branch.GetProperty("cityName").GetString());
+
+        var byId = await (await SendAsync(HttpMethod.Get, $"/api/customers/lookup?id={passive}", token)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("LK-3", byId[0].GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("postalCode", "3400")]
+    [InlineData("salesDueDays", 400)]
+    public async Task Create_WithInvalidCardDetail_ReturnsBadRequest(string field, object value)
+    {
+        var token = await RegisterAsync();
+        var response = await SendAsync(HttpMethod.Post, "/api/customers/", token, new Dictionary<string, object?>(Minimal("BAD-1")) { [field] = value });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Aliases_WithTwoDefaultsForOneKind_AreRejected()
+    {
+        var token = await RegisterAsync();
+        var response = await SendAsync(HttpMethod.Post, "/api/customers/", token, new Dictionary<string, object?>(Minimal("PK-1"))
+        {
+            ["eInvoiceAliases"] = new object[]
+            {
+                new { alias = "urn:mail:a@firma.com", documentKind = 1, isDefault = true },
+                new { alias = "urn:mail:b@firma.com", documentKind = 1, isDefault = true },
+            },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

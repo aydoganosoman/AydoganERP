@@ -32,8 +32,9 @@ export default defineConfig({
     server: {
         port: 3000,
         proxy: {
+            // The WebAPI's launch profile listens on 5182; API_URL points elsewhere when needed.
             '/api': {
-                target: 'http://localhost:5000',
+                target: process.env.API_URL ?? 'http://localhost:5182',
                 changeOrigin: true
             }
         }

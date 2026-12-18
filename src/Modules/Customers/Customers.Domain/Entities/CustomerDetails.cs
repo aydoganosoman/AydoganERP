@@ -55,7 +55,7 @@ public class CustomerBranch : ICompanyEntity
     {
         Name = name.Trim();
         Contact = contact;
-        Address = address;
+        Address = address.Normalized();
     }
 }
 
@@ -124,12 +124,18 @@ public class CustomerNote : ICompanyEntity
     public DateTime Date { get; private set; }
     public string Note { get; private set; } = null!;
 
+    /// <summary>Who wrote the note (user e-mail) and when; set once, editing the note keeps them. Null on older notes.</summary>
+    public string? CreatedBy { get; private set; }
+    public DateTime? CreatedAt { get; private set; }
+
     private CustomerNote() { }
 
-    public CustomerNote(Guid id, Guid customerId, DateTime date, string note)
+    public CustomerNote(Guid id, Guid customerId, DateTime date, string note, string? createdBy, DateTime createdAt)
     {
         Id = id;
         CustomerId = customerId;
+        CreatedBy = string.IsNullOrWhiteSpace(createdBy) ? null : createdBy.Trim();
+        CreatedAt = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc);
         Update(date, note);
     }
 
@@ -137,5 +143,40 @@ public class CustomerNote : ICompanyEntity
     {
         Date = DateTime.SpecifyKind(date, DateTimeKind.Utc);
         Note = note;
+    }
+}
+
+public record EInvoiceAliasData(string Alias, EInvoiceDocumentKind DocumentKind, bool IsDefault);
+
+/// <summary>A GİB mailbox alias (posta kutusu etiketi, e.g. urn:mail:defaultpk@firma.com.tr) the customer receives e-documents on.</summary>
+public class CustomerEInvoiceAlias : ICompanyEntity
+{
+    public const int MaxAliasLength = 250;
+
+    public Guid Id { get; private set; }
+    public Guid TenantId { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid CustomerId { get; private set; }
+    public string Alias { get; private set; } = null!;
+    public EInvoiceDocumentKind DocumentKind { get; private set; }
+    public bool IsDefault { get; private set; }
+
+    private CustomerEInvoiceAlias() { }
+
+    internal CustomerEInvoiceAlias(Guid id, Guid customerId, string alias, EInvoiceDocumentKind documentKind, bool isDefault)
+    {
+        Id = id;
+        CustomerId = customerId;
+        DocumentKind = documentKind;
+        Update(alias, isDefault);
+    }
+
+    internal bool Matches(string alias, EInvoiceDocumentKind documentKind) =>
+        DocumentKind == documentKind && string.Equals(Alias, alias, StringComparison.OrdinalIgnoreCase);
+
+    internal void Update(string alias, bool isDefault)
+    {
+        Alias = alias;
+        IsDefault = isDefault;
     }
 }

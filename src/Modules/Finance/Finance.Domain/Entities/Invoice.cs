@@ -16,9 +16,25 @@ public sealed record InvoiceHeader(
     DateTime? DueDate = null,
     string? Notes = null,
     string? ReturnInvoiceNumber = null,
-    DateTime? ReturnInvoiceDate = null);
+    DateTime? ReturnInvoiceDate = null,
+    string? PaymentIban = null,
+    decimal? InvoiceDiscountRate = null,
+    decimal? InvoiceDiscountAmount = null,
+    decimal RoundingAmount = 0,
+    TimeOnly? IssueTime = null,
+    bool ReplacesDespatch = false,
+    Guid? DocumentSeriesId = null,
+    string? PaymentMeansCode = null,
+    DateTime? PaymentDueDate = null,
+    string? PaymentNote = null,
+    IReadOnlyList<DocumentReference>? DespatchReferences = null,
+    string? OrderNumber = null,
+    DateTime? OrderDate = null);
 
-public class Invoice : ICompanyEntity
+/// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
+public sealed record DocumentReference(string Number, DateTime Date);
+
+public class Invoice : ICompanyEntity, IClassifiedDocument
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
@@ -45,17 +61,64 @@ public class Invoice : ICompanyEntity
     public string? ReturnInvoiceNumber { get; private set; }
     public DateTime? ReturnInvoiceDate { get; private set; }
 
+    /// <summary>The local (Turkish) time printed beside the date; the date's own time when not given.</summary>
+    public TimeOnly? IssueTime { get; private set; }
+    /// <summary>The series the number is taken from when issued; the document type's default series when null.</summary>
+    public Guid? DocumentSeriesId { get; private set; }
+    /// <summary>The invoice also serves as the despatch advice, so no separate one goes with the goods.</summary>
+    public bool ReplacesDespatch { get; private set; }
+
+    /// <summary>The invoice-level discount as a rate of the lines' discounted total; null when given as an amount.</summary>
+    public decimal? InvoiceDiscountRate { get; private set; }
+    /// <summary>
+    /// The invoice-level discount. It is shared out over the lines in proportion to their discounted amounts,
+    /// so each line's VAT base, and with it the VAT, is reduced by its share.
+    /// </summary>
+    public decimal InvoiceDiscountAmount { get; private set; }
+    /// <summary>Added to what is payable to round it; at most one unit either way.</summary>
+    public decimal RoundingAmount { get; private set; }
+
     /// <summary>Sum of line gross amounts, before discount.</summary>
     public decimal SubTotal { get; private set; }
+    /// <summary>Line discounts plus the invoice-level discount.</summary>
     public decimal DiscountTotal { get; private set; }
     public decimal VatTotal { get; private set; }
     public decimal WithholdingTotal { get; private set; }
     /// <summary>Net plus VAT.</summary>
     public decimal Total { get; private set; }
-    /// <summary>What the buyer pays the seller: total minus withheld VAT.</summary>
+    /// <summary>What the buyer pays the seller: total minus withheld VAT, plus rounding.</summary>
     public decimal PayableTotal { get; private set; }
     public string? Notes { get; private set; }
+    /// <summary>The seller's account the buyer pays into; a public-sector (KAMU) e-invoice must name one.</summary>
+    public string? PaymentIban { get; private set; }
+    /// <summary>The GİB (UN/EDIFACT 4461) code of how the buyer pays, e.g. 10 cash, 42 bank transfer.</summary>
+    public string? PaymentMeansCode { get; private set; }
+    public DateTime? PaymentDueDate { get; private set; }
+    public string? PaymentNote { get; private set; }
+
+    public List<DocumentReference> DespatchReferences { get; private set; } = new();
+    public string? OrderNumber { get; private set; }
+    public DateTime? OrderDate { get; private set; }
+
     public List<InvoiceLine> Lines { get; private set; } = new();
+
+    /// <summary>The shared module's category the company files it under; not printed, not sent.</summary>
+    public Guid? CategoryId { get; private set; }
+
+    /// <summary>The shared module's folder it is kept in; not printed, not sent.</summary>
+    public Guid? FolderId { get; private set; }
+
+    /// <summary>The shared module's tags on it; not printed, not sent.</summary>
+    public List<Guid> TagIds { get; private set; } = new();
+
+    /// <summary>Allowed in any status: the classification is the company's own and never reaches GİB.</summary>
+    public void Classify(DocumentClassification classification)
+    {
+        var normalized = classification.Normalized();
+        CategoryId = normalized.CategoryId;
+        FolderId = normalized.FolderId;
+        TagIds = normalized.TagIds!.ToList();
+    }
 
     public bool IsEDocument => DocumentType != EDocumentType.None;
 
@@ -77,16 +140,35 @@ public class Invoice : ICompanyEntity
     {
         EnsureDraft();
         ApplyHeader(header);
+        RecalculateTotals();
     }
 
     private void ApplyHeader(InvoiceHeader header)
     {
-        Guard.Against(!Enum.IsDefined(header.DocumentType), "Unknown document type.");
-        Guard.Against(!Enum.IsDefined(header.Kind), "Unknown invoice kind.");
-        Guard.Against(header.Scenario.HasValue && !Enum.IsDefined(header.Scenario.Value), "Unknown scenario.");
-        Guard.Against(header.ExchangeRate <= 0, "Exchange rate must be positive.");
+        Guard.Against(!Enum.IsDefined(header.DocumentType), "Bilinmeyen belge türü.");
+        Guard.Against(!Enum.IsDefined(header.Kind), "Bilinmeyen fatura tipi.");
+        Guard.Against(header.Scenario.HasValue && !Enum.IsDefined(header.Scenario.Value), "Bilinmeyen senaryo.");
+        Guard.Against(header.ExchangeRate <= 0, "Döviz kuru pozitif olmalı.");
         Guard.Against(header.Currency == CurrencyCode.Try && header.ExchangeRate != 1,
-            "A Turkish lira invoice has an exchange rate of 1.");
+            "Türk lirası faturanın kuru 1'dir.");
+        var iban = Iban.Normalize(header.PaymentIban);
+        Guard.Against(iban is not null && !Iban.IsValid(iban), "Ödeme IBAN'ı geçerli değil.");
+
+        Guard.Against(header.InvoiceDiscountRate is < 0 or > 100, "Fatura altı iskonto oranı 0 ile 100 arasında olmalı.");
+        Guard.Against(header.InvoiceDiscountAmount < 0, "Fatura altı iskonto tutarı negatif olamaz.");
+        Guard.Against(Math.Abs(header.RoundingAmount) > 1, "Yuvarlama tutarı en fazla 1 olabilir.");
+        Guard.Against(Math.Round(header.RoundingAmount, 2) != header.RoundingAmount,
+            "Yuvarlama tutarı en fazla iki ondalık olabilir.");
+        var paymentMeans = Clean(header.PaymentMeansCode)?.ToUpperInvariant();
+        Guard.Against(paymentMeans is not null && !IsPaymentMeansCode(paymentMeans), "Bilinmeyen ödeme şekli kodu.");
+        var despatches = (header.DespatchReferences ?? [])
+            .Select(r => r with { Number = (r.Number ?? "").Trim() })
+            .ToList();
+        Guard.Against(despatches.Any(r => r.Number.Length == 0 || r.Date == default),
+            "Her irsaliye referansında numara ve tarih gerekli.");
+        var orderNumber = Clean(header.OrderNumber);
+        Guard.Against((orderNumber is null) != (header.OrderDate is null),
+            "Sipariş referansında numara ve tarih birlikte gerekli.");
 
         var party = header.Party.Normalized();
         InvoiceDate = ToUtc(header.InvoiceDate);
@@ -101,9 +183,33 @@ public class Invoice : ICompanyEntity
         Currency = header.Currency;
         ExchangeRate = header.ExchangeRate;
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
+        PaymentIban = iban;
         ReturnInvoiceNumber = string.IsNullOrWhiteSpace(header.ReturnInvoiceNumber) ? null : header.ReturnInvoiceNumber.Trim();
         ReturnInvoiceDate = header.ReturnInvoiceDate.HasValue ? ToUtc(header.ReturnInvoiceDate.Value.Date) : null;
+
+        // A rate is applied to the lines as they stand at every recalculation; an amount is kept as given.
+        InvoiceDiscountRate = header.InvoiceDiscountRate is > 0 ? header.InvoiceDiscountRate : null;
+        InvoiceDiscountAmount = InvoiceDiscountRate is null ? Round(header.InvoiceDiscountAmount ?? 0) : InvoiceDiscountAmount;
+        RoundingAmount = header.RoundingAmount;
+        IssueTime = header.IssueTime is { } time ? new TimeOnly(time.Hour, time.Minute, time.Second) : null;
+        ReplacesDespatch = header.ReplacesDespatch;
+        DocumentSeriesId = header.DocumentSeriesId;
+        PaymentMeansCode = paymentMeans;
+        PaymentDueDate = header.PaymentDueDate.HasValue ? ToUtc(header.PaymentDueDate.Value.Date) : null;
+        PaymentNote = Clean(header.PaymentNote);
+        DespatchReferences = despatches.Select(r => new DocumentReference(r.Number, ToUtc(r.Date.Date))).ToList();
+        OrderNumber = orderNumber;
+        OrderDate = header.OrderDate.HasValue ? ToUtc(header.OrderDate.Value.Date) : null;
     }
+
+    /// <summary>UN/EDIFACT 4461 as GİB lists it: 1 to 97, or ZZZ for any other means.</summary>
+    public static bool IsPaymentMeansCode(string code) =>
+        code == "ZZZ" || (int.TryParse(code, System.Globalization.NumberStyles.None, null, out var value)
+                          && value is >= 1 and <= 97 && value.ToString() == code);
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>The database stores UTC; a time without a zone is taken as UTC.</summary>
     private static DateTime ToUtc(DateTime value) => value.Kind switch
@@ -124,7 +230,7 @@ public class Invoice : ICompanyEntity
     {
         EnsureDraft();
         var line = Lines.FirstOrDefault(l => l.Id == lineId)
-            ?? throw new DomainException($"Line {lineId} not found.");
+            ?? throw new DomainException($"{lineId} numaralı kalem bulunamadı.");
         Lines.Remove(line);
         RecalculateTotals();
     }
@@ -145,12 +251,46 @@ public class Invoice : ICompanyEntity
 
     public void RecalculateTotals()
     {
+        ShareOutInvoiceDiscount();
         SubTotal = Lines.Sum(l => l.GrossAmount);
-        DiscountTotal = Lines.Sum(l => l.DiscountAmount);
+        DiscountTotal = Lines.Sum(l => l.DiscountAmount + l.InvoiceDiscountShare);
         VatTotal = Lines.Sum(l => l.VatAmount);
         WithholdingTotal = Lines.Sum(l => l.WithholdingAmount);
         Total = Lines.Sum(l => l.LineTotal);
-        PayableTotal = Total - WithholdingTotal;
+        PayableTotal = Total - WithholdingTotal + RoundingAmount;
+    }
+
+    /// <summary>
+    /// Shares the invoice-level discount out over the lines in proportion to what each line comes to after its own
+    /// discount. Each share is rounded; the cent left over goes to the largest line, so the shares add up exactly.
+    /// </summary>
+    private void ShareOutInvoiceDiscount()
+    {
+        var lineBase = Lines.Sum(l => l.DiscountedAmount);
+        if (InvoiceDiscountRate is { } rate)
+        {
+            InvoiceDiscountAmount = Round(lineBase * rate / 100);
+        }
+
+        Guard.Against(Lines.Count > 0 && InvoiceDiscountAmount > lineBase,
+            "Fatura altı iskonto, kalemlerin iskontolu toplamını aşamaz.");
+
+        if (InvoiceDiscountAmount == 0 || lineBase == 0)
+        {
+            Lines.ForEach(l => l.ApplyInvoiceDiscount(0));
+            return;
+        }
+
+        var largest = Lines.MaxBy(l => l.DiscountedAmount)!;
+        var shared = 0m;
+        foreach (var line in Lines.Where(l => l != largest))
+        {
+            var share = Round(InvoiceDiscountAmount * line.DiscountedAmount / lineBase);
+            line.ApplyInvoiceDiscount(share);
+            shared += share;
+        }
+
+        largest.ApplyInvoiceDiscount(InvoiceDiscountAmount - shared);
     }
 
     /// <summary>
@@ -160,41 +300,43 @@ public class Invoice : ICompanyEntity
     public IReadOnlyList<string> GetIssueProblems()
     {
         var problems = new List<string>();
-        if (Lines.Count == 0) problems.Add("The invoice has no lines.");
+        if (Lines.Count == 0) problems.Add("Faturada kalem yok.");
         if (InvoiceType == InvoiceType.Outgoing && !IsEDocument)
-            problems.Add("An outgoing invoice must be an e-invoice or an e-archive invoice.");
+            problems.Add("Giden fatura e-fatura ya da e-arşiv fatura olmalı.");
         if (Kind == InvoiceKind.Return && (ReturnInvoiceNumber == null || ReturnInvoiceDate == null))
-            problems.Add("A return invoice must name the invoice it returns and its date.");
+            problems.Add("İade faturasında iade edilen faturanın numarası ve tarihi gerekli.");
 
         if (!IsEDocument || InvoiceType != InvoiceType.Outgoing)
         {
             return problems;
         }
 
-        if (!Party.HasValidTaxNumber) problems.Add("The buyer needs a 10-digit tax number or an 11-digit id number.");
-        if (Party.Name == null) problems.Add("The buyer's name is required.");
-        if (Party.City == null || Party.District == null) problems.Add("The buyer's city and district are required.");
+        if (!Party.HasValidTaxNumber) problems.Add("Alıcı için 10 haneli vergi numarası ya da 11 haneli kimlik numarası gerekli.");
+        if (Party.Name == null) problems.Add("Alıcının adı gerekli.");
+        if (Party.City == null || Party.District == null) problems.Add("Alıcının ili ve ilçesi gerekli.");
         if (Party.TaxNumber is { Length: 10 } && Party.TaxOffice == null)
-            problems.Add("A company buyer needs a tax office.");
+            problems.Add("Şirket alıcı için vergi dairesi gerekli.");
 
         if (DocumentType == EDocumentType.EInvoice)
         {
             if (Scenario is null or InvoiceScenario.EArchive)
-                problems.Add("An e-invoice needs an e-invoice scenario.");
+                problems.Add("E-faturada bir e-fatura senaryosu gerekli.");
             if (Kind == InvoiceKind.Return && Scenario != InvoiceScenario.Basic)
-                problems.Add("A return e-invoice must use the basic scenario.");
+                problems.Add("İade e-faturası temel senaryoyla düzenlenmeli.");
             if (Scenario == InvoiceScenario.Export && Kind != InvoiceKind.Exception)
-                problems.Add("An export invoice must be of the exception kind.");
+                problems.Add("İhracat faturası istisna tipinde olmalı.");
             if (Scenario == InvoiceScenario.Export && Currency == CurrencyCode.Try)
-                problems.Add("An export invoice must be in a foreign currency.");
+                problems.Add("İhracat faturası yabancı para biriminde olmalı.");
+            if (Scenario == InvoiceScenario.Public && PaymentIban == null)
+                problems.Add("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
         }
 
         if (Lines.Any(l => l.VatRate == 0 && l.VatExemptionCode == null))
-            problems.Add("Every line without VAT needs a VAT exemption code.");
+            problems.Add("KDV'siz her kalem için KDV muafiyet kodu gerekli.");
         if (Kind == InvoiceKind.Withholding && !Lines.Any(l => l.WithholdingCode != null))
-            problems.Add("A withholding invoice needs at least one line with a withholding code.");
+            problems.Add("Tevkifatlı faturada en az bir kalemde tevkifat kodu olmalı.");
         if (Kind != InvoiceKind.Withholding && Lines.Any(l => l.WithholdingCode != null))
-            problems.Add("Only a withholding invoice may have withholding lines.");
+            problems.Add("Yalnızca tevkifatlı faturada tevkifatlı kalem olabilir.");
 
         return problems;
     }
@@ -203,7 +345,7 @@ public class Invoice : ICompanyEntity
     public void Issue(string documentNumber)
     {
         EnsureDraft();
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
 
         var problems = GetIssueProblems();
         if (problems.Count > 0)
@@ -220,12 +362,38 @@ public class Invoice : ICompanyEntity
         Status = InvoiceStatus.Issued;
     }
 
+    /// <summary>An incoming e-document keeps the ETTN its seller gave it, so it is recorded only once.</summary>
+    public void RecordReceivedEttn(Guid ettn)
+    {
+        EnsureDraft();
+        Guard.Against(InvoiceType != InvoiceType.Incoming, "Yalnızca gelen fatura satıcısının ETTN'sini alır.");
+        Guard.Against(!IsEDocument, "Yalnızca e-belgenin ETTN'si olur.");
+        Guard.Against(ettn == Guid.Empty, "ETTN gerekli.");
+        Ettn = ettn;
+    }
+
+    /// <summary>
+    /// Cancels the invoice here. An issued outgoing e-document stands at GİB, so it is cancelled only through the
+    /// e-document module (<see cref="MarkCancelledAtGib"/>): an e-archive by its cancellation, an e-invoice not at all.
+    /// </summary>
     public void Cancel()
     {
-        Guard.Against(Status == InvoiceStatus.Cancelled, "Invoice is already cancelled.");
+        Guard.Against(Status == InvoiceStatus.Cancelled, "Fatura zaten iptal edilmiş.");
+        Guard.Against(InvoiceType == InvoiceType.Outgoing && IsEDocument && Status != InvoiceStatus.Draft,
+            DocumentType == EDocumentType.EArchive
+                ? "Düzenlenmiş bir e-arşiv fatura, e-belge iptaliyle GİB'de iptal edilir."
+                : "Düzenlenmiş bir e-fatura GİB'de kayıtlıdır ve iptal edilemez; iade faturası kesin ya da alıcının reddetmesini isteyin.");
+        Status = InvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Records that GİB has cancelled the issued e-document.</summary>
+    public void MarkCancelledAtGib()
+    {
+        Guard.Against(InvoiceType != InvoiceType.Outgoing || !IsEDocument || Status == InvoiceStatus.Draft,
+            "GİB'de yalnızca düzenlenmiş giden bir e-belge iptal edilir.");
         Status = InvoiceStatus.Cancelled;
     }
 
     private void EnsureDraft() =>
-        Guard.Against(Status != InvoiceStatus.Draft, "Only a draft invoice can be changed.");
+        Guard.Against(Status != InvoiceStatus.Draft, "Yalnızca taslak fatura değiştirilebilir.");
 }

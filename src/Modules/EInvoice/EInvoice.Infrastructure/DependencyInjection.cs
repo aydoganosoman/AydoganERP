@@ -1,7 +1,9 @@
 using EInvoice.Application;
+using EInvoice.Application.Inbox;
 using EInvoice.Application.Submissions;
 using EInvoice.Infrastructure.Data;
 using EInvoice.Infrastructure.Services;
+using Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,9 +23,15 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IntegratorRegistry>();
         services.AddScoped<SubmissionProcessor>();
+        services.AddScoped<DespatchAnswerService>();
+        services.AddScoped<IEDocumentStates, EDocumentStates>();
 
         services.Configure<SubmissionDispatcherOptions>(configuration.GetSection("EInvoice:Dispatcher"));
         services.AddHostedService<SubmissionDispatcher>();
+
+        services.AddScoped<InboxService>();
+        services.Configure<InboxSyncOptions>(configuration.GetSection(InboxSyncOptions.Section));
+        services.AddHostedService<InboxSyncWorker>();
         return services;
     }
 }

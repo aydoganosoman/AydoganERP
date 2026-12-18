@@ -39,15 +39,16 @@ internal sealed class BienSoapClient
     /// of the request throws <see cref="IntegratorRejectedException"/>; anything that may pass later throws
     /// <see cref="IntegratorUnavailableException"/>. The result's own IsSucceded is left to the caller.
     /// </summary>
+    /// <param name="contract">The service contract: IIntegration for invoices, IDespatchIntegration for despatches.</param>
     public async Task<XElement> CallAsync(Uri endpoint, EInvoiceCredentials account, string operation, object? arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string contract = "IIntegration")
     {
         var envelope = Envelope(account, new XElement(Service + operation, arguments));
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new StringContent(envelope.ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml")
         };
-        request.Headers.TryAddWithoutValidation("SOAPAction", $"\"http://tempuri.org/IIntegration/{operation}\"");
+        request.Headers.TryAddWithoutValidation("SOAPAction", $"\"http://tempuri.org/{contract}/{operation}\"");
 
         HttpResponseMessage response;
         try
@@ -56,11 +57,11 @@ internal sealed class BienSoapClient
         }
         catch (HttpRequestException exception)
         {
-            throw new IntegratorUnavailableException("Bien could not be reached.", exception);
+            throw new IntegratorUnavailableException("Bien'e ulaşılamadı.", exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new IntegratorUnavailableException("Bien did not answer in time.", exception);
+            throw new IntegratorUnavailableException("Bien zamanında yanıt vermedi.", exception);
         }
 
         using (response)
@@ -77,7 +78,7 @@ internal sealed class BienSoapClient
             }
 
             return body.Descendants(Service + operation + "Result").FirstOrDefault()
-                   ?? throw new IntegratorUnavailableException($"Bien answered {operation} without a result.");
+                   ?? throw new IntegratorUnavailableException($"Bien {operation} işlemine sonuçsuz yanıt verdi.");
         }
     }
 
@@ -141,21 +142,21 @@ internal sealed class BienSoapClient
         if (localCode is "InvalidSecurity" or "FailedAuthentication" or "InvalidSecurityToken"
             || reason.Contains("yetkiniz yok", StringComparison.OrdinalIgnoreCase))
         {
-            return new IntegratorRejectedException("Bien did not accept the e-invoice username or password.");
+            return new IntegratorRejectedException("Bien e-fatura kullanıcı adını ya da şifresini kabul etmedi.");
         }
 
         return localCode == "Client"
-            ? new IntegratorRejectedException($"Bien refused the request: {reason}")
+            ? new IntegratorRejectedException($"Bien isteği reddetti: {reason}")
             : new IntegratorUnavailableException($"Bien failed: {reason}");
     }
 
     private static Exception FromStatus(HttpStatusCode status) => status switch
     {
         HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-            new IntegratorRejectedException("Bien did not accept the e-invoice username or password."),
+            new IntegratorRejectedException("Bien e-fatura kullanıcı adını ya da şifresini kabul etmedi."),
         HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError =>
-            new IntegratorUnavailableException($"Bien answered {(int)status}."),
-        >= HttpStatusCode.BadRequest => new IntegratorRejectedException($"Bien refused the request ({(int)status})."),
-        _ => new IntegratorUnavailableException($"Bien answered {(int)status} without a SOAP message.")
+            new IntegratorUnavailableException($"Bien {(int)status} koduyla yanıt verdi."),
+        >= HttpStatusCode.BadRequest => new IntegratorRejectedException($"Bien isteği reddetti ({(int)status})."),
+        _ => new IntegratorUnavailableException($"Bien SOAP mesajı olmadan {(int)status} koduyla yanıt verdi.")
     };
 }

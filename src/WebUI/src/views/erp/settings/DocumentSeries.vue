@@ -1,9 +1,192 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useConfirm } from 'primevue/useconfirm';
+import { useToast } from 'primevue/usetoast';
+import api from '@/lib/axios';
+import { apiErrorMessage } from '@/lib/errors';
+import { useAuthStore } from '@/stores/auth';
+
+interface Series {
+    id: string;
+    documentType: number;
+    prefix: string;
+    isDefault: boolean;
+    isActive: boolean;
+    isUsed: boolean;
+}
+
+const documentTypes = [
+    { value: 0, label: 'E-Fatura' },
+    { value: 1, label: 'E-Arşiv' },
+    { value: 2, label: 'E-İrsaliye' },
+    { value: 3, label: 'E-Müstahsil' },
+    { value: 4, label: 'E-Serbest Meslek' }
+];
+
+const toast = useToast();
+const confirm = useConfirm();
+const auth = useAuthStore();
+const canEdit = computed(() => auth.hasPermission('company.update'));
+
+const series = ref<Series[]>([]);
+const loading = ref(true);
+const dialogVisible = ref(false);
+const saving = ref(false);
+const error = ref('');
+const editing = ref<Series | null>(null);
+const form = ref({ documentType: 0, prefix: '', isDefault: false, isActive: true });
+
+// One table per document type reads better than a flat list.
+const groups = computed(() =>
+    documentTypes.map((t) => ({ ...t, items: series.value.filter((s) => s.documentType === t.value).sort((a, b) => a.prefix.localeCompare(b.prefix)) }))
+);
+
+onMounted(load);
+
+async function load() {
+    loading.value = true;
+    try {
+        const { data } = await api.get<Series[]>('/company-settings/document-series');
+        series.value = data;
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Belge serileri yüklenemedi', detail: apiErrorMessage(e), life: 6000 });
+    } finally {
+        loading.value = false;
+    }
+}
+
+function openNew(documentType = 0) {
+    editing.value = null;
+    form.value = { documentType, prefix: '', isDefault: !series.value.some((s) => s.documentType === documentType && s.isDefault), isActive: true };
+    error.value = '';
+    dialogVisible.value = true;
+}
+
+function openEdit(s: Series) {
+    editing.value = s;
+    form.value = { documentType: s.documentType, prefix: s.prefix, isDefault: s.isDefault, isActive: s.isActive };
+    error.value = '';
+    dialogVisible.value = true;
+}
+
+const prefixValid = computed(() => /^[A-Za-z0-9]{3}$/.test(form.value.prefix));
+
+async function save() {
+    if (!prefixValid.value) return;
+    saving.value = true;
+    error.value = '';
+    const prefix = form.value.prefix.toUpperCase();
+    try {
+        if (editing.value) {
+            await api.put(`/company-settings/document-series/${editing.value.id}`, {
+                prefix,
+                isDefault: form.value.isActive && form.value.isDefault,
+                isActive: form.value.isActive
+            });
+        } else {
+            await api.post('/company-settings/document-series', { documentType: form.value.documentType, prefix, isDefault: form.value.isDefault });
+        }
+        toast.add({ severity: 'success', summary: `${prefix} serisi kaydedildi.`, life: 3000 });
+        dialogVisible.value = false;
+        await load();
+    } catch (e) {
+        error.value = apiErrorMessage(e, 'Seri kaydedilemedi.');
+    } finally {
+        saving.value = false;
+    }
+}
+
+function remove(s: Series) {
+    confirm.require({
+        header: 'Seriyi sil',
+        message: `${s.prefix} serisi silinsin mi?`,
+        icon: 'pi pi-exclamation-triangle',
+        rejectProps: { label: 'Vazgeç', severity: 'secondary', outlined: true },
+        acceptProps: { label: 'Sil', severity: 'danger' },
+        accept: async () => {
+            try {
+                await api.delete(`/company-settings/document-series/${s.id}`);
+                toast.add({ severity: 'success', summary: `${s.prefix} serisi silindi.`, life: 3000 });
+                await load();
+            } catch (e) {
+                toast.add({ severity: 'error', summary: 'Silinemedi', detail: apiErrorMessage(e), life: 6000 });
+            }
+        }
+    });
+}
 </script>
 
 <template>
     <div class="card">
-        <h2 class="text-2xl font-bold mb-4">Belge Serileri</h2>
-        <p class="text-muted-color">Yakinda...</p>
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h2 class="text-2xl font-bold m-0">Belge Serileri</h2>
+                <p class="text-muted-color m-0 mt-1">E-belge numaraları seri önekiyle başlar: örneğin ABC2026000000001. Her belge türünün bir varsayılan serisi olur.</p>
+            </div>
+            <Button v-if="canEdit" label="Yeni Seri" icon="pi pi-plus" @click="openNew()" />
+        </div>
+
+        <div v-if="loading" class="flex justify-center py-8"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" aria-label="Yükleniyor" /></div>
+
+        <div v-else class="flex flex-col gap-6">
+            <section v-for="group in groups" :key="group.value">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-lg font-semibold m-0">{{ group.label }}</h3>
+                    <Button v-if="canEdit" label="Seri ekle" icon="pi pi-plus" text size="small" @click="openNew(group.value)" />
+                </div>
+                <DataTable :value="group.items" dataKey="id" size="small">
+                    <template #empty><div class="text-muted-color py-2">Bu tür için seri yok.</div></template>
+                    <Column header="Önek">
+                        <template #body="{ data }">
+                            <span class="font-mono font-medium">{{ data.prefix }}</span>
+                            <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
+                        </template>
+                    </Column>
+                    <Column header="Durum">
+                        <template #body="{ data }">
+                            <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+                        </template>
+                    </Column>
+                    <Column header="Kullanım">
+                        <template #body="{ data }">{{ data.isUsed ? 'Numara verdi' : 'Henüz kullanılmadı' }}</template>
+                    </Column>
+                    <Column v-if="canEdit" style="width: 7rem" bodyClass="text-right">
+                        <template #body="{ data }">
+                            <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
+                            <Button v-tooltip.left="data.isUsed ? 'Numara vermiş seri silinemez; pasif yapabilirsiniz.' : undefined" icon="pi pi-trash" text rounded
+                                severity="danger" aria-label="Sil" :disabled="data.isUsed" @click="remove(data)" />
+                        </template>
+                    </Column>
+                </DataTable>
+            </section>
+        </div>
+
+        <Dialog v-model:visible="dialogVisible" :header="editing ? 'Seriyi Düzenle' : 'Yeni Seri'" modal :style="{ width: '28rem' }" :breakpoints="{ '640px': '95vw' }">
+            <form class="flex flex-col gap-4" @submit.prevent="save">
+                <Message v-if="error" severity="error">{{ error }}</Message>
+                <div class="flex flex-col gap-2">
+                    <label for="ds-type" class="font-medium">Belge türü</label>
+                    <Select inputId="ds-type" v-model="form.documentType" :options="documentTypes" optionLabel="label" optionValue="value" :disabled="!!editing" fluid />
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="ds-prefix" class="font-medium">Önek</label>
+                    <InputText id="ds-prefix" v-model="form.prefix" maxlength="3" class="font-mono uppercase" :disabled="editing?.isUsed"
+                        :invalid="form.prefix.length > 0 && !prefixValid" autofocus />
+                    <small class="text-muted-color">{{ editing?.isUsed ? 'Numara vermiş serinin öneki değiştirilemez.' : 'Tam üç harf ya da rakam.' }}</small>
+                </div>
+                <div v-if="editing" class="flex items-center gap-2">
+                    <ToggleSwitch inputId="ds-active" v-model="form.isActive" />
+                    <label for="ds-active">Aktif</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <ToggleSwitch inputId="ds-default" v-model="form.isDefault" :disabled="!form.isActive" />
+                    <label for="ds-default">Bu tür için varsayılan seri</label>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <Button label="Vazgeç" severity="secondary" outlined type="button" @click="dialogVisible = false" />
+                    <Button label="Kaydet" icon="pi pi-check" type="submit" :loading="saving" :disabled="!prefixValid" />
+                </div>
+            </form>
+        </Dialog>
     </div>
 </template>

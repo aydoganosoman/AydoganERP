@@ -1,164 +1,135 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import type { DataTablePageEvent } from 'primevue/datatable';
+import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
+import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import type { Product } from '@/lib/products';
+import { useUnitCodes } from '@/lib/useUnitCodes';
+import { useAuthStore } from '@/stores/auth';
 
-const products = ref<any[]>([]);
-const loading = ref(true);
-const dialogVisible = ref(false);
-const saving = ref(false);
-const editingProduct = ref<any>(null);
+const router = useRouter();
+const toast = useToast();
+const auth = useAuthStore();
+const { unitName } = useUnitCodes();
 
-const productTypeOptions = [
-    { label: 'Fiziksel Urun', value: 0 },
-    { label: 'Hizmet', value: 1 }
+const statusOptions = [
+    { value: true, label: 'Aktif' },
+    { value: false, label: 'Pasif' },
+    { value: null, label: 'Tümü' }
 ];
 
-const form = ref({
-    name: '',
-    sku: '',
-    description: '',
-    barcode: '',
-    unit: '',
-    productType: 0,
-    price: 0,
-    stockQuantity: 0,
-    isActive: true
-});
+const products = ref<Product[]>([]);
+const total = ref(0);
+const page = ref(1);
+const pageSize = ref(20);
+const search = ref('');
+const isActive = ref<boolean | null>(true);
+const loading = ref(true);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(fetchProducts);
+onMounted(load);
 
-async function fetchProducts() {
+async function load() {
     loading.value = true;
     try {
-        const { data } = await api.get('/products');
-        products.value = Array.isArray(data) ? data : (data.items ?? []);
+        const params: Record<string, unknown> = { page: page.value, pageSize: pageSize.value };
+        if (search.value.trim()) params.q = search.value.trim();
+        if (isActive.value !== null) params.isActive = isActive.value;
+        const { data } = await api.get('/products', { params });
+        products.value = data.items;
+        total.value = data.totalCount;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Ürünler yüklenemedi', detail: apiErrorMessage(error), life: 6000 });
     } finally {
         loading.value = false;
     }
 }
 
-function openNew() {
-    editingProduct.value = null;
-    form.value = { name: '', sku: '', description: '', barcode: '', unit: '', productType: 0, price: 0, stockQuantity: 0, isActive: true };
-    dialogVisible.value = true;
+function reloadFromFirstPage() {
+    page.value = 1;
+    load();
 }
 
-function openEdit(product: any) {
-    editingProduct.value = product;
-    form.value = {
-        name: product.name,
-        sku: product.sku,
-        description: product.description ?? '',
-        barcode: product.barcode ?? '',
-        unit: product.unit ?? '',
-        productType: product.productType,
-        price: product.price,
-        stockQuantity: product.stockQuantity,
-        isActive: product.isActive
-    };
-    dialogVisible.value = true;
+function onSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(reloadFromFirstPage, 300);
 }
 
-async function save() {
-    saving.value = true;
-    try {
-        if (editingProduct.value) {
-            await api.put(`/products/${editingProduct.value.id}`, form.value);
-        } else {
-            await api.post('/products', form.value);
-        }
-        dialogVisible.value = false;
-        await fetchProducts();
-    } finally {
-        saving.value = false;
-    }
+function onPage(event: DataTablePageEvent) {
+    page.value = event.page + 1;
+    pageSize.value = event.rows;
+    load();
 }
 
-function productTypeLabel(type: number) {
-    return type === 1 ? 'Hizmet' : 'Fiziksel Urun';
+function money(value: number, currency: number) {
+    const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
+    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
 }
 </script>
 
 <template>
     <div class="card">
-        <div class="flex justify-between items-center mb-4">
-            <h2 class="text-2xl font-bold">Urunler</h2>
-            <Button label="Yeni Urun" icon="pi pi-plus" @click="openNew" />
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+            <h2 class="text-2xl font-bold m-0">Ürünler</h2>
+            <Button v-if="auth.hasPermission('product.create')" label="Yeni Ürün" icon="pi pi-plus" @click="router.push({ name: 'product-new' })" />
         </div>
 
-        <DataTable :value="products" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 60rem">
-            <Column field="name" header="Urun Adi" sortable />
-            <Column field="sku" header="SKU" sortable />
-            <Column field="barcode" header="Barkod" />
-            <Column field="unit" header="Birim" />
-            <Column header="Tur">
-                <template #body="{ data }">{{ productTypeLabel(data.productType) }}</template>
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+            <IconField class="flex-1 min-w-64">
+                <InputIcon class="pi pi-search" />
+                <InputText v-model="search" placeholder="Stok kodu, ad veya barkod ara" fluid aria-label="Ürün ara" @input="onSearch" />
+            </IconField>
+            <SelectButton v-model="isActive" :options="statusOptions" optionLabel="label" optionValue="value" :allowEmpty="false" aria-label="Durum" @change="reloadFromFirstPage" />
+        </div>
+
+        <DataTable
+            :value="products"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :rowsPerPageOptions="[10, 20, 50, 100]"
+            :totalRecords="total"
+            :first="(page - 1) * pageSize"
+            dataKey="id"
+            rowHover
+            class="cursor-pointer"
+            tableStyle="min-width: 60rem"
+            currentPageReportTemplate="{totalRecords} kayıttan {first}-{last}"
+            paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown CurrentPageReport"
+            @page="onPage"
+            @row-click="(e) => router.push({ name: 'product-detail', params: { id: e.data.id } })"
+        >
+            <template #empty><div class="text-center text-muted-color py-6">Ürün bulunamadı.</div></template>
+            <Column field="sku" header="Stok Kodu" style="width: 10rem" />
+            <Column header="Stok Adı">
+                <template #body="{ data }">
+                    <div class="font-medium">{{ data.name }}</div>
+                    <div v-if="data.name2" class="text-sm text-muted-color">{{ data.name2 }}</div>
+                </template>
             </Column>
-            <Column field="price" header="Fiyat" sortable>
-                <template #body="{ data }">{{ data.price.toFixed(2) }} ₺</template>
+            <Column header="Birim">
+                <template #body="{ data }">{{ unitName(data.unitCode) }}</template>
             </Column>
-            <Column field="stockQuantity" header="Stok" sortable />
+            <Column header="Alış Fiyatı" class="text-right">
+                <template #body="{ data }">{{ money(data.purchasePrice, data.currency) }}</template>
+            </Column>
+            <Column header="Satış Fiyatı" class="text-right">
+                <template #body="{ data }">{{ money(data.salesPrice, data.currency) }}</template>
+            </Column>
+            <Column header="Satış KDV %" class="text-right">
+                <template #body="{ data }">%{{ data.salesVatRate }}</template>
+            </Column>
+            <Column header="Barkod">
+                <template #body="{ data }">{{ data.barcode || '-' }}</template>
+            </Column>
             <Column header="Durum">
                 <template #body="{ data }">
                     <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
                 </template>
             </Column>
-            <Column header="Islemler" style="width: 8rem">
-                <template #body="{ data }">
-                    <Button icon="pi pi-pencil" text rounded @click="openEdit(data)" />
-                </template>
-            </Column>
         </DataTable>
     </div>
-
-    <Dialog v-model:visible="dialogVisible" :header="editingProduct ? 'Urun Duzenle' : 'Yeni Urun'" modal style="width: 36rem">
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Urun Adi *</label>
-                <InputText v-model="form.name" />
-            </div>
-            <div class="flex gap-3">
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">SKU *</label>
-                    <InputText v-model="form.sku" :disabled="!!editingProduct" />
-                </div>
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">Barkod</label>
-                    <InputText v-model="form.barcode" />
-                </div>
-            </div>
-            <div class="flex gap-3">
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">Birim</label>
-                    <InputText v-model="form.unit" placeholder="adet, kg, lt..." />
-                </div>
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">Tur</label>
-                    <Select v-model="form.productType" :options="productTypeOptions" optionLabel="label" optionValue="value" />
-                </div>
-            </div>
-            <div class="flex gap-3">
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">Fiyat (₺) *</label>
-                    <InputNumber v-model="form.price" :minFractionDigits="2" :maxFractionDigits="2" />
-                </div>
-                <div class="flex flex-col gap-1 flex-1">
-                    <label class="font-semibold">Baslangic Stok</label>
-                    <InputNumber v-model="form.stockQuantity" :disabled="!!editingProduct" />
-                </div>
-            </div>
-            <div class="flex flex-col gap-1">
-                <label class="font-semibold">Aciklama</label>
-                <Textarea v-model="form.description" rows="2" />
-            </div>
-            <div class="flex items-center gap-2" v-if="editingProduct">
-                <Checkbox v-model="form.isActive" :binary="true" inputId="isActive" />
-                <label for="isActive">Aktif</label>
-            </div>
-        </div>
-        <template #footer>
-            <Button label="Iptal" text @click="dialogVisible = false" />
-            <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="save" />
-        </template>
-    </Dialog>
 </template>

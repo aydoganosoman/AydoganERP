@@ -91,7 +91,7 @@ public class SaveEInvoiceSettingsHandler : IRequestHandler<SaveEInvoiceSettingsC
         {
             if (!hasNewPassword)
             {
-                throw new ValidationException(new[] { new FluentValidation.Results.ValidationFailure(nameof(request.Password), "A password is required for new settings.") });
+                throw new ValidationException(new[] { new FluentValidation.Results.ValidationFailure(nameof(request.Password), "Yeni ayarlar için şifre gerekli.") });
             }
 
             settings = new CompanyEInvoiceSettings(company.TenantId, company.Id, Protect(request.Password!, company.Id));

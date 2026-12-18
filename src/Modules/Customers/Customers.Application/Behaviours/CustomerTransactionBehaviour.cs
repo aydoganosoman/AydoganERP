@@ -8,7 +8,5 @@ public class CustomerTransactionBehaviour<TRequest, TResponse> : TenantTransacti
     where TRequest : notnull, ICustomerRequest
 {
     public CustomerTransactionBehaviour(ICustomerDbContext db, ITenantContext tenantContext)
-        : base(db.Database, tenantContext)
-    {
-    }
+        : base(db.Database, tenantContext) { }
 }

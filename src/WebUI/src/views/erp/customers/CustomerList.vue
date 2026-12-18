@@ -1,28 +1,97 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import api from '@/lib/axios';
+import { onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useToast } from 'primevue/usetoast';
+import ListToolbar from '@/components/list/ListToolbar.vue';
+import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { apiErrorMessage } from '@/lib/errors';
+import { customerStatuses, customerTypes, labelOf, partyTypes, statusOf, type CustomerSummary } from '@/lib/customers';
+import { useAuthStore } from '@/stores/auth';
 
-const customers = ref([]);
-const loading = ref(true);
+const router = useRouter();
+const toast = useToast();
+const auth = useAuthStore();
 
-onMounted(async () => {
-    try {
-        const { data } = await api.get('/customers');
-        customers.value = data.items ?? data;
-    } finally {
-        loading.value = false;
-    }
+const ALL = 'all';
+const statusFilters = [{ value: ALL, label: 'Tümü' }, ...customerStatuses.map((s) => ({ value: String(s.value), label: s.label }))];
+
+type CustomerFilters = { q: string; type: number | null; status: string };
+const list = useServerList<CustomerSummary, CustomerFilters>({
+    url: '/customers',
+    filters: () => ({ q: '', type: null, status: '0' }),
+    toParams: (f) => ({ q: f.q.trim() || undefined, type: f.type ?? undefined, status: f.status === ALL ? undefined : f.status }),
+    onError: (error) => toast.add({ severity: 'error', summary: 'Müşteriler yüklenemedi', detail: apiErrorMessage(error), life: 6000 })
 });
+const { rows: customers, total, loading, first, pageSize, filters } = list;
+const filtered = () => !!filters.q || filters.type !== null || filters.status !== '0';
+
+onMounted(list.load);
 </script>
 
 <template>
     <div class="card">
-        <h2 class="text-2xl font-bold mb-4">Musteriler</h2>
-        <DataTable :value="customers" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
-            <Column field="code" header="Kod" sortable />
-            <Column field="customerName" header="Ad / Unvan" sortable />
-            <Column field="type" header="Tur" />
-            <Column field="status" header="Durum" />
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold m-0">Müşteriler</h2>
+            <Button v-if="auth.hasPermission('customer.create')" label="Yeni Müşteri" icon="pi pi-plus" @click="router.push({ name: 'customer-new' })" />
+        </div>
+        <ListToolbar :loading="loading" @filter="list.apply" @clear="list.clear">
+            <template #quick>
+                <IconField class="grow sm:grow-0 sm:w-80">
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="filters.q" placeholder="Unvan, kod ya da VKN ara" aria-label="Ara" maxlength="100" fluid />
+                </IconField>
+                <Select v-model="filters.type" :options="customerTypes" optionLabel="label" optionValue="value" showClear placeholder="Tüm türler" aria-label="Tür"
+                    class="w-56" @change="list.apply" />
+                <Select v-model="filters.status" :options="statusFilters" optionLabel="label" optionValue="value" aria-label="Durum" class="w-40" @change="list.apply" />
+            </template>
+        </ListToolbar>
+        <DataTable
+            :value="customers"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :rowsPerPageOptions="rowsPerPageOptions"
+            :totalRecords="total"
+            :first="first"
+            dataKey="id"
+            rowHover
+            class="cursor-pointer"
+            :currentPageReportTemplate="currentPageReportTemplate"
+            :paginatorTemplate="paginatorTemplate"
+            @page="list.onPage"
+            @row-click="(e) => router.push({ name: 'customer-detail', params: { id: e.data.id } })"
+        >
+            <template #empty>
+                <div class="text-center text-muted-color py-6">{{ filtered() ? 'Bu ölçütlere uyan müşteri yok.' : 'Henüz müşteri yok.' }}</div>
+            </template>
+            <Column field="code" header="Kod" style="width: 9rem" />
+            <Column header="Ad / Unvan">
+                <template #body="{ data }">
+                    <div class="font-medium">{{ data.customerName }}</div>
+                    <div class="text-sm text-muted-color">{{ labelOf(partyTypes, data.partyType) }}</div>
+                </template>
+            </Column>
+            <Column header="Tür">
+                <template #body="{ data }">{{ labelOf(customerTypes, data.type) }}</template>
+            </Column>
+            <Column header="VKN / TCKN">
+                <template #body="{ data }">{{ data.taxInfo?.taxNumber || '-' }}</template>
+            </Column>
+            <Column header="Telefon">
+                <template #body="{ data }">{{ data.contact?.phone || '-' }}</template>
+            </Column>
+            <Column header="E-posta">
+                <template #body="{ data }">{{ data.contact?.email || '-' }}</template>
+            </Column>
+            <Column header="Şehir">
+                <template #body="{ data }">{{ data.cityName || '-' }}</template>
+            </Column>
+            <Column header="Durum">
+                <template #body="{ data }">
+                    <Tag :value="statusOf(data.status).label" :severity="statusOf(data.status).severity" />
+                </template>
+            </Column>
         </DataTable>
     </div>
 </template>

@@ -54,7 +54,7 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
             ? await AllocateAsync(invoice, cancellationToken)
             : request.DocumentNumber ?? throw new ValidationException(new[]
             {
-                new ValidationFailure(nameof(request.DocumentNumber), "An incoming invoice needs the supplier's document number.")
+                new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
 
         invoice.Issue(number);
@@ -64,17 +64,60 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
 
     private Task<string> AllocateAsync(Invoice invoice, CancellationToken cancellationToken)
     {
-        var documentType = invoice.DocumentType switch
-        {
-            EDocumentType.EInvoice => DocumentType.EInvoice,
-            EDocumentType.EArchive => DocumentType.EArchive,
-            _ => throw new InvalidOperationException("Only e-documents take a series number.")
-        };
+        var documentType = InvoiceNumbering.SeriesType(invoice.DocumentType)
+            ?? throw new InvalidOperationException("Only e-documents take a series number.");
 
         var transaction = _db.CurrentDbTransaction
             ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
         var year = TurkeyTime.FromUtc(invoice.InvoiceDate).Year;
-        return _numbers.AllocateAsync(documentType, year, transaction, cancellationToken: cancellationToken);
+        return _numbers.AllocateAsync(documentType, year, transaction, invoice.DocumentSeriesId, cancellationToken);
+    }
+}
+
+internal static class InvoiceNumbering
+{
+    /// <summary>The series type an outgoing invoice is numbered from; paper invoices take none.</summary>
+    public static DocumentType? SeriesType(EDocumentType documentType) => documentType switch
+    {
+        EDocumentType.EInvoice => DocumentType.EInvoice,
+        EDocumentType.EArchive => DocumentType.EArchive,
+        _ => null
+    };
+}
+
+/// <summary>
+/// The number an outgoing invoice of this type would take from the series if issued now, for the form to show.
+/// Nothing is taken: an invoice issued in between takes it first.
+/// </summary>
+public record GetNextInvoiceNumberQuery(
+    InvoiceType InvoiceType,
+    EDocumentType DocumentType,
+    Guid? SeriesId = null,
+    DateTime? InvoiceDate = null) : IRequest<NextInvoiceNumberDto>, IFinanceRequest;
+
+public class GetNextInvoiceNumberHandler : IRequestHandler<GetNextInvoiceNumberQuery, NextInvoiceNumberDto>
+{
+    private readonly IFinanceDbContext _db;
+    private readonly IDocumentNumberAllocator _numbers;
+
+    public GetNextInvoiceNumberHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers)
+    {
+        _db = db;
+        _numbers = numbers;
+    }
+
+    public async Task<NextInvoiceNumberDto> Handle(GetNextInvoiceNumberQuery request, CancellationToken cancellationToken)
+    {
+        if (request.InvoiceType != InvoiceType.Outgoing || InvoiceNumbering.SeriesType(request.DocumentType) is not { } type)
+        {
+            return new NextInvoiceNumberDto(null);
+        }
+
+        var transaction = _db.CurrentDbTransaction
+            ?? throw new InvalidOperationException("The query must run inside the request transaction.");
+        var date = request.InvoiceDate ?? DateTime.UtcNow;
+        var year = (date.Kind == DateTimeKind.Utc ? TurkeyTime.FromUtc(date) : date).Year;
+        return new NextInvoiceNumberDto(await _numbers.PeekAsync(type, year, transaction, request.SeriesId, cancellationToken));
     }
 }
 
@@ -93,6 +136,7 @@ public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
             ?? throw new NotFoundException(nameof(Invoice), request.Id);
 
         invoice.Cancel();
+        await Despatches.DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }

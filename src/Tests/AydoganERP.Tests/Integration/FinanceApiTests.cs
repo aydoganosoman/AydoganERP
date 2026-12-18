@@ -99,7 +99,7 @@ public class FinanceApiTests
 
         Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
         var problem = await update.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Contains("draft", problem.GetProperty("detail").GetString());
+        Assert.Contains("taslak", problem.GetProperty("detail").GetString());
     }
 
     [Fact]
@@ -143,6 +143,29 @@ public class FinanceApiTests
 
         Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
         Assert.Equal("TED2026000000123", (await issued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("documentNumber").GetString());
+    }
+
+    [Fact]
+    public async Task IncomingNumber_MayRepeatAcrossSellers_ButNotForOneSeller()
+    {
+        var account = await RegisterAsync();
+
+        async Task<HttpResponseMessage> RecordAsync(string sellerTaxNumber)
+        {
+            var created = await CreateAsync(account.Token, new
+            {
+                invoiceType = 1,
+                invoiceDate = "2026-12-17T09:00:00Z",
+                party = new { taxNumber = sellerTaxNumber, name = "Tedarikçi " + sellerTaxNumber },
+                lines = new[] { new { description = "Hizmet", quantity = 1m, unitPrice = 100m, vatRate = 20m } }
+            });
+            return await SendAsync(HttpMethod.Post, $"/api/finance/invoices/{created.GetProperty("id").GetString()}/issue",
+                account.Token, new { documentNumber = "ABC2026000000001" });
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await RecordAsync("1111111111")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await RecordAsync("2222222222")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await RecordAsync("1111111111")).StatusCode);
     }
 
     [Fact]

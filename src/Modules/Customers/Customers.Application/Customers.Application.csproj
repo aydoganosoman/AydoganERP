@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Customers.Domain\Customers.Domain.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\SystemReference\SystemReference.Contracts\SystemReference.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,25 @@
 using System;
+using System.Collections.Generic;
 
 namespace TenantManagement.Domain.Entities;
+
+/// <summary>The plans a tenant can be on.</summary>
+public static class TenantPlans
+{
+    public const string Basic = "Basic";
+    public const string Standard = "Standard";
+    public const string Enterprise = "Enterprise";
+
+    public static readonly IReadOnlyList<string> All = [Basic, Standard, Enterprise];
+
+    /// <summary>How many users a plan allows; null means no limit.</summary>
+    public static int? UserLimit(string plan) => plan switch
+    {
+        Basic => 5,
+        Standard => 25,
+        _ => null
+    };
+}
 
 public class Tenant
 {
@@ -11,6 +30,23 @@ public class Tenant
     public bool IsActive { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public string Plan { get; private set; } = null!; // e.g. "Basic", "Standard", "Enterprise"
+
+    /// <summary>Set by hand to replace the plan's user limit: null follows the plan, 0 means no limit.</summary>
+    public int? UserLimitOverride { get; private set; }
+
+    /// <summary>The number of users this tenant may have; null means no limit.</summary>
+    public int? UserLimit => UserLimitOverride switch
+    {
+        null => TenantPlans.UserLimit(Plan),
+        0 => null,
+        var limit => limit
+    };
+
+    public void SetUserLimitOverride(int? limit)
+    {
+        if (limit < 0) throw new ArgumentOutOfRangeException(nameof(limit), "User limit cannot be negative.");
+        UserLimitOverride = limit;
+    }
 
     // EF Core Constructor
     private Tenant() { }

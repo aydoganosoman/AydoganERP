@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,4 +16,7 @@ public interface IEInvoiceCredentialStore
 {
     /// <summary>Returns null when the company has no active settings.</summary>
     Task<EInvoiceCredentials?> GetActiveAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Every company with an active account, for background work; no credentials are read.</summary>
+    Task<IReadOnlyList<(Guid TenantId, Guid CompanyId)>> ListActiveCompaniesAsync(CancellationToken cancellationToken = default);
 }

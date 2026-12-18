@@ -19,6 +19,7 @@ public interface ICompanySettingsDbContext
     DbSet<CompanyBankAccount> BankAccounts { get; }
     DbSet<DocumentSeries> DocumentSeries { get; }
     DbSet<DocumentSeriesCounter> DocumentSeriesCounters { get; }
+    DbSet<CompanyDefaults> CompanyDefaults { get; }
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
@@ -67,13 +68,13 @@ public abstract class BankAccountValidator<T> : AbstractValidator<T>
     protected BankAccountValidator()
     {
         RuleFor(c => c.BankName).NotEmpty().MaximumLength(150);
-        RuleFor(c => c.Iban).Must(Iban.IsValid).WithMessage("IBAN is not valid.");
+        RuleFor(c => c.Iban).Must(Iban.IsValid).WithMessage("IBAN geçerli değil.");
         RuleFor(c => c.Currency).IsInEnum();
         RuleFor(c => c.BranchName).MaximumLength(150);
         RuleFor(c => c.AccountNo).MaximumLength(50);
         RuleFor(c => c.AccountName).MaximumLength(150);
         RuleFor(c => c.SwiftCode).Matches("^[A-Za-z0-9]{8}([A-Za-z0-9]{3})?$").When(c => !string.IsNullOrEmpty(c.SwiftCode))
-            .WithMessage("SWIFT code must have 8 or 11 letters and digits.");
+            .WithMessage("SWIFT kodu 8 ya da 11 harf ve rakamdan oluşmalı.");
     }
 }
 
@@ -200,7 +201,7 @@ public abstract class DocumentSeriesValidator<T> : AbstractValidator<T>
 {
     protected void ValidatePrefix(Func<T, string> prefix) =>
         RuleFor(c => prefix(c))
-            .Matches("^[A-Za-z0-9]{3}$").WithMessage("Prefix must be exactly three letters or digits.")
+            .Matches("^[A-Za-z0-9]{3}$").WithMessage("Seri öneki tam olarak üç harf ya da rakam olmalı.")
             .OverridePropertyName("Prefix");
 }
 
@@ -262,7 +263,7 @@ public class UpdateDocumentSeriesValidator : DocumentSeriesValidator<UpdateDocum
     public UpdateDocumentSeriesValidator()
     {
         ValidatePrefix(c => c.Prefix);
-        RuleFor(c => c).Must(c => c.IsActive || !c.IsDefault).WithMessage("An inactive series cannot be the default.");
+        RuleFor(c => c).Must(c => c.IsActive || !c.IsDefault).WithMessage("Pasif bir seri varsayılan olamaz.");
     }
 }
 
@@ -284,7 +285,7 @@ public class UpdateDocumentSeriesHandler : IRequestHandler<UpdateDocumentSeriesC
         // Issued numbers carry the prefix, so changing it would break the series' history.
         if (isUsed && DocumentSeries.NormalizePrefix(request.Prefix) != series.Prefix)
         {
-            throw Rejection.Of(nameof(request.Prefix), "The prefix of a series that issued numbers cannot change.");
+            throw Rejection.Of(nameof(request.Prefix), "Numara vermiş bir serinin öneki değiştirilemez.");
         }
 
         series.ChangePrefix(request.Prefix);
@@ -317,7 +318,7 @@ public class DeleteDocumentSeriesHandler : IRequestHandler<DeleteDocumentSeriesC
 
         if (await _db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == series.Id, cancellationToken))
         {
-            throw Rejection.Of(nameof(request.Id), "A series that issued numbers cannot be deleted; deactivate it instead.");
+            throw Rejection.Of(nameof(request.Id), "Numara vermiş bir seri silinemez; bunun yerine pasif yapın.");
         }
 
         _db.DocumentSeries.Remove(series);

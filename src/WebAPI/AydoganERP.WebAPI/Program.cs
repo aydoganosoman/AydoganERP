@@ -91,6 +91,9 @@ builder.Services.AddRequestHandlers(typeof(CreateInvoiceCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(CreateCategoryCommand).Assembly);
 builder.Services.AddRequestHandlers(typeof(SendInvoiceCommand).Assembly);
 
+// Users read the validation messages; FluentValidation ships Turkish ones.
+FluentValidation.ValidatorOptions.Global.LanguageManager.Culture = new System.Globalization.CultureInfo("tr");
+FluentValidation.ValidatorOptions.Global.DisplayNameResolver = AydoganERP.WebAPI.Validation.TurkishDisplayNames.Resolve;
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProductCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCustomerCommand>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCompanyCommand>();
@@ -159,6 +162,8 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("MasterDb")));
 
 builder.Services.AddScoped<IIdentityDbContext>(provider => provider.GetRequiredService<IdentityDbContext>());
+builder.Services.AddScoped<ITenantMemberDirectory, TenantMemberDirectory>();
+builder.Services.AddScoped<ITenantAdminOnboarding, TenantAdminOnboarding>();
 builder.Services.AddScoped<AccessGuard>();
 
 // Register Inventory DbContext (with RLS)
@@ -166,6 +171,7 @@ builder.Services.AddDbContext<InventoryDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 
 builder.Services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
+builder.Services.AddScoped<Inventory.Contracts.IProductSalesTerms, Inventory.Infrastructure.Services.ProductSalesTerms>();
 
 // Register Customers DbContext (with RLS)
 builder.Services.AddDbContext<CustomerDbContext>(options =>
@@ -189,6 +195,10 @@ builder.Services.AddDbContext<FinanceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredService<FinanceDbContext>());
 builder.Services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
+builder.Services.AddScoped<IPurchaseInvoiceImporter, PurchaseInvoiceImporter>();
+builder.Services.AddScoped<IDespatchDocumentReader, DespatchDocumentReader>();
+builder.Services.AddScoped<IDocumentPartyDirectory, DocumentPartyDirectory>();
+builder.Services.AddScoped<IFinanceDashboardReader, FinanceDashboardReader>();
 
 // E-documents: the module, its background sender, and one registration per supported integrator.
 builder.Services.AddEInvoiceModule(builder.Configuration);
@@ -199,6 +209,7 @@ builder.Services.AddBienIntegrator(builder.Configuration);
 builder.Services.AddDbContext<SharedDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<ISharedDbContext>(provider => provider.GetRequiredService<SharedDbContext>());
+builder.Services.AddScoped<Shared.Contracts.IClassificationDirectory, Shared.Infrastructure.Services.ClassificationDirectory>();
 
 // Configure JWT Authentication
 var jwtSecret = builder.Configuration["Jwt:Secret"];
@@ -304,27 +315,10 @@ using (var scope = app.Services.CreateScope())
     referenceDb.Database.SetConnectionString(appMigrationsConnection);
     referenceDb.Database.Migrate();
 
-    if (!referenceDb.Cities.Any())
+    var placesAdded = SystemReference.Infrastructure.Data.Seed.PlaceSeed.Apply(referenceDb);
+    if (placesAdded > 0)
     {
-        var istanbul = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İstanbul", "34");
-        var ankara = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "Ankara", "06");
-        var izmir = new SystemReference.Domain.Entities.City(Guid.NewGuid(), "İzmir", "35");
-
-        referenceDb.Cities.AddRange(istanbul, ankara, izmir);
-        referenceDb.SaveChanges();
-
-        var districts = new List<SystemReference.Domain.Entities.District>
-        {
-            new(Guid.NewGuid(), istanbul.Id, "Kadıköy"),
-            new(Guid.NewGuid(), istanbul.Id, "Beşiktaş"),
-            new(Guid.NewGuid(), ankara.Id, "Çankaya"),
-            new(Guid.NewGuid(), ankara.Id, "Kızılay"),
-            new(Guid.NewGuid(), izmir.Id, "Konak"),
-            new(Guid.NewGuid(), izmir.Id, "Karşıyaka")
-        };
-        referenceDb.Districts.AddRange(districts);
-        referenceDb.SaveChanges();
-        Console.WriteLine("[Seed] Seeded lookup data (Cities & Districts)");
+        Console.WriteLine($"[Seed] Seeded lookup data (Cities & Districts): {placesAdded} rows added");
     }
 
     // 4. App DB (Customers)

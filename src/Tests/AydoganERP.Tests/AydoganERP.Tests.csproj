@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\BuildingBlocks.Infrastructure\BuildingBlocks.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Inventory\Inventory.Infrastructure\Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Inventory\Inventory.Barcodes\Inventory.Barcodes.csproj" />
     <ProjectReference Include="..\..\Modules\TenantManagement\TenantManagement.Infrastructure\TenantManagement.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\Identity.Domain\Identity.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
@@ -32,6 +33,7 @@
   <ItemGroup>
     <!-- Bien's published service description: sent requests are validated against its schemas. -->
     <None Include="EInvoice\Bien\BienIntegration.wsdl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="EInvoice\Bien\BienDespatchIntegration.wsdl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

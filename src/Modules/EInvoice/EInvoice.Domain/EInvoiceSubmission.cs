@@ -45,7 +45,10 @@ public class EInvoiceSubmission : ICompanyEntity
     public Guid Ettn { get; private set; }
     public string DocumentNumber { get; private set; } = null!;
 
-    /// <summary>1 = e-invoice, 2 = e-archive; same values as Finance.Contracts.EDocumentKind.</summary>
+    /// <summary>
+    /// 1 = e-invoice, 2 = e-archive, 3 = e-despatch; same values as Finance.Contracts.EDocumentKind. For an
+    /// e-despatch <see cref="InvoiceId"/> holds the despatch's id.
+    /// </summary>
     public int DocumentKind { get; private set; }
 
     /// <summary>Commercial e-invoices wait for the buyer's answer after delivery.</summary>
@@ -76,9 +79,9 @@ public class EInvoiceSubmission : ICompanyEntity
     public static EInvoiceSubmission Create(Guid invoiceId, string providerKey, Guid ettn, string documentNumber,
         int documentKind, bool awaitsBuyerAnswer, DateTime now)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "An integrator is required.");
-        Guard.Against(ettn == Guid.Empty, "An ETTN is required.");
-        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "A document number is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "Entegratör gerekli.");
+        Guard.Against(ettn == Guid.Empty, "ETTN gerekli.");
+        Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
 
         return new EInvoiceSubmission
         {
@@ -140,10 +143,10 @@ public class EInvoiceSubmission : ICompanyEntity
     /// <summary>The company changed integrator before this document left; it goes out through the new one.</summary>
     public void AssignProvider(string providerKey)
     {
-        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "An integrator is required.");
+        Guard.Against(string.IsNullOrWhiteSpace(providerKey), "Entegratör gerekli.");
         if (IsSent)
         {
-            throw new DomainException("A sent document stays with the integrator that has it.");
+            throw new DomainException("Gönderilmiş bir belge, onu alan entegratörde kalır.");
         }
 
         ProviderKey = providerKey;
@@ -154,7 +157,7 @@ public class EInvoiceSubmission : ICompanyEntity
     {
         if (Status != SubmissionStatus.Failed || IsSent)
         {
-            throw new DomainException("Only a document that failed before reaching the integrator can be sent again.");
+            throw new DomainException("Yalnızca entegratöre ulaşmadan hata alan bir belge yeniden gönderilebilir.");
         }
 
         Status = SubmissionStatus.Queued;
@@ -165,10 +168,10 @@ public class EInvoiceSubmission : ICompanyEntity
 
     public void ApplyStatus(SubmissionStatus status, string? providerStatus, string? detail, DateTime now)
     {
-        Guard.Against(status == SubmissionStatus.Queued, "A sent document cannot become queued.");
+        Guard.Against(status == SubmissionStatus.Queued, "Gönderilmiş bir belge yeniden kuyruğa alınamaz.");
         if (!IsSent)
         {
-            throw new DomainException("The document has not been sent yet.");
+            throw new DomainException("Belge henüz gönderilmedi.");
         }
 
         Status = status;
@@ -185,7 +188,7 @@ public class EInvoiceSubmission : ICompanyEntity
     {
         if (!IsSent)
         {
-            throw new DomainException("The document has not been sent yet.");
+            throw new DomainException("Belge henüz gönderilmedi.");
         }
 
         StatusChecks++;
@@ -193,6 +196,32 @@ public class EInvoiceSubmission : ICompanyEntity
         LeasedUntil = null;
         NextAttemptAt = now - SentAt!.Value > StatusFollowUp ? null : now + PollDelay(StatusChecks);
     }
+
+    /// <summary>
+    /// A sent e-archive invoice can be cancelled at GİB while it stands. An e-invoice cannot: its buyer rejects it
+    /// or a return invoice undoes it.
+    /// </summary>
+    public bool CanCancel => DocumentKind == EArchiveKind && IsSent
+        && Status is not (SubmissionStatus.Cancelled or SubmissionStatus.Failed or SubmissionStatus.Rejected);
+
+    /// <summary>Records a cancellation the integrator confirmed.</summary>
+    public void MarkCancelled(string? reason, DateTime now)
+    {
+        if (!CanCancel)
+        {
+            throw new DomainException(DocumentKind == EArchiveKind
+                ? $"Bu durumdaki ({Status}) bir e-arşiv fatura iptal edilemez."
+                : "Yalnızca e-arşiv faturalar iptal edilebilir; e-fatura alıcısı tarafından reddedilir ya da iade faturasıyla geri alınır.");
+        }
+
+        Status = SubmissionStatus.Cancelled;
+        Detail = Truncate(string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
+        LastCheckedAt = now;
+        LeasedUntil = null;
+        NextAttemptAt = null;
+    }
+
+    private const int EArchiveKind = 2;
 
     /// <summary>True when no later status can arrive without someone acting.</summary>
     public bool IsSettled() => Status switch
@@ -212,7 +241,7 @@ public class EInvoiceSubmission : ICompanyEntity
     {
         if (Status != expected)
         {
-            throw new DomainException($"The submission is {Status}, not {expected}.");
+            throw new DomainException($"Gönderim durumu {Status}, beklenen {expected}.");
         }
     }
 

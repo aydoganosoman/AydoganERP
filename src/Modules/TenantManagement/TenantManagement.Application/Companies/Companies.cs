@@ -277,7 +277,7 @@ public class ChangeCompanyStatusHandler : IRequestHandler<ChangeCompanyStatusCom
         }
         else
         {
-            throw new ValidationException(new[] { new ValidationFailure(nameof(request.Status), "The default company cannot be suspended.") });
+            throw new ValidationException(new[] { new ValidationFailure(nameof(request.Status), "Varsayılan firma askıya alınamaz.") });
         }
 
         await _db.SaveChangesAsync(cancellationToken);

@@ -74,12 +74,12 @@ public class CompanyTests
     {
         var account = await RegisterAsync();
         var secondToken = (await ExchangeAsync(account, await CreateCompanyAsync(account.Token, "Ikinci"))).GetProperty("accessToken").GetString()!;
-        var product = new { name = "Urun", sku = "AYNI-SKU", price = 1, stockQuantity = 1 };
+        var product = new { name = "Urun", sku = "AYNI-SKU", salesPrice = 1, stockQuantity = 1 };
 
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.Token, product)).StatusCode);
 
         var list = await (await SendAsync(HttpMethod.Get, "/api/products/", secondToken)).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(0, list.GetArrayLength());
+        Assert.Equal(0, list.GetProperty("items").GetArrayLength());
         Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", secondToken, product)).StatusCode);
     }
 

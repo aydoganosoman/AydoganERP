@@ -1,0 +1,22 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using EInvoice.Application.Dashboard;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace EInvoice.Endpoints;
+
+public class DashboardModule : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        // Each section is filled only for the permissions the caller has; one of them is needed at all.
+        app.MapGet(
+                "/api/dashboard/summary",
+                async (ISender sender, CancellationToken ct) => Results.Ok(await sender.Send(new GetDashboardSummaryQuery(), ct))
+            )
+            .RequireAnyPermission("finance.read", "einvoice.read");
+    }
+}

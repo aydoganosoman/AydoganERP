@@ -28,6 +28,12 @@ public class TenantProvisioningTests
         var tenantId = await CreateTenantAsync(Unique());
 
         await WaitForAdminRoleAsync(tenantId);
+        await PostgresFixture.WaitUntilAsync(
+            async () => await ScalarAsync<long>($"""
+                SELECT count(*) FROM master.outbox_messages
+                WHERE "Payload"->>'TenantId' = '{tenantId}' AND "ProcessedOn" IS NOT NULL
+                """) == 1,
+            "event delivery");
 
         var permissions = await ScalarAsync<long>($"""
             SELECT count(*) FROM master.role_permissions rp
@@ -194,7 +200,7 @@ public class TenantProvisioningTests
 
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/tenants")
         {
-            Content = JsonContent.Create(new { name = "Firma", subdomain, customDomain = (string?)null, plan = "Standard" })
+            Content = JsonContent.Create(new { name = "Firma", subdomain, customDomain = (string?)null, plan = "Standard", adminEmail = "admin-" + subdomain + "@test.local" })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await _client.SendAsync(request);

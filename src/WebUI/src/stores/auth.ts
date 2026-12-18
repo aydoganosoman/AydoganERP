@@ -6,6 +6,8 @@ export interface TenantMembership {
     tenantId: string;
     tenantName: string;
     subdomain: string;
+    /** False while the tenant is suspended; its users cannot enter it. */
+    isActive: boolean;
 }
 
 export interface CompanyInfo {
@@ -35,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isAuthenticated = computed(() => !!tenantToken.value);
     const isUserAuthenticated = computed(() => !!userToken.value);
+    const isGlobalSuperAdmin = computed(() => isUserAuthenticated.value && !!user.value?.isGlobalSuperAdmin);
 
     async function login(email: string, password: string) {
         const { data } = await api.post('/identity/login', { email, password });
@@ -50,7 +53,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     async function exchangeToken(tenantId: string, companyId?: string) {
-        const { data } = await api.post('/identity/token', { tenantId, companyId });
+        // Always exchange the user token: a tenant token belongs to the tenant being left.
+        const headers = userToken.value ? { Authorization: `Bearer ${userToken.value}` } : undefined;
+        const { data } = await api.post('/identity/token', { tenantId, companyId }, { headers });
         tenantToken.value = data.accessToken;
         currentTenantId.value = data.tenantId;
         currentTenantName.value = data.tenantName;
@@ -72,8 +77,32 @@ export const useAuthStore = defineStore('auth', () => {
         return data;
     }
 
+    /** Reloads the memberships, so a tenant granted since login can be chosen without signing in again. */
+    async function refreshMemberships() {
+        if (!userToken.value) return;
+        const { data } = await api.get<TenantMembership[]>('/identity/memberships', { headers: { Authorization: `Bearer ${userToken.value}` } });
+        tenantMemberships.value = data;
+        localStorage.setItem('tenantMemberships', JSON.stringify(data));
+    }
+
     function hasPermission(permission: string): boolean {
         return permissions.value.includes(permission);
+    }
+
+    /** Drops the tenant session and keeps the user signed in, e.g. when the tenant was suspended. */
+    function leaveTenant() {
+        tenantToken.value = null;
+        currentTenantId.value = null;
+        currentTenantName.value = null;
+        currentCompanyId.value = null;
+        currentCompanyName.value = null;
+        companies.value = [];
+        permissions.value = [];
+        roles.value = [];
+
+        for (const key of ['tenantToken', 'currentTenantId', 'currentTenantName', 'currentCompanyId', 'currentCompanyName', 'companies', 'permissions', 'roles']) {
+            localStorage.removeItem(key);
+        }
     }
 
     function logout() {
@@ -116,9 +145,12 @@ export const useAuthStore = defineStore('auth', () => {
         roles,
         isAuthenticated,
         isUserAuthenticated,
+        isGlobalSuperAdmin,
         login,
         exchangeToken,
+        refreshMemberships,
         hasPermission,
+        leaveTenant,
         logout
     };
 });

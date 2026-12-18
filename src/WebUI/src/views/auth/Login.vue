@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore, type TenantMembership } from '@/stores/auth';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -17,9 +17,12 @@ async function handleLogin() {
     errorMessage.value = '';
     try {
         const data = await auth.login(email.value, password.value);
-        if (data.tenantMemberships.length === 1) {
-            await auth.exchangeToken(data.tenantMemberships[0].tenantId);
+        const memberships: TenantMembership[] = data.tenantMemberships;
+        if (memberships.length === 1 && memberships[0].isActive) {
+            await auth.exchangeToken(memberships[0].tenantId);
             router.push({ name: 'dashboard' });
+        } else if (memberships.length === 0 && data.isGlobalSuperAdmin) {
+            router.push({ name: 'admin-tenants' });
         } else {
             router.push({ name: 'select-tenant' });
         }

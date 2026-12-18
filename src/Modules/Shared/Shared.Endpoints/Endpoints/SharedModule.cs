@@ -9,6 +9,7 @@ using Shared.Application.Folders;
 using Shared.Application.Groups;
 using Shared.Application.TagGroups;
 using Shared.Application.Tags;
+using Shared.Domain.Entities;
 
 namespace Shared.Endpoints.Endpoints;
 
@@ -19,8 +20,9 @@ public class SharedModule : ICarterModule
         // ── Categories ───────────────────────────────────────────────
         var categories = app.MapGroup("/api/shared/categories");
 
-        categories.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListCategoriesQuery(), ct)))
+        // active: true/false for active or passive only; usage: Customer, Stock or Document (or 1, 2, 4).
+        categories.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
+            Results.Ok(await sender.Send(new ListCategoriesQuery(active, usage), ct)))
             .RequirePermission("shared.categories.read");
 
         categories.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -46,8 +48,8 @@ public class SharedModule : ICarterModule
         // ── Groups ───────────────────────────────────────────────────
         var groups = app.MapGroup("/api/shared/groups");
 
-        groups.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListGroupsQuery(), ct)))
+        groups.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
+            Results.Ok(await sender.Send(new ListGroupsQuery(active, usage), ct)))
             .RequirePermission("shared.groups.read");
 
         groups.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -73,8 +75,8 @@ public class SharedModule : ICarterModule
         // ── Folders ──────────────────────────────────────────────────
         var folders = app.MapGroup("/api/shared/folders");
 
-        folders.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListFoldersQuery(), ct)))
+        folders.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null) =>
+            Results.Ok(await sender.Send(new ListFoldersQuery(active), ct)))
             .RequirePermission("shared.folders.read");
 
         folders.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
@@ -100,8 +102,8 @@ public class SharedModule : ICarterModule
         // ── Tag Groups ───────────────────────────────────────────────
         var tagGroups = app.MapGroup("/api/shared/tag-groups");
 
-        tagGroups.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListTagGroupsQuery(), ct)))
+        tagGroups.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
+            Results.Ok(await sender.Send(new ListTagGroupsQuery(active, usage), ct)))
             .RequirePermission("shared.tags.read");
 
         tagGroups.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>

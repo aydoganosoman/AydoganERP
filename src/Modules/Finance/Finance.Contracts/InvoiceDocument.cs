@@ -4,7 +4,9 @@ namespace Finance.Contracts;
 public enum EDocumentKind
 {
     EInvoice = 1,
-    EArchive = 2
+    EArchive = 2,
+    /// <summary>An e-despatch advice (e-irsaliye); see <see cref="DespatchDocument"/>.</summary>
+    EDespatch = 3
 }
 
 public enum DocumentScenario
@@ -57,11 +59,17 @@ public record InvoiceDocumentLine(
     string? WithholdingCode,
     decimal? WithholdingRate,
     decimal WithholdingAmount,
-    decimal LineTotal);
+    decimal LineTotal,
+    decimal InvoiceDiscountShare = 0,
+    string? Note = null);
+
+/// <summary>A despatch advice or order the invoice refers to.</summary>
+public record InvoiceDocumentReference(string Number, DateTime Date);
 
 /// <summary>
 /// An issued outgoing e-document as it must be sent: numbered, with its ETTN, the buyer copy taken at
-/// issue time and amounts already rounded per line. Integrators map it, they never recalculate it.
+/// issue time and amounts already rounded per line. Integrators map it, they never recalculate it. A line's
+/// NetAmount already takes off its share of the invoice-level discount, and DiscountTotal counts both discounts.
 /// </summary>
 public record InvoiceDocument(
     Guid InvoiceId,
@@ -83,7 +91,16 @@ public record InvoiceDocument(
     decimal WithholdingTotal,
     decimal Total,
     decimal PayableTotal,
-    IReadOnlyList<InvoiceDocumentLine> Lines);
+    IReadOnlyList<InvoiceDocumentLine> Lines,
+    string? PaymentIban = null,
+    decimal RoundingAmount = 0,
+    TimeOnly? IssueTime = null,
+    bool ReplacesDespatch = false,
+    string? PaymentMeansCode = null,
+    DateTime? PaymentDueDate = null,
+    string? PaymentNote = null,
+    IReadOnlyList<InvoiceDocumentReference>? DespatchReferences = null,
+    InvoiceDocumentReference? OrderReference = null);
 
 /// <summary>Read access to issued e-documents for the module that sends them. Runs under the current company.</summary>
 public interface IInvoiceDocumentReader
@@ -93,4 +110,10 @@ public interface IInvoiceDocumentReader
     /// otherwise null.
     /// </summary>
     Task<InvoiceDocument?> GetIssuedEDocumentAsync(Guid invoiceId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks an issued e-document of the current company cancelled after GİB cancelled it. Does nothing when it
+    /// already is; throws when it is not an issued or cancelled e-document of the company.
+    /// </summary>
+    Task MarkCancelledAsync(Guid invoiceId, CancellationToken cancellationToken = default);
 }

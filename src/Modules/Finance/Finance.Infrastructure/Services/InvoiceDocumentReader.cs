@@ -1,3 +1,4 @@
+using Finance.Application.Despatches;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
@@ -37,6 +38,40 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
         }
     }
 
+    public async Task MarkCancelledAsync(Guid invoiceId, CancellationToken cancellationToken = default)
+    {
+        var ownTransaction = _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        try
+        {
+            var invoice = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId
+                    && i.InvoiceType == InvoiceType.Outgoing
+                    && i.DocumentType != EDocumentType.None
+                    && i.Status != InvoiceStatus.Draft, cancellationToken)
+                ?? throw new InvalidOperationException($"Invoice {invoiceId} is not an issued e-document of this company.");
+
+            if (invoice.Status != InvoiceStatus.Cancelled)
+            {
+                invoice.MarkCancelledAtGib();
+                await DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.CommitAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.DisposeAsync();
+            }
+        }
+    }
+
     private static InvoiceDocument ToDocument(Invoice invoice)
     {
         var party = invoice.Party;
@@ -48,7 +83,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             .Select(l => new InvoiceDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                 l.UnitPrice, l.DiscountRate, l.GrossAmount, l.DiscountAmount, l.NetAmount, l.VatRate, l.VatAmount,
                 l.VatExemptionCode, l.VatExemptionReason, l.WithholdingCode, l.WithholdingRate, l.WithholdingAmount,
-                l.LineTotal))
+                l.LineTotal, l.InvoiceDiscountShare, l.Note))
             .ToList();
 
         return new InvoiceDocument(invoice.Id, invoice.DocumentNumber!, invoice.Ettn!.Value,
@@ -56,6 +91,11 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             (DocumentInvoiceKind)(int)invoice.Kind, invoice.InvoiceDate, invoice.Currency.ToString().ToUpperInvariant(),
             invoice.ExchangeRate, buyer, invoice.Notes, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate,
             invoice.SubTotal, invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total,
-            invoice.PayableTotal, lines);
+            invoice.PayableTotal, lines, invoice.PaymentIban, invoice.RoundingAmount, invoice.IssueTime,
+            invoice.ReplacesDespatch, invoice.PaymentMeansCode, invoice.PaymentDueDate, invoice.PaymentNote,
+            invoice.DespatchReferences.Select(r => new InvoiceDocumentReference(r.Number, r.Date)).ToList(),
+            invoice is { OrderNumber: { } order, OrderDate: { } orderDate }
+                ? new InvoiceDocumentReference(order, orderDate)
+                : null);
     }
 }

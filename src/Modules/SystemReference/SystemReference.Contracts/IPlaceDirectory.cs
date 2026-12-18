@@ -7,4 +7,10 @@ public record PlaceNames(string? City, string? District);
 public interface IPlaceDirectory
 {
     Task<PlaceNames> GetNamesAsync(Guid? cityId, Guid? districtId, CancellationToken cancellationToken = default);
+
+    /// <summary>Names of many cities and districts at once, keyed by id; unknown ids are left out.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetPlaceNamesAsync(
+        IEnumerable<Guid> placeIds,
+        CancellationToken cancellationToken = default
+    );
 }

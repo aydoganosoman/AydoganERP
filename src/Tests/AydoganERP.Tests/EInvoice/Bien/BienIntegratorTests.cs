@@ -183,8 +183,8 @@ public class BienIntegratorTests
         var error = await Assert.ThrowsAsync<IntegratorRejectedException>(() => _integrator.SendAsync(Account(), Document(),
             Seller with { TaxNumber = null, District = " " }, CancellationToken.None));
 
-        Assert.Contains("tax number", error.Message);
-        Assert.Contains("district", error.Message);
+        Assert.Contains("vergi numarası", error.Message);
+        Assert.Contains("ilçe", error.Message);
         Assert.Empty(_server.Requests);
     }
 
@@ -195,7 +195,7 @@ public class BienIntegratorTests
             _integrator.SendAsync(Account(password: "Yanlis-Sifre-9"), Document(), Seller, CancellationToken.None));
 
         Assert.DoesNotContain("Yanlis-Sifre-9", error.ToString());
-        Assert.Equal("Bien did not accept the e-invoice username or password.", error.Message);
+        Assert.Equal("Bien e-fatura kullanıcı adını ya da şifresini kabul etmedi.", error.Message);
     }
 
     [Fact]

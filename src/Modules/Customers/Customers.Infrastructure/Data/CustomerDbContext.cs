@@ -18,11 +18,10 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
     public DbSet<CustomerContact> Contacts => Set<CustomerContact>();
     public DbSet<CustomerNumber> Numbers => Set<CustomerNumber>();
     public DbSet<CustomerNote> Notes => Set<CustomerNote>();
+    public DbSet<CustomerEInvoiceAlias> EInvoiceAliases => Set<CustomerEInvoiceAlias>();
 
     public CustomerDbContext(DbContextOptions<CustomerDbContext> options, ITenantContext tenantContext)
-        : base(options, tenantContext)
-    {
-    }
+        : base(options, tenantContext) { }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,13 +36,24 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.Property(e => e.CustomerName).HasMaxLength(250).IsRequired();
             entity.Property(e => e.Name).HasMaxLength(100);
             entity.Property(e => e.SurName).HasMaxLength(100);
-            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code }).IsUnique();
+            entity
+                .HasIndex(e => new
+                {
+                    e.TenantId,
+                    e.CompanyId,
+                    e.Code
+                })
+                .IsUnique();
 
-            entity.ComplexProperty(e => e.TaxInfo, tax =>
-            {
-                tax.Property(t => t.TaxNumber).HasColumnName("TaxNumber").HasMaxLength(20);
-                tax.Property(t => t.TaxOffice).HasColumnName("TaxOffice").HasMaxLength(100);
-            });
+            entity.ComplexProperty(
+                e => e.TaxInfo,
+                tax =>
+                {
+                    tax.Property(t => t.TaxNumber).HasColumnName("TaxNumber").HasMaxLength(20);
+                    tax.Property(t => t.TaxOffice).HasColumnName("TaxOffice").HasMaxLength(100);
+                    tax.Property(t => t.TaxOfficeCode).HasColumnName("TaxOfficeCode").HasMaxLength(10);
+                }
+            );
             entity.ComplexProperty(e => e.Contact, ConfigureContact);
             entity.ComplexProperty(e => e.Address, ConfigureAddress);
 
@@ -52,6 +62,22 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.HasMany(e => e.Contacts).WithOne().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Numbers).WithOne().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Notes).WithOne().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.EInvoiceAliases).WithOne().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CustomerEInvoiceAlias>(entity =>
+        {
+            entity.ToTable("customer_einvoice_aliases", Schema);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Alias).HasMaxLength(CustomerEInvoiceAlias.MaxAliasLength).IsRequired();
+            entity
+                .HasIndex(e => new
+                {
+                    e.CustomerId,
+                    e.Alias,
+                    e.DocumentKind
+                })
+                .IsUnique();
         });
 
         modelBuilder.Entity<CustomerBankAccount>(entity =>
@@ -94,6 +120,7 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.ToTable("customer_notes", Schema);
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Note).HasMaxLength(2000).IsRequired();
+            entity.Property(e => e.CreatedBy).HasMaxLength(256);
         });
     }
 
@@ -110,5 +137,10 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
         address.Property(a => a.CityId).HasColumnName("CityId");
         address.Property(a => a.DistrictId).HasColumnName("DistrictId");
         address.Property(a => a.Line).HasColumnName("AddressLine").HasMaxLength(500);
+        address.Property(a => a.Neighborhood).HasColumnName("Neighborhood").HasMaxLength(150);
+        address.Property(a => a.Street).HasColumnName("Street").HasMaxLength(150);
+        address.Property(a => a.BuildingNumber).HasColumnName("BuildingNumber").HasMaxLength(20);
+        address.Property(a => a.DoorNumber).HasColumnName("DoorNumber").HasMaxLength(20);
+        address.Property(a => a.PostalCode).HasColumnName("PostalCode").HasMaxLength(5);
     }
 }
