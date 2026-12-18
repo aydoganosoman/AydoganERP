@@ -1,6 +1,8 @@
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using Inventory.Application.Barcodes;
 using Inventory.Application.Products;
+using Inventory.Barcodes;
 using Inventory.Application.SerialInventory;
 using Inventory.Application.StockMovements;
 using BuildingBlocks.Application.Messaging;
@@ -28,6 +30,11 @@ public class InventoryModule : ICarterModule
             Results.Ok(await sender.Send(new LookupProductsQuery(q), ct)))
             .RequirePermission("product.read");
 
+        // A scanned barcode: the product and the unit it belongs to, 404 when no active product has it.
+        products.MapGet("/scan", async (string code, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ScanProductQuery(code), ct)))
+            .RequirePermission("product.read");
+
         products.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
             .RequirePermission("product.read");
@@ -41,6 +48,29 @@ public class InventoryModule : ICarterModule
         products.MapPut("/{id:guid}", async (Guid id, UpdateProductCommand command, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("product.update");
+
+        // ── Barcodes ─────────────────────────────────────────────────
+        var barcodes = app.MapGroup("/api/barcodes");
+
+        // The next free barcode of a kind, e.g. /api/barcodes/next?type=Ean13.
+        barcodes.MapGet("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GenerateBarcodeQuery(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
+            .RequirePermission("product.read");
+
+        // The barcode as an SVG picture, for labels and previews.
+        barcodes.MapGet("/render", (BarcodeType type, string value, bool? showText, int? moduleWidth, int? height) =>
+        {
+            var problem = BarcodeKinds.Problem(BarcodeKinds.ToSymbology(type), value);
+            if (problem is not null)
+                return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+
+            var options = new BarcodeRenderOptions(
+                ModuleWidth: Math.Clamp(moduleWidth ?? 2, 1, 6),
+                Height: Math.Clamp(height ?? 80, 20, 400),
+                ShowText: showText ?? true
+            );
+            return Results.Content(BarcodeRenderer.RenderSvg(type, value, options), "image/svg+xml");
+        }).RequirePermission("product.read");
 
         // ── Stock Movements ──────────────────────────────────────────
         var movements = app.MapGroup("/api/stock-movements");

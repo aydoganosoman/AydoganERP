@@ -68,7 +68,10 @@ async function searchProducts(event: AutoCompleteCompleteEvent) {
 }
 
 function pickProduct(line: EditableLine, event: AutoCompleteOptionSelectEvent) {
-    const p = event.value as ProductLookup;
+    applyProduct(line, event.value as ProductLookup);
+}
+
+function applyProduct(line: EditableLine, p: ProductLookup) {
     line.productId = p.id;
     line.productCode = p.sku;
     line.description = p.name;
@@ -80,6 +83,41 @@ function pickProduct(line: EditableLine, event: AutoCompleteOptionSelectEvent) {
     line.vatExemptionCode = p.salesVatRate === 0 ? (p.vatExemptionCode ?? '') : '';
     if (props.withholding && p.withholdingCode) {
         line.withholdingCode = p.withholdingCode;
+    }
+}
+
+// --- Barcode scan: a scanner types the code and presses Enter. The line gets the product in the barcode's unit,
+// and scanning the same barcode again adds one to that line's quantity. ---
+const scanCode = ref('');
+const scanning = ref(false);
+const scanMessage = ref('');
+
+async function scan() {
+    const code = scanCode.value.trim();
+    if (!code || scanning.value) return;
+    scanning.value = true;
+    scanMessage.value = '';
+    try {
+        const { data } = await api.get<ProductLookup>('/products/scan', { params: { code } });
+        const same = lines.value.find((l) => l.productId === data.id && (l.unitCode || DEFAULT_UNIT_CODE) === (data.unitCode || DEFAULT_UNIT_CODE));
+        if (same) {
+            same.quantity = (same.quantity ?? 0) + 1;
+        } else {
+            // Use the empty line the form opens with, if it is still untouched.
+            const last = lines.value[lines.value.length - 1];
+            if (!last || last.productId || last.description) {
+                addLine();
+            }
+            const line = lines.value[lines.value.length - 1];
+            line.quantity = 1;
+            applyProduct(line, data);
+        }
+        scanMessage.value = `${data.name} (${data.unitCode})`;
+        scanCode.value = '';
+    } catch (e: any) {
+        scanMessage.value = e?.response?.status === 404 ? `'${code}' barkodlu ürün bulunamadı.` : 'Barkod okunamadı.';
+    } finally {
+        scanning.value = false;
     }
 }
 
@@ -190,8 +228,13 @@ defineExpose({ addLine });
                 </Column>
             </template>
         </DataTable>
-        <div v-if="!disabled">
+        <div v-if="!disabled" class="flex flex-wrap items-center gap-3">
             <Button label="Kalem Ekle" icon="pi pi-plus" size="small" outlined @click="addLine" />
+            <InputGroup class="w-80">
+                <InputGroupAddon><i class="pi pi-barcode"></i></InputGroupAddon>
+                <InputText v-model="scanCode" placeholder="Barkod okutun, Enter" maxlength="100" :disabled="scanning" @keydown.enter.prevent="scan" />
+            </InputGroup>
+            <small v-if="scanMessage" class="text-muted-color">{{ scanMessage }}</small>
         </div>
 
         <Dialog :visible="detailIndex !== null" header="Kalem Ayrıntıları" modal :style="{ width: '36rem' }" @update:visible="detailIndex = null">

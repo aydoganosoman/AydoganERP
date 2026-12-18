@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using FluentValidation;
@@ -102,4 +103,48 @@ public class LookupProductsHandler(IInventoryDbContext db) : IRequestHandler<Loo
                 p.Currency
             ))
             .ToListAsync(cancellationToken);
+}
+
+
+/// <summary>The active product that owns a scanned barcode, shaped for a document line in the unit the barcode belongs to.</summary>
+public record ScanProductQuery(string Code) : IRequest<ProductLookupDto>, IInventoryRequest;
+
+public class ScanProductValidator : AbstractValidator<ScanProductQuery>
+{
+    public ScanProductValidator()
+    {
+        RuleFor(q => q.Code).NotEmpty().MaximumLength(100);
+    }
+}
+
+public class ScanProductHandler(IInventoryDbContext db) : IRequestHandler<ScanProductQuery, ProductLookupDto>
+{
+    public async Task<ProductLookupDto> Handle(ScanProductQuery request, CancellationToken cancellationToken)
+    {
+        var code = request.Code.Trim();
+        var barcode =
+            await db.ProductBarcodes.AsNoTracking().FirstOrDefaultAsync(b => b.Value == code, cancellationToken)
+            ?? throw new NotFoundException("Barkod", code);
+
+        var product =
+            await db.Products.AsNoTracking().Include(p => p.Units).FirstOrDefaultAsync(p => p.Id == barcode.ProductId && p.IsActive, cancellationToken)
+            ?? throw new NotFoundException("Barkod", code);
+
+        // A further unit's barcode brings that unit's code and price; the base unit's brings the card's own.
+        var unit = barcode.ProductUnitId is { } unitId ? product.Units.FirstOrDefault(u => u.Id == unitId) : null;
+
+        return new ProductLookupDto(
+            product.Id,
+            product.Sku,
+            product.Name,
+            code,
+            unit?.UnitCode ?? product.UnitCode,
+            unit?.SalesPrice ?? product.SalesPrice,
+            product.PriceIncludesVat,
+            product.SalesVatRate,
+            product.VatExemptionCode,
+            product.WithholdingCode,
+            product.Currency
+        );
+    }
 }

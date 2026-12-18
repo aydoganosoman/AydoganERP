@@ -427,6 +427,37 @@ public class ApiSecurityTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13")).StatusCode);
     }
 
+    [Fact]
+    public async Task ScannedBarcode_FindsTheProductInTheUnitOfThatBarcode()
+    {
+        var account = await RegisterAsync();
+        var cartonId = Guid.NewGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Su", sku = "SC-1", salesPrice = 10, unitCode = "C62",
+            units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } },
+            barcodes = new object[]
+            {
+                new { unitId = (Guid?)null, value = "4006381333931", symbology = 1, isPrimary = true },
+                new { unitId = (Guid?)cartonId, value = "15400141288763", symbology = 6, isPrimary = true }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var piece = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=4006381333931", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("C62", 10m), (piece.GetProperty("unitCode").GetString(), piece.GetProperty("salesPrice").GetDecimal()));
+
+        var carton = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=15400141288763", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("BX", 115m), (carton.GetProperty("unitCode").GetString(), carton.GetProperty("salesPrice").GetDecimal()));
+        Assert.Equal("SC-1", carton.GetProperty("sku").GetString());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, "/api/products/scan?code=0000000000000", account.TenantToken)).StatusCode);
+
+        // Another company's barcode is not found by this one.
+        var other = await RegisterAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, "/api/products/scan?code=4006381333931", other.TenantToken)).StatusCode);
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";
