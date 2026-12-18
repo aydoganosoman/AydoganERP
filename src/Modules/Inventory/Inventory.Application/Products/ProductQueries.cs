@@ -98,6 +98,8 @@ public class LookupProductsHandler(IInventoryDbContext db) : IRequestHandler<Loo
                 p.SalesPrice,
                 p.PriceIncludesVat,
                 p.SalesVatRate,
+                p.PurchasePrice,
+                p.PurchaseVatRate,
                 p.VatExemptionCode,
                 p.WithholdingCode,
                 p.Currency
@@ -142,6 +144,8 @@ public class ScanProductHandler(IInventoryDbContext db) : IRequestHandler<ScanPr
             unit?.SalesPrice ?? product.SalesPrice,
             product.PriceIncludesVat,
             product.SalesVatRate,
+            unit?.PurchasePrice ?? product.PurchasePrice,
+            product.PurchaseVatRate,
             product.VatExemptionCode,
             product.WithholdingCode,
             product.Currency

@@ -15,6 +15,8 @@ const props = withDefaults(
         amounts?: LineAmounts[] | null;
         /** Show the price, discount and VAT columns; a despatch advice lists goods only. */
         priced?: boolean;
+        /** A purchase invoice: lines take the card's purchase price and VAT, not the sales ones. */
+        incoming?: boolean;
         /** Allow withholding (tevkifat) on lines; only a withholding invoice has it. */
         withholding?: boolean;
         /** Without the priced columns, still offer an optional unit price (a despatch may print one). */
@@ -22,7 +24,7 @@ const props = withDefaults(
         /** Values a new line opens with, e.g. the company's default VAT rate and unit. */
         lineDefaults?: Partial<EditableLine> | null;
     }>(),
-    { disabled: false, amounts: null, priced: true, withholding: false, optionalPrice: false, lineDefaults: null }
+    { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, optionalPrice: false, lineDefaults: null }
 );
 
 const { options: unitOptions } = useUnitCodes();
@@ -78,9 +80,11 @@ function applyProduct(line: EditableLine, p: ProductLookup) {
     line.unitCode = p.unitCode || DEFAULT_UNIT_CODE;
     // A goods-only document (despatch) takes no price from the card; the invoice it is billed on does.
     if (!props.priced) return;
-    line.vatRate = p.salesVatRate;
-    line.unitPrice = p.priceIncludesVat ? priceExcludingVat(p.salesPrice, p.salesVatRate) : p.salesPrice;
-    line.vatExemptionCode = p.salesVatRate === 0 ? (p.vatExemptionCode ?? '') : '';
+    const vatRate = props.incoming ? p.purchaseVatRate : p.salesVatRate;
+    const price = props.incoming ? p.purchasePrice : p.salesPrice;
+    line.vatRate = vatRate;
+    line.unitPrice = p.priceIncludesVat ? priceExcludingVat(price, vatRate) : price;
+    line.vatExemptionCode = vatRate === 0 ? (p.vatExemptionCode ?? '') : '';
     if (props.withholding && p.withholdingCode) {
         line.withholdingCode = p.withholdingCode;
     }
@@ -180,7 +184,7 @@ defineExpose({ addLine });
                         <template #option="{ option }">
                             <div class="flex justify-between gap-3 w-full">
                                 <span>{{ option.name }}</span>
-                                <span class="text-sm text-muted-color">{{ option.sku }}<template v-if="priced"> · {{ money(option.salesPrice) }}</template></span>
+                                <span class="text-sm text-muted-color">{{ option.sku }}<template v-if="priced"> · {{ money(incoming ? option.purchasePrice : option.salesPrice) }}</template></span>
                             </div>
                         </template>
                     </AutoComplete>

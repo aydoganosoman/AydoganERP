@@ -77,6 +77,8 @@ public record ProductLookupDto(
     decimal SalesPrice,
     bool PriceIncludesVat,
     decimal SalesVatRate,
+    decimal PurchasePrice,
+    decimal PurchaseVatRate,
     string? VatExemptionCode,
     string? WithholdingCode,
     CurrencyCode Currency

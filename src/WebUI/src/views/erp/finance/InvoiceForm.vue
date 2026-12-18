@@ -64,7 +64,8 @@ const nowTime = () => new Date().toTimeString().slice(0, 5);
 
 function emptyForm() {
     return {
-        invoiceType: 0,
+        // Opened from the Purchase tab of the list, a new invoice is a purchase one.
+        invoiceType: Number(route.query.invoiceType) === 1 ? 1 : 0,
         invoiceDate: today(),
         issueTime: nowTime(),
         dueDate: '',
@@ -176,6 +177,15 @@ async function load() {
 
 const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
 const isOutgoing = computed(() => form.value.invoiceType === 0);
+
+// Lines already picked from product cards keep the prices of the direction they were picked in.
+const directionWarning = ref(false);
+watch(
+    () => form.value.invoiceType,
+    () => {
+        directionWarning.value = isNew.value && form.value.lines.some((l) => l.productId);
+    }
+);
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
 const isWithholding = computed(() => form.value.kind === 3);
@@ -593,7 +603,10 @@ function cancelInvoice() {
                     </div>
 
                     <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :withholding="isWithholding" :lineDefaults="lineDefaults" />
+                    <Message v-if="directionWarning" severity="warn" closable class="mb-3" @close="directionWarning = false">
+                        Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
+                    </Message>
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">

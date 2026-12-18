@@ -428,6 +428,34 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task LookupAndScan_CarryThePurchasePriceAndVat_OfTheUnitScanned()
+    {
+        var account = await RegisterAsync();
+        var cartonId = Guid.NewGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Alis Urunu", sku = "PU-1", salesPrice = 10, purchasePrice = 6, salesVatRate = 20, purchaseVatRate = 10, unitCode = "C62",
+            units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } },
+            barcodes = new object[]
+            {
+                new { unitId = (Guid?)null, value = "4006381333931", symbology = 1, isPrimary = true },
+                new { unitId = (Guid?)cartonId, value = "15400141288763", symbology = 6, isPrimary = true }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var lookup = await (await SendAsync(HttpMethod.Get, "/api/products/lookup?q=PU-1", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((6m, 10m, 20m), (lookup[0].GetProperty("purchasePrice").GetDecimal(), lookup[0].GetProperty("purchaseVatRate").GetDecimal(),
+            lookup[0].GetProperty("salesVatRate").GetDecimal()));
+
+        var piece = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=4006381333931", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((6m, 10m), (piece.GetProperty("purchasePrice").GetDecimal(), piece.GetProperty("purchaseVatRate").GetDecimal()));
+
+        var carton = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=15400141288763", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((70m, 10m), (carton.GetProperty("purchasePrice").GetDecimal(), carton.GetProperty("purchaseVatRate").GetDecimal()));
+    }
+
+    [Fact]
     public async Task ScannedBarcode_FindsTheProductInTheUnitOfThatBarcode()
     {
         var account = await RegisterAsync();

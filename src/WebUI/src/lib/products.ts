@@ -68,6 +68,8 @@ export interface ProductLookup {
     salesPrice: number;
     priceIncludesVat: boolean;
     salesVatRate: number;
+    purchasePrice: number;
+    purchaseVatRate: number;
     vatExemptionCode: string | null;
     withholdingCode: string | null;
     currency: number;
