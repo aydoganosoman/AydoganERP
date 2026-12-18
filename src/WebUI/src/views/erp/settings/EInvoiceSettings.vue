@@ -119,11 +119,11 @@ function remove() {
                 <Select id="provider" v-model="form.provider" :options="providerOptions" optionLabel="label" optionValue="value" />
             </div>
             <div class="flex flex-col gap-1">
-                <label for="username" class="font-semibold">Kullanıcı adı *</label>
+                <label for="username" class="font-semibold">{{ isMySoft ? 'client_id' : 'Kullanıcı adı' }} *</label>
                 <InputText id="username" v-model="form.username" autocomplete="off" />
             </div>
             <div class="flex flex-col gap-1">
-                <label for="password" class="font-semibold">Parola {{ needsPassword ? '*' : '' }}</label>
+                <label for="password" class="font-semibold">{{ isMySoft ? 'client_secret' : 'Parola' }} {{ needsPassword ? '*' : '' }}</label>
                 <Password id="password" v-model="form.password" :feedback="false" toggleMask fluid autocomplete="new-password"
                     :placeholder="needsPassword ? '' : 'Kayıtlı — değiştirmek için yazın'" />
             </div>
