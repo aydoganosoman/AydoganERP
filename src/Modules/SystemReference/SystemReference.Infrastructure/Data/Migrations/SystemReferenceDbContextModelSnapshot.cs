@@ -6284,6 +6284,1324 @@ namespace SystemReference.Infrastructure.Data.Migrations
                             Code = "ANN",
                             Name = "Yıl",
                             SortOrder = 260
+                        },
+                        new
+                        {
+                            Code = "B32",
+                            Name = "Kg-metre kare",
+                            SortOrder = 270
+                        },
+                        new
+                        {
+                            Code = "CCT",
+                            Name = "Ton başına taşıma kapasitesi",
+                            SortOrder = 280
+                        },
+                        new
+                        {
+                            Code = "D30",
+                            Name = "Brüt kalori değeri",
+                            SortOrder = 290
+                        },
+                        new
+                        {
+                            Code = "D40",
+                            Name = "Bin litre",
+                            SortOrder = 300
+                        },
+                        new
+                        {
+                            Code = "GFI",
+                            Name = "Fisil izotop gramı",
+                            SortOrder = 310
+                        },
+                        new
+                        {
+                            Code = "GT",
+                            Name = "Gross ton",
+                            SortOrder = 320
+                        },
+                        new
+                        {
+                            Code = "CEN",
+                            Name = "Yüz adet",
+                            SortOrder = 330
+                        },
+                        new
+                        {
+                            Code = "KPO",
+                            Name = "Kilogram potasyum oksit",
+                            SortOrder = 340
+                        },
+                        new
+                        {
+                            Code = "MND",
+                            Name = "Kurutulmuş net ağırlıklı kilogramı",
+                            SortOrder = 350
+                        },
+                        new
+                        {
+                            Code = "3I",
+                            Name = "Kilogram-adet",
+                            SortOrder = 360
+                        },
+                        new
+                        {
+                            Code = "KFO",
+                            Name = "Difosfor pentaoksit kilogramı",
+                            SortOrder = 370
+                        },
+                        new
+                        {
+                            Code = "KHY",
+                            Name = "Hidrojen peroksit kilogramı",
+                            SortOrder = 380
+                        },
+                        new
+                        {
+                            Code = "KMA",
+                            Name = "Metil aminlerin kilogramı",
+                            SortOrder = 390
+                        },
+                        new
+                        {
+                            Code = "KNI",
+                            Name = "Azotun kilogramı",
+                            SortOrder = 400
+                        },
+                        new
+                        {
+                            Code = "KPH",
+                            Name = "Kilogram potasyum hidroksit",
+                            SortOrder = 410
+                        },
+                        new
+                        {
+                            Code = "KSD",
+                            Name = "%90 kuru ürün kilogramı",
+                            SortOrder = 420
+                        },
+                        new
+                        {
+                            Code = "KSH",
+                            Name = "Sodyum hidroksit kilogramı",
+                            SortOrder = 430
+                        },
+                        new
+                        {
+                            Code = "KUR",
+                            Name = "Uranyum kilogramı",
+                            SortOrder = 440
+                        },
+                        new
+                        {
+                            Code = "D32",
+                            Name = "Terawatt saat",
+                            SortOrder = 450
+                        },
+                        new
+                        {
+                            Code = "GWH",
+                            Name = "Gigawatt saat",
+                            SortOrder = 460
+                        },
+                        new
+                        {
+                            Code = "MWH",
+                            Name = "Megawatt saat (1000 kW.h)",
+                            SortOrder = 470
+                        },
+                        new
+                        {
+                            Code = "KWT",
+                            Name = "Kilowatt",
+                            SortOrder = 480
+                        },
+                        new
+                        {
+                            Code = "LPA",
+                            Name = "Saf alkol litresi",
+                            SortOrder = 490
+                        },
+                        new
+                        {
+                            Code = "DMK",
+                            Name = "Desimetre kare",
+                            SortOrder = 500
+                        },
+                        new
+                        {
+                            Code = "NCL",
+                            Name = "Hücre adedi",
+                            SortOrder = 510
+                        },
+                        new
+                        {
+                            Code = "CTM",
+                            Name = "Karat",
+                            SortOrder = 520
+                        },
+                        new
+                        {
+                            Code = "SM3",
+                            Name = "Standart metreküp",
+                            SortOrder = 530
+                        },
+                        new
+                        {
+                            Code = "R9",
+                            Name = "Bin metre küp",
+                            SortOrder = 540
+                        },
+                        new
+                        {
+                            Code = "T3",
+                            Name = "Bin adet",
+                            SortOrder = 550
+                        });
+                });
+
+            modelBuilder.Entity("SystemReference.Domain.Entities.VatExemptionCode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("vat_exemption_codes", "system");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "201",
+                            Group = "Kismi",
+                            Name = "17/1 Kültür ve Eğitim Amacı Taşıyan İşlemler",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Code = "202",
+                            Group = "Kismi",
+                            Name = "17/2-a Sağlık, Çevre Ve Sosyal Yardım Amaçlı İşlemler",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Code = "204",
+                            Group = "Kismi",
+                            Name = "17/2-c Yabancı Diplomatik Organ Ve Hayır Kurumlarının Yapacakları Bağışlarla İlgili Mal Ve Hizmet Alışları",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Code = "205",
+                            Group = "Kismi",
+                            Name = "17/2-d Taşınmaz Kültür Varlıklarına İlişkin Teslimler ve Mimarlık Hizmetleri",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Code = "206",
+                            Group = "Kismi",
+                            Name = "17/2-e Mesleki Kuruluşların İşlemleri",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Code = "207",
+                            Group = "Kismi",
+                            Name = "17/3 Askeri Fabrika, Tersane ve Atölyelerin İşlemleri",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Code = "208",
+                            Group = "Kismi",
+                            Name = "17/4-c Birleşme, Devir, Dönüşüm ve Bölünme İşlemleri",
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Code = "209",
+                            Group = "Kismi",
+                            Name = "17/4-e Banka ve Sigorta Muameleleri Vergisi Kapsamına Giren İşlemler",
+                            SortOrder = 80
+                        },
+                        new
+                        {
+                            Code = "211",
+                            Group = "Kismi",
+                            Name = "17/4-h Zirai Amaçlı Su Teslimleri İle Köy Tüzel Kişiliklerince Yapılan İçme Suyu teslimleri",
+                            SortOrder = 90
+                        },
+                        new
+                        {
+                            Code = "212",
+                            Group = "Kismi",
+                            Name = "17/4-ı Serbest Bölgelerde Verilen Hizmetler",
+                            SortOrder = 100
+                        },
+                        new
+                        {
+                            Code = "213",
+                            Group = "Kismi",
+                            Name = "17/4-j Boru Hattı İle Yapılan Petrol Ve Gaz Taşımacılığı",
+                            SortOrder = 110
+                        },
+                        new
+                        {
+                            Code = "214",
+                            Group = "Kismi",
+                            Name = "17/4-k Organize Sanayi Bölgelerindeki Arsa ve İşyeri Teslimleri İle Konut Yapı Kooperatiflerinin Üyelerine Konut Teslimleri",
+                            SortOrder = 120
+                        },
+                        new
+                        {
+                            Code = "215",
+                            Group = "Kismi",
+                            Name = "17/4-l Varlık Yönetim Şirketlerinin İşlemleri",
+                            SortOrder = 130
+                        },
+                        new
+                        {
+                            Code = "216",
+                            Group = "Kismi",
+                            Name = "17/4-m Tasarruf Mevduatı Sigorta Fonunun İşlemleri",
+                            SortOrder = 140
+                        },
+                        new
+                        {
+                            Code = "217",
+                            Group = "Kismi",
+                            Name = "17/4-n Basın-Yayın ve Enformasyon Genel Müdürlüğüne Verilen Haber Hizmetleri",
+                            SortOrder = 150
+                        },
+                        new
+                        {
+                            Code = "218",
+                            Group = "Kismi",
+                            Name = "KDV 17/4-o md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda Vergisiz Satış Yapılan İşyeri, Depo ve Ardiye Gibi Bağımsız Birimlerin Kiralanması",
+                            SortOrder = 160
+                        },
+                        new
+                        {
+                            Code = "219",
+                            Group = "Kismi",
+                            Name = "Hazine , Toplu Konut İdaresi Başkanlığı, Belediyeler, il özel idareleri ve yatırım izleme ve koordinasyon başkanlıklarının İşlemleri",
+                            SortOrder = 170
+                        },
+                        new
+                        {
+                            Code = "220",
+                            Group = "Kismi",
+                            Name = "17/4-r İki Tam Yıl Süreyle Sahip Olunan Taşınmaz ve İştirak Hisseleri ile 15/7/2023 tarihinden önce kurumların aktifinde kayıtlı Taşınmaz satışı",
+                            SortOrder = 180
+                        },
+                        new
+                        {
+                            Code = "221",
+                            Group = "Kismi",
+                            Name = "Geçici 15 Konut Yapı Kooperatifleri, Belediyeler ve Sosyal Güvenlik Kuruluşlarına Verilen İnşaat Taahhüt Hizmeti",
+                            SortOrder = 190
+                        },
+                        new
+                        {
+                            Code = "223",
+                            Group = "Kismi",
+                            Name = "Geçici 20/1 Teknoloji Geliştirme Bölgelerinde Yapılan İşlemler",
+                            SortOrder = 200
+                        },
+                        new
+                        {
+                            Code = "225",
+                            Group = "Kismi",
+                            Name = "Geçici 23 Milli Eğitim Bakanlığına Yapılan Bilgisayar Bağışları İle İlgili Teslimler",
+                            SortOrder = 210
+                        },
+                        new
+                        {
+                            Code = "226",
+                            Group = "Kismi",
+                            Name = "17/2-b Özel Okulları, Üniversite ve Yüksekokullar Tarafından Verilen Bedelsiz Eğitim Ve Öğretim Hizmetleri",
+                            SortOrder = 220
+                        },
+                        new
+                        {
+                            Code = "227",
+                            Group = "Kismi",
+                            Name = "17/2-b Kanunların Gösterdiği Gerek Üzerine Bedelsiz Olarak Yapılan Teslim ve Hizmetler",
+                            SortOrder = 230
+                        },
+                        new
+                        {
+                            Code = "228",
+                            Group = "Kismi",
+                            Name = "17/2-b Kanunun (17/1) Maddesinde Sayılan Kurum ve Kuruluşlara Bedelsiz Olarak Yapılan Teslimler",
+                            SortOrder = 240
+                        },
+                        new
+                        {
+                            Code = "229",
+                            Group = "Kismi",
+                            Name = "Gıda Bankacılığı Faaliyetinde Bulunan Darülacezeye, Dernek ve Vakıflara Bağışlanan, Gıda, Temizlik, Giyecek ve Yakacak Maddeleri",
+                            SortOrder = 250
+                        },
+                        new
+                        {
+                            Code = "230",
+                            Group = "Kismi",
+                            Name = "17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi",
+                            SortOrder = 260
+                        },
+                        new
+                        {
+                            Code = "231",
+                            Group = "Kismi",
+                            Name = "17/4-g Metal Plastik, Lastik, Kauçuk, Kağit, Cam Hurda Ve Atıkların Teslimi",
+                            SortOrder = 270
+                        },
+                        new
+                        {
+                            Code = "232",
+                            Group = "Kismi",
+                            Name = "17/4-g Döviz, Para, Damga Pulu, Değerli Kağıtlar, Hisse Senedi ve Tahvil Teslimleri",
+                            SortOrder = 280
+                        },
+                        new
+                        {
+                            Code = "233",
+                            Group = "Kismi",
+                            Name = "2942 Sayılı Kamulaştırma Kanunu Kapsamında Taşınmazların Kamulaştırmayı Yapan Devlet ve Kamu Tüzel Kişilerine Devri",
+                            SortOrder = 290
+                        },
+                        new
+                        {
+                            Code = "234",
+                            Group = "Kismi",
+                            Name = "17/4-ş Konut Finansmanı Amacıyla Teminat Gösterilen ve İpotek Konulan Konutların Teslimi",
+                            SortOrder = 300
+                        },
+                        new
+                        {
+                            Code = "235",
+                            Group = "Kismi",
+                            Name = "16/1-c Transit ve Gümrük Antrepo Rejimleri İle Geçici Depolama ve Serbest Bölge Hükümlerinin Uygulandığiı Malların Teslimi",
+                            SortOrder = 310
+                        },
+                        new
+                        {
+                            Code = "236",
+                            Group = "Kismi",
+                            Name = "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslararası Anlaşmalar Kapsamındaki İstisnalar (İade Hakkı Tanınmayan)",
+                            SortOrder = 320
+                        },
+                        new
+                        {
+                            Code = "237",
+                            Group = "Kismi",
+                            Name = "17/4-t 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimlerinden Sonraki Teslim",
+                            SortOrder = 330
+                        },
+                        new
+                        {
+                            Code = "238",
+                            Group = "Kismi",
+                            Name = "17/4-u Varlıkların Varlık Kiralama Şirketlerine Devri İle Bu Varlıkların Varlık Kiralama Şirketlerince Kiralanması ve Devralınan Kuruma Devri",
+                            SortOrder = 340
+                        },
+                        new
+                        {
+                            Code = "239",
+                            Group = "Kismi",
+                            Name = "17/4-y Taşınmazların Finansal Kiralama Şirketlerine Devri, Finansal Kiralama Şirketi Tarafından Devredene Kiralanması ve Devri",
+                            SortOrder = 350
+                        },
+                        new
+                        {
+                            Code = "240",
+                            Group = "Kismi",
+                            Name = "17/4-z Patentli Veya Faydalı Model Belgeli Buluşa İlişkin Gayri Maddi Hakların Kiralanması, Devri ve Satışı",
+                            SortOrder = 360
+                        },
+                        new
+                        {
+                            Code = "241",
+                            Group = "Kismi",
+                            Name = "TürkAkım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/b) Maddesinde Yer Alan Hizmetler",
+                            SortOrder = 370
+                        },
+                        new
+                        {
+                            Code = "242",
+                            Group = "Kismi",
+                            Name = "KDV 17/4-ö md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda, İthalat ve İhracat İşlemlerine konu mallar ile transit rejim kapsamında işlem gören mallar için verilen ardiye, depolama ve terminal hizmetleri",
+                            SortOrder = 380
+                        },
+                        new
+                        {
+                            Code = "250",
+                            Group = "Kismi",
+                            Name = "Diğerleri",
+                            SortOrder = 390
+                        },
+                        new
+                        {
+                            Code = "301",
+                            Group = "Tam",
+                            Name = "11/1-a Mal İhracatı",
+                            SortOrder = 400
+                        },
+                        new
+                        {
+                            Code = "302",
+                            Group = "Tam",
+                            Name = "11/1-a Hizmet İhracatı",
+                            SortOrder = 410
+                        },
+                        new
+                        {
+                            Code = "303",
+                            Group = "Tam",
+                            Name = "11/1-a Roaming Hizmetleri",
+                            SortOrder = 420
+                        },
+                        new
+                        {
+                            Code = "304",
+                            Group = "Tam",
+                            Name = "13/a Deniz Hava ve Demiryolu Taşıma Araçlarının Teslimi İle İnşa, Tadil, Bakım ve Onarımları",
+                            SortOrder = 430
+                        },
+                        new
+                        {
+                            Code = "305",
+                            Group = "Tam",
+                            Name = "13/b Deniz ve Hava Taşıma Araçları İçin Liman Ve Hava Meydanlarında Yapılan Hizmetler",
+                            SortOrder = 440
+                        },
+                        new
+                        {
+                            Code = "306",
+                            Group = "Tam",
+                            Name = "13/c Petrol Aramaları ve Petrol Boru Hatlarının İnşa ve Modernizasyonuna İlişkin Yapılan Teslim ve Hizmetler",
+                            SortOrder = 450
+                        },
+                        new
+                        {
+                            Code = "307",
+                            Group = "Tam",
+                            Name = "13/c Maden Arama, Altın, Gümüş ve Platin Madenleri İçin İşletme, Zenginleştirme Ve Rafinaj Faaliyetlerine İlişkin Teslim Ve Hizmetler",
+                            SortOrder = 460
+                        },
+                        new
+                        {
+                            Code = "308",
+                            Group = "Tam",
+                            Name = "13/d Teşvikli Yatırım Mallarının Teslimi",
+                            SortOrder = 470
+                        },
+                        new
+                        {
+                            Code = "309",
+                            Group = "Tam",
+                            Name = "13/e Liman Ve Hava Meydanlarının İnşası, Yenilenmesi Ve Genişletilmesi",
+                            SortOrder = 480
+                        },
+                        new
+                        {
+                            Code = "310",
+                            Group = "Tam",
+                            Name = "13/f Ulusal Güvenlik Amaçlı Teslim ve Hizmetler",
+                            SortOrder = 490
+                        },
+                        new
+                        {
+                            Code = "311",
+                            Group = "Tam",
+                            Name = "14/1 Uluslararası Taşımacılık",
+                            SortOrder = 500
+                        },
+                        new
+                        {
+                            Code = "312",
+                            Group = "Tam",
+                            Name = "15/a Diplomatik Organ Ve Misyonlara Yapılan Teslim ve Hizmetler",
+                            SortOrder = 510
+                        },
+                        new
+                        {
+                            Code = "313",
+                            Group = "Tam",
+                            Name = "15/b Uluslararası Kuruluşlara Yapılan Teslim ve Hizmetler",
+                            SortOrder = 520
+                        },
+                        new
+                        {
+                            Code = "314",
+                            Group = "Tam",
+                            Name = "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslar Arası Anlaşmalar Kapsamındaki İstisnalar",
+                            SortOrder = 530
+                        },
+                        new
+                        {
+                            Code = "315",
+                            Group = "Tam",
+                            Name = "14/3 İhraç Konusu Eşyayı Taşıyan Kamyon, Çekici ve Yarı Romorklara Yapılan Motorin Teslimleri",
+                            SortOrder = 540
+                        },
+                        new
+                        {
+                            Code = "316",
+                            Group = "Tam",
+                            Name = "11/1-a Serbest Bölgelerdeki Müşteriler İçin Yapılan Fason Hizmetler",
+                            SortOrder = 550
+                        },
+                        new
+                        {
+                            Code = "317",
+                            Group = "Tam",
+                            Name = "17/4-s Engellilerin Eğitimleri, Meslekleri ve Günlük Yaşamlarına İlişkin Araç-Gereç ve Bilgisayar Programları",
+                            SortOrder = 560
+                        },
+                        new
+                        {
+                            Code = "318",
+                            Group = "Tam",
+                            Name = "Geçici 29 3996 Sayılı Kanuna Göre Yap-İşlet-Devret Modeli Çerçevesinde Gerçekleştirilecek Projeler, 3359 Sayılı Kanuna Göre Kiralama Karşılığı Yaptırılan Sağlık Tesislerine İlişkin Projeler ve 652 Sayılı Kanun Hükmünde Kararnameye Göre Kiralama Karşılığı Yaptırılan Eğitim Öğretim Tesislerine İlişkin Projelere İlişkin Teslim ve Hizmetler",
+                            SortOrder = 570
+                        },
+                        new
+                        {
+                            Code = "319",
+                            Group = "Tam",
+                            Name = "13/g Başbakanlık Merkez Teşkilatına Yapılan Araç Teslimleri",
+                            SortOrder = 580
+                        },
+                        new
+                        {
+                            Code = "320",
+                            Group = "Tam",
+                            Name = "Geçici 16 (6111 sayılı K.) İSMEP Kapsamında İstanbul İl Özel İdaresi'ne Bağlı Olarak Faaliyet Gösteren \"İstanbul Proje Koordinasyon Birimi\"ne Yapılacak Teslim ve Hizmetler",
+                            SortOrder = 590
+                        },
+                        new
+                        {
+                            Code = "321",
+                            Group = "Tam",
+                            Name = "Geçici 26 Birleşmiş Milletler (BM) ile Kuzey Atlantik Antlaşması Teşkilatı (NATO) Temsilcilikleri ve Bu Teşkilatlara Bağlı Program, Fon ve Özel İhtisas Kuruluşları ile İktisadi İşbirliği ve Kalkınma Teşkilatına (OECD) Resmi Kullanımları İçin Yapılacak Mal Teslimi ve Hizmet İfaları, Bunların Sosyal ve Ekonomik Yardım Amacıyla Bedelsiz Olarak Yapacakları Mal Teslimi ve Hizmet İfaları İle İlgili Bunlara Yapılan Mal Teslimi ve Hizmet İfaları",
+                            SortOrder = 600
+                        },
+                        new
+                        {
+                            Code = "322",
+                            Group = "Tam",
+                            Name = "11/1-a Türkiye'de İkamet Etmeyenlere Özel Fatura ile Yapılan Teslimler (Bavul Ticareti)",
+                            SortOrder = 610
+                        },
+                        new
+                        {
+                            Code = "323",
+                            Group = "Tam",
+                            Name = "13/ğ 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimi",
+                            SortOrder = 620
+                        },
+                        new
+                        {
+                            Code = "324",
+                            Group = "Tam",
+                            Name = "13/h Türkiye Kızılay Derneğine Yapılan Teslim ve Hizmetler ile Türkiye Kızılay Derneğinin Teslim ve Hizmetleri",
+                            SortOrder = 630
+                        },
+                        new
+                        {
+                            Code = "325",
+                            Group = "Tam",
+                            Name = "13/ı Yem Teslimleri",
+                            SortOrder = 640
+                        },
+                        new
+                        {
+                            Code = "326",
+                            Group = "Tam",
+                            Name = "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin Teslimi",
+                            SortOrder = 650
+                        },
+                        new
+                        {
+                            Code = "327",
+                            Group = "Tam",
+                            Name = "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin İçeriğinde Bulunan Hammaddelerin Gübre Üreticilerine Teslimi",
+                            SortOrder = 660
+                        },
+                        new
+                        {
+                            Code = "328",
+                            Group = "Tam",
+                            Name = "13/i Konut veya İşyeri Teslimleri",
+                            SortOrder = 670
+                        },
+                        new
+                        {
+                            Code = "329",
+                            Group = "Tam",
+                            Name = "Eğitimde Fırsatları Artırma ve Teknolojiyi İyileştirme Hareketi (FATİH) projesi Kapsamında Milli Eğitim Bakanlığına Yapılacak Mal Teslimi ve Hizmet İfası",
+                            SortOrder = 680
+                        },
+                        new
+                        {
+                            Code = "330",
+                            Group = "Tam",
+                            Name = "KDV 13/j md. Organize Sanayi Bölgeleri ile Küçük Sanayi Sitelerinin İnşasına İlişkin Teslim ve Hizmetler",
+                            SortOrder = 690
+                        },
+                        new
+                        {
+                            Code = "331",
+                            Group = "Tam",
+                            Name = "KDV 13/m md. Ar-Ge, Yenilik ve Tasarım Faaliyetlerinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna",
+                            SortOrder = 700
+                        },
+                        new
+                        {
+                            Code = "332",
+                            Group = "Tam",
+                            Name = "KDV Geçici 39. Md. İmalat Sanayiinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna",
+                            SortOrder = 710
+                        },
+                        new
+                        {
+                            Code = "333",
+                            Group = "Tam",
+                            Name = "KDV 13/k md. Kapsamında Genel ve Özel Bütçeli Kamu İdarelerine, İl Özel İdarelerine, Belediyelere ve Köylere bağışlanan Tesislerin İnşasına İlişkin İstisna",
+                            SortOrder = 720
+                        },
+                        new
+                        {
+                            Code = "334",
+                            Group = "Tam",
+                            Name = "KDV 13/l md. Kapsamında Yabancılara Verilen Sağlık Hizmetlerinde İstisna",
+                            SortOrder = 730
+                        },
+                        new
+                        {
+                            Code = "335",
+                            Group = "Tam",
+                            Name = "KDV 13/n Basılı Kitap ve Süreli Yayınların Teslimleri",
+                            SortOrder = 740
+                        },
+                        new
+                        {
+                            Code = "336",
+                            Group = "Tam",
+                            Name = "Geçici 46 UEFA Müsabakaları Kapsamında Yapılacak Teslim ve Hizmetler",
+                            SortOrder = 750
+                        },
+                        new
+                        {
+                            Code = "337",
+                            Group = "Tam",
+                            Name = "Türk Akım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/h) Maddesi Kapsamındaki Gaz Taşıma Hizmetleri",
+                            SortOrder = 760
+                        },
+                        new
+                        {
+                            Code = "338",
+                            Group = "Tam",
+                            Name = "İmalatçıların Mal İhracatları",
+                            SortOrder = 770
+                        },
+                        new
+                        {
+                            Code = "339",
+                            Group = "Tam",
+                            Name = "İmalat Sanayii ile Turizme Yönelik Yatırım Teşvik Belgesi Kapsamındaki İnşaat İşlerine İlişkin Teslim ve Hizmetler",
+                            SortOrder = 780
+                        },
+                        new
+                        {
+                            Code = "340",
+                            Group = "Tam",
+                            Name = "Elektrik Motorlu Taşıt Araçlarının Geliştirilmesine Yönelik Mühendislik Hizmetleri",
+                            SortOrder = 790
+                        },
+                        new
+                        {
+                            Code = "341",
+                            Group = "Tam",
+                            Name = "Afetzedelere Bağışlanacak Konutların İnşasına İlişkin İstisna",
+                            SortOrder = 800
+                        },
+                        new
+                        {
+                            Code = "342",
+                            Group = "Tam",
+                            Name = "Genel Bütçeli Kamu İdarelerine Bağışlanacak Taşınmazların İnşasına İlişkin İstisna",
+                            SortOrder = 810
+                        },
+                        new
+                        {
+                            Code = "343",
+                            Group = "Tam",
+                            Name = "Genel Bütçeli Kamu İdarelerine Bağışlanacak Konutların Yabancı Devlet Kurum ve Kuruluşlarına Teslimine İlişkin İstisna",
+                            SortOrder = 820
+                        },
+                        new
+                        {
+                            Code = "344",
+                            Group = "Tam",
+                            Name = "13/o Milli Savunma ve İç Güvenlik İhtiyaçlarında Kullanılmak Üzere Taşıt Teslimi",
+                            SortOrder = 830
+                        },
+                        new
+                        {
+                            Code = "350",
+                            Group = "Tam",
+                            Name = "Diğerleri",
+                            SortOrder = 840
+                        },
+                        new
+                        {
+                            Code = "351",
+                            Group = "Tam",
+                            Name = "KDV - İstisna Olmayan Diğer",
+                            SortOrder = 850
+                        },
+                        new
+                        {
+                            Code = "101",
+                            Group = "Otv",
+                            Name = "İhracat İstisnası",
+                            SortOrder = 860
+                        },
+                        new
+                        {
+                            Code = "102",
+                            Group = "Otv",
+                            Name = "Diplomatik İstisna",
+                            SortOrder = 870
+                        },
+                        new
+                        {
+                            Code = "103",
+                            Group = "Otv",
+                            Name = "Askeri Amaçlı İstisna",
+                            SortOrder = 880
+                        },
+                        new
+                        {
+                            Code = "104",
+                            Group = "Otv",
+                            Name = "Petrol Arama Faaliyetlerinde Bulunanlara Yapılan Teslimler",
+                            SortOrder = 890
+                        },
+                        new
+                        {
+                            Code = "105",
+                            Group = "Otv",
+                            Name = "Uluslararası Anlaşmadan Doğan İstisna",
+                            SortOrder = 900
+                        },
+                        new
+                        {
+                            Code = "106",
+                            Group = "Otv",
+                            Name = "Diğer İstisnalar",
+                            SortOrder = 910
+                        },
+                        new
+                        {
+                            Code = "107",
+                            Group = "Otv",
+                            Name = "7/a Maddesi Kapsamında Yapılan Teslimler",
+                            SortOrder = 920
+                        },
+                        new
+                        {
+                            Code = "108",
+                            Group = "Otv",
+                            Name = "Geçici 5. Madde Kapsamında Yapılan Teslimler",
+                            SortOrder = 930
+                        },
+                        new
+                        {
+                            Code = "151",
+                            Group = "Otv",
+                            Name = "ÖTV - İstisna Olmayan Diğer",
+                            SortOrder = 940
+                        },
+                        new
+                        {
+                            Code = "001",
+                            Group = "Konaklama",
+                            Name = "Diplomatik İstisna",
+                            SortOrder = 950
+                        },
+                        new
+                        {
+                            Code = "801",
+                            Group = "OzelMatrah",
+                            Name = "Milli Piyango, Spor Toto vb. Oyunlar",
+                            SortOrder = 960
+                        },
+                        new
+                        {
+                            Code = "802",
+                            Group = "OzelMatrah",
+                            Name = "At Yarışları ve Diğer Müşterek Bahis ve Talih Oyunları",
+                            SortOrder = 970
+                        },
+                        new
+                        {
+                            Code = "803",
+                            Group = "OzelMatrah",
+                            Name = "Profesyonel Sanatçıların Yer Aldığı Gösteriler, Konserler, Profesyonel Sporcuların Katıldığı Sportif Faaliyetler, Maçlar, Yarışlar ve Yarışmalar",
+                            SortOrder = 980
+                        },
+                        new
+                        {
+                            Code = "804",
+                            Group = "OzelMatrah",
+                            Name = "Gümrük Depolarında ve Müzayede Mahallerinde Yapılan Satışlar",
+                            SortOrder = 990
+                        },
+                        new
+                        {
+                            Code = "805",
+                            Group = "OzelMatrah",
+                            Name = "Altından Mamül veya Altın İçeren Ziynet Eşyaları İle Sikke Altınların Teslimi",
+                            SortOrder = 1000
+                        },
+                        new
+                        {
+                            Code = "806",
+                            Group = "OzelMatrah",
+                            Name = "Tütün Mamülleri",
+                            SortOrder = 1010
+                        },
+                        new
+                        {
+                            Code = "807",
+                            Group = "OzelMatrah",
+                            Name = "Muzır Neşriyat Kapsamındaki Gazete, Dergi vb. Periyodik Yayınlar",
+                            SortOrder = 1020
+                        },
+                        new
+                        {
+                            Code = "808",
+                            Group = "OzelMatrah",
+                            Name = "Gümüşten Mamul veya Gümüş İçeren Ziynet Eşyaları ile Sikke Gümüşlerin Teslimi",
+                            SortOrder = 1030
+                        },
+                        new
+                        {
+                            Code = "809",
+                            Group = "OzelMatrah",
+                            Name = "Belediyeler Tarafından Yapılan Şehir İçi Yolcu Taşımacılığında Kullanılan Biletlerin ve Kartların Bayiler Tarafından Satışı",
+                            SortOrder = 1040
+                        },
+                        new
+                        {
+                            Code = "810",
+                            Group = "OzelMatrah",
+                            Name = "Ön Ödemeli Elektronik Haberleşme Hizmetleri",
+                            SortOrder = 1050
+                        },
+                        new
+                        {
+                            Code = "811",
+                            Group = "OzelMatrah",
+                            Name = "TŞOF Tarafından Araç Plakaları ile Sürücü Kurslarında Kullanılan Bir Kısım Evrakın Teslimi",
+                            SortOrder = 1060
+                        },
+                        new
+                        {
+                            Code = "812",
+                            Group = "OzelMatrah",
+                            Name = "KDV Uygulanmadan Alınan İkinci El Motorlu Kara Taşıtı veya Taşınmaz Teslimi",
+                            SortOrder = 1070
+                        },
+                        new
+                        {
+                            Code = "701",
+                            Group = "IhracKayitli",
+                            Name = "3065 s. KDV Kanununun 11/1-c md. Kapsamındaki İhraç Kayıtlı Satış",
+                            SortOrder = 1080
+                        },
+                        new
+                        {
+                            Code = "702",
+                            Group = "IhracKayitli",
+                            Name = "DİİB ve Geçici Kabul Rejimi Kapsamındaki Satışlar",
+                            SortOrder = 1090
+                        },
+                        new
+                        {
+                            Code = "703",
+                            Group = "IhracKayitli",
+                            Name = "4760 s. ÖTV Kanununun 8/2 Md. Kapsamındaki İhraç Kayıtlı Satış",
+                            SortOrder = 1100
+                        },
+                        new
+                        {
+                            Code = "704",
+                            Group = "IhracKayitli",
+                            Name = "3065 sayılı KDV Kanununun (11/1-c) maddesi ve 4760 s. Ötv Kanununun 8/2. Md. Kapsamındaki İhraç Kayıtlı Satış",
+                            SortOrder = 1110
+                        },
+                        new
+                        {
+                            Code = "555",
+                            Group = "Diger",
+                            Name = "KDV Oran Kontrolüne Tabi Olmayan Satışlar",
+                            SortOrder = 1120
+                        });
+                });
+
+            modelBuilder.Entity("SystemReference.Domain.Entities.WithholdingCode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("withholding_codes", "system");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "601",
+                            Name = "Yapım İşleri ile Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlık ve Etüt-Proje Hizmetleri",
+                            RatePercent = 40m
+                        },
+                        new
+                        {
+                            Code = "602",
+                            Name = "Etüt, Plan-Proje, Danışmanlık, Denetim ve Benzeri Hizmetler",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "603",
+                            Name = "Makine, Teçhizat, Demirbaş ve Taşıtlara Ait Tadil, Bakım ve Onarım Hizmetleri",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "604",
+                            Name = "Yemek Servis Hizmeti",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "605",
+                            Name = "Organizasyon Hizmeti",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "606",
+                            Name = "İşgücü Temin Hizmetleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "607",
+                            Name = "Özel Güvenlik Hizmeti",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "608",
+                            Name = "Yapı Denetim Hizmetleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "609",
+                            Name = "Fason Olarak Yaptırılan Tekstil ve Konfeksiyon İşleri, Çanta ve Ayakkabı Dikim İşleri ve Bu İşlere Aracılık Hizmetleri",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "610",
+                            Name = "Turistik Mağazalara Verilen Müşteri Bulma/ Götürme Hizmetleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "611",
+                            Name = "Spor Kulüplerinin Yayın, Reklâm ve İsim Hakkı Gelirlerine Konu İşlemleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "612",
+                            Name = "Temizlik Hizmeti",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "613",
+                            Name = "Çevre ve Bahçe Bakım Hizmetleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "614",
+                            Name = "Servis Taşımacılığı Hizmeti",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "615",
+                            Name = "Her Türlü Baskı ve Basım Hizmetleri",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "616",
+                            Name = "Diğer Hizmetler",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "617",
+                            Name = "Hurda Metalden Elde Edilen Külçe Teslimleri",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "618",
+                            Name = "Hurda Metalden Elde Edilenler Dışındaki Bakır, Çinko, Demir Çelik, Alüminyum ve Kurşun Külçe Teslimi",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "619",
+                            Name = "Bakır, Çinko, Alüminyum ve Kurşun Ürünlerinin Teslimi",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "620",
+                            Name = "İstisnadan Vazgeçenlerin Hurda ve Atık Teslimi",
+                            RatePercent = 70m
+                        },
+                        new
+                        {
+                            Code = "621",
+                            Name = "Metal, Plastik, Lastik, Kauçuk, Kâğıt ve Cam Hurda ve Atıklardan Elde Edilen Hammadde Teslimi",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "622",
+                            Name = "Pamuk, Tiftik, Yün ve Yapağı İle Ham Post ve Deri Teslimleri",
+                            RatePercent = 90m
+                        },
+                        new
+                        {
+                            Code = "623",
+                            Name = "Ağaç ve Orman Ürünleri Teslimi",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "624",
+                            Name = "Yük Taşımacılığı Hizmeti",
+                            RatePercent = 20m
+                        },
+                        new
+                        {
+                            Code = "625",
+                            Name = "Ticari Reklam Hizmetleri",
+                            RatePercent = 30m
+                        },
+                        new
+                        {
+                            Code = "626",
+                            Name = "Diğer Teslimler",
+                            RatePercent = 20m
+                        },
+                        new
+                        {
+                            Code = "627",
+                            Name = "Demir-Çelik Ürünlerinin Teslimi",
+                            RatePercent = 50m
+                        },
+                        new
+                        {
+                            Code = "801",
+                            Name = "Yapım İşleri ile Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlık ve Etüt-Proje Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "802",
+                            Name = "Etüt, Plan-Proje, Danışmanlık, Denetim ve Benzeri Hizmetler",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "803",
+                            Name = "Makine, Teçhizat, Demirbaş ve Taşıtlara Ait Tadil, Bakım ve Onarım Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "804",
+                            Name = "Yemek Servis Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "805",
+                            Name = "Organizasyon Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "806",
+                            Name = "İşgücü Temin Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "807",
+                            Name = "Özel Güvenlik Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "808",
+                            Name = "Yapı Denetim Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "809",
+                            Name = "Fason Olarak Yaptırılan Tekstil ve Konfeksiyon İşleri, Çanta ve Ayakkabı Dikim İşleri ve Bu İşlere Aracılık Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "810",
+                            Name = "Turistik Mağazalara Verilen Müşteri Bulma/ Götürme Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "811",
+                            Name = "Spor Kulüplerinin Yayın, Reklâm ve İsim Hakkı Gelirlerine Konu İşlemleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "812",
+                            Name = "Temizlik Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "813",
+                            Name = "Çevre ve Bahçe Bakım Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "814",
+                            Name = "Servis Taşımacılığı Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "815",
+                            Name = "Her Türlü Baskı ve Basım Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "816",
+                            Name = "Hurda Metalden Elde Edilen Külçe Teslimleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "817",
+                            Name = "Hurda Metalden Elde Edilenler Dışındaki Bakır, Çinko, Demir Çelik, Alüminyum ve Kurşun Külçe Teslimi",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "818",
+                            Name = "Bakır, Çinko, Alüminyum ve Kurşun Ürünlerinin Teslimi",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "819",
+                            Name = "İstisnadan Vazgeçenlerin Hurda ve Atık Teslimi",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "820",
+                            Name = "Metal, Plastik, Lastik, Kauçuk, Kâğıt ve Cam Hurda ve Atıklardan Elde Edilen Hammadde Teslimi",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "821",
+                            Name = "Pamuk, Tiftik, Yün ve Yapağı İle Ham Post ve Deri Teslimleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "822",
+                            Name = "Ağaç ve Orman Ürünleri Teslimi",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "823",
+                            Name = "Yük Taşımacılığı Hizmeti",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "824",
+                            Name = "Ticari Reklam Hizmetleri",
+                            RatePercent = 100m
+                        },
+                        new
+                        {
+                            Code = "825",
+                            Name = "Demir-Çelik Ürünlerinin Teslimi",
+                            RatePercent = 100m
                         });
                 });
 

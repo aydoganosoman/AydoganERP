@@ -4,6 +4,7 @@ import type { AutoCompleteCompleteEvent, AutoCompleteOptionSelectEvent } from 'p
 import api from '@/lib/axios';
 import type { ProductLookup } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
+import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { computeInvoiceTotals, newLine, priceExcludingVat, type EditableLine, type LineAmounts } from '@/lib/invoiceTotals';
 
 const lines = defineModel<EditableLine[]>({ required: true });
@@ -25,6 +26,19 @@ const props = withDefaults(
 );
 
 const { options: unitOptions } = useUnitCodes();
+const { optionsFor: exemptionOptionsFor, nameOf: exemptionName } = useVatExemptionCodes();
+const { optionsFor: withholdingOptionsFor, rateOf: withholdingRateOf } = useWithholdingCodes();
+
+/** Picking an exemption fills its reason with GİB's wording unless one was typed; picking a withholding code brings its rate. */
+function pickExemption(line: EditableLine, code: string | null) {
+    line.vatExemptionCode = code ?? '';
+    if (code && !line.vatExemptionReason) line.vatExemptionReason = exemptionName(code);
+}
+
+function pickWithholding(line: EditableLine, code: string | null) {
+    line.withholdingCode = code ?? '';
+    line.withholdingRate = code ? withholdingRateOf(code) : null;
+}
 
 function addLine() {
     lines.value.push({ ...newLine(), ...props.lineDefaults });
@@ -197,8 +211,10 @@ defineExpose({ addLine });
                 <template v-if="priced">
                     <div class="flex flex-col gap-1">
                         <label class="font-semibold">KDV İstisna Kodu</label>
-                        <InputText v-model="detail.vatExemptionCode" :disabled="disabled || detail.vatRate !== 0" maxlength="10"
-                            :class="detail.vatRate === 0 ? 'field-required' : ''" placeholder="Ör. 301, 350" />
+                        <Select :modelValue="detail.vatExemptionCode || null" @update:modelValue="pickExemption(detail, $event)"
+                            :options="exemptionOptionsFor(detail.vatExemptionCode)" optionLabel="label" optionValue="value" filter showClear
+                            :disabled="disabled || detail.vatRate !== 0" :class="detail.vatRate === 0 ? 'field-required' : ''"
+                            placeholder="Seçin (ör. 301)" fluid />
                         <small class="text-muted-color">Yalnızca KDV oranı 0 olan kalemde.</small>
                     </div>
                     <div class="flex flex-col gap-1">
@@ -207,7 +223,9 @@ defineExpose({ addLine });
                     </div>
                     <div class="flex flex-col gap-1">
                         <label class="font-semibold">Tevkifat Kodu</label>
-                        <InputText v-model="detail.withholdingCode" :disabled="disabled || !withholding" maxlength="10" placeholder="Ör. 602" />
+                        <Select :modelValue="detail.withholdingCode || null" @update:modelValue="pickWithholding(detail, $event)"
+                            :options="withholdingOptionsFor(detail.withholdingCode)" optionLabel="label" optionValue="value" filter showClear
+                            :disabled="disabled || !withholding" placeholder="Seçin (ör. 602)" fluid />
                         <small v-if="!withholding" class="text-muted-color">Yalnızca tevkifatlı faturada.</small>
                     </div>
                     <div class="flex flex-col gap-1">

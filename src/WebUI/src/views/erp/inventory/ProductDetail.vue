@@ -6,6 +6,7 @@ import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
+import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
 import { useAuthStore } from '@/stores/auth';
 
@@ -14,6 +15,8 @@ const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
 const { options: unitOptions, loading: unitsLoading } = useUnitCodes();
+const { optionsFor: exemptionOptionsFor } = useVatExemptionCodes();
+const { optionsFor: withholdingOptionsFor } = useWithholdingCodes();
 
 const isNew = computed(() => route.name === 'product-new');
 const canEdit = computed(() => auth.hasPermission(isNew.value ? 'product.create' : 'product.update'));
@@ -288,12 +291,12 @@ async function save() {
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-exempt" class="font-medium">KDV istisna kodu</label>
-                                <InputText id="p-exempt" v-model="form.vatExemptionCode" maxlength="3" placeholder="ör. 301" :disabled="form.salesVatRate !== 0" />
+                                <Select inputId="p-exempt" v-model="form.vatExemptionCode" :options="exemptionOptionsFor(form.vatExemptionCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 301)" :disabled="form.salesVatRate !== 0" fluid />
                                 <small class="text-muted-color">Yalnızca satış KDV oranı %0 iken girilir.</small>
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-withholding" class="font-medium">Tevkifat kodu</label>
-                                <InputText id="p-withholding" v-model="form.withholdingCode" maxlength="3" placeholder="ör. 601" />
+                                <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
                             </div>
                         </fieldset>
                     </TabPanel>

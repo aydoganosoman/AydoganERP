@@ -47,6 +47,29 @@ public class SystemReferenceModule : ICarterModule
             return Results.Ok(units);
         });
 
+        // 3b. GİB VAT exemption reason codes; ?kind= narrows to one of GİB's lists (Kismi, Tam, Otv, ...)
+        group.MapGet("/vat-exemption-codes", async (string? kind, SystemReferenceDbContext db) =>
+        {
+            var query = db.VatExemptionCodes.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(kind))
+            {
+                var wanted = kind.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                query = query.Where(c => wanted.Contains(c.Group));
+            }
+
+            var codes = await query.OrderBy(c => c.SortOrder).Select(c => new { c.Code, c.Name, c.Group }).ToListAsync();
+            return Results.Ok(codes);
+        });
+
+        // 3c. GİB withholding (tevkifat) codes with the withheld share of the VAT
+        group.MapGet("/withholding-codes", async (SystemReferenceDbContext db) =>
+        {
+            var codes = await db.WithholdingCodes.AsNoTracking().OrderBy(c => c.Code)
+                .Select(c => new { c.Code, c.Name, c.RatePercent })
+                .ToListAsync();
+            return Results.Ok(codes);
+        });
+
         // 4. Tax offices, optionally searched by name or code and filtered by city (plate code or city id)
         group.MapGet("/tax-offices", async (string? q, string? cityPlateCode, Guid? cityId, SystemReferenceDbContext db) =>
         {

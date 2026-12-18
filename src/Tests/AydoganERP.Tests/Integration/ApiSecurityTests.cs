@@ -271,6 +271,36 @@ public class ApiSecurityTests
         Assert.Equal(100, all.GetArrayLength());
     }
 
+    [Fact]
+    public async Task GibCodeLists_AreServed_WithNamesAndRates()
+    {
+        var account = await RegisterAsync();
+
+        var exemptions = await (await SendAsync(HttpMethod.Get, "/api/system-reference/vat-exemption-codes?kind=Kismi,Tam", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var byCode = exemptions.EnumerateArray().ToDictionary(c => c.GetProperty("code").GetString()!, c => c.GetProperty("name").GetString()!);
+        Assert.Equal("11/1-a Mal İhracatı", byCode["301"]);
+        Assert.Contains("351", byCode.Keys);
+        Assert.DoesNotContain("801", byCode.Keys); // a special base, not a VAT exemption
+
+        var otv = await (await SendAsync(HttpMethod.Get, "/api/system-reference/vat-exemption-codes?kind=Otv", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(["101", "102", "103", "104", "105", "106", "107", "108", "151"], otv.EnumerateArray().Select(c => c.GetProperty("code").GetString()));
+
+        var withholdings = (await (await SendAsync(HttpMethod.Get, "/api/system-reference/withholding-codes", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToDictionary(c => c.GetProperty("code").GetString()!);
+        Assert.Equal(52, withholdings.Count);
+        Assert.Equal(40m, withholdings["601"].GetProperty("ratePercent").GetDecimal());
+        Assert.Equal(90m, withholdings["602"].GetProperty("ratePercent").GetDecimal());
+        Assert.Equal(100m, withholdings["801"].GetProperty("ratePercent").GetDecimal());
+
+        var units = (await (await SendAsync(HttpMethod.Get, "/api/system-reference/unit-codes", account.TenantToken))
+            .Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().Select(u => u.GetProperty("code").GetString()).ToList();
+        Assert.Equal("C62", units[0]);
+        Assert.Contains("KWH", units);
+        Assert.Equal(units.Count, units.Distinct().Count());
+    }
+
     private async Task<Account> RegisterAsync(object? extra = null)
     {
         var email = Unique("u") + "@test.local";
