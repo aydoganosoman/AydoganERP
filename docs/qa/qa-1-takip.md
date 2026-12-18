@@ -13,7 +13,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **K1 — BUG-06** Belge serisi: ilk seri otomatik `Varsayılan` (sunucu + arayüz), mesajlar ayrıştırıldı — kodlandı ve commit edildi (fa3719a). Kararlar: irsaliye `Seri` seçicisi ertelendi (K1b), yeni kiracıya otomatik seri açılmayacak (kiracı kendi ekler)
 - [ ] **K1b** İrsaliye formuna `Seri` seçici (ertelendi)
 - [x] **K2 — BUG-02** Alış faturasında ürün araması, seçim ve barkod alış fiyatı/KDV'si ile doluyor (lookup ve scan alış alanlarını döndürüyor) — kodlandı ve commit edildi (1ecfede). Kararlar: yön sonradan değişirse satırlara dokunulmaz, uyarı gösterilir; alış KDV 0 ise istisna kodu dolar; tevkifat aynı
-- [~] **K3 — BUG-03** Fatura ve müşteri notu "bugün"/saat Europe/Istanbul'a göre (`lib/turkeyTime.ts`); dashboard'da irsaliye saati 3 saat erken görünüyordu, düzeltildi — kodlandı, commit bekliyor
+- [x] **K3 — BUG-03** Fatura ve müşteri notu "bugün"/saat Europe/Istanbul'a göre (`lib/turkeyTime.ts`); dashboard'da irsaliye saati 3 saat erken görünüyordu, düzeltildi — kodlandı ve commit edildi (65a4c30)
 - [ ] **K4 — BUG-01 + L-02** Fatura/irsaliye kesilince ve başlangıç stoğu girilince stok hareketi oluşsun (birimli harekete bağlı)
 - [ ] **K5 — BUG-04** Hareket türü yönü belirlesin (Satış/Tedarikçiye İade çıkış); yalnızca Düzeltme'de +/- seçimi; Hizmet kartları listede olmasın
 
