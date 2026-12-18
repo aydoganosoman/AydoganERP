@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
-import { productTypes, type Product } from '@/lib/products';
+import { barcodeSymbologies, productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
@@ -33,7 +33,6 @@ function emptyForm() {
         name2: '' as string | null,
         productType: 0,
         unitCode: DEFAULT_UNIT_CODE,
-        barcode: '' as string | null,
         brand: '' as string | null,
         gtip: '' as string | null,
         description: '' as string | null,
@@ -54,6 +53,49 @@ function emptyForm() {
 
 const form = ref(emptyForm());
 const title = ref('');
+
+// Further units of the product and every barcode (unitId null = the base unit); both are saved as whole lists.
+interface UnitRow { id: string; unitCode: string | null; multiplier: number | null; salesPrice: number | null; purchasePrice: number | null }
+interface BarcodeRow { unitId: string | null; value: string; symbology: number; isPrimary: boolean }
+const unitRows = ref<UnitRow[]>([]);
+const barcodeRows = ref<BarcodeRow[]>([]);
+
+/** The picker's stand-in for the base unit, whose barcodes carry no unit id (a null option would read as nothing chosen). */
+const BASE_UNIT = 'base';
+
+/** The base unit and the further units, for the barcode rows' unit picker. */
+const barcodeUnitOptions = computed(() => [
+    { id: BASE_UNIT, label: `${form.value.unitCode} (temel birim)` },
+    ...unitRows.value.filter((u) => u.unitCode).map((u) => ({ id: u.id, label: `${u.unitCode} (×${u.multiplier ?? '?'})` }))
+]);
+
+function addUnit() {
+    unitRows.value.push({ id: crypto.randomUUID(), unitCode: null, multiplier: null, salesPrice: form.value.salesPrice, purchasePrice: form.value.purchasePrice });
+}
+
+function removeUnit(row: UnitRow) {
+    unitRows.value = unitRows.value.filter((u) => u.id !== row.id);
+    barcodeRows.value = barcodeRows.value.filter((b) => b.unitId !== row.id);
+}
+
+function addBarcode() {
+    barcodeRows.value.push({ unitId: null, value: '', symbology: 0, isPrimary: false });
+}
+
+function removeBarcode(row: BarcodeRow) {
+    barcodeRows.value = barcodeRows.value.filter((b) => b !== row);
+}
+
+/** Marking one barcode primary unmarks the others of the same unit. */
+function makePrimary(row: BarcodeRow) {
+    barcodeRows.value.filter((b) => b.unitId === row.unitId).forEach((b) => (b.isPrimary = b === row));
+}
+
+const unitRowsValid = computed(
+    () =>
+        unitRows.value.every((u) => u.unitCode && (u.multiplier ?? 0) > 0) &&
+        new Set([form.value.unitCode, ...unitRows.value.map((u) => u.unitCode)]).size === unitRows.value.length + 1
+);
 
 onMounted(load);
 watch(() => route.params.id, () => route.name?.toString().startsWith('product-') && load());
@@ -99,13 +141,14 @@ async function load() {
 
 function fill(p: Product) {
     title.value = p.name;
+    unitRows.value = (p.units ?? []).map((u) => ({ ...u }));
+    barcodeRows.value = (p.barcodes ?? []).map((b) => ({ unitId: b.unitId, value: b.value, symbology: b.symbology, isPrimary: b.isPrimary }));
     form.value = {
         sku: p.sku,
         name: p.name,
         name2: p.name2,
         productType: p.productType,
         unitCode: p.unitCode,
-        barcode: p.barcode,
         brand: p.brand,
         gtip: p.gtip,
         description: p.description,
@@ -133,7 +176,6 @@ function payload() {
         name2: blank(f.name2),
         productType: f.productType,
         unitCode: f.unitCode,
-        barcode: blank(f.barcode),
         brand: blank(f.brand),
         gtip: blank(f.gtip),
         description: blank(f.description),
@@ -147,11 +189,13 @@ function payload() {
         purchaseVatRate: f.purchaseVatRate ?? 0,
         salesVatRate: f.salesVatRate ?? 0,
         vatExemptionCode: f.salesVatRate === 0 ? blank(f.vatExemptionCode) : null,
-        withholdingCode: blank(f.withholdingCode)
+        withholdingCode: blank(f.withholdingCode),
+        units: unitRows.value.map((u) => ({ id: u.id, unitCode: u.unitCode, multiplier: u.multiplier, salesPrice: u.salesPrice ?? 0, purchasePrice: u.purchasePrice ?? 0 })),
+        barcodes: barcodeRows.value.filter((b) => b.value.trim()).map((b) => ({ unitId: b.unitId, value: b.value.trim(), symbology: b.symbology, isPrimary: b.isPrimary }))
     };
 }
 
-const canSave = computed(() => form.value.name.trim().length > 0 && form.value.sku.trim().length > 0);
+const canSave = computed(() => form.value.name.trim().length > 0 && form.value.sku.trim().length > 0 && unitRowsValid.value);
 
 async function save() {
     if (!canSave.value) return;
@@ -203,6 +247,7 @@ async function save() {
                 <TabList>
                     <Tab value="general">Genel</Tab>
                     <Tab value="pricing">Fiyat ve Vergi</Tab>
+                    <Tab value="units">Birimler ve Barkodlar</Tab>
                 </TabList>
                 <TabPanels>
                     <TabPanel value="general">
@@ -226,10 +271,6 @@ async function save() {
                             <div class="flex flex-col gap-2">
                                 <label for="p-unit" class="font-medium">Birim</label>
                                 <Select inputId="p-unit" v-model="form.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" fluid />
-                            </div>
-                            <div class="flex flex-col gap-2">
-                                <label for="p-barcode" class="font-medium">Barkod</label>
-                                <InputText id="p-barcode" v-model="form.barcode" maxlength="100" />
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-brand" class="font-medium">Marka</label>
@@ -298,6 +339,82 @@ async function save() {
                                 <label for="p-withholding" class="font-medium">Tevkifat kodu</label>
                                 <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
                             </div>
+                        </fieldset>
+                    </TabPanel>
+                    <TabPanel value="units">
+                        <fieldset :disabled="!canEdit" class="border-0 p-0 m-0 flex flex-col gap-6">
+                            <section class="flex flex-col gap-3">
+                                <div>
+                                    <h3 class="text-lg font-semibold m-0">Birimler</h3>
+                                    <p class="text-sm text-muted-color m-0">
+                                        Temel birim <b>{{ form.unitCode }}</b> (Genel sekmesi). Koli gibi ek birimlerde çarpan, bir birimin kaç temel birim içerdiğidir; stok temel birimde tutulur.
+                                    </p>
+                                </div>
+                                <DataTable v-if="unitRows.length" :value="unitRows" dataKey="id" size="small">
+                                    <Column header="Birim" style="min-width: 14rem">
+                                        <template #body="{ data }">
+                                            <Select v-model="data.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" placeholder="Birim seçin" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column header="Çarpan" style="min-width: 9rem">
+                                        <template #body="{ data }">
+                                            <InputNumber v-model="data.multiplier" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column header="Satış fiyatı" style="min-width: 10rem">
+                                        <template #body="{ data }">
+                                            <InputNumber v-model="data.salesPrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column header="Alış fiyatı" style="min-width: 10rem">
+                                        <template #body="{ data }">
+                                            <InputNumber v-model="data.purchasePrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column style="width: 4rem">
+                                        <template #body="{ data }">
+                                            <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Birimi sil" @click="removeUnit(data)" />
+                                        </template>
+                                    </Column>
+                                </DataTable>
+                                <small v-if="!unitRowsValid" class="text-red-500">Her birimin kodu ve sıfırdan büyük çarpanı olmalı; aynı birim iki kez (temel birim dahil) kullanılamaz.</small>
+                                <div><Button label="Birim ekle" icon="pi pi-plus" size="small" severity="secondary" @click="addUnit" /></div>
+                            </section>
+
+                            <section class="flex flex-col gap-3">
+                                <div>
+                                    <h3 class="text-lg font-semibold m-0">Barkodlar</h3>
+                                    <p class="text-sm text-muted-color m-0">Her birimin bir veya daha fazla barkodu olabilir; barkod şirket içinde tek ürüne ait olmalı. Her birimde bir barkod asıldır.</p>
+                                </div>
+                                <DataTable v-if="barcodeRows.length" :value="barcodeRows" size="small">
+                                    <Column header="Birim" style="min-width: 12rem">
+                                        <template #body="{ data }">
+                                            <Select :modelValue="data.unitId ?? BASE_UNIT" :options="barcodeUnitOptions" optionLabel="label" optionValue="id" fluid @update:modelValue="(v: string) => (data.unitId = v === BASE_UNIT ? null : v)" />
+                                        </template>
+                                    </Column>
+                                    <Column header="Barkod" style="min-width: 14rem">
+                                        <template #body="{ data }">
+                                            <InputText v-model="data.value" maxlength="100" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column header="Tür" style="min-width: 11rem">
+                                        <template #body="{ data }">
+                                            <Select v-model="data.symbology" :options="barcodeSymbologies" optionLabel="label" optionValue="value" fluid />
+                                        </template>
+                                    </Column>
+                                    <Column header="Asıl" style="width: 5rem">
+                                        <template #body="{ data }">
+                                            <Checkbox :modelValue="data.isPrimary" binary @update:modelValue="data.isPrimary ? (data.isPrimary = false) : makePrimary(data)" />
+                                        </template>
+                                    </Column>
+                                    <Column style="width: 4rem">
+                                        <template #body="{ data }">
+                                            <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Barkodu sil" @click="removeBarcode(data)" />
+                                        </template>
+                                    </Column>
+                                </DataTable>
+                                <div><Button label="Barkod ekle" icon="pi pi-plus" size="small" severity="secondary" @click="addBarcode" /></div>
+                            </section>
                         </fieldset>
                     </TabPanel>
                 </TabPanels>
