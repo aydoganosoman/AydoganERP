@@ -2,12 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChangePlanDialog from '@/components/admin/ChangePlanDialog.vue';
+import ChangeUserLimitDialog from '@/components/admin/ChangeUserLimitDialog.vue';
 import GrantAdminDialog from '@/components/admin/GrantAdminDialog.vue';
 import {
     companyStatusLabel,
     formatDate,
     memberStatusLabel,
     planLabel,
+    userLimitLabel,
     tenantApi,
     tenantErrorMessage,
     type TenantDetail
@@ -22,6 +24,7 @@ const loading = ref(true);
 const error = ref('');
 const plans = ref<string[]>([]);
 const changingPlan = ref(false);
+const changingLimit = ref(false);
 const grantingAdmin = ref(false);
 const grantEmail = ref<string | undefined>();
 
@@ -107,7 +110,11 @@ function roleText(role: { roleName: string; companyId: string | null }) {
                     </div>
                     <div>
                         <dt class="text-sm text-muted-color">Kullanıcı</dt>
-                        <dd class="m-0 font-medium">{{ tenant.users.length }}</dd>
+                        <dd class="m-0 font-medium">
+                            {{ tenant.users.length }} / {{ userLimitLabel(tenant.userLimit) }}
+                            <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" aria-label="Kullanıcı sınırını değiştir"
+                                @click="changingLimit = true" />
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-sm text-muted-color">Firma</dt>
@@ -181,6 +188,7 @@ function roleText(role: { roleName: string; companyId: string | null }) {
             </div>
 
             <ChangePlanDialog v-model:visible="changingPlan" :plans="plans" :tenant="tenant" @changed="load" />
+            <ChangeUserLimitDialog v-model:visible="changingLimit" :tenant="tenant" @changed="load" />
             <GrantAdminDialog v-model:visible="grantingAdmin" :tenant="tenant" :email="grantEmail" @granted="load" />
         </template>
     </div>

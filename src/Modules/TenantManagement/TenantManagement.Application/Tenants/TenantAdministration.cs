@@ -15,12 +15,13 @@ namespace TenantManagement.Application.Tenants;
 
 public record TenantSummaryDto(
     Guid Id, string Name, string Subdomain, string? CustomDomain, string Plan, bool IsActive, DateTime CreatedAt,
-    int UserCount, int CompanyCount);
+    int UserCount, int CompanyCount, int? UserLimit);
 
 public record TenantCompanyDto(Guid Id, string Name, bool IsDefault, CompanyStatus Status, string? TaxNumber);
 
 public record TenantDetailDto(
     Guid Id, string Name, string Subdomain, string? CustomDomain, string Plan, bool IsActive, DateTime CreatedAt,
+    int? UserLimit, int? UserLimitOverride,
     IReadOnlyList<TenantCompanyDto> Companies, IReadOnlyList<TenantMember> Users, IReadOnlyList<PendingInvitation> PendingInvitations);
 
 internal static class SuperAdminAccess
@@ -89,7 +90,7 @@ public class ListTenantsHandler : IRequestHandler<ListTenantsQuery, PagedResult<
             .Take(request.PageSize)
             .Select(t => new
             {
-                t.Id, t.Name, t.Subdomain, t.CustomDomain, t.Plan, t.IsActive, t.CreatedAt,
+                t.Id, t.Name, t.Subdomain, t.CustomDomain, t.Plan, t.IsActive, t.CreatedAt, t.UserLimitOverride,
                 CompanyCount = _db.Companies.Count(c => c.TenantId == t.Id)
             })
             .ToListAsync(cancellationToken);
@@ -97,10 +98,17 @@ public class ListTenantsHandler : IRequestHandler<ListTenantsQuery, PagedResult<
         var userCounts = await _members.CountMembersAsync(page.Select(t => t.Id).ToList(), cancellationToken);
 
         var items = page.Select(t => new TenantSummaryDto(t.Id, t.Name, t.Subdomain, t.CustomDomain, t.Plan, t.IsActive,
-            t.CreatedAt, userCounts.GetValueOrDefault(t.Id), t.CompanyCount)).ToList();
+            t.CreatedAt, userCounts.GetValueOrDefault(t.Id), t.CompanyCount, EffectiveLimit(t.Plan, t.UserLimitOverride))).ToList();
 
         return new PagedResult<TenantSummaryDto>(items, request.Page, request.PageSize, total);
     }
+
+    private static int? EffectiveLimit(string plan, int? limitOverride) => limitOverride switch
+    {
+        null => TenantPlans.UserLimit(plan),
+        0 => null,
+        var limit => limit
+    };
 }
 
 public record GetTenantQuery(Guid Id) : IRequest<TenantDetailDto>;
@@ -135,7 +143,7 @@ public class GetTenantHandler : IRequestHandler<GetTenantQuery, TenantDetailDto>
         var invitations = await _members.GetPendingInvitationsAsync(tenant.Id, cancellationToken);
 
         return new TenantDetailDto(tenant.Id, tenant.Name, tenant.Subdomain, tenant.CustomDomain, tenant.Plan, tenant.IsActive,
-            tenant.CreatedAt, companies, users, invitations);
+            tenant.CreatedAt, tenant.UserLimit, tenant.UserLimitOverride, companies, users, invitations);
     }
 }
 
@@ -204,6 +212,39 @@ public class ChangeTenantPlanHandler : IRequestHandler<ChangeTenantPlanCommand, 
         tenant.UpdatePlan(request.Plan);
         await _db.SaveChangesAsync(cancellationToken);
         return tenant.Plan;
+    }
+}
+
+/// <summary>Replaces the plan's user limit by hand. Null follows the plan again; 0 means no limit.</summary>
+public record ChangeTenantUserLimitCommand(Guid Id, int? Limit) : IRequest<int?>;
+
+public class ChangeTenantUserLimitValidator : AbstractValidator<ChangeTenantUserLimitCommand>
+{
+    public ChangeTenantUserLimitValidator()
+    {
+        RuleFor(c => c.Limit).InclusiveBetween(0, 100000).When(c => c.Limit.HasValue);
+    }
+}
+
+public class ChangeTenantUserLimitHandler : IRequestHandler<ChangeTenantUserLimitCommand, int?>
+{
+    private readonly ITenantManagementDbContext _db;
+    private readonly ICurrentUserService _user;
+
+    public ChangeTenantUserLimitHandler(ITenantManagementDbContext db, ICurrentUserService user)
+    {
+        _db = db;
+        _user = user;
+    }
+
+    public async Task<int?> Handle(ChangeTenantUserLimitCommand request, CancellationToken cancellationToken)
+    {
+        _user.RequireSuperAdmin();
+
+        var tenant = await _db.GetTenantAsync(request.Id, cancellationToken);
+        tenant.SetUserLimitOverride(request.Limit);
+        await _db.SaveChangesAsync(cancellationToken);
+        return tenant.UserLimit;
     }
 }
 

@@ -126,6 +126,33 @@ public class UserAccessTests
     }
 
     [Fact]
+    public async Task UserLimit_FollowsThePlan_UntilItIsSetByHand()
+    {
+        var admin = await RegisterAsync();   // Basic plan: 5 users, the admin is the first
+        var role = await CreateRoleAsync(admin, "Okuyucu", "customer.read");
+        for (var i = 0; i < 4; i++)
+        {
+            await InviteAsync(admin, Email(), (role, null));
+        }
+
+        var refused = await SendAsync(HttpMethod.Post, "/api/invitations/", admin.Token, InviteBody(Email(), (role, null)));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("kullanıcı sınırına", await refused.Content.ReadAsStringAsync());
+
+        // A hand-set limit replaces the plan's.
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection,
+            $"""UPDATE master.tenants SET "UserLimitOverride" = 6 WHERE "Id" = '{admin.TenantId}'""");
+        await InviteAsync(admin, Email(), (role, null));
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SendAsync(HttpMethod.Post, "/api/invitations/", admin.Token, InviteBody(Email(), (role, null)))).StatusCode);
+
+        // 0 means no limit.
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection,
+            $"""UPDATE master.tenants SET "UserLimitOverride" = 0 WHERE "Id" = '{admin.TenantId}'""");
+        await InviteAsync(admin, Email(), (role, null));
+    }
+
+    [Fact]
     public async Task Invitation_CanBeUsedOnlyOnce()
     {
         var admin = await RegisterAsync();

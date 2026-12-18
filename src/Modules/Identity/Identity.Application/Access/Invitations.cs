@@ -28,11 +28,13 @@ public class InviteUserHandler : IRequestHandler<InviteUserCommand, CreatedInvit
 {
     private readonly IIdentityDbContext _db;
     private readonly AccessGuard _guard;
+    private readonly ITenantDirectory _directory;
 
-    public InviteUserHandler(IIdentityDbContext db, AccessGuard guard)
+    public InviteUserHandler(IIdentityDbContext db, AccessGuard guard, ITenantDirectory directory)
     {
         _db = db;
         _guard = guard;
+        _directory = directory;
     }
 
     public async Task<CreatedInvitationDto> Handle(InviteUserCommand request, CancellationToken cancellationToken)
@@ -49,9 +51,24 @@ public class InviteUserHandler : IRequestHandler<InviteUserCommand, CreatedInvit
         }
 
         // A new invitation replaces any earlier one for the same address.
+        var now = DateTime.UtcNow;
         var open = await _db.Invitations
             .Where(i => i.TenantId == tenantId && i.Email == email && i.AcceptedAt == null && i.RevokedAt == null)
             .ToListAsync(cancellationToken);
+
+        // Members and invitations still waiting for an answer both take up a place.
+        var limit = await _directory.GetUserLimitAsync(tenantId, cancellationToken);
+        if (limit.HasValue)
+        {
+            var members = await _db.TenantUsers.CountAsync(tu => tu.TenantId == tenantId, cancellationToken);
+            var waiting = await _db.Invitations.CountAsync(i => i.TenantId == tenantId && i.AcceptedAt == null
+                && i.RevokedAt == null && i.ExpiresAt > now && i.Email != email, cancellationToken);
+            if (members + waiting >= limit.Value)
+            {
+                throw AccessGuard.Rejected(nameof(request.Email),
+                    $"Planınızın kullanıcı sınırına ulaştınız ({limit.Value}). Daha fazla kullanıcı için planınızı yükseltin.");
+            }
+        }
         open.ForEach(i => i.Revoke());
 
         var (invitation, token) = Invitation.Create(tenantId, email, _guard.CurrentUserId,
@@ -177,6 +194,12 @@ public class AcceptInvitationHandler : IRequestHandler<AcceptInvitationCommand, 
             if (await _db.TenantUsers.AnyAsync(tu => tu.TenantId == tenantId && tu.UserId == user.Id, cancellationToken))
             {
                 throw Invalid();
+            }
+
+            var limit = await _directory.GetUserLimitAsync(tenantId, cancellationToken);
+            if (limit.HasValue && await _db.TenantUsers.CountAsync(tu => tu.TenantId == tenantId, cancellationToken) >= limit.Value)
+            {
+                throw AccessGuard.Rejected("Token", "Kiracının kullanıcı sınırına ulaşıldı; yöneticisiyle görüşün.");
             }
 
             _db.TenantUsers.Add(new TenantUser(tenantId, user.Id, TenantUserStatus.Active));

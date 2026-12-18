@@ -54,6 +54,9 @@ public class TenantModule : ICarterModule
         tenants.MapPut("/{id:guid}/plan", async (Guid id, ChangeTenantPlanRequest request, ISender sender, CancellationToken cancellationToken) =>
             Results.Ok(new { Plan = await sender.Send(new ChangeTenantPlanCommand(id, request.Plan), cancellationToken) }));
 
+        tenants.MapPut("/{id:guid}/user-limit", async (Guid id, ChangeTenantUserLimitRequest request, ISender sender, CancellationToken cancellationToken) =>
+            Results.Ok(new { UserLimit = await sender.Send(new ChangeTenantUserLimitCommand(id, request.Limit), cancellationToken) }));
+
         var companies = app.MapGroup("/api/companies");
 
         companies.MapGet("/", async (ISender sender, CancellationToken cancellationToken) =>
@@ -101,5 +104,6 @@ public class TenantModule : ICarterModule
 public record GrantTenantAdminRequest(string Email);
 
 public record ChangeTenantPlanRequest(string Plan);
+public record ChangeTenantUserLimitRequest(int? Limit);
 
 public record ChangeCompanyStatusRequest(CompanyStatus Status);

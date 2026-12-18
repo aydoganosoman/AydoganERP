@@ -25,12 +25,14 @@ public class TenantAdministrationTests
     [InlineData("POST", "/api/tenants/{id}/suspend")]
     [InlineData("POST", "/api/tenants/{id}/reactivate")]
     [InlineData("PUT", "/api/tenants/{id}/plan")]
+    [InlineData("PUT", "/api/tenants/{id}/user-limit")]
     [InlineData("POST", "/api/tenants/{id}/admins")]
     public async Task AdminEndpoints_RefuseTenantAdmin_AndAnonymous(string method, string path)
     {
         var account = await RegisterAsync();
         var url = path.Replace("{id}", account.TenantId);
         object? body = path.EndsWith("/plan") ? new { plan = "Enterprise" }
+            : path.EndsWith("/user-limit") ? new { limit = 0 }
             : path.EndsWith("/admins") ? new { email = "u" + Guid.NewGuid().ToString("N") + "@test.local" } : null;
 
         var anonymous = await SendAsync(new HttpMethod(method), url, body: body);

@@ -10,6 +10,7 @@ export interface TenantSummary {
     createdAt: string;
     userCount: number;
     companyCount: number;
+    userLimit: number | null;
 }
 
 export interface TenantMemberRole {
@@ -40,6 +41,8 @@ export interface PendingInvitation {
 }
 
 export interface TenantDetail extends Omit<TenantSummary, 'userCount' | 'companyCount'> {
+    /** The hand-set limit: null follows the plan, 0 means no limit. */
+    userLimitOverride: number | null;
     companies: TenantCompany[];
     users: TenantMember[];
     pendingInvitations: PendingInvitation[];
@@ -83,6 +86,7 @@ export const tenantApi = {
     grantAdmin: (id: string, email: string) => api.post<TenantAdminGrant>(`/tenants/${id}/admins`, { email }).then((r) => r.data),
     suspend: (id: string) => api.post(`/tenants/${id}/suspend`),
     reactivate: (id: string) => api.post(`/tenants/${id}/reactivate`),
+    changeUserLimit: (id: string, limit: number | null) => api.put<{ userLimit: number | null }>(`/tenants/${id}/user-limit`, { limit }).then((r) => r.data),
     changePlan: (id: string, plan: string) => api.put<{ plan: string }>(`/tenants/${id}/plan`, { plan }).then((r) => r.data)
 };
 
@@ -135,4 +139,8 @@ export function tenantErrorMessage(error: any, fallback = 'İşlem tamamlanamad�
     if (status === 403) return 'Bu işlem için yetkiniz yok.';
     if (status === 404) return 'Kiracı bulunamadı.';
     return body?.title ?? fallback;
+}
+
+export function userLimitLabel(limit: number | null): string {
+    return limit === null ? 'Sınırsız' : String(limit);
 }

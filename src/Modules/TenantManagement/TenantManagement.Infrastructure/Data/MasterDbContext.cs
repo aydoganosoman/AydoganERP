@@ -73,6 +73,8 @@ public class MasterDbContext : DbContext, IOutboxDbContext, ITenantManagementDbC
             entity.Property(e => e.CustomDomain).HasMaxLength(150);
             entity.Property(e => e.Plan).HasMaxLength(50).IsRequired().HasDefaultValue("Basic");
             entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.UserLimitOverride);
+            entity.Ignore(e => e.UserLimit);
             entity.Property(e => e.CreatedAt).IsRequired().HasDefaultValueSql("now()");
 
             entity.HasIndex(e => e.Subdomain).IsUnique();

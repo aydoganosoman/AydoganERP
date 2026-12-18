@@ -5,7 +5,7 @@ import type { DataTablePageEvent } from 'primevue/datatable';
 import { useToast } from 'primevue/usetoast';
 import CreateTenantDialog from '@/components/admin/CreateTenantDialog.vue';
 import ChangePlanDialog from '@/components/admin/ChangePlanDialog.vue';
-import { formatDate, planLabel, tenantApi, tenantErrorMessage, type TenantSummary } from '@/lib/tenants';
+import { formatDate, planLabel, userLimitLabel, tenantApi, tenantErrorMessage, type TenantSummary } from '@/lib/tenants';
 import { useTenantActions } from '@/lib/useTenantActions';
 import { useAuthStore } from '@/stores/auth';
 
@@ -148,7 +148,7 @@ function openDetail(id: string) {
                 </template>
             </Column>
             <Column header="Kullanıcı" class="text-right">
-                <template #body="{ data }">{{ data.userCount }}</template>
+                <template #body="{ data }">{{ data.userCount }} / {{ userLimitLabel(data.userLimit) }}</template>
             </Column>
             <Column header="Firma" class="text-right">
                 <template #body="{ data }">{{ data.companyCount }}</template>
