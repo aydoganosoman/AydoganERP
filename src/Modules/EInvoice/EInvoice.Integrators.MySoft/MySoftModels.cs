@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace EInvoice.Integrators.MySoft;
@@ -10,7 +12,19 @@ internal sealed record MySoftToken(
     [property: JsonPropertyName("access_token")] string AccessToken,
     [property: JsonPropertyName("expires_in")] int ExpiresIn);
 
-internal sealed record MySoftSendResult(string? InvoiceId, string? InvoiceETTN, string? DocNo);
+// MySoft answers a send with a numeric invoiceId, though it is only ever carried as text.
+internal sealed record MySoftSendResult(
+    [property: JsonConverter(typeof(TextOrNumberConverter))] string? InvoiceId, string? InvoiceETTN, string? DocNo);
+
+internal sealed class TextOrNumberConverter : JsonConverter<string?>
+{
+    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Number
+            ? reader.GetInt64().ToString(CultureInfo.InvariantCulture)
+            : reader.GetString();
+
+    public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
 
 internal sealed record MySoftStatus(
     long Id,

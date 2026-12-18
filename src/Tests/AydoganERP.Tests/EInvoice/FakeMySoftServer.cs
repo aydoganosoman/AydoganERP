@@ -164,7 +164,7 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 _statuses.TryAdd(sentEttn, "GIBE_GONDERILDI");
                 return buyer.Contains("KAYIP") && SendCount(Guid.Parse(sentEttn)) == 1
                     ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-                    : Result(new { invoiceId = "ms-" + sentEttn[..8], invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
+                    : Result(new { invoiceId = 7_000_000L + SentDocuments.Count, invoiceETTN = sentEttn, docNo = body["DocNo"]!.GetValue<string>() });
             }
             case "/api/DespatchInbox/getDespatchInboxWithHeaderInfoListForPeriod":
             {

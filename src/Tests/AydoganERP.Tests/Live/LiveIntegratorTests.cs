@@ -15,11 +15,13 @@ namespace AydoganERP.Tests.Live;
 /// Read-only calls against the integrators' real test environments. They run only when the person running them
 /// has filled in src/Tests/AydoganERP.Tests/live-integrators.json (git-ignored), and say so otherwise:
 /// <code>
-/// { "MySoft": { "Username": "...", "Password": "...", "TaxNumber": "VKN", "Url": "optional base url" },
+/// { "MySoft": { "Username": "client_id", "Password": "client_secret", "TaxNumber": "VKN",
+///                "ConnectorGuid": "optional", "Url": "optional base url" },
 ///   "Bien":   { "Username": "...", "Password": "...", "TaxNumber": "VKN" } }
 /// </code>
 /// They also need AYDOGAN_LIVE=1, so an ordinary test run never reaches the real services:
-/// AYDOGAN_LIVE=1 dotnet test --filter Category=Live. Nothing here sends a document; credentials are never printed.
+/// AYDOGAN_LIVE=1 dotnet test --filter Category=Live. Only the send tests leave a document on a test service, and they
+/// also need AYDOGAN_LIVE_SEND=1. Credentials are never printed.
 /// </summary>
 [Trait("Category", "Live")]
 public class LiveIntegratorTests
@@ -170,6 +172,64 @@ public class LiveIntegratorTests
         _output.WriteLine($"PDF: {pdf.ContentType}, {pdf.Content.Length} bytes");
         Assert.Equal("application/pdf", pdf.ContentType);
         Assert.NotEqual(DocumentState.Failed, status?.State);
+    }
+
+    /// <summary>
+    /// Sends one e-archive invoice to MySoft's test service, then reads its status and PDF. It leaves a record there,
+    /// so it also needs AYDOGAN_LIVE_SEND=1. AYDOGAN_LIVE_SERIES picks a series the account may use.
+    /// </summary>
+    [Fact]
+    public async Task MySoft_SendsAnEArchiveInvoice_AndReadsItsStatusAndPdf()
+    {
+        var section = Settings()?.GetSection("MySoft");
+        if (Environment.GetEnvironmentVariable("AYDOGAN_LIVE_SEND") != "1" || section is null
+            || string.IsNullOrWhiteSpace(section["Username"]) || string.IsNullOrWhiteSpace(section["TaxNumber"]))
+        {
+            _output.WriteLine("MySoft send: needs AYDOGAN_LIVE=1, AYDOGAN_LIVE_SEND=1 and a test account with a TaxNumber; skipped.");
+            return;
+        }
+
+        var mysoft = Create("MySoft", section["Url"]);
+        var account = new EInvoiceCredentials("mysoft", section["Username"]!, section["Password"]!, section["ConnectorGuid"], true);
+        var seller = new SellerParty("Test Firma A.Ş.", section["TaxNumber"], "Beşiktaş", "İstanbul", "Beşiktaş",
+            "Barbaros Blv. 10", "info@firma.test", null, null, null, null);
+        var now = DateTime.UtcNow.AddMinutes(-5);
+        var series = Environment.GetEnvironmentVariable("AYDOGAN_LIVE_SERIES") is { Length: 3 } chosen ? chosen.ToUpperInvariant() : "TSA";
+        var archive = EDocumentSamples.Document("Test Kişi", "11111111111", EDocumentKind.EArchive) with
+        {
+            DocumentNumber = $"{series}{now.Year}{Random.Shared.NextInt64(1, 999_999_999):000000000}",
+            Ettn = Guid.NewGuid(),
+            IssueDateUtc = now
+        };
+        archive = archive with { Buyer = archive.Buyer with { PkAlias = null } };
+        _output.WriteLine($"Sending e-archive {archive.DocumentNumber}, ETTN {archive.Ettn}");
+
+        var sent = await mysoft.SendAsync(account, archive, seller, CancellationToken.None);
+        _output.WriteLine($"Sent: reference {sent.ProviderReference}, message {sent.Message ?? "-"}");
+
+        DocumentStatus? status = null;
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            status = await mysoft.GetStatusAsync(account, archive.Ettn, EDocumentKind.EArchive, CancellationToken.None);
+            _output.WriteLine($"Status: {status?.State.ToString() ?? "unknown"} ({status?.ProviderStatus}) {status?.Detail}");
+            if (status is { State: not DocumentState.Processing })
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.NotEqual(DocumentState.Failed, status?.State);
+        if (status is null or { State: DocumentState.Processing })
+        {
+            _output.WriteLine("MySoft is still processing the document; its PDF was not asked for.");
+            return;
+        }
+
+        var pdf = await mysoft.GetPdfAsync(account, archive.Ettn, EDocumentKind.EArchive, CancellationToken.None);
+        _output.WriteLine($"PDF: {pdf.ContentType}, {pdf.Content.Length} bytes");
+        Assert.Equal("application/pdf", pdf.ContentType);
     }
 
     private async Task RunAsync(string provider)
