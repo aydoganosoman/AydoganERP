@@ -35,11 +35,10 @@ async function load() {
     loading.value = true;
     try {
         const { data } = await api.get<Settings>('/company-settings/einvoice/');
-        apply(data);
-    } catch (error: any) {
-        if (error?.response?.status !== 404) {
-            toast.add({ severity: 'error', summary: 'Ayarlar okunamadı', detail: errorMessage(error), life: 5000 });
-        }
+        if (data) apply(data);
+        else saved.value = null; // No account set up yet.
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Ayarlar okunamadı', detail: errorMessage(error), life: 5000 });
         saved.value = null;
     } finally {
         loading.value = false;

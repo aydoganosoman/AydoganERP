@@ -33,11 +33,9 @@ async function load() {
     clearTimeout(timer);
     try {
         const { data } = await api.get<Submission>(`${basePath.value}/${props.invoiceId}`);
-        submission.value = data;
-    } catch (error: any) {
-        if (error?.response?.status !== 404) {
-            toast.add({ severity: 'error', summary: 'E-belge durumu okunamadı', detail: errorMessage(error), life: 5000 });
-        }
+        submission.value = data || null; // Empty while the document has not been sent.
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'E-belge durumu okunamadı', detail: errorMessage(error), life: 5000 });
         submission.value = null;
     } finally {
         loaded.value = true;

@@ -30,7 +30,7 @@ public class EInvoiceModule : ICarterModule
             .RequirePermission("einvoice.send");
 
         invoices.MapGet("/", async (Guid invoiceId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetSubmissionQuery(invoiceId), ct)))
+            await sender.Send(new GetSubmissionQuery(invoiceId), ct) is { } submission ? Results.Ok(submission) : Results.NoContent())
             .RequirePermission("einvoice.read");
 
         invoices.MapPost("/refresh", async (Guid invoiceId, ISender sender, CancellationToken ct) =>
@@ -61,7 +61,7 @@ public class EInvoiceModule : ICarterModule
             .RequirePermission("einvoice.send");
 
         despatches.MapGet("/", async (Guid despatchId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetSubmissionQuery(despatchId), ct)))
+            await sender.Send(new GetSubmissionQuery(despatchId), ct) is { } submission ? Results.Ok(submission) : Results.NoContent())
             .RequirePermission("einvoice.read");
 
         despatches.MapPost("/refresh", async (Guid despatchId, ISender sender, CancellationToken ct) =>

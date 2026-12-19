@@ -284,7 +284,7 @@ public class CompanySettingsApiTests
         var secondToken = await SecondCompanyTokenAsync(account);
         await SendAsync(HttpMethod.Put, "/api/company-settings/einvoice/", account.Token, new { provider = 1, username = "a", password = "Parola-123" });
 
-        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, "/api/company-settings/einvoice/", secondToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Get, "/api/company-settings/einvoice/", secondToken)).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, "/api/company-settings/einvoice/", account.Token)).StatusCode);
         Assert.Null(await GetCredentialsAsync(account));

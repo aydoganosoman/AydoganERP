@@ -151,20 +151,20 @@ public class RetrySubmissionHandler : IRequestHandler<RetrySubmissionCommand, Su
     }
 }
 
-public record GetSubmissionQuery(Guid InvoiceId) : IRequest<SubmissionDto>, IEInvoiceRequest;
+/// <summary>The document's submission, or null while it has not been sent.</summary>
+public record GetSubmissionQuery(Guid InvoiceId) : IRequest<SubmissionDto?>, IEInvoiceRequest;
 
-public class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, SubmissionDto>
+public class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, SubmissionDto?>
 {
     private readonly IEInvoiceDbContext _db;
 
     public GetSubmissionHandler(IEInvoiceDbContext db) => _db = db;
 
-    public async Task<SubmissionDto> Handle(GetSubmissionQuery request, CancellationToken cancellationToken)
+    public async Task<SubmissionDto?> Handle(GetSubmissionQuery request, CancellationToken cancellationToken)
     {
         var submission = await _db.Submissions.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.InvoiceId == request.InvoiceId, cancellationToken)
-            ?? throw new NotFoundException(nameof(EInvoiceSubmission), request.InvoiceId);
-        return SubmissionDto.From(submission);
+            .FirstOrDefaultAsync(s => s.InvoiceId == request.InvoiceId, cancellationToken);
+        return submission is null ? null : SubmissionDto.From(submission);
     }
 }
 

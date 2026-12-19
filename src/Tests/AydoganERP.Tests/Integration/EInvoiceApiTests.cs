@@ -180,7 +180,7 @@ public class EInvoiceApiTests
         var invoice = await IssueAsync(owner.Token, "Alıcı A.Ş.");
         await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", owner.Token);
 
-        Assert.Equal(HttpStatusCode.NotFound,
+        Assert.Equal(HttpStatusCode.NoContent,
             (await SendAsync(HttpMethod.Get, $"/api/einvoice/invoices/{invoice.Id}", other.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", other.Token)).StatusCode);
