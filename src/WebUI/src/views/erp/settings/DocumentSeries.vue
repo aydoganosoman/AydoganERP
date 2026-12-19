@@ -13,6 +13,7 @@ interface Series {
     isDefault: boolean;
     isActive: boolean;
     isUsed: boolean;
+    years: { year: number; nextNumber: number }[];
 }
 
 const documentTypes = [
@@ -76,6 +77,44 @@ function openEdit(s: Series) {
     form.value = { documentType: s.documentType, prefix: s.prefix, isDefault: s.isDefault, isActive: s.isActive };
     error.value = '';
     dialogVisible.value = true;
+}
+
+const thisYear = new Date().getFullYear();
+const numberOf = (prefix: string, year: number, next: number) => `${prefix}${year}${String(next).padStart(9, '0')}`;
+const nextOf = (s: Series, year: number) => s.years.find((y) => y.year === year)?.nextNumber ?? 1;
+
+const numbering = ref<Series | null>(null);
+const numberForm = ref<{ year: number | null; next: number | null }>({ year: thisYear, next: 1 });
+const numberError = ref('');
+const savingNumber = ref(false);
+const numberValid = computed(() => (numberForm.value.year ?? 0) >= 2000 && (numberForm.value.next ?? 0) >= 1);
+
+function openNumber(s: Series) {
+    numbering.value = s;
+    numberForm.value = { year: thisYear, next: nextOf(s, thisYear) };
+    numberError.value = '';
+}
+
+function onYearChanged() {
+    if (numbering.value && numberForm.value.year) numberForm.value.next = nextOf(numbering.value, numberForm.value.year);
+}
+
+async function saveNumber() {
+    const s = numbering.value;
+    const { year, next } = numberForm.value;
+    if (!s || !numberValid.value) return;
+    savingNumber.value = true;
+    numberError.value = '';
+    try {
+        await api.put(`/company-settings/document-series/${s.id}/next-number`, { year, nextNumber: next });
+        toast.add({ severity: 'success', summary: `Sıradaki numara: ${numberOf(s.prefix, year!, next!)}`, life: 4000 });
+        numbering.value = null;
+        await load();
+    } catch (e) {
+        numberError.value = apiErrorMessage(e, 'Numara kaydedilemedi.');
+    } finally {
+        savingNumber.value = false;
+    }
 }
 
 const prefixValid = computed(() => /^[A-Za-z0-9]{3}$/.test(form.value.prefix));
@@ -151,6 +190,11 @@ function remove(s: Series) {
                             <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
                         </template>
                     </Column>
+                    <Column :header="`Sıradaki numara (${thisYear})`">
+                        <template #body="{ data }">
+                            <span class="font-mono">{{ numberOf(data.prefix, thisYear, nextOf(data, thisYear)) }}</span>
+                        </template>
+                    </Column>
                     <Column header="Durum">
                         <template #body="{ data }">
                             <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
@@ -159,8 +203,10 @@ function remove(s: Series) {
                     <Column header="Kullanım">
                         <template #body="{ data }">{{ data.isUsed ? 'Numara verdi' : 'Henüz kullanılmadı' }}</template>
                     </Column>
-                    <Column v-if="canEdit" style="width: 7rem" bodyClass="text-right">
+                    <Column v-if="canEdit" style="width: 10rem" bodyClass="text-right">
                         <template #body="{ data }">
+                            <Button v-tooltip.left="'Sıradaki numarayı ayarla'" icon="pi pi-hashtag" text rounded aria-label="Sıradaki numarayı ayarla"
+                                @click="openNumber(data)" />
                             <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
                             <Button v-tooltip.left="data.isUsed ? 'Numara vermiş seri silinemez; pasif yapabilirsiniz.' : undefined" icon="pi pi-trash" text rounded
                                 severity="danger" aria-label="Sil" :disabled="data.isUsed" @click="remove(data)" />
@@ -194,6 +240,33 @@ function remove(s: Series) {
                 <div class="flex justify-end gap-2">
                     <Button label="Vazgeç" severity="secondary" outlined type="button" @click="dialogVisible = false" />
                     <Button label="Kaydet" icon="pi pi-check" type="submit" :loading="saving" :disabled="!prefixValid" />
+                </div>
+            </form>
+        </Dialog>
+
+        <Dialog :visible="!!numbering" :header="`${numbering?.prefix} serisinde sıradaki numara`" modal :style="{ width: '28rem' }"
+            :breakpoints="{ '640px': '95vw' }" @update:visible="numbering = null">
+            <form class="flex flex-col gap-4" @submit.prevent="saveNumber">
+                <Message v-if="numberError" severity="error">{{ numberError }}</Message>
+                <div class="flex flex-col gap-2">
+                    <label for="ds-year" class="font-medium">Yıl</label>
+                    <InputNumber inputId="ds-year" v-model="numberForm.year" :useGrouping="false" :min="2000" :max="9999" @blur="onYearChanged" fluid />
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="ds-next" class="font-medium">Sıradaki numara</label>
+                    <InputNumber inputId="ds-next" :modelValue="numberForm.next" :useGrouping="false" :min="1" :max="999999999" fluid
+                        @input="numberForm.next = $event.value as number | null" />
+                    <small v-if="numberValid" class="text-muted-color">
+                        Bu yılın sıradaki belgesi <span class="font-mono">{{ numberOf(numbering!.prefix, numberForm.year!, numberForm.next!) }}</span> olur.
+                    </small>
+                </div>
+                <Message severity="info" :closable="false">
+                    Başka bir programdan devam ediyorsanız son kestiğiniz numaranın bir fazlasını girin. Bu seride o yıl belge kestikten sonra numara
+                    yalnızca ileri alınabilir; atlanan numaralar kullanılmaz.
+                </Message>
+                <div class="flex justify-end gap-2">
+                    <Button label="Vazgeç" severity="secondary" outlined type="button" @click="numbering = null" />
+                    <Button label="Kaydet" icon="pi pi-check" type="submit" :loading="savingNumber" :disabled="!numberValid" />
                 </div>
             </form>
         </Dialog>

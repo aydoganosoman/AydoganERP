@@ -1,8 +1,10 @@
+using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
 using CompanySettings.Application;
 using CompanySettings.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CompanySettings.Infrastructure.Data;
 
@@ -14,6 +16,8 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
     public DbSet<CompanyDefaults> CompanyDefaults => Set<CompanyDefaults>();
+
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
     public CompanySettingsDbContext(DbContextOptions<CompanySettingsDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -52,6 +56,7 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
         {
             entity.ToTable("document_series_counters", Schema);
             entity.HasKey(e => new { e.SeriesId, e.Year });
+            entity.Property(e => e.StartNumber).HasDefaultValue(1L);
             entity.HasOne<DocumentSeries>().WithMany().HasForeignKey(e => e.SeriesId).OnDelete(DeleteBehavior.Restrict);
         });
 
