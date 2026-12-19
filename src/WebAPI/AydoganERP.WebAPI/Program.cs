@@ -172,6 +172,7 @@ builder.Services.AddDbContext<InventoryDbContext>(options =>
 
 builder.Services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
 builder.Services.AddScoped<Inventory.Contracts.IProductSalesTerms, Inventory.Infrastructure.Services.ProductSalesTerms>();
+builder.Services.AddScoped<Inventory.Contracts.IStockPosting, Inventory.Infrastructure.Services.StockPostingService>();
 
 // Register Customers DbContext (with RLS)
 builder.Services.AddDbContext<CustomerDbContext>(options =>
@@ -184,6 +185,8 @@ builder.Services.AddDbContext<CompanySettingsDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<ICompanySettingsDbContext>(provider => provider.GetRequiredService<CompanySettingsDbContext>());
 builder.Services.AddScoped<IDocumentNumberAllocator, DocumentNumberAllocator>();
+builder.Services.AddScoped<CompanySettings.Contracts.IStockSettings, CompanySettings.Infrastructure.Services.StockSettings>();
+builder.Services.AddScoped<Finance.Application.Abstractions.DocumentStock>();
 
 // Register SystemReference DbContext (no RLS)
 builder.Services.AddDbContext<SystemReferenceDbContext>(options =>

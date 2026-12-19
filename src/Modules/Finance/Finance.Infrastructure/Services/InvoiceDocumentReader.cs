@@ -1,16 +1,23 @@
+using Finance.Application.Abstractions;
 using Finance.Application.Despatches;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Finance.Infrastructure.Services;
 
 public class InvoiceDocumentReader : IInvoiceDocumentReader
 {
     private readonly FinanceDbContext _db;
+    private readonly DocumentStock _stock;
 
-    public InvoiceDocumentReader(FinanceDbContext db) => _db = db;
+    public InvoiceDocumentReader(FinanceDbContext db, DocumentStock stock)
+    {
+        _db = db;
+        _stock = stock;
+    }
 
     public async Task<InvoiceDocument?> GetIssuedEDocumentAsync(Guid invoiceId, CancellationToken cancellationToken = default)
     {
@@ -56,6 +63,9 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
                 invoice.MarkCancelledAtGib();
                 await DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
+
+                // A cancelled invoice gives back the stock it took.
+                await _stock.ReverseInvoiceAsync(invoice, _db.Database.CurrentTransaction!.GetDbTransaction(), cancellationToken);
             }
 
             if (ownTransaction is not null)

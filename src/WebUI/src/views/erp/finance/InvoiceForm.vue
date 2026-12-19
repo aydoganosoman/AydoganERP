@@ -268,12 +268,19 @@ async function saveClassification() {
     }
 }
 
+// What issuing did to stock that needs a look (shortages, units the product card lacks); the document itself is issued.
+function showStockWarnings(warnings: string[] | undefined) {
+    if (!warnings?.length) return;
+    toast.add({ severity: 'warn', summary: 'Stok uyarısı', detail: warnings.join('  ·  '), life: 12000 });
+}
+
 async function issueInvoice() {
     issuing.value = true;
     try {
         const body = form.value.invoiceType === 1 ? { documentNumber: supplierDocumentNumber.value || null } : {};
         const { data } = await api.post(`/finance/invoices/${route.params.id}/issue`, body);
         invoice.value = data;
+        showStockWarnings(data?.stockWarnings);
     } catch (error) {
         toast.add({ severity: 'error', summary: 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {

@@ -240,11 +240,18 @@ async function save() {
     }
 }
 
+// What issuing did to stock that needs a look (shortages, units the product card lacks); the document itself is issued.
+function showStockWarnings(warnings: string[] | undefined) {
+    if (!warnings?.length) return;
+    toast.add({ severity: 'warn', summary: 'Stok uyarısı', detail: warnings.join('  ·  '), life: 12000 });
+}
+
 async function issue() {
     issuing.value = true;
     try {
         const { data } = await api.post(`/finance/despatches/${route.params.id}/issue`);
         despatch.value = data;
+        showStockWarnings(data?.stockWarnings);
     } catch (error) {
         toast.add({ severity: 'error', summary: 'İrsaliye kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {
