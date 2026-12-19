@@ -7,7 +7,7 @@ import api from '@/lib/axios';
 import LabelDialog from '@/components/inventory/LabelDialog.vue';
 import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
-import { barcodeSymbologies, productTypes, type Product } from '@/lib/products';
+import { barcodeSymbologies, gs1Hint, productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
@@ -510,6 +510,12 @@ async function save() {
                                     <Column header="Barkod" style="min-width: 14rem">
                                         <template #body="{ data }">
                                             <InputText v-model="data.value" maxlength="100" fluid />
+                                            <template v-if="data.symbology === 0 && gs1Hint(data.value)">
+                                                <div v-if="gs1Hint(data.value)!.valid" class="mt-1">
+                                                    <Button :label="`Geçerli ${gs1Hint(data.value)!.label}: türü ayarla`" link size="small" class="p-0" @click="data.symbology = gs1Hint(data.value)!.symbology" />
+                                                </div>
+                                                <small v-else class="block mt-1 text-orange-500">{{ gs1Hint(data.value)!.label }} ise kontrol hanesi tutmuyor.</small>
+                                            </template>
                                         </template>
                                     </Column>
                                     <Column header="Tür" style="min-width: 11rem">

@@ -156,13 +156,19 @@ function applyProduct(line: EditableLine, p: ProductLookup) {
 // --- Barcode scan: a scanner types the code and presses Enter. The line gets the product in the barcode's unit,
 // and scanning the same barcode again adds one to that line's quantity. ---
 const scanCode = ref('');
-const scanning = ref(false);
 const scanMessage = ref('');
 
-async function scan() {
+// The box stays enabled so it keeps the focus; codes read while one is being looked up wait their turn.
+let scans = Promise.resolve();
+
+function scan() {
     const code = scanCode.value.trim();
-    if (!code || scanning.value) return;
-    scanning.value = true;
+    if (!code) return;
+    scanCode.value = '';
+    scans = scans.then(() => addScanned(code));
+}
+
+async function addScanned(code: string) {
     scanMessage.value = '';
     try {
         const { data } = await api.get<ProductLookup>('/products/scan', { params: { code } });
@@ -180,11 +186,8 @@ async function scan() {
             applyProduct(line, data);
         }
         scanMessage.value = `${data.name} (${data.unitCode})`;
-        scanCode.value = '';
     } catch (e: any) {
         scanMessage.value = e?.response?.status === 404 ? `'${code}' barkodlu ürün bulunamadı.` : 'Barkod okunamadı.';
-    } finally {
-        scanning.value = false;
     }
 }
 
@@ -302,7 +305,7 @@ defineExpose({ addLine });
             <Button label="Kalem Ekle" icon="pi pi-plus" size="small" outlined @click="addLine" />
             <InputGroup class="w-80">
                 <InputGroupAddon><i class="pi pi-barcode"></i></InputGroupAddon>
-                <InputText v-model="scanCode" placeholder="Barkod okutun, Enter" maxlength="100" :disabled="scanning" @keydown.enter.prevent="scan" />
+                <InputText v-model="scanCode" placeholder="Barkod okutun, Enter" maxlength="100" @keydown.enter.prevent="scan" />
             </InputGroup>
             <small v-if="scanMessage" class="text-muted-color">{{ scanMessage }}</small>
             <small v-if="priceNote" class="block text-muted-color">{{ priceNote }}</small>

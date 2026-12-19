@@ -34,6 +34,11 @@ const selected = ref<Product[]>([]);
 const labelsVisible = ref(false);
 const labelItems = ref<LabelItem[]>([]);
 
+/** Every barcode of a product with the unit it belongs to, one per line. */
+function allBarcodes(p: Product) {
+    return p.barcodes.map((b) => `${p.units.find((u) => u.id === b.unitId)?.unitCode ?? p.unitCode}: ${b.value}`).join('\n');
+}
+
 function openLabels() {
     labelItems.value = selected.value.map((p) => {
         // The base unit's primary barcode, which the API lists first.
@@ -160,7 +165,10 @@ function money(value: number, currency: number) {
                 <template #body="{ data }">%{{ data.salesVatRate }}</template>
             </Column>
             <Column header="Barkod">
-                <template #body="{ data }">{{ data.barcode || '-' }}</template>
+                <template #body="{ data }">
+                    {{ data.barcode || '-' }}
+                    <Tag v-if="data.barcodes.length > 1" v-tooltip.left="allBarcodes(data)" :value="`+${data.barcodes.length - 1}`" severity="secondary" class="ml-1" tabindex="0" :aria-label="allBarcodes(data)" />
+                </template>
             </Column>
             <Column header="Durum">
                 <template #body="{ data }">
