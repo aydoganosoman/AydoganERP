@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router';
 import type { DataTablePageEvent } from 'primevue/datatable';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
+import LabelDialog from '@/components/inventory/LabelDialog.vue';
+import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import type { Product } from '@/lib/products';
 import { useUnitCodes } from '@/lib/useUnitCodes';
@@ -27,6 +29,31 @@ const pageSize = ref(20);
 const search = ref('');
 const isActive = ref<boolean | null>(true);
 const loading = ref(true);
+// Kept across pages, so products can be picked from more than one.
+const selected = ref<Product[]>([]);
+const labelsVisible = ref(false);
+const labelItems = ref<LabelItem[]>([]);
+
+/** Every barcode of a product with the unit it belongs to, one per line. */
+function allBarcodes(p: Product) {
+    return p.barcodes.map((b) => `${p.units.find((u) => u.id === b.unitId)?.unitCode ?? p.unitCode}: ${b.value}`).join('\n');
+}
+
+function openLabels() {
+    labelItems.value = selected.value.map((p) => {
+        // The base unit's primary barcode, which the API lists first.
+        const barcode = p.barcodes.find((b) => b.unitId === null) ?? null;
+        return {
+            key: p.id,
+            name: p.name,
+            sku: p.sku,
+            barcode,
+            price: priceWithVat(p.salesPrice, p.salesVatRate, p.priceIncludesVat),
+            currency: currencyOptions.find((c) => c.value === p.currency)?.label ?? 'TRY'
+        };
+    });
+    labelsVisible.value = true;
+}
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(load);
@@ -77,7 +104,10 @@ function money(value: number, currency: number) {
     <div class="card">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <h2 class="text-2xl font-bold m-0">Ürünler</h2>
-            <Button v-if="auth.hasPermission('product.create')" label="Yeni Ürün" icon="pi pi-plus" @click="router.push({ name: 'product-new' })" />
+            <div class="flex gap-2">
+                <Button v-if="selected.length" :label="`Etiket yazdır (${selected.length})`" icon="pi pi-print" severity="secondary" @click="openLabels" />
+                <Button v-if="auth.hasPermission('product.create')" label="Yeni Ürün" icon="pi pi-plus" @click="router.push({ name: 'product-new' })" />
+            </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-3 mb-4">
@@ -89,6 +119,7 @@ function money(value: number, currency: number) {
         </div>
 
         <DataTable
+            v-model:selection="selected"
             :value="products"
             :loading="loading"
             lazy
@@ -107,6 +138,7 @@ function money(value: number, currency: number) {
             @row-click="(e) => router.push({ name: 'product-detail', params: { id: e.data.id } })"
         >
             <template #empty><div class="text-center text-muted-color py-6">Ürün bulunamadı.</div></template>
+            <Column selectionMode="multiple" style="width: 3rem" />
             <Column field="sku" header="Stok Kodu" style="width: 10rem" />
             <Column header="Stok Adı">
                 <template #body="{ data }">
@@ -133,7 +165,10 @@ function money(value: number, currency: number) {
                 <template #body="{ data }">%{{ data.salesVatRate }}</template>
             </Column>
             <Column header="Barkod">
-                <template #body="{ data }">{{ data.barcode || '-' }}</template>
+                <template #body="{ data }">
+                    {{ data.barcode || '-' }}
+                    <Tag v-if="data.barcodes.length > 1" v-tooltip.left="allBarcodes(data)" :value="`+${data.barcodes.length - 1}`" severity="secondary" class="ml-1" tabindex="0" :aria-label="allBarcodes(data)" />
+                </template>
             </Column>
             <Column header="Durum">
                 <template #body="{ data }">
@@ -141,5 +176,7 @@ function money(value: number, currency: number) {
                 </template>
             </Column>
         </DataTable>
+
+        <LabelDialog v-model:visible="labelsVisible" :items="labelItems" />
     </div>
 </template>

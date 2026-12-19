@@ -12,3 +12,12 @@
 .p-autocomplete.field-required .p-inputtext {
     border-left: 3px solid var(--p-red-500) !important;
 }
+
+/* A picker over long official texts (tax codes): the list keeps to a readable width and the texts wrap. */
+.p-select-overlay.wrap-options {
+    max-width: min(36rem, calc(100vw - 2rem));
+}
+
+.wrap-options .p-select-option {
+    white-space: normal;
+}

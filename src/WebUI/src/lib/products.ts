@@ -11,6 +11,23 @@ export const barcodeSymbologies = [
     { value: 8, label: 'Data Matrix', api: 'DataMatrix' }
 ];
 
+// The numeric kinds a barcode's length points at.
+const kindsByLength: Record<number, number> = { 8: 2, 12: 3, 13: 1, 14: 6 };
+
+/**
+ * A value left as "Diğer" is not validated. When it looks like a GS1 number, says which kind it would be and whether its
+ * check digit holds; null for any other value.
+ */
+export function gs1Hint(value: string): { symbology: number; label: string; valid: boolean } | null {
+    const digits = value.trim();
+    const symbology = /^\d+$/.test(digits) ? kindsByLength[digits.length] : undefined;
+    if (symbology === undefined) return null;
+    // Weights 3, 1, 3, 1... from the digit left of the check digit.
+    const sum = [...digits.slice(0, -1)].reverse().reduce((total, d, i) => total + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+    const label = barcodeSymbologies.find((s) => s.value === symbology)!.label;
+    return { symbology, label, valid: (10 - (sum % 10)) % 10 === Number(digits.at(-1)) };
+}
+
 /** A further unit of a product; the base unit is the card's own unitCode and prices. */
 export interface ProductUnit {
     id: string;

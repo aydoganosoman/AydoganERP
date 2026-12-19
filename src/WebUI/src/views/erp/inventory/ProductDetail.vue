@@ -2,9 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
+import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
+import LabelDialog from '@/components/inventory/LabelDialog.vue';
+import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
-import { barcodeSymbologies, productTypes, type Product } from '@/lib/products';
+import { barcodeSymbologies, gs1Hint, productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
@@ -13,6 +16,7 @@ import { useAuthStore } from '@/stores/auth';
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 const auth = useAuthStore();
 const { options: unitOptions, loading: unitsLoading } = useUnitCodes();
 const { optionsFor: exemptionOptionsFor } = useVatExemptionCodes();
@@ -87,13 +91,44 @@ const barcodeUnitOptions = computed(() => [
     ...unitRows.value.filter((u) => u.unitCode).map((u) => ({ id: u.id, label: `${u.unitCode} (×${u.multiplier ?? '?'})` }))
 ]);
 
+// Units added on this screen; only their prices are filled in from the multiplier. Saved units keep what they have.
+const newUnitIds = new Set<string>();
+
 function addUnit() {
-    unitRows.value.push({ id: crypto.randomUUID(), unitCode: null, multiplier: null, salesPrice: form.value.salesPrice, purchasePrice: form.value.purchasePrice });
+    const id = crypto.randomUUID();
+    newUnitIds.add(id);
+    unitRows.value.push({ id, unitCode: null, multiplier: null, salesPrice: null, purchasePrice: null });
+}
+
+// A new unit's price is the base price times the multiplier for as long as it has not been typed over.
+function setMultiplier(row: UnitRow, multiplier: number | null) {
+    const priceFor = (base: number | null, times: number | null) => (base && times ? Math.round(base * times * 100) / 100 : null);
+    if (newUnitIds.has(row.id)) {
+        for (const field of ['salesPrice', 'purchasePrice'] as const) {
+            if (row[field] === null || row[field] === priceFor(form.value[field], row.multiplier)) {
+                row[field] = priceFor(form.value[field], multiplier);
+            }
+        }
+    }
+    row.multiplier = multiplier;
 }
 
 function removeUnit(row: UnitRow) {
-    unitRows.value = unitRows.value.filter((u) => u.id !== row.id);
-    barcodeRows.value = barcodeRows.value.filter((b) => b.unitId !== row.id);
+    const remove = () => {
+        unitRows.value = unitRows.value.filter((u) => u.id !== row.id);
+        barcodeRows.value = barcodeRows.value.filter((b) => b.unitId !== row.id);
+    };
+    const barcodes = barcodeRows.value.filter((b) => b.unitId === row.id && b.value.trim()).length;
+    if (!barcodes) return remove();
+
+    confirm.require({
+        header: 'Birimi sil',
+        message: `${row.unitCode ?? 'Bu'} birimine bağlı ${barcodes} barkod da silinecek.`,
+        icon: 'pi pi-trash',
+        acceptProps: { label: 'Sil', severity: 'danger' },
+        rejectProps: { label: 'Vazgeç', severity: 'secondary', outlined: true },
+        accept: remove
+    });
 }
 
 function addBarcode() {
@@ -132,27 +167,23 @@ async function generateBarcode(row: BarcodeRow) {
     }
 }
 
-// Preview and label of one barcode, drawn by the API as SVG.
-const label = ref<{ visible: boolean; svg: string; value: string }>({ visible: false, svg: '', value: '' });
-async function showLabel(row: BarcodeRow) {
-    const kind = barcodeSymbologies.find((s) => s.value === row.symbology)?.api ?? 'Code128';
-    error.value = '';
-    try {
-        const { data } = await api.get<string>('/barcodes/render', { params: { type: kind, value: row.value.trim() }, responseType: 'text' });
-        label.value = { visible: true, svg: data, value: row.value.trim() };
-    } catch (e) {
-        error.value = apiErrorMessage(e, 'Barkod çizilemedi.');
-    }
-}
-
-function printLabel() {
-    const w = window.open('', '_blank', 'width=420,height=320');
-    if (!w) return;
-    const name = form.value.name.replace(/[<>&]/g, '');
-    w.document.write(`<html><head><title>Etiket</title><style>body{font-family:sans-serif;text-align:center;margin:16px}svg{max-width:100%}</style></head><body><div>${name}</div>${label.value.svg}</body></html>`);
-    w.document.close();
-    w.focus();
-    w.print();
+// The label of one barcode, with the price of the unit it belongs to.
+const labelsVisible = ref(false);
+const labelItems = ref<LabelItem[]>([]);
+function showLabel(row: BarcodeRow) {
+    const f = form.value;
+    const unit = unitRows.value.find((u) => u.id === row.unitId);
+    labelItems.value = [
+        {
+            key: row.value,
+            name: unit ? `${f.name} (${unit.unitCode})` : f.name,
+            sku: f.sku,
+            barcode: { value: row.value.trim(), symbology: row.symbology },
+            price: priceWithVat((unit ? unit.salesPrice : f.salesPrice) ?? 0, f.salesVatRate ?? 0, f.priceIncludesVat),
+            currency: currencyOptions.find((c) => c.value === f.currency)?.label ?? 'TRY'
+        }
+    ];
+    labelsVisible.value = true;
 }
 
 const unitRowsValid = computed(
@@ -416,12 +447,12 @@ async function save() {
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-exempt" class="font-medium">KDV istisna kodu</label>
-                                <Select inputId="p-exempt" v-model="form.vatExemptionCode" :options="exemptionOptionsFor(form.vatExemptionCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 301)" :disabled="form.salesVatRate !== 0" fluid />
+                                <Select inputId="p-exempt" v-model="form.vatExemptionCode" :options="exemptionOptionsFor(form.vatExemptionCode)" overlayClass="wrap-options" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 301)" :disabled="form.salesVatRate !== 0" fluid />
                                 <small class="text-muted-color">Yalnızca satış KDV oranı %0 iken girilir.</small>
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-withholding" class="font-medium">Tevkifat kodu</label>
-                                <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
+                                <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" overlayClass="wrap-options" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
                             </div>
                         </fieldset>
                     </TabPanel>
@@ -442,7 +473,7 @@ async function save() {
                                     </Column>
                                     <Column header="Çarpan" style="min-width: 9rem">
                                         <template #body="{ data }">
-                                            <InputNumber v-model="data.multiplier" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
+                                            <InputNumber :modelValue="data.multiplier" @update:modelValue="(v: number | null) => setMultiplier(data, v)" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
                                         </template>
                                     </Column>
                                     <Column header="Satış fiyatı" style="min-width: 10rem">
@@ -479,6 +510,12 @@ async function save() {
                                     <Column header="Barkod" style="min-width: 14rem">
                                         <template #body="{ data }">
                                             <InputText v-model="data.value" maxlength="100" fluid />
+                                            <template v-if="data.symbology === 0 && gs1Hint(data.value)">
+                                                <div v-if="gs1Hint(data.value)!.valid" class="mt-1">
+                                                    <Button :label="`Geçerli ${gs1Hint(data.value)!.label}: türü ayarla`" link size="small" class="p-0" @click="data.symbology = gs1Hint(data.value)!.symbology" />
+                                                </div>
+                                                <small v-else class="block mt-1 text-orange-500">{{ gs1Hint(data.value)!.label }} ise kontrol hanesi tutmuyor.</small>
+                                            </template>
                                         </template>
                                     </Column>
                                     <Column header="Tür" style="min-width: 11rem">
@@ -506,15 +543,6 @@ async function save() {
                 </TabPanels>
             </Tabs>
         </form>
-        <Dialog v-model:visible="label.visible" header="Barkod etiketi" modal style="width: 28rem">
-            <div class="flex flex-col items-center gap-3">
-                <div class="font-medium">{{ form.name }}</div>
-                <div class="w-full flex justify-center" v-html="label.svg"></div>
-            </div>
-            <template #footer>
-                <Button label="Kapat" text @click="label.visible = false" />
-                <Button label="Yazdır" icon="pi pi-print" @click="printLabel" />
-            </template>
-        </Dialog>
+        <LabelDialog v-model:visible="labelsVisible" :items="labelItems" />
     </div>
 </template>

@@ -43,22 +43,25 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **D6** Konsol 404'leri (einvoice invoices/despatches, einvoice hesabı) — kodlandı: üç uç "henüz yok" için 204 döner — commit edildi (988256c)
 - [x] **D8** Yılbaşı kenar durumu: dashboard yıl toplamı sınırı UTC gece yarısı; 31 Aralık 21:00–1 Ocak 03:00 UTC arası kesilen irsaliye önceki yıla sayılabilir — kodlandı: panel irsaliyeleri yıl ve ay toplamlarına Türkiye gününe göre giriyor — commit edildi (0d68d43)
 - [x] **D9** İrsaliye domain kontrolü `ShipmentDate < DespatchDate.Date` UTC gününe göre; Türkiye saatiyle 00:00–03:00 arasında sevk tarihi bir gün önce görünebilir — kodlandı: sevk tarihi kontrolü Türkiye gününe göre — commit edildi (0d68d43)
-- [ ] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı)
+- [x] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı) — kodlandı: yeni birim fiyatı çarpandan dolar, barkodlu birim silinirken onay — commit edildi (0ab8635)
 
 ## Etiket / barkod doğrulama (basıma geçmeden)
 
-- [ ] **E1 — L-09** SVG çıktılarını gerçek okuyucuyla tara
-- [ ] **E2 — L-08** Code 39 desen tablosunu doğrula
-- [ ] **E3 — L-07** Etiket yazdırma (boyut, toplu, fiyat/raf etiketi)
-- [ ] **E4 — L-04** Barkod okutma: irsaliye formu ve "Bulunamadı" mesajı elle denensin
-- [ ] **E5 — L-06** "Diğer" barkod türü ve eski kayıtların doğrulaması
-- [ ] **E6 — L-10** Ürün listesinde tüm barkodların görünümü
+- [x] **E1 — L-09** SVG çıktılarını gerçek okuyucuyla tara — ZXing ile yazılımda okutuldu, deneme sayfası kullanıcı tarafından okutuldu: `docs/qa/barkod-deneme-sayfasi.html` — commit edildi (58db773)
+- [x] **E2 — L-08** Code 39 desen tablosunu doğrula — 43 karakterin tamamı ZXing ile geri okundu, tablo doğru — commit edildi (58db773)
+- [x] **E3 — L-07** Etiket yazdırma (boyut, toplu, fiyat/raf etiketi) — kodlandı: listeden toplu ve karttan etiket, fiyatlı raf etiketi, termal/A4 boyutları; gerçek baskı denenmedi — commit edildi (62bb216)
+- [x] **E4 — L-04** Barkod okutma: irsaliye formu ve "Bulunamadı" mesajı elle denensin — okutma kutusu odağı kaybetmiyor, art arda okutmalar sırayla işleniyor; irsaliye ekranı ve gerçek okuyucu demoda denenecek — commit edildi (85d1462)
+- [x] **E5 — L-06** "Diğer" barkod türü ve eski kayıtların doğrulaması — "Diğer" türünde GS1 uzunluğundaki değer için tür önerisi / kontrol hanesi uyarısı; eski kayıtlar dönüştürülmedi — commit edildi (85d1462)
+- [x] **E6 — L-10** Ürün listesinde tüm barkodların görünümü — listede `+N` işareti, üzerine gelince tüm barkodlar birimleriyle — commit edildi (85d1462)
 
 ## Veri ve referans listeleri
 
-- [ ] **V1 — L-14** GİB birim listesi (~2.153)
-- [ ] **V2 — L-15** Vergi daireleri (Eskişehir, malmüdürlükleri)
-- [ ] **V3 — L-16** Elle denenmemiş arayüz akışları (vergi/istisna/tevkifat seçicileri, toplu ekranlar, kiracı yönetimi)
+- [-] **V1 — L-14** GİB birim listesi (~2.153) (eklenmeyecek: 55 birim yeterli, gereken kod çıktıkça eklenir)
+- [ ] **V2 — L-15** Vergi daireleri (Eskişehir, malmüdürlükleri) — ertelendi: güvenilir kaynak yok; listede olmayan daire cari kartında elle yazılabiliyor
+- [ ] **V3 — L-16** Elle denenmemiş arayüz akışları (vergi/istisna/tevkifat seçicileri, toplu ekranlar, kiracı yönetimi) — yerelde gezildi (kayıt oluşturulmadı); açık bulgular aşağıda
+  - [x] KDV istisna listesi açılınca ekrandan taşıyor (1440 px ekranda 2668 px); tevkifat listesi de pencereden geniş — düzeltildi, commit edildi (83c8328)
+  - [x] 1024 px genişlikte fatura kalem tablosunda Birim Fiyat / İsk. / KDV kutuları okunmuyor — düzeltildi, commit edildi (83c8328)
+  - Denenemeyenler: toplu gönderim/PDF (gönderilebilir fatura ve entegratör gerekiyor), e-belge listeleri boş olduğu için satır işlemleri, kiracı askıya alma / plan / yönetici ekleme
 - [-] **V4 — L-17** Ülke/banka/Incoterms listeleri (kullanıcı istemedi)
 
 ## Temizlik ve çalışma ağacı
