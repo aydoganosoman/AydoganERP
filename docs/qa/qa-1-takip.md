@@ -15,7 +15,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **K2 — BUG-02** Alış faturasında ürün araması, seçim ve barkod alış fiyatı/KDV'si ile doluyor (lookup ve scan alış alanlarını döndürüyor) — kodlandı ve commit edildi (1ecfede). Kararlar: yön sonradan değişirse satırlara dokunulmaz, uyarı gösterilir; alış KDV 0 ise istisna kodu dolar; tevkifat aynı
 - [x] **K3 — BUG-03** Fatura ve müşteri notu "bugün"/saat Europe/Istanbul'a göre (`lib/turkeyTime.ts`); dashboard'da irsaliye saati 3 saat erken görünüyordu, düzeltildi — kodlandı ve commit edildi (65a4c30)
 - [~] **K4 — BUG-01 + L-02** Fatura/irsaliye kesilince ve başlangıç stoğu girilince stok hareketi oluşsun. Kararlar: stok yetmezse belge yine kesilir, stok eksiye düşer (uyarı); şirket ayarı `Belgeler stoğu etkilesin` (mevcut firmalar kapalı, yeniler açık); mevcut ürünlere tek seferlik açılış hareketi; hareket tarihi elle girilebilir, belgelerde belge tarihi; iade yönü: giden iade +, gelen iade −
-  - [~] K4-1 Altyapı: açılış hareketi, kaynak belge alanları, eksi stok, hareket tarihi, şirket ayarı, mevcut ürünlere açılış migration'ı — kodlandı, tam test paketi geçti, commit bekliyor
+  - [x] K4-1 Altyapı: açılış hareketi, kaynak belge alanları, eksi stok, hareket tarihi, şirket ayarı, mevcut ürünlere açılış migration'ı — kodlandı, tam test paketi geçti, commit edildi (60b6498)
   - [ ] K4-2 `IStockPosting` (Finance transaction'ında atomik), giden irsaliye, satış faturası, iptalde ters hareket
   - [ ] K4-3 Alış faturası ve iade faturaları; stok uyarılarının arayüzde gösterimi
   - Not: e-fatura içe aktarımıyla gelen alış faturalarının satırlarında ürün bağlantısı yok, hareket üretmez
