@@ -70,6 +70,20 @@ public class CustomerApiTests
         Assert.Equal(0, loaded.GetProperty("bankAccounts").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("123")]
+    [InlineData("123456789012")]
+    [InlineData("12345ABCDE")]
+    public async Task TaxNumber_ThatIsNotAVknOrTckn_IsRefused(string taxNumber)
+    {
+        var token = await RegisterAsync();
+
+        var response = await SendAsync(HttpMethod.Post, "/api/customers/", token,
+            new Dictionary<string, object?>(Minimal("VKN-1")) { ["taxNumber"] = taxNumber });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Update_AddsChangesAndRemovesChildren()
     {

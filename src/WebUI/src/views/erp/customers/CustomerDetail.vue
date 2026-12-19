@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { todayInTurkey } from '@/lib/turkeyTime';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import CityDistrictSelect from '@/components/common/CityDistrictSelect.vue';
@@ -102,6 +102,7 @@ watch(
 
 async function load() {
     loading.value = true;
+    attempted.value = false;
     error.value = '';
     codeWarning.value = '';
     copiedFrom.value = '';
@@ -188,6 +189,7 @@ function startEditing() {
 }
 
 function cancelEditing() {
+    attempted.value = false;
     error.value = '';
     if (isNew.value) {
         router.push({ name: 'customers' });
@@ -265,10 +267,45 @@ function payload() {
     };
 }
 
-const canSave = computed(() => form.value.customerName.trim().length > 0 && (!isNew.value || form.value.code.trim().length > 0));
+// --- Field messages: shown under each field once saving has been tried, and cleared as the field is corrected. ---
+const attempted = ref(false);
+const emailPattern = /^[^@\s]+@[^@\s]+$/;
+
+/** What is wrong, by the id of the field's input, in the order the fields appear on the page. */
+const fieldErrors = computed(() => {
+    const f = form.value;
+    const errors: Record<string, string> = {};
+    const checkEmail = (id: string, value: string | null | undefined) => {
+        if (value?.trim() && !emailPattern.test(value.trim())) errors[id] = 'E-posta adresi geçerli değil.';
+    };
+    if (isNew.value && !f.code.trim()) errors['c-code'] = 'Kod gerekli.';
+    if (!f.customerName.trim()) errors['c-title'] = 'Ad / Unvan gerekli.';
+    if (f.taxNumber?.trim() && !/^(\d{10}|\d{11})$/.test(f.taxNumber.trim())) errors['c-taxno'] = 'VKN 10, TCKN 11 haneli bir sayı olmalı.';
+    checkEmail('c-email', f.email);
+    f.branches.forEach((b, i) => checkEmail(`br-email-${i}`, b.contact.email));
+    f.contacts.forEach((c, i) => checkEmail(`ct-email-${i}`, c.email));
+    return errors;
+});
+const shownErrors = computed<Record<string, string>>(() => (attempted.value && editing.value ? fieldErrors.value : {}));
+
+/** Opens the tab that holds the field, if it is in one, and puts the cursor there. */
+async function showField(id: string) {
+    if (id.startsWith('br-')) activeTab.value = 'branches';
+    if (id.startsWith('ct-')) activeTab.value = 'contacts';
+    await nextTick();
+    const input = document.getElementById(id);
+    input?.scrollIntoView({ block: 'center' });
+    input?.focus();
+}
 
 async function save() {
-    if (!canSave.value || readonly.value) return;
+    if (readonly.value) return;
+    attempted.value = true;
+    const [first] = Object.keys(fieldErrors.value);
+    if (first) {
+        await showField(first);
+        return;
+    }
     saving.value = true;
     error.value = '';
     try {
@@ -439,7 +476,7 @@ function removeAt<T>(list: T[], index: number) {
             <ProgressSpinner style="width: 3rem; height: 3rem" aria-label="Yükleniyor" />
         </div>
 
-        <form v-else class="flex flex-col gap-4" @submit.prevent="save">
+        <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="save">
             <div class="card">
                 <div class="flex flex-wrap justify-between items-start gap-3 mb-4">
                     <div>
@@ -455,7 +492,7 @@ function removeAt<T>(list: T[], index: number) {
                         </Select>
                         <template v-if="editing">
                             <Button type="button" label="Vazgeç" icon="pi pi-times" severity="secondary" text :disabled="saving" @click="cancelEditing" />
-                            <Button v-if="canEdit" type="submit" label="Kaydet" icon="pi pi-check" :loading="saving" :disabled="!canSave" />
+                            <Button v-if="canEdit" type="submit" label="Kaydet" icon="pi pi-check" :loading="saving" />
                         </template>
                         <template v-else-if="!isNew">
                             <Button v-if="canCreate" type="button" label="Kopyala" icon="pi pi-copy" severity="secondary" outlined @click="copyCustomer" />
@@ -466,18 +503,23 @@ function removeAt<T>(list: T[], index: number) {
 
                 <Message v-if="copiedFrom" severity="info" class="mb-4">"{{ copiedFrom }}" kaydından kopyalandı. Kodu girip kaydedin; notlar kopyalanmaz.</Message>
                 <Message v-if="error" severity="error" class="mb-4">{{ error }}</Message>
+                <Message v-if="Object.keys(shownErrors).length" severity="error" class="mb-4">
+                    Kaydedilmedi: {{ Object.keys(shownErrors).length }} alanı düzeltin.
+                </Message>
 
                 <fieldset :disabled="readonly" class="border-0 p-0 m-0 grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <!-- Left: identity, tax and contact -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
                         <div v-if="isNew" class="flex flex-col gap-2 md:col-span-2">
                             <label for="c-code" class="font-medium">Kod</label>
-                            <InputText id="c-code" v-model="form.code" maxlength="50" @blur="checkCode" />
+                            <InputText id="c-code" v-model="form.code" maxlength="50" @blur="checkCode" :invalid="!!shownErrors['c-code']" />
+                            <small v-if="shownErrors['c-code']" class="text-red-500">{{ shownErrors['c-code'] }}</small>
                             <small v-if="codeWarning" class="text-orange-500">{{ codeWarning }}</small>
                         </div>
                         <div class="flex flex-col gap-2 md:col-span-2">
                             <label for="c-title" class="font-medium">Ad / Unvan</label>
-                            <InputText id="c-title" v-model="form.customerName" maxlength="250" />
+                            <InputText id="c-title" v-model="form.customerName" maxlength="250" :invalid="!!shownErrors['c-title']" />
+                            <small v-if="shownErrors['c-title']" class="text-red-500">{{ shownErrors['c-title'] }}</small>
                         </div>
                         <div class="flex flex-col gap-2">
                             <label for="c-type" class="font-medium">Tür</label>
@@ -499,7 +541,8 @@ function removeAt<T>(list: T[], index: number) {
                         </template>
                         <div class="flex flex-col gap-2">
                             <label for="c-taxno" class="font-medium">{{ form.partyType === 1 ? 'TCKN / VKN' : 'VKN' }}</label>
-                            <InputText id="c-taxno" v-model="form.taxNumber" maxlength="20" />
+                            <InputText id="c-taxno" v-model="form.taxNumber" maxlength="20" :invalid="!!shownErrors['c-taxno']" />
+                            <small v-if="shownErrors['c-taxno']" class="text-red-500">{{ shownErrors['c-taxno'] }}</small>
                         </div>
                         <div class="flex flex-col gap-2">
                             <label for="c-taxoffice" class="font-medium">Vergi dairesi</label>
@@ -507,7 +550,8 @@ function removeAt<T>(list: T[], index: number) {
                         </div>
                         <div class="flex flex-col gap-2">
                             <label for="c-email" class="font-medium">E-posta</label>
-                            <InputText id="c-email" v-model="form.email" type="email" maxlength="150" />
+                            <InputText id="c-email" v-model="form.email" type="email" maxlength="150" :invalid="!!shownErrors['c-email']" />
+                            <small v-if="shownErrors['c-email']" class="text-red-500">{{ shownErrors['c-email'] }}</small>
                         </div>
                         <div class="flex flex-col gap-2">
                             <label for="c-phone" class="font-medium">Telefon</label>
@@ -666,7 +710,8 @@ function removeAt<T>(list: T[], index: number) {
                                         </div>
                                         <div class="flex flex-col gap-1">
                                             <label :for="`br-email-${i}`" class="text-sm">E-posta</label>
-                                            <InputText :id="`br-email-${i}`" v-model="b.contact.email" type="email" maxlength="150" />
+                                            <InputText :id="`br-email-${i}`" v-model="b.contact.email" type="email" maxlength="150" :invalid="!!shownErrors[`br-email-${i}`]" />
+                                            <small v-if="shownErrors[`br-email-${i}`]" class="text-red-500">{{ shownErrors[`br-email-${i}`] }}</small>
                                         </div>
                                         <div class="flex flex-col gap-1">
                                             <label :for="`br-phone-${i}`" class="text-sm">Telefon</label>
@@ -714,7 +759,8 @@ function removeAt<T>(list: T[], index: number) {
                                     </div>
                                     <div class="flex flex-col gap-1">
                                         <label :for="`ct-email-${i}`" class="text-sm">E-posta</label>
-                                        <InputText :id="`ct-email-${i}`" v-model="p.email" type="email" maxlength="150" />
+                                        <InputText :id="`ct-email-${i}`" v-model="p.email" type="email" maxlength="150" :invalid="!!shownErrors[`ct-email-${i}`]" />
+                                        <small v-if="shownErrors[`ct-email-${i}`]" class="text-red-500">{{ shownErrors[`ct-email-${i}`] }}</small>
                                     </div>
                                     <Button v-if="!readonly" icon="pi pi-trash" text severity="danger" aria-label="Yetkiliyi sil" @click="removeAt(form.contacts, i)" />
                                 </div>

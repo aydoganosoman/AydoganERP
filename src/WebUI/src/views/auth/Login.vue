@@ -11,7 +11,11 @@ const password = ref('');
 const loading = ref(false);
 const errorMessage = ref('');
 
+// Shown under each empty field once signing in has been tried.
+const attempted = ref(false);
+
 async function handleLogin() {
+    attempted.value = true;
     if (!email.value || !password.value) return;
     loading.value = true;
     errorMessage.value = '';
@@ -46,15 +50,17 @@ async function handleLogin() {
 
                     <Message v-if="errorMessage" severity="error" class="mb-4">{{ errorMessage }}</Message>
 
-                    <form @submit.prevent="handleLogin">
+                    <form novalidate @submit.prevent="handleLogin">
                         <div class="flex flex-col gap-4">
                             <div>
                                 <label for="email" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">E-posta</label>
-                                <InputText id="email" v-model="email" type="email" placeholder="E-posta adresiniz" class="w-full md:w-30rem" size="large" autocomplete="username" />
+                                <InputText id="email" v-model="email" type="email" placeholder="E-posta adresiniz" class="w-full md:w-30rem" size="large" autocomplete="username" :invalid="attempted && !email" />
+                                <small v-if="attempted && !email" class="block mt-1 text-red-500">E-posta gerekli.</small>
                             </div>
                             <div>
                                 <label for="password" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Sifre</label>
-                                <Password id="password" v-model="password" placeholder="Sifreniz" :feedback="false" class="w-full" inputClass="w-full" size="large" toggleMask autocomplete="current-password" />
+                                <Password id="password" v-model="password" placeholder="Sifreniz" :feedback="false" class="w-full" inputClass="w-full" size="large" toggleMask autocomplete="current-password" :invalid="attempted && !password" />
+                                <small v-if="attempted && !password" class="block mt-1 text-red-500">Şifre gerekli.</small>
                             </div>
                             <Button type="submit" label="Giris Yap" class="w-full" size="large" :loading="loading" />
                         </div>
