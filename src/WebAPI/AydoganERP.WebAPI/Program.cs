@@ -194,6 +194,7 @@ builder.Services.AddScoped<Finance.Application.Abstractions.DocumentStock>();
 builder.Services.AddDbContext<SystemReferenceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<IPlaceDirectory, PlaceDirectory>();
+builder.Services.AddScoped<ITaxCodeDirectory, TaxCodeDirectory>();
 
 // Register Finance DbContext (with RLS)
 builder.Services.AddDbContext<FinanceDbContext>(options =>

@@ -7,6 +7,7 @@ using Finance.Application.Models;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
+using SystemReference.Contracts;
 
 namespace Finance.Application.Invoices;
 
@@ -50,11 +51,13 @@ public class UpdateInvoiceHandler : IRequestHandler<UpdateInvoiceCommand, Invoic
 {
     private readonly IFinanceDbContext _db;
     private readonly IClassificationDirectory? _directory;
+    private readonly ITaxCodeDirectory _taxCodes;
 
-    public UpdateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    public UpdateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory, ITaxCodeDirectory taxCodes)
     {
         _db = db;
         _directory = directory.FirstOrDefault();
+        _taxCodes = taxCodes;
     }
 
     public async Task<InvoiceDto> Handle(UpdateInvoiceCommand request, CancellationToken cancellationToken)
@@ -63,6 +66,10 @@ public class UpdateInvoiceHandler : IRequestHandler<UpdateInvoiceCommand, Invoic
             .Include(i => i.Lines)
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Invoice), request.Id);
+
+        var problem = await _taxCodes.FindProblemAsync(
+            request.ToLines().Select(l => l.VatExemptionCode), request.ToLines().Select(l => l.WithholdingCode), cancellationToken);
+        Guard.Against(problem is not null, problem!);
 
         invoice.UpdateHeader(request.ToHeader());
         invoice.ReplaceLines(request.ToLines());

@@ -4,6 +4,7 @@ using FluentValidation;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Barcodes;
 using Inventory.Domain.Entities;
+using SystemReference.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Application.Products;
@@ -70,10 +71,13 @@ public class CreateProductValidator : AbstractValidator<CreateProductCommand>
     }
 }
 
-public class CreateProductHandler(IInventoryDbContext db) : IRequestHandler<CreateProductCommand, ProductDto>
+public class CreateProductHandler(IInventoryDbContext db, ITaxCodeDirectory taxCodes) : IRequestHandler<CreateProductCommand, ProductDto>
 {
     public async Task<ProductDto> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
+        var problem = await taxCodes.FindProblemAsync([request.VatExemptionCode], [request.WithholdingCode], cancellationToken);
+        Guard.Against(problem is not null, problem!);
+
         var product = new Product(Guid.NewGuid(), request.Sku, request.ToData(), request.StockQuantity);
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
 

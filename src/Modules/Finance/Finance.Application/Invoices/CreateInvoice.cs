@@ -6,6 +6,7 @@ using Finance.Application.Models;
 using Finance.Domain.Entities;
 using FluentValidation;
 using Shared.Contracts;
+using SystemReference.Contracts;
 
 namespace Finance.Application.Invoices;
 
@@ -54,15 +55,21 @@ public class CreateInvoiceHandler : IRequestHandler<CreateInvoiceCommand, Invoic
 {
     private readonly IFinanceDbContext _db;
     private readonly IClassificationDirectory? _directory;
+    private readonly ITaxCodeDirectory _taxCodes;
 
-    public CreateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory)
+    public CreateInvoiceHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory, ITaxCodeDirectory taxCodes)
     {
         _db = db;
         _directory = directory.FirstOrDefault();
+        _taxCodes = taxCodes;
     }
 
     public async Task<InvoiceDto> Handle(CreateInvoiceCommand request, CancellationToken cancellationToken)
     {
+        var problem = await _taxCodes.FindProblemAsync(
+            request.ToLines().Select(l => l.VatExemptionCode), request.ToLines().Select(l => l.WithholdingCode), cancellationToken);
+        Guard.Against(problem is not null, problem!);
+
         var invoice = Invoice.Create(request.InvoiceType, request.ToHeader());
         invoice.ReplaceLines(request.ToLines());
         var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();

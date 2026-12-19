@@ -607,6 +607,37 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task TaxCodes_MustBeOnGibsLists_OnCardsAndInvoiceLines()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateProductAsync(string sku, string? exemption, string? withholding) =>
+            SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, salesVatRate = 0, vatExemptionCode = exemption, withholdingCode = withholding });
+        Task<HttpResponseMessage> CreateInvoiceAsync(string? exemption, string? withholding, decimal? rate) =>
+            SendAsync(HttpMethod.Post, "/api/finance/invoices", account.TenantToken, new
+            {
+                invoiceType = 0, invoiceDate = "2026-12-12T09:00:00Z",
+                party = new { taxNumber = "1234567890", name = "Alıcı", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy", addressLine = "Moda 1" },
+                lines = new[] { new { description = "Hizmet", quantity = 1, unitPrice = 100, vatRate = 0,
+                    vatExemptionCode = exemption, withholdingCode = withholding, withholdingRate = rate } }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateProductAsync("TC-1", "999", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateProductAsync("TC-1", null, "999")).StatusCode);
+        var created = await CreateProductAsync("TC-1", "351", "624");
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, $"/api/products/{id}", account.TenantToken,
+            new { name = "TC-1", salesPrice = 10, salesVatRate = 0, vatExemptionCode = "999", isActive = true })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateInvoiceAsync("999", null, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateInvoiceAsync("351", "999", 20)).StatusCode);
+        // The rate may differ from the code's usual one.
+        var invoice = await CreateInvoiceAsync("351", "624", 50);
+        Assert.True(invoice.StatusCode == HttpStatusCode.Created, await invoice.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task LookupAndScan_CarryThePurchasePriceAndVat_OfTheUnitScanned()
     {
         var account = await RegisterAsync();

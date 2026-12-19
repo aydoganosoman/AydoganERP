@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\SystemReference\SystemReference.Contracts\SystemReference.Contracts.csproj" />
     <ProjectReference Include="..\Inventory.Domain\Inventory.Domain.csproj" />
     <ProjectReference Include="..\Inventory.Barcodes\Inventory.Barcodes.csproj" />
     <ProjectReference Include="..\..\CompanySettings\CompanySettings.Contracts\CompanySettings.Contracts.csproj" />
