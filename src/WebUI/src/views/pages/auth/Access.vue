@@ -10,10 +10,10 @@
                         <div class="flex justify-center items-center border-2 border-orange-500 rounded-full" style="width: 3.2rem; height: 3.2rem">
                             <i class="text-orange-500 pi pi-fw pi-lock text-2xl!"></i>
                         </div>
-                        <h1 class="text-surface-900 dark:text-surface-0 font-bold text-4xl lg:text-5xl mb-2">Erisim Engellendi</h1>
-                        <span class="text-muted-color mb-8">Bu sayfaya erisim yetkiniz bulunmamaktadir. Lutfen yoneticinizle iletisime gecin.</span>
+                        <h1 class="text-surface-900 dark:text-surface-0 font-bold text-4xl lg:text-5xl mb-2">Erişim Engellendi</h1>
+                        <span class="text-muted-color mb-8">Bu sayfaya erişim yetkiniz bulunmamaktadır. Lütfen yöneticinizle iletişime geçin.</span>
                         <div class="col-span-12 mt-8 text-center">
-                            <Button as="router-link" label="Ana Sayfaya Don" to="/" severity="warn" />
+                            <Button as="router-link" label="Ana Sayfaya Dön" to="/" severity="warn" />
                         </div>
                     </div>
                 </div>

@@ -59,6 +59,14 @@ export interface Product {
 }
 
 /** One row of GET /products/lookup, for invoice and despatch line pickers. */
+/** One unit a product is sold in, as a line's unit picker offers it; the base unit has multiplier 1. */
+export interface ProductUnitLookup {
+    unitCode: string;
+    multiplier: number;
+    salesPrice: number;
+    purchasePrice: number;
+}
+
 export interface ProductLookup {
     id: string;
     sku: string;
@@ -68,9 +76,12 @@ export interface ProductLookup {
     salesPrice: number;
     priceIncludesVat: boolean;
     salesVatRate: number;
+    purchasePrice: number;
+    purchaseVatRate: number;
     vatExemptionCode: string | null;
     withholdingCode: string | null;
     currency: number;
+    units: ProductUnitLookup[];
 }
 
 export const productTypes = [

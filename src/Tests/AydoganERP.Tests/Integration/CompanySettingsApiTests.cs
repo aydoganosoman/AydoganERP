@@ -162,6 +162,39 @@ public class CompanySettingsApiTests
             new { prefix = "PAS", isDefault = true, isActive = false })).StatusCode);
     }
 
+    [Fact]
+    public async Task FirstSeriesOfAType_BecomesDefault_EvenWhenNotRequested()
+    {
+        var account = await RegisterAsync();
+        var first = await CreateSeriesAsync(account.Token, "AAA", isDefault: false);
+        var second = await CreateSeriesAsync(account.Token, "BBB", isDefault: false);
+        var otherType = await SendAsync(HttpMethod.Post, "/api/company-settings/document-series/", account.Token,
+            new { documentType = 1, prefix = "CCC", isDefault = false });
+        Assert.Equal(HttpStatusCode.Created, otherType.StatusCode);
+
+        var list = await GetJsonAsync("/api/company-settings/document-series/", account.Token);
+
+        bool IsDefault(string id) => list.Single(s => s.GetProperty("id").GetString() == id).GetProperty("isDefault").GetBoolean();
+        Assert.True(IsDefault(first));
+        Assert.False(IsDefault(second));
+        Assert.Contains(list, s => s.GetProperty("prefix").GetString() == "CCC" && s.GetProperty("isDefault").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ReactivatedSeries_BecomesDefault_WhenTheTypeHasNone()
+    {
+        var account = await RegisterAsync();
+        var id = await CreateSeriesAsync(account.Token, "REA", isDefault: true);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/api/company-settings/document-series/{id}", account.Token,
+            new { prefix = "REA", isDefault = false, isActive = false })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/api/company-settings/document-series/{id}", account.Token,
+            new { prefix = "REA", isDefault = false, isActive = true })).StatusCode);
+
+        var list = await GetJsonAsync("/api/company-settings/document-series/", account.Token);
+        Assert.True(list.Single().GetProperty("isDefault").GetBoolean());
+    }
+
     // --- E-invoice settings ---
 
     [Fact]
@@ -251,7 +284,7 @@ public class CompanySettingsApiTests
         var secondToken = await SecondCompanyTokenAsync(account);
         await SendAsync(HttpMethod.Put, "/api/company-settings/einvoice/", account.Token, new { provider = 1, username = "a", password = "Parola-123" });
 
-        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, "/api/company-settings/einvoice/", secondToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Get, "/api/company-settings/einvoice/", secondToken)).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, "/api/company-settings/einvoice/", account.Token)).StatusCode);
         Assert.Null(await GetCredentialsAsync(account));

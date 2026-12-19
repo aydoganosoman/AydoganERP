@@ -7,7 +7,8 @@ namespace CompanySettings.Domain.Entities;
 
 /// <summary>
 /// What a company's new invoices, despatches and product cards open with. A company without a row uses
-/// <see cref="Standard"/>; nothing stored here changes a saved document.
+/// <see cref="Standard"/>; nothing stored here changes a saved document
+/// (the stock setting only governs documents issued after it is changed).
 /// </summary>
 public partial class CompanyDefaults : ICompanyEntity
 {
@@ -24,6 +25,12 @@ public partial class CompanyDefaults : ICompanyEntity
     public CurrencyCode Currency { get; private set; }
     public DefaultInvoiceScenario InvoiceScenario { get; private set; }
     public int? SalesDueDays { get; private set; }
+
+    /// <summary>Whether issuing or cancelling an invoice or despatch moves stock. On for a company that has not chosen.</summary>
+    public bool StockFollowsDocuments { get; private set; } = true;
+
+    /// <summary>The company's GS1 prefix for generated EAN-13 and carton barcodes; null uses the internal-use range.</summary>
+    public string? Ean13Prefix { get; private set; }
 
     private CompanyDefaults() { }
 
@@ -45,10 +52,14 @@ public partial class CompanyDefaults : ICompanyEntity
         string unitCode,
         CurrencyCode currency,
         DefaultInvoiceScenario invoiceScenario,
-        int? salesDueDays
+        int? salesDueDays,
+        bool stockFollowsDocuments = true,
+        string? ean13Prefix = null
     )
     {
         var unit = unitCode?.Trim().ToUpperInvariant() ?? "";
+        var prefix = string.IsNullOrWhiteSpace(ean13Prefix) ? null : ean13Prefix.Trim();
+        Guard.Against(prefix is not null && (prefix.Length > 10 || !prefix.All(char.IsAsciiDigit)), "EAN-13 öneki en fazla 10 haneli bir sayı olmalı.");
         Guard.Against(vatRate is < 0 or > 100, "Varsayılan KDV oranı 0 ile 100 arasında olmalı.");
         Guard.Against(!UnitCodePattern().IsMatch(unit), "Varsayılan birim kodu 1-10 harf ya da rakamdan oluşmalı.");
         Guard.Against(!Enum.IsDefined(currency), "Bilinmeyen para birimi.");
@@ -61,6 +72,8 @@ public partial class CompanyDefaults : ICompanyEntity
         Currency = currency;
         InvoiceScenario = invoiceScenario;
         SalesDueDays = salesDueDays;
+        StockFollowsDocuments = stockFollowsDocuments;
+        Ean13Prefix = prefix;
     }
 
     [GeneratedRegex("^[A-Z0-9]{1,10}$")]

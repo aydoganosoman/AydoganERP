@@ -52,6 +52,24 @@ function emptyForm() {
 }
 
 const form = ref(emptyForm());
+
+// A new serial-tracked card opens with one serial per unit, so the serials typed are its opening stock.
+const serialText = ref('');
+const openingSerials = computed(() => serialText.value.split('\n').map((s) => s.trim()).filter(Boolean));
+const bySerials = computed(() => isNew.value && form.value.trackSerial);
+// An existing serial-tracked card whose stock and unsold serials differ.
+const serialGap = ref<{ stockQuantity: number; serialCount: number } | null>(null);
+
+async function loadSerialGap(p: Product) {
+    serialGap.value = null;
+    if (!p.trackSerial) return;
+    try {
+        const { data } = await api.get<{ stockQuantity: number; serialCount: number }[]>('/serial-inventory/stock', { params: { productId: p.id } });
+        if (data[0] && data[0].stockQuantity !== data[0].serialCount) serialGap.value = data[0];
+    } catch {
+        // The warning is extra information; the card still opens without it.
+    }
+}
 const title = ref('');
 
 // Further units of the product and every barcode (unitId null = the base unit); both are saved as whole lists.
@@ -103,7 +121,7 @@ async function generateBarcode(row: BarcodeRow) {
     generating.value = row;
     try {
         const baseEan = barcodeRows.value.find((b) => b.unitId === null && b.symbology === 1 && b.value.trim().length === 13)?.value.trim();
-        const { data } = await api.get<{ value: string }>('/barcodes/next', {
+        const { data } = await api.post<{ value: string }>('/barcodes/next', null, {
             params: { type: kind, ...(kind === 'Itf14' && baseEan ? { fromEan13: baseEan } : {}) }
         });
         row.value = data.value;
@@ -146,12 +164,14 @@ const unitRowsValid = computed(
 onMounted(load);
 watch(() => route.params.id, () => route.name?.toString().startsWith('product-') && load());
 
-// An exemption code only means something on a 0% sale, and a service has no serials or lots.
+// An exemption code only means something on a 0% sale, and a service has no stock, tariff code, serials or lots.
 watch(() => form.value.salesVatRate, (rate) => rate !== 0 && (form.value.vatExemptionCode = ''));
 watch(
     () => form.value.productType,
     (type) => {
         if (type === 1) {
+            form.value.stockQuantity = isNew.value ? 0 : form.value.stockQuantity;
+            form.value.gtip = '';
             form.value.trackSerial = false;
             form.value.trackLot = false;
         }
@@ -161,6 +181,8 @@ watch(
 async function load() {
     loading.value = true;
     error.value = '';
+    serialText.value = '';
+    serialGap.value = null;
     try {
         if (isNew.value) {
             // A new card opens with the company's VAT rate, price basis, unit and currency.
@@ -177,6 +199,7 @@ async function load() {
         } else {
             const { data } = await api.get<Product>(`/products/${route.params.id}`);
             fill(data);
+            await loadSerialGap(data);
         }
     } catch (e) {
         error.value = apiErrorMessage(e, 'Ürün yüklenemedi.');
@@ -249,12 +272,18 @@ async function save() {
     error.value = '';
     try {
         if (isNew.value) {
-            const { data } = await api.post<Product>('/products', { sku: form.value.sku.trim(), stockQuantity: form.value.stockQuantity ?? 0, ...payload() });
+            const { data } = await api.post<Product>('/products', {
+                sku: form.value.sku.trim(),
+                stockQuantity: bySerials.value ? openingSerials.value.length : (form.value.stockQuantity ?? 0),
+                serialNumbers: bySerials.value ? openingSerials.value : [],
+                ...payload()
+            });
             toast.add({ severity: 'success', summary: `${data.name} kaydedildi.`, life: 3000 });
             router.replace({ name: 'product-detail', params: { id: data.id } });
         } else {
             const { data } = await api.put<Product>(`/products/${route.params.id}`, payload());
             fill(data);
+            await loadSerialGap(data);
             toast.add({ severity: 'success', summary: 'Değişiklikler kaydedildi.', life: 3000 });
         }
     } catch (e) {
@@ -288,6 +317,10 @@ async function save() {
             </div>
 
             <Message v-if="error" severity="error" class="mb-4">{{ error }}</Message>
+            <Message v-if="serialGap" severity="warn" class="mb-4">
+                Stok {{ serialGap.stockQuantity }} · satılmamış seri {{ serialGap.serialCount }} · fark
+                {{ serialGap.stockQuantity - serialGap.serialCount }}. Stok hareketleri serileri kendiliğinden güncellemez; seri durumunu Seri No Takip ekranından değiştirin.
+            </Message>
 
             <Tabs v-model:value="activeTab">
                 <TabList>
@@ -322,13 +355,18 @@ async function save() {
                                 <label for="p-brand" class="font-medium">Marka</label>
                                 <InputText id="p-brand" v-model="form.brand" maxlength="100" />
                             </div>
-                            <div class="flex flex-col gap-2">
+                            <div v-if="form.productType !== 1" class="flex flex-col gap-2">
                                 <label for="p-gtip" class="font-medium">GTİP</label>
                                 <InputText id="p-gtip" v-model="form.gtip" maxlength="20" placeholder="0000.00.00.00.00" />
                             </div>
-                            <div v-if="isNew" class="flex flex-col gap-2">
+                            <div v-if="isNew && !bySerials && form.productType !== 1" class="flex flex-col gap-2">
                                 <label for="p-stock" class="font-medium">Başlangıç stoğu</label>
                                 <InputNumber inputId="p-stock" v-model="form.stockQuantity" :min="0" fluid />
+                            </div>
+                            <div v-if="bySerials" class="flex flex-col gap-2 md:col-span-2">
+                                <label for="p-serials" class="font-medium">Başlangıç seri numaraları</label>
+                                <Textarea id="p-serials" v-model="serialText" rows="4" autoResize placeholder="Her satıra bir seri numarası" />
+                                <small class="text-muted-color">Başlangıç stoğu: {{ openingSerials.length }}</small>
                             </div>
                             <div class="flex flex-col gap-2 md:col-span-2">
                                 <label for="p-desc" class="font-medium">Açıklama</label>

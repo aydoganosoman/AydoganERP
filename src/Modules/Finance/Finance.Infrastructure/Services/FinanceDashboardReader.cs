@@ -25,6 +25,10 @@ public class FinanceDashboardReader : IFinanceDashboardReader
             var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var monthEnd = monthStart.AddMonths(1);
             var yearEnd = yearStart.AddYears(1);
+            // A despatch is dated with a real instant, so its bounds and month are those of the Turkish day.
+            var despatchYearStart = yearStart - TurkeyTime.Offset;
+            var despatchYearEnd = yearEnd - TurkeyTime.Offset;
+            var offsetHours = TurkeyTime.Offset.TotalHours;
 
             var invoices = _db.Invoices.AsNoTracking();
             var drafts = await invoices.CountAsync(
@@ -67,8 +71,8 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                 .ToListAsync(cancellationToken);
             var despatchMonths = await _db
                 .Despatches.AsNoTracking()
-                .Where(d => d.Status == DespatchStatus.Issued && d.DespatchDate >= yearStart && d.DespatchDate < yearEnd)
-                .GroupBy(d => d.DespatchDate.Month)
+                .Where(d => d.Status == DespatchStatus.Issued && d.DespatchDate >= despatchYearStart && d.DespatchDate < despatchYearEnd)
+                .GroupBy(d => d.DespatchDate.AddHours(offsetHours).Month)
                 .Select(g => new { Month = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken);
 
@@ -120,7 +124,7 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                     OutgoingDocumentKind.Invoice,
                     i.DocumentNumber,
                     i.CustomerName,
-                    ToInstant(i.InvoiceDate, i.IssueTime),
+                    TurkeyTime.InstantOf(i.InvoiceDate, i.IssueTime),
                     (int)i.Status,
                     (int)i.DocumentType
                 ))
@@ -130,7 +134,8 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                         OutgoingDocumentKind.Despatch,
                         d.DocumentNumber,
                         d.CustomerName,
-                        ToInstant(d.DespatchDate, null),
+                        // A despatch is dated with a real UTC instant, unlike an invoice's calendar date.
+                        DateTime.SpecifyKind(d.DespatchDate, DateTimeKind.Utc),
                         (int)d.Status,
                         0
                     ))
@@ -151,11 +156,4 @@ public class FinanceDashboardReader : IFinanceDashboardReader
     }
 
     private static string CurrencyName(CurrencyCode currency) => currency.ToString().ToUpperInvariant();
-
-    /// <summary>A Turkish date (stored at midnight UTC) and local time as the instant they name.</summary>
-    private static DateTime ToInstant(DateTime date, TimeOnly? time)
-    {
-        var local = date.TimeOfDay == TimeSpan.Zero && time is { } t ? date.Date + t.ToTimeSpan() : date;
-        return DateTime.SpecifyKind(local - TurkeyTime.Offset, DateTimeKind.Utc);
-    }
 }

@@ -4,6 +4,7 @@ using Inventory.Application.Barcodes;
 using Inventory.Application.Products;
 using Inventory.Barcodes;
 using Inventory.Application.SerialInventory;
+using Inventory.Application.StockDocuments;
 using Inventory.Application.StockMovements;
 using BuildingBlocks.Application.Messaging;
 using Inventory.Domain.Entities;
@@ -52,10 +53,10 @@ public class InventoryModule : ICarterModule
         // ── Barcodes ─────────────────────────────────────────────────
         var barcodes = app.MapGroup("/api/barcodes");
 
-        // The next free barcode of a kind, e.g. /api/barcodes/next?type=Ean13.
-        barcodes.MapGet("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GenerateBarcodeQuery(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
-            .RequirePermission("product.read");
+        // Takes the next free barcode of a kind, e.g. POST /api/barcodes/next?type=Ean13.
+        barcodes.MapPost("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GenerateBarcodeCommand(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
+            .RequireAnyPermission("product.create", "product.update");
 
         // The barcode as an SVG picture, for labels and previews.
         barcodes.MapGet("/render", (BarcodeType type, string value, bool? showText, int? moduleWidth, int? height) =>
@@ -86,11 +87,27 @@ public class InventoryModule : ICarterModule
             return Results.Created($"/api/stock-movements/{result.Id}", result);
         }).RequirePermission("product.update");
 
+        // ── Stock of documents ───────────────────────────────────────
+        // What another module's issued document did to stock; sourceType is Invoice or Despatch.
+        var documents = app.MapGroup("/api/stock-documents");
+
+        documents.MapGet("/{sourceType}/{sourceId:guid}", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetStockDocumentQuery(sourceType, sourceId), ct)))
+            .RequireAnyPermission("product.read", "finance.read");
+
+        documents.MapPost("/{sourceType}/{sourceId:guid}/apply", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CompleteStockDocumentCommand(sourceType, sourceId), ct)))
+            .RequireAnyPermission("product.update", "finance.update");
+
         // ── Serial Inventory ─────────────────────────────────────────
         var serials = app.MapGroup("/api/serial-inventory");
 
         serials.MapGet("/", async (Guid? productId, SerialStatus? status, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status), ct)))
+            .RequirePermission("product.read");
+
+        serials.MapGet("/stock", async (Guid? productId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListSerialStockQuery(productId), ct)))
             .RequirePermission("product.read");
 
         serials.MapPost("/", async (RegisterSerialCommand command, ISender sender, CancellationToken ct) =>

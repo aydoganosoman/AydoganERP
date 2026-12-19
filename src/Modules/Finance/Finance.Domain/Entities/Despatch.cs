@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations.Schema;
+using Finance.Domain.Events;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 
@@ -61,8 +64,14 @@ public sealed record DespatchHeader(
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
 /// It carries quantities; a price is optional and only printed.
 /// </summary>
-public class Despatch : ICompanyEntity, IClassifiedDocument
+public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
 {
+    private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
+
+    /// <summary>What happened to the despatch since it was loaded; the context turns these into outbox messages on save.</summary>
+    [NotMapped]
+    public IProducerConsumerCollection<IDomainEvent> DomainEvents => _domainEvents;
+
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
@@ -168,7 +177,8 @@ public class Despatch : ICompanyEntity, IClassifiedDocument
         if (Party.Name is null) problems.Add("Alıcının adı gerekli.");
         if (Party.City is null || Party.District is null) problems.Add("Alıcının ili ve ilçesi gerekli.");
         if (Party.PkAlias is null) problems.Add("E-irsaliye alıcının e-irsaliye posta kutusuna (PK etiketi) gider; PK etiketi gerekli.");
-        if (ShipmentDate < DespatchDate.Date) problems.Add("Mallar irsaliye tarihinden önce sevk edilemez.");
+        // Compared as days in Turkey: in UTC the day changes three hours late.
+        if (TurkeyTime.FromUtc(ShipmentDate).Date < TurkeyTime.FromUtc(DespatchDate).Date) problems.Add("Mallar irsaliye tarihinden önce sevk edilemez.");
         if ((DeliveryCity is null) != (DeliveryDistrict is null))
             problems.Add("Teslimat adresinde hem il hem ilçe gerekli.");
         if (DeliveryPostalCode is null || DeliveryPostalCode.Length != 5 || !DeliveryPostalCode.All(char.IsAsciiDigit))
@@ -210,6 +220,7 @@ public class Despatch : ICompanyEntity, IClassifiedDocument
         DocumentNumber = documentNumber.Trim();
         Ettn = Guid.NewGuid();
         Status = DespatchStatus.Issued;
+        _domainEvents.Enqueue(new DespatchIssued(this));
     }
 
     /// <summary>Records the invoice it was billed on. Only an issued despatch is billed, and only once.</summary>

@@ -1,7 +1,9 @@
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
 using FluentValidation;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Application.SerialInventory;
 
@@ -24,10 +26,14 @@ public class RegisterSerialHandler(IInventoryDbContext db) : IRequestHandler<Reg
 {
     public async Task<SerialInventoryDto> Handle(RegisterSerialCommand request, CancellationToken cancellationToken)
     {
-        var productExists = await db.Products.FindAsync([request.ProductId], cancellationToken)
+        var product = await db.Products.FindAsync([request.ProductId], cancellationToken)
             ?? throw new KeyNotFoundException($"{request.ProductId} numaralı ürün bulunamadı.");
+        Guard.Against(!product.TrackSerial, "Bu ürün kartında seri takibi açık değil.");
 
-        var serial = new Domain.Entities.SerialInventory(Guid.NewGuid(), request.ProductId, request.SerialNumber);
+        var number = Domain.Entities.SerialInventory.Normalize(request.SerialNumber);
+        Guard.Against(await db.SerialInventories.AnyAsync(s => s.SerialNumber == number, cancellationToken), $"'{number}' seri numarası zaten kayıtlı.");
+
+        var serial = new Domain.Entities.SerialInventory(Guid.NewGuid(), request.ProductId, number);
         db.SerialInventories.Add(serial);
         await db.SaveChangesAsync(cancellationToken);
         return SerialInventoryDto.From(serial);

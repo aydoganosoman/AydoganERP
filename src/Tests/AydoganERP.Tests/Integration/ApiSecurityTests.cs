@@ -384,11 +384,146 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task OpeningStock_IsAMovement_SoTheBalanceEqualsTheSumOfMovements()
+    {
+        var account = await RegisterAsync();
+        async Task<Guid> CreateAsync(string sku, decimal stock, int productType)
+        {
+            var response = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, stockQuantity = stock, productType });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        async Task<List<JsonElement>> MovementsAsync(Guid id)
+        {
+            var body = await (await SendAsync(HttpMethod.Get, $"/api/stock-movements?productId={id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+            return (body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items")).EnumerateArray().ToList();
+        }
+
+        var goods = await CreateAsync("OP-1", 5, productType: 0);
+        var empty = await CreateAsync("OP-2", 0, productType: 0);
+        var service = await CreateAsync("OP-3", 0, productType: 1);
+
+        var opening = Assert.Single(await MovementsAsync(goods));
+        Assert.Equal((6, 5m), (opening.GetProperty("movementType").GetInt32(), opening.GetProperty("quantity").GetDecimal()));
+        Assert.Empty(await MovementsAsync(empty));
+        Assert.Empty(await MovementsAsync(service));
+    }
+
+    [Fact]
+    public async Task ManualMovements_KeepTheirDate_MayTakeStockBelowZero_AndCannotBeOpeningOnes()
+    {
+        var account = await RegisterAsync();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new { name = "Su", sku = "NG-1", salesPrice = 10 });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var sale = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = -3, movementType = 1, movedAt = "2026-12-01T10:30:00Z" });
+        Assert.Equal(HttpStatusCode.Created, sale.StatusCode);
+        Assert.Equal(new DateTime(2026, 12, 1, 10, 30, 0, DateTimeKind.Utc),
+            (await sale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("movedAt").GetDateTime().ToUniversalTime());
+
+        var product = await (await SendAsync(HttpMethod.Get, $"/api/products/{id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(-3m, product.GetProperty("stockQuantity").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = 1, movementType = 6 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task MovementType_SetsTheDirection_AndOnlyAdjustmentsKeepTheSignTyped()
+    {
+        var account = await RegisterAsync();
+        async Task<Guid> CreateAsync(string sku, int productType = 0)
+        {
+            var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new { name = sku, sku, salesPrice = 10, productType });
+            return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        async Task<decimal> MoveAsync(Guid id, decimal quantity, int type)
+        {
+            var response = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken, new { productId = id, quantity, movementType = type });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("quantity").GetDecimal();
+        }
+
+        var id = await CreateAsync("DR-1");
+
+        // A sale or a return to the supplier takes stock out, a purchase or a return from a customer brings it in,
+        // whatever sign was typed.
+        Assert.Equal(-2m, await MoveAsync(id, 2, 1));
+        Assert.Equal(-2m, await MoveAsync(id, -2, 1));
+        Assert.Equal(-3m, await MoveAsync(id, 3, 3));
+        Assert.Equal(4m, await MoveAsync(id, 4, 0));
+        Assert.Equal(4m, await MoveAsync(id, -4, 0));
+        Assert.Equal(1m, await MoveAsync(id, 1, 2));
+
+        // An adjustment goes the way it is typed.
+        Assert.Equal(5m, await MoveAsync(id, 5, 4));
+        Assert.Equal(-5m, await MoveAsync(id, -5, 4));
+
+        // A service has no stock to move.
+        var service = await CreateAsync("DR-2", productType: 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = service, quantity = 1, movementType = 0 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task SerialTrackedProduct_OpensWithOneSerialPerUnit_AndShowsWhenTheyDrift()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateAsync(string sku, int stock, string[] serials, bool track = true) =>
+            SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, stockQuantity = stock, trackSerial = track, serialNumbers = serials });
+
+        // Too few, a repeat in another spelling, or serials on a card that does not track them.
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 2, ["A1"])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 2, ["A1", " a1 "])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 1, ["A1"], track: false)).StatusCode);
+
+        var created = await CreateAsync("SR-1", 2, ["sn-1", "SN-2"]);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        async Task<(decimal Stock, int Serials)> StockAsync()
+        {
+            var rows = await (await SendAsync(HttpMethod.Get, $"/api/serial-inventory/stock?productId={id}", account.TenantToken))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            return (rows[0].GetProperty("stockQuantity").GetDecimal(), rows[0].GetProperty("serialCount").GetInt32());
+        }
+
+        Assert.Equal((2m, 2), await StockAsync());
+
+        // A number already registered is refused, for a later card and for a single entry.
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-2", 1, ["SN-1"])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = id, serialNumber = "sn-2" })).StatusCode);
+
+        // A serial added later without stock shows as a difference.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = id, serialNumber = "SN-3" })).StatusCode);
+        Assert.Equal((2m, 3), await StockAsync());
+
+        // Marking it sold takes it out of the count again.
+        var all = await (await SendAsync(HttpMethod.Get, $"/api/serial-inventory/?productId={id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var third = all.EnumerateArray().Single(r => r.GetProperty("serialNumber").GetString() == "SN-3").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/api/serial-inventory/{third}/status", account.TenantToken, new { status = 2 })).StatusCode);
+        Assert.Equal((2m, 2), await StockAsync());
+
+        // A card without serial tracking takes none.
+        var plain = await CreateAsync("SR-3", 1, [], track: false);
+        var plainId = (await plain.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = plainId, serialNumber = "X-1" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Barcodes_AreGeneratedUniquely_RenderedAndCheckedAgainstTheirKind()
     {
         var account = await RegisterAsync();
 
-        var first = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var first = await (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         var value = first.GetProperty("value").GetString()!;
         Assert.Equal(13, value.Length);
         Assert.StartsWith("20", value);
@@ -400,10 +535,10 @@ public class ApiSecurityTests
             name = "Su", sku = "BC-1", barcodes = new[] { new { unitId = (Guid?)null, value, symbology = 1, isPrimary = true } }
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var second = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var second = await (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.NotEqual(value, second.GetProperty("value").GetString());
 
-        var carton = await (await SendAsync(HttpMethod.Get, $"/api/barcodes/next?type=Itf14&fromEan13={value}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var carton = await (await SendAsync(HttpMethod.Post, $"/api/barcodes/next?type=Itf14&fromEan13={value}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(14, carton.GetProperty("value").GetString()!.Length);
 
         var svg = await SendAsync(HttpMethod.Get, $"/api/barcodes/render?type=Ean13&value={value}", account.TenantToken);
@@ -424,7 +559,133 @@ public class ApiSecurityTests
             name = "Serbest", sku = "BC-3", barcodes = new[] { new { unitId = (Guid?)null, value = "ANY-THING", symbology = 0, isPrimary = true } }
         });
         Assert.Equal(HttpStatusCode.Created, free.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13")).StatusCode);
+    }
+
+    [Fact]
+    public async Task GeneratedBarcodes_NeverRepeat_AndUseTheCompanysPrefix()
+    {
+        var account = await RegisterAsync();
+        async Task<string> NextAsync(string type = "Ean13")
+        {
+            var response = await SendAsync(HttpMethod.Post, $"/api/barcodes/next?type={type}", account.TenantToken);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("value").GetString()!;
+        }
+
+        // A number is spent when it is generated: not saving it, or deleting it later, never brings it back.
+        var first = await NextAsync();
+        var second = await NextAsync();
+        Assert.Equal(("200000000001", "200000000002"), (first[..12], second[..12]));
+
+        // The carton barcode counts in the same number space, so it does not repeat a piece's number.
+        Assert.Equal("1200000000003", (await NextAsync("Itf14"))[..13]);
+
+        // With a GS1 prefix the counter of that prefix starts after the numbers already typed in under it.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Eski", sku = "GS-1", barcodes = new[] { new { unitId = (Guid?)null, value = "8690000000050", symbology = 0, isPrimary = true } }
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "869" })).StatusCode);
+        Assert.Equal("869000000006", (await NextAsync())[..12]);
+        Assert.Equal("869000000007", (await NextAsync())[..12]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "86A" })).StatusCode);
+
+        // A ten digit prefix leaves 99 numbers; when they are used up the answer says so.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "8691234567" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Son", sku = "GS-2", barcodes = new[] { new { unitId = (Guid?)null, value = "8691234567990", symbology = 0, isPrimary = true } }
+        })).StatusCode);
+        var full = await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken);
+        Assert.Equal(HttpStatusCode.BadRequest, full.StatusCode);
+        Assert.Contains("tükendi", System.Text.RegularExpressions.Regex.Unescape(await full.Content.ReadAsStringAsync()));
+    }
+
+    [Fact]
+    public async Task TaxCodes_MustBeOnGibsLists_OnCardsAndInvoiceLines()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateProductAsync(string sku, string? exemption, string? withholding) =>
+            SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, salesVatRate = 0, vatExemptionCode = exemption, withholdingCode = withholding });
+        Task<HttpResponseMessage> CreateInvoiceAsync(string? exemption, string? withholding, decimal? rate) =>
+            SendAsync(HttpMethod.Post, "/api/finance/invoices", account.TenantToken, new
+            {
+                invoiceType = 0, invoiceDate = "2026-12-12T09:00:00Z",
+                party = new { taxNumber = "1234567890", name = "Alıcı", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy", addressLine = "Moda 1" },
+                lines = new[] { new { description = "Hizmet", quantity = 1, unitPrice = 100, vatRate = 0,
+                    vatExemptionCode = exemption, withholdingCode = withholding, withholdingRate = rate } }
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateProductAsync("TC-1", "999", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateProductAsync("TC-1", null, "999")).StatusCode);
+        var created = await CreateProductAsync("TC-1", "351", "624");
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, $"/api/products/{id}", account.TenantToken,
+            new { name = "TC-1", salesPrice = 10, salesVatRate = 0, vatExemptionCode = "999", isActive = true })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateInvoiceAsync("999", null, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateInvoiceAsync("351", "999", 20)).StatusCode);
+        // The rate may differ from the code's usual one.
+        var invoice = await CreateInvoiceAsync("351", "624", 50);
+        Assert.True(invoice.StatusCode == HttpStatusCode.Created, await invoice.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ServiceCard_TakesNoOpeningStockOrTariffCode()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateAsync(int stock) => SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+            new { name = "Montaj", sku = "HZ-1", salesPrice = 10, productType = 1, stockQuantity = stock, gtip = "8471.30.00" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync(3)).StatusCode);
+        var created = await CreateAsync(0);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gtip").ValueKind);
+    }
+
+    [Fact]
+    public async Task LookupAndScan_CarryThePurchasePriceAndVat_OfTheUnitScanned()
+    {
+        var account = await RegisterAsync();
+        var cartonId = Guid.NewGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Alis Urunu", sku = "PU-1", salesPrice = 10, purchasePrice = 6, salesVatRate = 20, purchaseVatRate = 10, unitCode = "C62",
+            units = new[] { new { id = cartonId, unitCode = "BX", multiplier = 12, salesPrice = 115, purchasePrice = 70 } },
+            barcodes = new object[]
+            {
+                new { unitId = (Guid?)null, value = "4006381333931", symbology = 1, isPrimary = true },
+                new { unitId = (Guid?)cartonId, value = "15400141288763", symbology = 6, isPrimary = true }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var lookup = await (await SendAsync(HttpMethod.Get, "/api/products/lookup?q=PU-1", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((6m, 10m, 20m), (lookup[0].GetProperty("purchasePrice").GetDecimal(), lookup[0].GetProperty("purchaseVatRate").GetDecimal(),
+            lookup[0].GetProperty("salesVatRate").GetDecimal()));
+
+        var piece = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=4006381333931", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((6m, 10m), (piece.GetProperty("purchasePrice").GetDecimal(), piece.GetProperty("purchaseVatRate").GetDecimal()));
+
+        var carton = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=15400141288763", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((70m, 10m), (carton.GetProperty("purchasePrice").GetDecimal(), carton.GetProperty("purchaseVatRate").GetDecimal()));
+
+        // Both carry the card's units, the base unit first, each with its own prices: the line's unit picker offers exactly these.
+        foreach (var units in new[] { lookup[0].GetProperty("units"), carton.GetProperty("units") })
+        {
+            Assert.Equal(2, units.GetArrayLength());
+            Assert.Equal(("C62", 1m, 10m, 6m), (units[0].GetProperty("unitCode").GetString(), units[0].GetProperty("multiplier").GetDecimal(),
+                units[0].GetProperty("salesPrice").GetDecimal(), units[0].GetProperty("purchasePrice").GetDecimal()));
+            Assert.Equal(("BX", 12m, 115m, 70m), (units[1].GetProperty("unitCode").GetString(), units[1].GetProperty("multiplier").GetDecimal(),
+                units[1].GetProperty("salesPrice").GetDecimal(), units[1].GetProperty("purchasePrice").GetDecimal()));
+        }
     }
 
     [Fact]

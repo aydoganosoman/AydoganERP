@@ -241,6 +241,7 @@ async function saveDefaults() {
             </div>
             <DataTable :value="companies" :loading="loading" dataKey="id" size="small" rowHover class="cursor-pointer"
                 :rowClass="(row: Company) => (row.id === selectedId ? 'bg-emphasis' : '')" @row-click="(e) => select(e.data)">
+                <template #empty><div class="text-center text-muted-color py-6">Henüz firma yok.</div></template>
                 <Column header="Firma">
                     <template #body="{ data }">
                         <span class="font-medium">{{ data.name }}</span>
@@ -410,6 +411,19 @@ async function saveDefaults() {
                         <label for="df-due" class="font-medium">Satış vadesi (gün)</label>
                         <InputNumber inputId="df-due" v-model="defaultsForm.defaultSalesDueDays" :min="0" :max="365" :useGrouping="false" placeholder="Vade yok" fluid />
                         <small class="text-muted-color">Carinin kendi vade günü yoksa kullanılır.</small>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-ean" class="font-medium">EAN-13 öneki (GS1)</label>
+                        <InputText id="df-ean" v-model="defaultsForm.ean13Prefix" maxlength="10" inputmode="numeric" placeholder="Yok (20)" :disabled="!canEditDefaults" />
+                        <small class="text-muted-color">İsteğe bağlı. Üretilen EAN-13 ve koli barkodları bununla başlar; boşsa dahili kullanım aralığı 20.</small>
+                    </div>
+                    <div class="flex flex-col gap-2 md:col-span-3">
+                        <label for="df-stock" class="font-medium">Belgeler stoğu etkilesin</label>
+                        <div class="flex items-center gap-2">
+                            <ToggleSwitch inputId="df-stock" v-model="defaultsForm.stockFollowsDocuments" :disabled="!canEditDefaults" />
+                            <span class="text-muted-color">{{ defaultsForm.stockFollowsDocuments ? 'Açık' : 'Kapalı' }}</span>
+                        </div>
+                        <small class="text-muted-color">Açıkken kesilen fatura ve irsaliyeler stok hareketi oluşturur, iptal edilen fatura hareketini geri alır. Kapalıyken stok yalnızca elle girilen hareketlerle değişir. Ayarı değiştirmek önceden kesilmiş belgeleri etkilemez.</small>
                     </div>
                 </fieldset>
             </template>

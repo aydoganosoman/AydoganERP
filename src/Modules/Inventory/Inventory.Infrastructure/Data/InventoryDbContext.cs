@@ -1,8 +1,10 @@
+using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Inventory.Infrastructure.Data;
 
@@ -13,6 +15,18 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
+    public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
+    public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
+
+    public Task LockDocumentAsync(Guid sourceId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({sourceId.ToString()}, 0))", cancellationToken);
+
+    // In id order, so two documents sharing products cannot deadlock.
+    public Task LockProductsAsync(Guid[] productIds, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM inventory.products WHERE \"Id\" = ANY({productIds}) ORDER BY \"Id\" FOR UPDATE", cancellationToken);
+
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
     public InventoryDbContext(DbContextOptions<InventoryDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -95,8 +109,41 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.Property(e => e.ReferenceDocument).HasMaxLength(100);
             entity.Property(e => e.Notes).HasMaxLength(500);
             entity.Property(e => e.MovedAt).IsRequired();
+            entity.Property(e => e.SourceType).HasMaxLength(30);
             entity.Property(e => e.TenantId).IsRequired();
             entity.Property(e => e.CompanyId).IsRequired();
+
+            // One document posts at most one movement per product, so a retry or a second issue cannot double the stock.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SourceType, e.SourceId, e.ProductId })
+                .IsUnique()
+                .HasFilter("\"SourceId\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.MovedAt });
+        });
+
+        modelBuilder.Entity<StockDocument>(entity =>
+        {
+            entity.ToTable("stock_documents", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SourceType).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Reference).HasMaxLength(100);
+            entity.Property(e => e.LinesJson).HasColumnName("Lines").HasColumnType("jsonb").IsRequired();
+            entity.Property(e => e.WarningsJson).HasColumnName("Warnings").HasColumnType("jsonb").IsRequired();
+            entity.Ignore(e => e.Lines);
+            entity.Ignore(e => e.Warnings);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SourceType, e.SourceId }).IsUnique();
+        });
+
+        modelBuilder.Entity<BarcodeSequence>(entity =>
+        {
+            entity.ToTable("barcode_sequences", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Symbology).IsRequired();
+            entity.Property(e => e.Prefix).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.LastValue).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Symbology, e.Prefix }).IsUnique();
         });
 
         modelBuilder.Entity<SerialInventory>(entity =>

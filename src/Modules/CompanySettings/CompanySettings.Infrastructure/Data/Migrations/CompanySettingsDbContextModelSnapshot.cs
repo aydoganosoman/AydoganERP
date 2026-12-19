@@ -86,6 +86,10 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.Property<int>("Currency")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Ean13Prefix")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<int>("InvoiceScenario")
                         .HasColumnType("integer");
 
@@ -94,6 +98,9 @@ namespace CompanySettings.Infrastructure.Data.Migrations
 
                     b.Property<int?>("SalesDueDays")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("StockFollowsDocuments")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");

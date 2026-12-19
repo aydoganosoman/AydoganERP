@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
+import { useDocumentStock } from '@/composables/useDocumentStock';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
 import DespatchAnswersDialog from '@/components/einvoice/DespatchAnswersDialog.vue';
@@ -240,11 +241,18 @@ async function save() {
     }
 }
 
+const { completingStock, completeStock, followStock } = useDocumentStock('Despatch');
+
+const canCompleteStock = computed(
+    () => despatch.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
+);
+
 async function issue() {
     issuing.value = true;
     try {
         const { data } = await api.post(`/finance/despatches/${route.params.id}/issue`);
         despatch.value = data;
+        if (form.value.lines.some((l) => l.productId)) void followStock(data.id);
     } catch (error) {
         toast.add({ severity: 'error', summary: 'İrsaliye kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {
@@ -361,6 +369,7 @@ const req = (on: boolean) => (on ? 'field-required' : '');
             </div>
             <div class="flex gap-2">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'despatches' })" />
+                <Button v-if="canCompleteStock" label="Stok hareketini tamamla" icon="pi pi-box" outlined :loading="completingStock" @click="completeStock(String(route.params.id))" />
                 <Button v-if="showEDocument" label="Yanıtı görüntüle" icon="pi pi-inbox" outlined @click="answersVisible = true" />
                 <Button v-if="!isNew && isDraft" label="Sil" icon="pi pi-trash" severity="danger" outlined @click="remove" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />

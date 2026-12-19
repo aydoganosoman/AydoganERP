@@ -30,10 +30,13 @@ public class SerialInventory : ICompanyEntity
 
         Id = id;
         ProductId = productId;
-        SerialNumber = serialNumber.Trim().ToUpperInvariant();
+        SerialNumber = Normalize(serialNumber);
         Status = SerialStatus.Available;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>Serial numbers are kept trimmed and upper case, so the same number cannot be registered twice in another spelling.</summary>
+    public static string Normalize(string serialNumber) => serialNumber.Trim().ToUpperInvariant();
 
     public void UpdateStatus(SerialStatus status)
     {

@@ -33,3 +33,18 @@ public interface IDocumentNumberAllocator
     Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
         Guid? seriesId = null, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Company settings that other modules read while they run inside their own transaction.</summary>
+public interface IStockSettings
+{
+    /// <summary>
+    /// Whether issuing and cancelling documents moves the company's stock. On for a company that has not chosen.
+    /// </summary>
+    Task<bool> StockFollowsDocumentsAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
+}
+
+public interface IBarcodeSettings
+{
+    /// <summary>The company's GS1 prefix for the EAN-13 numbers it generates; null when it has none.</summary>
+    Task<string?> Ean13PrefixAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
+}

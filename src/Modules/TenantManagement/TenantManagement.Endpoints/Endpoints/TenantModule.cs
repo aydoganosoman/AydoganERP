@@ -80,7 +80,7 @@ public class TenantModule : ICarterModule
         var einvoice = app.MapGroup("/api/company-settings/einvoice");
 
         einvoice.MapGet("/", async (ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new GetEInvoiceSettingsQuery(), cancellationToken)))
+            await sender.Send(new GetEInvoiceSettingsQuery(), cancellationToken) is { } settings ? Results.Ok(settings) : Results.NoContent())
             .RequirePermission("einvoice.settings.manage");
 
         einvoice.MapPut("/", async (SaveEInvoiceSettingsCommand command, ISender sender, CancellationToken cancellationToken) =>

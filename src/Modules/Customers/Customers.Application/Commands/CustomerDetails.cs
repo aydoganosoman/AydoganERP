@@ -195,7 +195,11 @@ public abstract class CustomerDetailsValidator<T> : AbstractValidator<T>
         RuleFor(c => c.SurName).MaximumLength(100);
         RuleFor(c => c.Type).IsInEnum();
         RuleFor(c => c.PartyType).IsInEnum();
-        RuleFor(c => c.TaxNumber).MaximumLength(20);
+        // A VKN has 10 digits and a TCKN 11; empty is allowed. The check digit is not computed, so test numbers still pass.
+        RuleFor(c => c.TaxNumber)
+            .Must(n => n!.Trim().Length is 10 or 11 && n.Trim().All(char.IsAsciiDigit))
+            .WithMessage("VKN 10, TCKN 11 haneli bir sayı olmalı.")
+            .When(c => !string.IsNullOrWhiteSpace(c.TaxNumber));
         RuleFor(c => c.TaxOffice).MaximumLength(100);
         RuleFor(c => c.TaxOfficeCode).MaximumLength(10);
         RuleFor(c => c.Email).EmailAddress().MaximumLength(150).When(c => !string.IsNullOrEmpty(c.Email));

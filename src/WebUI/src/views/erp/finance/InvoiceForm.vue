@@ -2,6 +2,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '@/lib/axios';
+import { useDocumentStock } from '@/composables/useDocumentStock';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/auth';
@@ -16,6 +17,7 @@ import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
 import ClassificationFields from '@/components/classification/ClassificationFields.vue';
 import { useClassificationOptions } from '@/lib/classification';
+import { timeInTurkey, todayInTurkey } from '@/lib/turkeyTime';
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -59,12 +61,13 @@ interface DespatchReference {
     date: string;
 }
 
-const today = () => new Date().toISOString().split('T')[0];
-const nowTime = () => new Date().toTimeString().slice(0, 5);
+const today = () => todayInTurkey();
+const nowTime = () => timeInTurkey();
 
 function emptyForm() {
     return {
-        invoiceType: 0,
+        // Opened from the Purchase tab of the list, a new invoice is a purchase one.
+        invoiceType: Number(route.query.invoiceType) === 1 ? 1 : 0,
         invoiceDate: today(),
         issueTime: nowTime(),
         dueDate: '',
@@ -176,6 +179,15 @@ async function load() {
 
 const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
 const isOutgoing = computed(() => form.value.invoiceType === 0);
+
+// Lines already picked from product cards keep the prices of the direction they were picked in.
+const directionWarning = ref(false);
+watch(
+    () => form.value.invoiceType,
+    () => {
+        directionWarning.value = isNew.value && form.value.lines.some((l) => l.productId);
+    }
+);
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
 const isWithholding = computed(() => form.value.kind === 3);
@@ -257,14 +269,21 @@ async function saveClassification() {
     }
 }
 
+const { completingStock, completeStock, followStock } = useDocumentStock('Invoice');
+
+const canCompleteStock = computed(
+    () => invoice.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
+);
+
 async function issueInvoice() {
     issuing.value = true;
     try {
         const body = form.value.invoiceType === 1 ? { documentNumber: supplierDocumentNumber.value || null } : {};
         const { data } = await api.post(`/finance/invoices/${route.params.id}/issue`, body);
         invoice.value = data;
+        if (form.value.lines.some((l) => l.productId)) void followStock(data.id);
     } catch (error) {
-        toast.add({ severity: 'error', summary: 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
+        toast.add({ severity: 'error', summary: form.value.invoiceType === 1 ? 'Fatura işlenemedi' : 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {
         issuing.value = false;
     }
@@ -484,10 +503,11 @@ function cancelInvoice() {
             </div>
             <div class="flex gap-2 items-center">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'invoices' })" />
+                <Button v-if="canCompleteStock" label="Stok hareketini tamamla" icon="pi pi-box" outlined :loading="completingStock" @click="completeStock(String(route.params.id))" />
                 <Button v-if="canCancel" label="İptal Et" icon="pi pi-ban" severity="danger" outlined :loading="cancelling" @click="cancelInvoice" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
                 <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" placeholder="Tedarikçi belge no" />
-                <Button v-if="!isNew && isDraft" label="Fatura Kes" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
+                <Button v-if="!isNew && isDraft" :label="form.invoiceType === 1 ? 'Faturayı İşle' : 'Fatura Kes'" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
             </div>
         </div>
 
@@ -579,7 +599,8 @@ function cancelInvoice() {
                                 <label class="font-semibold text-sm">Seri</label>
                                 <Select v-model="form.documentSeriesId" :options="seriesOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
                                     placeholder="Varsayılan seri" showClear fluid />
-                                <small v-if="isDraft && !seriesOptions.length" class="text-muted-color">Bu belge türü için listelenebilen seri yok; varsayılan seri kullanılır.</small>
+                                <small v-if="isDraft && !seriesOptions.length" class="text-red-500">Bu belge türü için tanımlı seri yok; kesmeden önce Ayarlar &gt; Belge Serileri'nden bir seri ekleyin.</small>
+                                <small v-else-if="isDraft && !seriesOptions.some((s) => s.isDefault) && !form.documentSeriesId" class="text-red-500">Bu belge türünün varsayılan serisi yok; bir seri seçin ya da Belge Serileri'nden varsayılan yapın.</small>
                             </div>
                             <ClassificationFields v-model:categoryId="form.categoryId" v-model:folderId="form.folderId" v-model:tagIds="form.tagIds"
                                 :options="classificationOptions" :disabled="!isDraft && !canClassify" />
@@ -592,7 +613,10 @@ function cancelInvoice() {
                     </div>
 
                     <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :withholding="isWithholding" :lineDefaults="lineDefaults" />
+                    <Message v-if="directionWarning" severity="warn" closable class="mb-3" @close="directionWarning = false">
+                        Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
+                    </Message>
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">

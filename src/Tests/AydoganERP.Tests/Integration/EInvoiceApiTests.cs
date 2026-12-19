@@ -180,7 +180,7 @@ public class EInvoiceApiTests
         var invoice = await IssueAsync(owner.Token, "Alıcı A.Ş.");
         await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", owner.Token);
 
-        Assert.Equal(HttpStatusCode.NotFound,
+        Assert.Equal(HttpStatusCode.NoContent,
             (await SendAsync(HttpMethod.Get, $"/api/einvoice/invoices/{invoice.Id}", other.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", other.Token)).StatusCode);
@@ -211,6 +211,45 @@ public class EInvoiceApiTests
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.DoesNotContain("Yanlis-Sifre-9", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task CancellingAnEArchiveAtGib_GivesBackTheStockItsInvoiceTook()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        await FillInCompanyAsync(account.Token);
+
+        var product = await SendAsync(HttpMethod.Post, "/api/products", account.Token, new { name = "Vida", sku = "V-9", salesPrice = 10m, stockQuantity = 10m });
+        Assert.Equal(HttpStatusCode.Created, product.StatusCode);
+        var productId = (await product.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var created = await SendAsync(HttpMethod.Post, "/api/finance/invoices", account.Token, new
+        {
+            invoiceType = 0,
+            invoiceDate = "2026-12-17T09:00:00Z",
+            documentType = 2,
+            party = new { taxNumber = "1234567890", name = "Alıcı A.Ş.", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy" },
+            lines = new[] { new { productId = (Guid?)productId, description = "Vida", quantity = 3m, unitPrice = 100m, vatRate = 20m } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var invoiceId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/invoices/{invoiceId}/issue", account.Token)).StatusCode);
+
+        async Task<decimal> StockAsync() =>
+            (await (await SendAsync(HttpMethod.Get, $"/api/products/{productId}", account.Token)).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("stockQuantity").GetDecimal();
+        var accounts = new TestAccounts(_fixture.Factory.CreateClient());
+        await accounts.ForStockAsync(account.Token, "Invoice", invoiceId, "Posted");
+        Assert.Equal(7m, await StockAsync());
+
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoiceId}/send", account.Token);
+        await WaitForStatusAsync(account.Token, invoiceId, Processing);
+        var cancelled = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoiceId}/cancel", account.Token, new { reason = "Yanlış tutar" });
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        await accounts.ForStockAsync(account.Token, "Invoice", invoiceId, "Cancelled");
+        Assert.Equal(10m, await StockAsync());
     }
 
     [Fact]

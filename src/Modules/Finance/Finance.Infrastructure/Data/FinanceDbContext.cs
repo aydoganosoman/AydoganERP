@@ -1,5 +1,9 @@
 using System.Data.Common;
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Outbox;
+using Finance.Contracts.Events;
+using Finance.Domain.Events;
 using BuildingBlocks.Infrastructure.Data;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
@@ -9,7 +13,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Finance.Infrastructure.Data;
 
-public class FinanceDbContext : TenantDbContext, IFinanceDbContext
+public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbContext
 {
     private const string Schema = "finance";
 
@@ -19,6 +23,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
     public DbSet<DespatchLine> DespatchLines => Set<DespatchLine>();
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -27,9 +32,53 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext
     {
     }
 
+    /// <summary>
+    /// Saves, putting the integration event of every domain event raised into the outbox first, so a document and the news
+    /// of it commit together.
+    /// </summary>
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var entity in ChangeTracker.Entries<IEntity>().Select(e => e.Entity).ToList())
+        {
+            while (entity.DomainEvents.TryTake(out var domainEvent))
+            {
+                OutboxMessages.Add(ToOutbox(domainEvent));
+            }
+        }
+
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private OutboxMessage ToOutbox(IDomainEvent domainEvent)
+    {
+        var tenantId = _tenantContext.TenantId ?? throw new InvalidOperationException("A document event needs a tenant.");
+        var companyId = _tenantContext.CompanyId ?? throw new InvalidOperationException("A document event needs a company.");
+
+        return domainEvent switch
+        {
+            InvoiceIssued(var invoice, var covered) => OutboxMessage.Create(new InvoiceIssuedIntegrationEvent(
+                tenantId, companyId, invoice.Id, invoice.DocumentNumber,
+                invoice.InvoiceType == InvoiceType.Incoming, invoice.Kind == InvoiceKind.Return, covered,
+                TurkeyTime.InstantOf(invoice.InvoiceDate, invoice.IssueTime),
+                invoice.Lines.Where(l => l.ProductId.HasValue)
+                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity)).ToList())),
+            InvoiceCancelled(var invoice) => OutboxMessage.Create(new InvoiceCancelledIntegrationEvent(
+                tenantId, companyId, invoice.Id, invoice.DocumentNumber, DateTime.UtcNow)),
+            DespatchIssued(var despatch) => OutboxMessage.Create(new DespatchIssuedIntegrationEvent(
+                tenantId, companyId, despatch.Id, despatch.DocumentNumber,
+                DateTime.SpecifyKind(despatch.DespatchDate, DateTimeKind.Utc),
+                despatch.Lines.Where(l => l.ProductId.HasValue)
+                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity)).ToList())),
+            _ => throw new InvalidOperationException($"No integration event for {domainEvent.GetType().Name}.")
+        };
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // No tenant column and no row-level security: the background processor publishes every company's messages.
+        modelBuilder.ConfigureOutbox(Schema);
 
         modelBuilder.Entity<Invoice>(entity =>
         {

@@ -27,9 +27,10 @@ internal static class ActiveCompany
     }
 }
 
-public record GetEInvoiceSettingsQuery : IRequest<EInvoiceSettingsDto>;
+/// <summary>The active company's integrator account, or null while none is set up.</summary>
+public record GetEInvoiceSettingsQuery : IRequest<EInvoiceSettingsDto?>;
 
-public class GetEInvoiceSettingsHandler : IRequestHandler<GetEInvoiceSettingsQuery, EInvoiceSettingsDto>
+public class GetEInvoiceSettingsHandler : IRequestHandler<GetEInvoiceSettingsQuery, EInvoiceSettingsDto?>
 {
     private readonly ITenantManagementDbContext _db;
     private readonly ITenantContext _context;
@@ -40,11 +41,14 @@ public class GetEInvoiceSettingsHandler : IRequestHandler<GetEInvoiceSettingsQue
         _context = context;
     }
 
-    public async Task<EInvoiceSettingsDto> Handle(GetEInvoiceSettingsQuery request, CancellationToken cancellationToken)
+    public async Task<EInvoiceSettingsDto?> Handle(GetEInvoiceSettingsQuery request, CancellationToken cancellationToken)
     {
         var company = await ActiveCompany.GetAsync(_db, _context, cancellationToken);
-        var settings = await _db.EInvoiceSettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == company.Id, cancellationToken)
-            ?? throw new NotFoundException(nameof(CompanyEInvoiceSettings), company.Id);
+        var settings = await _db.EInvoiceSettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == company.Id, cancellationToken);
+        if (settings is null)
+        {
+            return null;
+        }
 
         return new EInvoiceSettingsDto(settings.Provider, settings.Username, true, settings.ConnectorGuid,
             settings.IsTestMode, settings.IsActive, settings.UpdatedAt);

@@ -1,3 +1,4 @@
+using Finance.Application.Abstractions;
 using Finance.Application.Despatches;
 using Finance.Contracts;
 using Finance.Domain.Entities;
@@ -10,7 +11,10 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
 {
     private readonly FinanceDbContext _db;
 
-    public InvoiceDocumentReader(FinanceDbContext db) => _db = db;
+    public InvoiceDocumentReader(FinanceDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<InvoiceDocument?> GetIssuedEDocumentAsync(Guid invoiceId, CancellationToken cancellationToken = default)
     {

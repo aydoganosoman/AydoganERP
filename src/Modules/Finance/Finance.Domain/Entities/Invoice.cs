@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations.Schema;
+using Finance.Domain.Events;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 
@@ -34,8 +37,14 @@ public sealed record InvoiceHeader(
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
 
-public class Invoice : ICompanyEntity, IClassifiedDocument
+public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
 {
+    private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
+
+    /// <summary>What happened to the invoice since it was loaded; the context turns these into outbox messages on save.</summary>
+    [NotMapped]
+    public IProducerConsumerCollection<IDomainEvent> DomainEvents => _domainEvents;
+
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
@@ -342,7 +351,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument
     }
 
     /// <summary>Issues the invoice with a number allocated by the caller, inside the same transaction.</summary>
-    public void Issue(string documentNumber)
+    public void Issue(string documentNumber, bool coveredByDespatches = false)
     {
         EnsureDraft();
         Guard.Against(string.IsNullOrWhiteSpace(documentNumber), "Belge numarası gerekli.");
@@ -360,6 +369,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument
         }
 
         Status = InvoiceStatus.Issued;
+        _domainEvents.Enqueue(new InvoiceIssued(this, coveredByDespatches));
     }
 
     /// <summary>An incoming e-document keeps the ETTN its seller gave it, so it is recorded only once.</summary>
@@ -383,7 +393,12 @@ public class Invoice : ICompanyEntity, IClassifiedDocument
             DocumentType == EDocumentType.EArchive
                 ? "Düzenlenmiş bir e-arşiv fatura, e-belge iptaliyle GİB'de iptal edilir."
                 : "Düzenlenmiş bir e-fatura GİB'de kayıtlıdır ve iptal edilemez; iade faturası kesin ya da alıcının reddetmesini isteyin.");
+        var wasIssued = Status == InvoiceStatus.Issued;
         Status = InvoiceStatus.Cancelled;
+        if (wasIssued)
+        {
+            _domainEvents.Enqueue(new InvoiceCancelled(this));
+        }
     }
 
     /// <summary>Records that GİB has cancelled the issued e-document.</summary>
@@ -391,7 +406,12 @@ public class Invoice : ICompanyEntity, IClassifiedDocument
     {
         Guard.Against(InvoiceType != InvoiceType.Outgoing || !IsEDocument || Status == InvoiceStatus.Draft,
             "GİB'de yalnızca düzenlenmiş giden bir e-belge iptal edilir.");
+        var wasIssued = Status == InvoiceStatus.Issued;
         Status = InvoiceStatus.Cancelled;
+        if (wasIssued)
+        {
+            _domainEvents.Enqueue(new InvoiceCancelled(this));
+        }
     }
 
     private void EnsureDraft() =>

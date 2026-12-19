@@ -215,7 +215,7 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
     <div class="card">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-2xl font-bold">Faturalar</h2>
-            <Button label="Yeni Fatura" icon="pi pi-plus" @click="router.push({ name: 'invoice-new' })" />
+            <Button label="Yeni Fatura" icon="pi pi-plus" @click="router.push({ name: 'invoice-new', query: { invoiceType: filters.invoiceType } })" />
         </div>
 
         <Tabs :value="filters.invoiceType" @update:value="onTab">

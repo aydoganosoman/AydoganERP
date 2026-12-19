@@ -174,6 +174,19 @@ public class DespatchInvoicingTests
         Assert.NotEqual(Guid.Empty, DespatchInvoicing.CreateInvoice([despatch], NoProducts, Now).Id);
     }
 
+    [Theory]
+    // Despatched at 14:00 and shipped at 01:00 the same Turkish day.
+    [InlineData("2027-01-10T11:00:00Z", "2027-01-09T22:00:00Z", false)]
+    // Despatched at 00:30 and shipped at 05:00 the Turkish day before.
+    [InlineData("2027-01-09T21:30:00Z", "2027-01-09T02:00:00Z", true)]
+    public void ShipmentDate_IsHeldAgainstTheDespatchDayInTurkey(string despatched, string shipped, bool tooEarly)
+    {
+        static DateTime Utc(string value) => DateTime.Parse(value, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+        var draft = Despatch.Create(new DespatchHeader(Utc(despatched), Utc(shipped), null, Receiver(), DespatchTransport.Empty));
+
+        Assert.Equal(tooEarly, draft.GetIssueProblems().Contains("Mallar irsaliye tarihinden önce sevk edilemez."));
+    }
+
     [Fact]
     public void Invoice_RejectsADraft_AndAnEmptySelection()
     {

@@ -125,6 +125,7 @@ builder.Services.AddMassTransit(x =>
 {
     x.SetKebabCaseEndpointNameFormatter();
     x.AddConsumers(typeof(Identity.Infrastructure.Consumers.TenantCreatedConsumer).Assembly);
+    x.AddConsumers(typeof(Inventory.Infrastructure.Consumers.StockDocumentConsumer).Assembly);
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -145,6 +146,7 @@ builder.Services.AddScoped<ITenantDirectory, TenantDirectory>();
 builder.Services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();
 builder.Services.AddScoped<ITenantManagementDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
 builder.Services.AddHostedService<OutboxProcessor<MasterDbContext>>();
+builder.Services.AddHostedService<OutboxProcessor<Finance.Infrastructure.Data.FinanceDbContext>>();
 
 // Register Scoped TenantContext
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -172,6 +174,7 @@ builder.Services.AddDbContext<InventoryDbContext>(options =>
 
 builder.Services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
 builder.Services.AddScoped<Inventory.Contracts.IProductSalesTerms, Inventory.Infrastructure.Services.ProductSalesTerms>();
+builder.Services.AddScoped<IBarcodeSequences, Inventory.Infrastructure.Services.BarcodeSequences>();
 
 // Register Customers DbContext (with RLS)
 builder.Services.AddDbContext<CustomerDbContext>(options =>
@@ -184,11 +187,14 @@ builder.Services.AddDbContext<CompanySettingsDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<ICompanySettingsDbContext>(provider => provider.GetRequiredService<CompanySettingsDbContext>());
 builder.Services.AddScoped<IDocumentNumberAllocator, DocumentNumberAllocator>();
+builder.Services.AddScoped<CompanySettings.Contracts.IStockSettings, CompanySettings.Infrastructure.Services.StockSettings>();
+builder.Services.AddScoped<CompanySettings.Contracts.IBarcodeSettings, CompanySettings.Infrastructure.Services.BarcodeSettings>();
 
 // Register SystemReference DbContext (no RLS)
 builder.Services.AddDbContext<SystemReferenceDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("AppDb")));
 builder.Services.AddScoped<IPlaceDirectory, PlaceDirectory>();
+builder.Services.AddScoped<ITaxCodeDirectory, TaxCodeDirectory>();
 
 // Register Finance DbContext (with RLS)
 builder.Services.AddDbContext<FinanceDbContext>(options =>

@@ -69,7 +69,9 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         var connection = Connection(transaction);
         var (id, prefix) = await FindSeriesAsync(connection, transaction, documentType, seriesId, cancellationToken)
             ?? throw Rejected(nameof(documentType), seriesId is null
-                ? "Bu belge türü için tanımlı aktif bir belge serisi yok."
+                ? await HasActiveSeriesAsync(connection, transaction, documentType, cancellationToken)
+                    ? "Bu belge türü için varsayılan seri seçilmemiş. Ayarlar > Belge Serileri'nden bir seriyi varsayılan yapın."
+                    : "Bu belge türü için tanımlı aktif bir belge serisi yok. Ayarlar > Belge Serileri'nden bir seri ekleyin."
                 : "Seçilen seri bu belge türü için tanımlı ya da aktif değil.");
 
         await using var next = new NpgsqlCommand(NextNumberSql, connection, (NpgsqlTransaction)transaction);
@@ -97,6 +99,16 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         find.Parameters.AddWithValue("series", (object?)seriesId ?? DBNull.Value);
         await using var reader = await find.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? (reader.GetGuid(0), reader.GetString(1)) : null;
+    }
+
+    private static async Task<bool> HasActiveSeriesAsync(NpgsqlConnection connection, DbTransaction transaction,
+        DocumentType documentType, CancellationToken cancellationToken)
+    {
+        await using var any = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM company_settings.document_series WHERE \"DocumentType\" = @type AND \"IsActive\")",
+            connection, (NpgsqlTransaction)transaction);
+        any.Parameters.AddWithValue("type", (int)documentType);
+        return await any.ExecuteScalarAsync(cancellationToken) is true;
     }
 
     private static ValidationException Rejected(string field, string message) =>

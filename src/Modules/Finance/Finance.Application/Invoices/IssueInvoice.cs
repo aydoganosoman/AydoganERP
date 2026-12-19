@@ -57,8 +57,11 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
                 new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
 
-        invoice.Issue(number);
+        // Despatches billed on this invoice moved the goods when they were issued; the event says so.
+        var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
+        invoice.Issue(number, billsDespatches);
         await _db.SaveChangesAsync(cancellationToken);
+
         return InvoiceDto.From(invoice);
     }
 
@@ -127,7 +130,10 @@ public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
 {
     private readonly IFinanceDbContext _db;
 
-    public CancelInvoiceHandler(IFinanceDbContext db) => _db = db;
+    public CancelInvoiceHandler(IFinanceDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<bool> Handle(CancelInvoiceCommand request, CancellationToken cancellationToken)
     {
