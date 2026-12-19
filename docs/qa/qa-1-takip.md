@@ -27,7 +27,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **O2 — BUG-05 + L-03** Seri/lot takipli üründe başlangıç stoğu ve seri adedi mutabakatı — karar (b): seri takipli ürün açılırken stok kadar seri numarası zorunlu, takipsiz ürüne seri reddedilir, mükerrer seri reddedilir, stok/satılmamış seri farkı ürün kartında ve seri ekranında gösterilir — kodlandı, commit edildi (548a897)
   - [ ] O2-ayrı iş: Belgelerde seri seçimi (fatura/irsaliye satırında seri seçilir, kesimde Satıldı, iptalde Mevcut, alışta yeni seri girilir)
   - [ ] O2-ayrı iş: Gerçek lot yapısı (lot no, son kullanma tarihi, lot bazında stok); şu an lot takibi yalnızca kartta işaret
-- [~] **O3 — BUG-07** Müşteri formu ve girişte alan bazlı validasyon mesajları — kodlandı: müşteri formunda alan altı mesajlar ve ilk hatalı alana gitme, VKN/TCKN 10/11 hane kuralı (form ve sunucu, boş serbest; caride ülke alanı olmadığından herkese), giriş ekranında boş alan uyarıları; 636 test geçti, commit bekliyor
+- [x] **O3 — BUG-07** Müşteri formu ve girişte alan bazlı validasyon mesajları — kodlandı: müşteri formunda alan altı mesajlar ve ilk hatalı alana gitme, VKN/TCKN 10/11 hane kuralı (form ve sunucu, boş serbest; caride ülke alanı olmadığından herkese), giriş ekranında boş alan uyarıları; 636 test geçti, commit edildi (7eabcf2)
 - [ ] **O4 — L-05** EAN-13 öneki şirket ayarı + kalıcı barkod sayacı
 - [ ] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın
 - [ ] **O6 — BUG-08** Hizmet türünde Başlangıç stoğu ve GTİP alanları kapansın
