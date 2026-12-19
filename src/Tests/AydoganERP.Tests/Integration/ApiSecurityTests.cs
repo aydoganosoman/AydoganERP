@@ -539,6 +539,16 @@ public class ApiSecurityTests
 
         var carton = await (await SendAsync(HttpMethod.Get, "/api/products/scan?code=15400141288763", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal((70m, 10m), (carton.GetProperty("purchasePrice").GetDecimal(), carton.GetProperty("purchaseVatRate").GetDecimal()));
+
+        // Both carry the card's units, the base unit first, each with its own prices: the line's unit picker offers exactly these.
+        foreach (var units in new[] { lookup[0].GetProperty("units"), carton.GetProperty("units") })
+        {
+            Assert.Equal(2, units.GetArrayLength());
+            Assert.Equal(("C62", 1m, 10m, 6m), (units[0].GetProperty("unitCode").GetString(), units[0].GetProperty("multiplier").GetDecimal(),
+                units[0].GetProperty("salesPrice").GetDecimal(), units[0].GetProperty("purchasePrice").GetDecimal()));
+            Assert.Equal(("BX", 12m, 115m, 70m), (units[1].GetProperty("unitCode").GetString(), units[1].GetProperty("multiplier").GetDecimal(),
+                units[1].GetProperty("salesPrice").GetDecimal(), units[1].GetProperty("purchasePrice").GetDecimal()));
+        }
     }
 
     [Fact]

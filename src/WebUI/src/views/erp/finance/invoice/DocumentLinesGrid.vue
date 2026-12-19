@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { AutoCompleteCompleteEvent, AutoCompleteOptionSelectEvent } from 'primevue/autocomplete';
 import api from '@/lib/axios';
 import type { ProductLookup } from '@/lib/products';
@@ -27,7 +27,7 @@ const props = withDefaults(
     { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, optionalPrice: false, lineDefaults: null }
 );
 
-const { options: unitOptions } = useUnitCodes();
+const { options: unitOptions, unitName } = useUnitCodes();
 const { optionsFor: exemptionOptionsFor, nameOf: exemptionName } = useVatExemptionCodes();
 const { optionsFor: withholdingOptionsFor, rateOf: withholdingRateOf } = useWithholdingCodes();
 
@@ -73,7 +73,70 @@ function pickProduct(line: EditableLine, event: AutoCompleteOptionSelectEvent) {
     applyProduct(line, event.value as ProductLookup);
 }
 
+// --- A product line sells in the units of its card: they are what the unit picker offers, and each has its own price. ---
+const lookups = ref<Record<string, ProductLookup>>({});
+
+function remember(p: ProductLookup) {
+    lookups.value[p.id] = p;
+}
+
+// A draft opened from the server has product lines without a lookup yet: fetch each product once, by its code.
+const fetching = new Set<string>();
+watch(
+    () => lines.value.map((l) => l.productId),
+    (ids) => {
+        for (const id of new Set(ids)) {
+            if (!id || lookups.value[id] || fetching.has(id)) continue;
+            const line = lines.value.find((l) => l.productId === id);
+            fetching.add(id);
+            api.get<ProductLookup[]>('/products/lookup', { params: { q: line?.productCode || undefined } })
+                .then(({ data }) => data.forEach(remember))
+                .catch(() => undefined)
+                .finally(() => fetching.delete(id));
+        }
+    },
+    { immediate: true }
+);
+
+/** The price a product line opens with in a unit, without VAT, as the document's direction takes it from the card. */
+function cardPrice(p: ProductLookup, unitCode: string): number {
+    const unit = p.units.find((u) => u.unitCode === unitCode);
+    const price = props.incoming ? (unit?.purchasePrice ?? p.purchasePrice) : (unit?.salesPrice ?? p.salesPrice);
+    const vatRate = props.incoming ? p.purchaseVatRate : p.salesVatRate;
+    return p.priceIncludesVat ? priceExcludingVat(price, vatRate) : price;
+}
+
+/** What a line's unit picker offers: the card's units for a product line, the GİB list for free text. */
+function unitOptionsOf(line: EditableLine) {
+    const p = line.productId ? lookups.value[line.productId] : undefined;
+    if (!p) return unitOptions.value;
+    const options = p.units.map((u) => ({
+        value: u.unitCode,
+        label: `${unitName(u.unitCode)} (${u.unitCode})${u.multiplier !== 1 ? ` · 1 = ${u.multiplier} ${p.units[0].unitCode}` : ''}`
+    }));
+    // A saved line may carry a unit the card no longer has: keep it visible rather than blank.
+    if (line.unitCode && !options.some((o) => o.value === line.unitCode)) {
+        options.push({ value: line.unitCode, label: `${unitName(line.unitCode)} (${line.unitCode})` });
+    }
+    return options;
+}
+
+const priceNote = ref('');
+
+/** A new unit brings its price from the card, unless the price was typed over the previous unit's. */
+function changeUnit(line: EditableLine, previousUnit: string) {
+    priceNote.value = '';
+    const p = line.productId ? lookups.value[line.productId] : undefined;
+    if (!props.priced || !p || !p.units.some((u) => u.unitCode === line.unitCode)) return;
+    if (Math.abs(line.unitPrice - cardPrice(p, previousUnit)) < 0.005) {
+        line.unitPrice = cardPrice(p, line.unitCode);
+    } else {
+        priceNote.value = `${line.description}: fiyat elle girildiği için birim değişince korundu.`;
+    }
+}
+
 function applyProduct(line: EditableLine, p: ProductLookup) {
+    remember(p);
     line.productId = p.id;
     line.productCode = p.sku;
     line.description = p.name;
@@ -146,8 +209,10 @@ function openDetail(index: number) {
 function saveDetail() {
     if (detailIndex.value !== null && detail.value) {
         const d = detail.value;
+        const previousUnit = lines.value[detailIndex.value].unitCode;
         if (!d.withholdingCode) d.withholdingRate = null;
         lines.value[detailIndex.value] = d;
+        if (d.unitCode !== previousUnit) changeUnit(lines.value[detailIndex.value], previousUnit);
     }
     detailIndex.value = null;
 }
@@ -199,7 +264,8 @@ defineExpose({ addLine });
             </Column>
             <Column header="Birim" style="width: 10rem">
                 <template #body="{ data }">
-                    <Select v-model="data.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
+                    <Select :modelValue="data.unitCode" @update:modelValue="(v: string) => { const prev = data.unitCode; data.unitCode = v; changeUnit(data, prev); }"
+                        :options="unitOptionsOf(data)" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
                 </template>
             </Column>
             <Column v-if="!priced && optionalPrice" header="Birim Fiyat (isteğe bağlı)" style="width: 11rem">
@@ -239,6 +305,7 @@ defineExpose({ addLine });
                 <InputText v-model="scanCode" placeholder="Barkod okutun, Enter" maxlength="100" :disabled="scanning" @keydown.enter.prevent="scan" />
             </InputGroup>
             <small v-if="scanMessage" class="text-muted-color">{{ scanMessage }}</small>
+            <small v-if="priceNote" class="block text-muted-color">{{ priceNote }}</small>
         </div>
 
         <Dialog :visible="detailIndex !== null" header="Kalem Ayrıntıları" modal :style="{ width: '36rem' }" @update:visible="detailIndex = null">
@@ -249,7 +316,7 @@ defineExpose({ addLine });
                 </div>
                 <div class="flex flex-col gap-1">
                     <label class="font-semibold">Birim</label>
-                    <Select v-model="detail.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
+                    <Select v-model="detail.unitCode" :options="unitOptionsOf(detail)" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
                 </div>
                 <div class="flex flex-col gap-1 col-span-2">
                     <label class="font-semibold">Açıklama</label>

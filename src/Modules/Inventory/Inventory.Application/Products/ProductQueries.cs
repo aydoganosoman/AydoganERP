@@ -82,31 +82,27 @@ public class LookupProductsHandler(IInventoryDbContext db) : IRequestHandler<Loo
 {
     public const int Limit = 20;
 
-    public async Task<IReadOnlyList<ProductLookupDto>> Handle(LookupProductsQuery request, CancellationToken cancellationToken) =>
-        await db
+    public async Task<IReadOnlyList<ProductLookupDto>> Handle(LookupProductsQuery request, CancellationToken cancellationToken)
+    {
+        var products = await db
             .Products.AsNoTracking()
             .Where(p => p.IsActive)
             .Matching(request.Search)
             .OrderBy(p => p.Name)
             .Take(Limit)
-            .Select(p => new ProductLookupDto(
-                p.Id,
-                p.Sku,
-                p.Name,
-                p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).Select(b => b.Value).FirstOrDefault(),
-                p.UnitCode,
-                p.SalesPrice,
-                p.PriceIncludesVat,
-                p.SalesVatRate,
-                p.PurchasePrice,
-                p.PurchaseVatRate,
-                p.VatExemptionCode,
-                p.WithholdingCode,
-                p.Currency
-            ))
+            .Select(p => new
+            {
+                Product = p,
+                Barcode = p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).Select(b => b.Value).FirstOrDefault(),
+                Units = p.Units.OrderBy(u => u.Multiplier).ToList(),
+            })
             .ToListAsync(cancellationToken);
-}
 
+        return products
+            .Select(p => ProductLookupDto.Of(p.Product, p.Barcode, p.Product.UnitCode, p.Product.SalesPrice, p.Product.PurchasePrice, p.Units))
+            .ToList();
+    }
+}
 
 /// <summary>The active product that owns a scanned barcode, shaped for a document line in the unit the barcode belongs to.</summary>
 public record ScanProductQuery(string Code) : IRequest<ProductLookupDto>, IInventoryRequest;
@@ -135,20 +131,7 @@ public class ScanProductHandler(IInventoryDbContext db) : IRequestHandler<ScanPr
         // A further unit's barcode brings that unit's code and price; the base unit's brings the card's own.
         var unit = barcode.ProductUnitId is { } unitId ? product.Units.FirstOrDefault(u => u.Id == unitId) : null;
 
-        return new ProductLookupDto(
-            product.Id,
-            product.Sku,
-            product.Name,
-            code,
-            unit?.UnitCode ?? product.UnitCode,
-            unit?.SalesPrice ?? product.SalesPrice,
-            product.PriceIncludesVat,
-            product.SalesVatRate,
-            unit?.PurchasePrice ?? product.PurchasePrice,
-            product.PurchaseVatRate,
-            product.VatExemptionCode,
-            product.WithholdingCode,
-            product.Currency
-        );
+        return ProductLookupDto.Of(product, code, unit?.UnitCode ?? product.UnitCode, unit?.SalesPrice ?? product.SalesPrice,
+            unit?.PurchasePrice ?? product.PurchasePrice, product.Units.OrderBy(u => u.Multiplier).ToList());
     }
 }
