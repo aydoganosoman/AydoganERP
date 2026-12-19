@@ -1,3 +1,9 @@
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using CompanySettings.Infrastructure.Services;
+using CompanySettings.Infrastructure.Data;
+using CompanySettings.Contracts;
+using BuildingBlocks.Domain.Interfaces;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -148,6 +154,49 @@ public class CompanySettingsApiTests
     {
         var account = await RegisterAsync();
         var id = await CreateSeriesAsync(account.Token, "SIL", isDefault: false);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/api/company-settings/document-series/{id}", account.Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task StartingNumber_IsWhatTheSeriesGivesFirst_AndDoesNotCountAsUse()
+    {
+        var account = await RegisterAsync();
+        var id = await CreateSeriesAsync(account.Token, "BAS", isDefault: true);
+
+        Assert.Equal(HttpStatusCode.OK, (await SetNextAsync(account, id, 500)).StatusCode);
+        // Nothing has been issued, so a typo can still be corrected downwards.
+        Assert.Equal(HttpStatusCode.OK, (await SetNextAsync(account, id, 101)).StatusCode);
+
+        var series = Assert.Single(await GetJsonAsync("/api/company-settings/document-series/", account.Token));
+        Assert.False(series.GetProperty("isUsed").GetBoolean());
+        Assert.Equal(101, series.GetProperty("years")[0].GetProperty("nextNumber").GetInt64());
+        Assert.Equal("BAS2026000000101", await AllocateAsync(account, 2026));
+        Assert.Equal("BAS2027000000001", await AllocateAsync(account, 2027));
+    }
+
+    [Fact]
+    public async Task AfterADocument_TheNextNumberOnlyMovesForward()
+    {
+        var account = await RegisterAsync();
+        var id = await CreateSeriesAsync(account.Token, "ILR", isDefault: true);
+        await SetNextAsync(account, id, 10);
+        await AllocateAsync(account, 2026);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SetNextAsync(account, id, 10)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SetNextAsync(account, id, 50)).StatusCode);
+
+        // Moving forward does not reopen the numbers below: the series stays used.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SetNextAsync(account, id, 20)).StatusCode);
+        Assert.Equal("ILR2026000000050", await AllocateAsync(account, 2026));
+    }
+
+    [Fact]
+    public async Task SeriesWithOnlyAStartingNumber_CanStillBeDeleted()
+    {
+        var account = await RegisterAsync();
+        var id = await CreateSeriesAsync(account.Token, "SIL", isDefault: false);
+        await SetNextAsync(account, id, 7);
 
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/api/company-settings/document-series/{id}", account.Token)).StatusCode);
     }
@@ -338,6 +387,27 @@ public class CompanySettingsApiTests
             INSERT INTO company_settings.document_series_counters ("SeriesId", "Year", "LastNumber", "TenantId", "CompanyId")
             VALUES ('{seriesId}', 2026, 1, '{account.TenantId}', '{account.CompanyId}')
             """);
+
+    private async Task<string> AllocateAsync(Account account, int year)
+    {
+        var options = new DbContextOptionsBuilder<CompanySettingsDbContext>().UseNpgsql(_fixture.AppConnection).Options;
+        await using var db = new CompanySettingsDbContext(options, new FixedContext(Guid.Parse(account.TenantId), Guid.Parse(account.CompanyId)));
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var number = await new DocumentNumberAllocator().AllocateAsync(DocumentType.EInvoice, year, transaction.GetDbTransaction());
+        await transaction.CommitAsync();
+        return number;
+    }
+
+    private sealed record FixedContext(Guid Tenant, Guid Company) : ITenantContext
+    {
+        public Guid? TenantId => Tenant;
+        public Guid? CompanyId => Company;
+        public void SetTenant(Guid tenantId) => throw new NotSupportedException();
+        public void SetCompany(Guid companyId) => throw new NotSupportedException();
+    }
+
+    private Task<HttpResponseMessage> SetNextAsync(Account account, string seriesId, long nextNumber) =>
+        SendAsync(HttpMethod.Put, $"/api/company-settings/document-series/{seriesId}/next-number", account.Token, new { year = 2026, nextNumber });
 
     private async Task<string> CreateSeriesAsync(string token, string prefix, bool isDefault)
     {

@@ -45,6 +45,9 @@ public class CompanySettingsModule : ICarterModule
         series.MapPut("/{id:guid}", async (Guid id, UpdateDocumentSeriesCommand command, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("company.update");
+        series.MapPut("/{id:guid}/next-number", async (Guid id, SetNextDocumentNumberCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("company.update");
         series.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteDocumentSeriesCommand(id), ct);

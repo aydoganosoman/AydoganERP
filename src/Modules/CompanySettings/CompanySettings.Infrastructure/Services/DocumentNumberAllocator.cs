@@ -36,6 +36,28 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         WHERE "SeriesId" = @series AND "Year" = @year
         """;
 
+    // One statement, so a document being issued at the same moment cannot end up sharing a number.
+    private const string SetNextNumberSql = """
+        INSERT INTO company_settings.document_series_counters AS c ("SeriesId", "Year", "LastNumber", "StartNumber", "TenantId", "CompanyId")
+        VALUES (@series, @year, @next - 1, @next,
+                NULLIF(current_setting('app.current_tenant_id', true), '')::uuid,
+                NULLIF(current_setting('app.current_company_id', true), '')::uuid)
+        ON CONFLICT ("SeriesId", "Year")
+        DO UPDATE SET "LastNumber" = @next - 1,
+                      "StartNumber" = CASE WHEN c."LastNumber" >= c."StartNumber" THEN c."StartNumber" ELSE @next END
+        WHERE c."LastNumber" < c."StartNumber" OR c."LastNumber" < @next
+        """;
+
+    public async Task<bool> SetNextNumberAsync(Guid seriesId, int year, long nextNumber, DbTransaction transaction,
+        CancellationToken cancellationToken = default)
+    {
+        await using var set = new NpgsqlCommand(SetNextNumberSql, Connection(transaction), (NpgsqlTransaction)transaction);
+        set.Parameters.AddWithValue("series", seriesId);
+        set.Parameters.AddWithValue("year", year);
+        set.Parameters.AddWithValue("next", nextNumber);
+        return await set.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
     public async Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
         Guid? seriesId = null, CancellationToken cancellationToken = default)
     {

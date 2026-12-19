@@ -27,6 +27,13 @@ public interface IDocumentNumberAllocator
         Guid? seriesId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sets the number the series gives next in a year, for a company that continues numbering begun elsewhere.
+    /// Before the year's first document any number fits; afterwards it can only move forward. False when refused.
+    /// </summary>
+    Task<bool> SetNextNumberAsync(Guid seriesId, int year, long nextNumber, DbTransaction transaction,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The number <see cref="AllocateAsync"/> would give now, without taking it; null when no active series fits.
     /// Another document issued in between takes it first, so it is shown, never printed.
     /// </summary>

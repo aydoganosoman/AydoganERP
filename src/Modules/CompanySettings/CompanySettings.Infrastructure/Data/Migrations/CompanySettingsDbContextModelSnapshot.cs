@@ -178,6 +178,11 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.Property<long>("LastNumber")
                         .HasColumnType("bigint");
 
+                    b.Property<long>("StartNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 

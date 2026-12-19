@@ -1,3 +1,4 @@
+using System.Data.Common;
 using BuildingBlocks.Application.Common.Behaviours;
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Common.Validation;
@@ -21,6 +22,7 @@ public interface ICompanySettingsDbContext
     DbSet<DocumentSeriesCounter> DocumentSeriesCounters { get; }
     DbSet<CompanyDefaults> CompanyDefaults { get; }
     DatabaseFacade Database { get; }
+    DbTransaction? CurrentDbTransaction { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 
@@ -176,7 +178,11 @@ public class DeleteBankAccountHandler : IRequestHandler<DeleteBankAccountCommand
 
 // ---------------- Document series ----------------
 
-public record DocumentSeriesDto(Guid Id, DocumentType DocumentType, string Prefix, bool IsDefault, bool IsActive, bool IsUsed);
+public record DocumentSeriesDto(Guid Id, DocumentType DocumentType, string Prefix, bool IsDefault, bool IsActive, bool IsUsed,
+    IReadOnlyList<SeriesYearDto> Years);
+
+/// <summary>The number a series gives next in a year it has a counter for; other years start at 1.</summary>
+public record SeriesYearDto(int Year, long NextNumber);
 
 public record ListDocumentSeriesQuery : IRequest<IReadOnlyList<DocumentSeriesDto>>, ICompanySettingsRequest;
 
@@ -193,7 +199,9 @@ public class ListDocumentSeriesHandler : IRequestHandler<ListDocumentSeriesQuery
         await _db.DocumentSeries.AsNoTracking()
             .OrderBy(s => s.DocumentType).ThenBy(s => s.Prefix)
             .Select(s => new DocumentSeriesDto(s.Id, s.DocumentType, s.Prefix, s.IsDefault, s.IsActive,
-                _db.DocumentSeriesCounters.Any(c => c.SeriesId == s.Id)))
+                _db.DocumentSeriesCounters.Any(c => c.SeriesId == s.Id && c.LastNumber >= c.StartNumber),
+                _db.DocumentSeriesCounters.Where(c => c.SeriesId == s.Id).OrderBy(c => c.Year)
+                    .Select(c => new SeriesYearDto(c.Year, c.LastNumber + 1)).ToList()))
             .ToListAsync(cancellationToken);
 }
 
@@ -207,6 +215,15 @@ public abstract class DocumentSeriesValidator<T> : AbstractValidator<T>
 
 internal static class DefaultSeries
 {
+    /// <summary>A series is used once it has given a number; a starting number alone does not count.</summary>
+    public static Task<bool> IsUsedAsync(this ICompanySettingsDbContext db, Guid seriesId, CancellationToken cancellationToken) =>
+        db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == seriesId && c.LastNumber >= c.StartNumber, cancellationToken);
+
+    public static async Task<IReadOnlyList<SeriesYearDto>> YearsAsync(this ICompanySettingsDbContext db, Guid seriesId,
+        CancellationToken cancellationToken) =>
+        await db.DocumentSeriesCounters.AsNoTracking().Where(c => c.SeriesId == seriesId).OrderBy(c => c.Year)
+            .Select(c => new SeriesYearDto(c.Year, c.LastNumber + 1)).ToListAsync(cancellationToken);
+
     /// <summary>A document type has one default series; choosing a new one clears the old.</summary>
     public static async Task ClearOthersAsync(this ICompanySettingsDbContext db, DocumentSeries series, CancellationToken cancellationToken)
     {
@@ -257,7 +274,7 @@ public class CreateDocumentSeriesHandler : IRequestHandler<CreateDocumentSeriesC
 
         _db.DocumentSeries.Add(series);
         await _db.SaveChangesAsync(cancellationToken);
-        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, false);
+        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, false, []);
     }
 }
 
@@ -286,7 +303,7 @@ public class UpdateDocumentSeriesHandler : IRequestHandler<UpdateDocumentSeriesC
     {
         var series = await _db.DocumentSeries.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(DocumentSeries), request.Id);
-        var isUsed = await _db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == series.Id, cancellationToken);
+        var isUsed = await _db.IsUsedAsync(series.Id, cancellationToken);
 
         // Issued numbers carry the prefix, so changing it would break the series' history.
         if (isUsed && DocumentSeries.NormalizePrefix(request.Prefix) != series.Prefix)
@@ -304,7 +321,41 @@ public class UpdateDocumentSeriesHandler : IRequestHandler<UpdateDocumentSeriesC
         }
 
         await _db.SaveChangesAsync(cancellationToken);
-        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, isUsed);
+        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive, isUsed,
+            await _db.YearsAsync(series.Id, cancellationToken));
+    }
+}
+
+public record SetNextDocumentNumberCommand(Guid Id, int Year, long NextNumber)
+    : IRequest<DocumentSeriesDto>, ICompanySettingsRequest;
+
+public class SetNextDocumentNumberValidator : AbstractValidator<SetNextDocumentNumberCommand>
+{
+    public SetNextDocumentNumberValidator()
+    {
+        RuleFor(c => c.Year).InclusiveBetween(2000, 9999).WithMessage("Yıl dört haneli olmalı.");
+        RuleFor(c => c.NextNumber).InclusiveBetween(1, 999_999_999).WithMessage("Numara 1 ile 999999999 arasında olmalı.");
+    }
+}
+
+public class SetNextDocumentNumberHandler(ICompanySettingsDbContext db, IDocumentNumberAllocator numbers)
+    : IRequestHandler<SetNextDocumentNumberCommand, DocumentSeriesDto>
+{
+    public async Task<DocumentSeriesDto> Handle(SetNextDocumentNumberCommand request, CancellationToken cancellationToken)
+    {
+        var series = await db.DocumentSeries.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(DocumentSeries), request.Id);
+
+        if (!await numbers.SetNextNumberAsync(series.Id, request.Year, request.NextNumber, db.CurrentDbTransaction!, cancellationToken))
+        {
+            var years = await db.YearsAsync(series.Id, cancellationToken);
+            var last = years.First(y => y.Year == request.Year).NextNumber - 1;
+            throw Rejection.Of(nameof(request.NextNumber),
+                $"{request.Year} yılında son verilen numara {last}; sıradaki numara bundan büyük olmalı.");
+        }
+
+        return new DocumentSeriesDto(series.Id, series.DocumentType, series.Prefix, series.IsDefault, series.IsActive,
+            await db.IsUsedAsync(series.Id, cancellationToken), await db.YearsAsync(series.Id, cancellationToken));
     }
 }
 
@@ -324,11 +375,13 @@ public class DeleteDocumentSeriesHandler : IRequestHandler<DeleteDocumentSeriesC
         var series = await _db.DocumentSeries.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(DocumentSeries), request.Id);
 
-        if (await _db.DocumentSeriesCounters.AnyAsync(c => c.SeriesId == series.Id, cancellationToken))
+        if (await _db.IsUsedAsync(series.Id, cancellationToken))
         {
             throw Rejection.Of(nameof(request.Id), "Numara vermiş bir seri silinemez; bunun yerine pasif yapın.");
         }
 
+        // A starting number entered for a series that never issued goes with it.
+        await _db.DocumentSeriesCounters.Where(c => c.SeriesId == series.Id).ExecuteDeleteAsync(cancellationToken);
         _db.DocumentSeries.Remove(series);
         await _db.SaveChangesAsync(cancellationToken);
         return true;

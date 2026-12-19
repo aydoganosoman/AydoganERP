@@ -79,6 +79,9 @@ public class DocumentSeriesCounter : ICompanyEntity
     public Guid SeriesId { get; private set; }
     public int Year { get; private set; }
     public long LastNumber { get; private set; }
+
+    /// <summary>Where the year's numbering begins; nothing has been issued while the last number is below it.</summary>
+    public long StartNumber { get; private set; } = 1;
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
 

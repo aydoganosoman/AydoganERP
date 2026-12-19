@@ -19,6 +19,7 @@ Durum: `[ ]` yapılmadı · `[~]` devam ediyor · `[x]` bitti · `[-]` yapılmay
 ## İzlenecek
 
 - [ ] **I1** `EAR2026000000001/2` gönderiminde "numara daha önce kullanılmış" — entegratör test ortamında numara çakışması olabilir, doğrulanmadı
+  - `Ayarlar > Belge Serileri`'ne `Sıradaki numarayı ayarla` eklendi; numarası dolu seride ileri alınarak denenebilir (demoda doğrulanmadı).
 
 ## Denenemeyenler
 
