@@ -41,8 +41,8 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **D4** Gerçek kişide Ad+Soyad'dan Ad/Unvan otomatik dolsun — kodlandı: unvan ad+soyadla aynı kaldığı sürece onları izler, elle yazılan korunur — commit edildi (9d0cbe0)
 - [x] **D5** Boş tablolara bilgi metni — kodlandı: stok hareketleri, seri takibi, firma ve kiracı firmaları tabloları — commit edildi (2a536e1)
 - [x] **D6** Konsol 404'leri (einvoice invoices/despatches, einvoice hesabı) — kodlandı: üç uç "henüz yok" için 204 döner — commit edildi (988256c)
-- [ ] **D8** Yılbaşı kenar durumu: dashboard yıl toplamı sınırı UTC gece yarısı; 31 Aralık 21:00–1 Ocak 03:00 UTC arası kesilen irsaliye önceki yıla sayılabilir
-- [ ] **D9** İrsaliye domain kontrolü `ShipmentDate < DespatchDate.Date` UTC gününe göre; Türkiye saatiyle 00:00–03:00 arasında sevk tarihi bir gün önce görünebilir
+- [x] **D8** Yılbaşı kenar durumu: dashboard yıl toplamı sınırı UTC gece yarısı; 31 Aralık 21:00–1 Ocak 03:00 UTC arası kesilen irsaliye önceki yıla sayılabilir — kodlandı: panel irsaliyeleri yıl ve ay toplamlarına Türkiye gününe göre giriyor — commit edildi (0d68d43)
+- [x] **D9** İrsaliye domain kontrolü `ShipmentDate < DespatchDate.Date` UTC gününe göre; Türkiye saatiyle 00:00–03:00 arasında sevk tarihi bir gün önce görünebilir — kodlandı: sevk tarihi kontrolü Türkiye gününe göre — commit edildi (0d68d43)
 - [ ] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı)
 
 ## Etiket / barkod doğrulama (basıma geçmeden)
