@@ -63,6 +63,10 @@ function onPage(event: DataTablePageEvent) {
     load();
 }
 
+function quantity(value: number) {
+    return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(value);
+}
+
 function money(value: number, currency: number) {
     const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
     return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
@@ -112,6 +116,12 @@ function money(value: number, currency: number) {
             </Column>
             <Column header="Birim">
                 <template #body="{ data }">{{ unitName(data.unitCode) }}</template>
+            </Column>
+            <Column header="Mevcut Stok" class="text-right">
+                <template #body="{ data }">
+                    <span v-if="data.productType === 1" class="text-muted-color">—</span>
+                    <span v-else :class="{ 'text-red-500 font-medium': data.stockQuantity < 0 }">{{ quantity(data.stockQuantity) }}</span>
+                </template>
             </Column>
             <Column header="Alış Fiyatı" class="text-right">
                 <template #body="{ data }">{{ money(data.purchasePrice, data.currency) }}</template>
