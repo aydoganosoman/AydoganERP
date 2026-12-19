@@ -155,7 +155,7 @@ function productName(id: string) {
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Referans Belge</label>
-                <InputText v-model="form.referenceDocument" placeholder="Fatura no, siparis no..." />
+                <InputText v-model="form.referenceDocument" placeholder="Fatura no, sipariş no..." />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Not</label>

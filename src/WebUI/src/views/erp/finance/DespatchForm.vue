@@ -4,13 +4,13 @@ import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
-import { useDocumentStock } from '@/composables/useDocumentStock';
+import { STOCK_PENDING_MESSAGE, useDocumentStock } from '@/composables/useDocumentStock';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
 import DespatchAnswersDialog from '@/components/einvoice/DespatchAnswersDialog.vue';
 import PartyPicker from './invoice/PartyPicker.vue';
 import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
-import { errorMessage, type Taxpayer } from '@/lib/einvoice';
+import { findTaxpayer, errorMessage, type Taxpayer } from '@/lib/einvoice';
 import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { lookupCustomers, type CustomerLookup, type CustomerLookupBranch } from '@/lib/customers';
 import { newLine, type EditableLine } from '@/lib/invoiceTotals';
@@ -76,6 +76,7 @@ onMounted(async () => {
 async function load() {
     const { data } = await api.get(`/finance/despatches/${route.params.id}`);
     despatch.value = data;
+    if (data.status === 1 && data.lines.some((l: { productId?: string | null }) => l.productId)) void checkStock(data.id);
     form.value = {
         despatchDate: toLocalInput(data.despatchDate),
         shipmentDate: toLocalInput(data.shipmentDate),
@@ -241,7 +242,7 @@ async function save() {
     }
 }
 
-const { completingStock, completeStock, followStock } = useDocumentStock('Despatch');
+const { completingStock, stockPendingFor, checkStock, completeStock, followStock } = useDocumentStock('Despatch');
 
 const canCompleteStock = computed(
     () => despatch.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
@@ -331,7 +332,7 @@ async function lookUpTaxpayer(taxNumber: string) {
     taxpayerNote.value = null;
     lookingUp.value = true;
     try {
-        const { data } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
+        const data = await findTaxpayer(taxNumber);
         taxpayer.value = data;
         if (!form.value.party.name) {
             form.value.party.name = data.name;
@@ -378,6 +379,7 @@ const req = (on: boolean) => (on ? 'field-required' : '');
             </div>
         </div>
 
+        <Message v-if="despatch?.status === 1 && stockPendingFor === despatch.id" severity="warn" class="mb-4">{{ STOCK_PENDING_MESSAGE }}</Message>
         <Message v-if="isDraft && despatch?.issueProblems?.length" severity="warn" class="mb-4">
             <div class="font-semibold mb-1">İrsaliyeyi kesmeden önce tamamlanması gerekenler:</div>
             <ul class="list-disc ml-5">

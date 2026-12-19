@@ -105,7 +105,7 @@ public class EInvoiceModule : ICarterModule
             .RequirePermission("einvoice.read");
 
         app.MapGet("/api/einvoice/taxpayers/{taxNumber}", async (string taxNumber, ISender sender, CancellationToken ct) =>
-            await sender.Send(new FindTaxpayerQuery(taxNumber), ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NotFound())
+            await sender.Send(new FindTaxpayerQuery(taxNumber), ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NoContent())
             .RequirePermission("einvoice.read");
     
         var inbox = app.MapGroup("/api/einvoice/inbox");

@@ -8,7 +8,7 @@ import TaxOfficeSelect from '@/components/common/TaxOfficeSelect.vue';
 import AddressDetailFields from './AddressDetailFields.vue';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
-import type { Taxpayer } from '@/lib/einvoice';
+import { findTaxpayer } from '@/lib/einvoice';
 import {
     customerStatuses,
     customerTypes,
@@ -415,7 +415,7 @@ async function fetchAliases() {
     }
     fetchingAliases.value = true;
     try {
-        const { data } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
+        const data = await findTaxpayer(taxNumber);
         const existing = new Set(form.value.eInvoiceAliases.map((a) => aliasKey(a.alias, a.documentKind)));
         let added = 0;
         for (const alias of data.aliases) {

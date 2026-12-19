@@ -281,3 +281,13 @@ export interface DespatchAnswers {
     message: string | null;
     answers: DespatchAnswer[];
 }
+
+/**
+ * The registered taxpayer behind a number. The API answers 204 for a number that is not on GİB's list; that is thrown as
+ * the "not found" the callers handle, without the browser logging a failed request.
+ */
+export async function findTaxpayer(taxNumber: string): Promise<Taxpayer> {
+    const { data, status } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
+    if (status === 204) throw Object.assign(new Error('not a taxpayer'), { response: { status: 404 } });
+    return data;
+}

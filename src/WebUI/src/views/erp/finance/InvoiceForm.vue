@@ -2,12 +2,12 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '@/lib/axios';
-import { useDocumentStock } from '@/composables/useDocumentStock';
+import { STOCK_PENDING_MESSAGE, useDocumentStock } from '@/composables/useDocumentStock';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/auth';
 import EDocumentPanel from '@/components/einvoice/EDocumentPanel.vue';
-import { errorMessage, type Taxpayer } from '@/lib/einvoice';
+import { findTaxpayer, errorMessage, type Taxpayer } from '@/lib/einvoice';
 import type { CustomerLookup } from '@/lib/customers';
 import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { computeInvoiceTotals, paymentMeansOptions, totalsFromServer, type EditableLine } from '@/lib/invoiceTotals';
@@ -129,6 +129,7 @@ const dateOf = (value: string | null | undefined) => value?.split('T')[0] ?? '';
 async function load() {
     const { data } = await api.get(`/finance/invoices/${route.params.id}`);
     invoice.value = data;
+    if (data.status === 1 && data.lines.some((l: { productId?: string | null }) => l.productId)) void checkStock(data.id);
     form.value = {
         invoiceType: data.invoiceType,
         invoiceDate: dateOf(data.invoiceDate),
@@ -269,7 +270,7 @@ async function saveClassification() {
     }
 }
 
-const { completingStock, completeStock, followStock } = useDocumentStock('Invoice');
+const { completingStock, stockPendingFor, checkStock, completeStock, followStock } = useDocumentStock('Invoice');
 
 const canCompleteStock = computed(
     () => invoice.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
@@ -392,7 +393,7 @@ async function lookUpTaxpayer(taxNumber: string) {
     taxpayer.value = null;
     taxpayerNote.value = null;
     try {
-        const { data } = await api.get<Taxpayer>(`/einvoice/taxpayers/${taxNumber}`);
+        const data = await findTaxpayer(taxNumber);
         taxpayer.value = data;
         if (form.value.documentType !== 0) {
             form.value.documentType = 1;
@@ -511,6 +512,7 @@ function cancelInvoice() {
             </div>
         </div>
 
+        <Message v-if="invoice?.status === 1 && stockPendingFor === invoice.id" severity="warn" class="mb-4">{{ STOCK_PENDING_MESSAGE }}</Message>
         <Message v-if="isDraft && invoice?.issueProblems?.length" severity="warn" class="mb-4">
             <div class="font-semibold mb-1">Faturayı kesmeden önce tamamlanması gerekenler:</div>
             <ul class="list-disc ml-5">
@@ -613,7 +615,7 @@ function cancelInvoice() {
                     </div>
 
                     <h3 class="text-lg font-semibold mb-2">Kalemler</h3>
-                    <Message v-if="directionWarning" severity="warn" closable class="mb-3" @close="directionWarning = false">
+                    <Message v-if="directionWarning && isDraft" severity="warn" closable class="mb-3" @close="directionWarning = false">
                         Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
                     </Message>
                     <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :lineDefaults="lineDefaults" />

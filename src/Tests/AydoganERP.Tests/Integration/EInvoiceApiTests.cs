@@ -197,7 +197,7 @@ public class EInvoiceApiTests
         var body = await found.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("urn:mail:defaultpk@kayitli.com", body.GetProperty("aliases")[0].GetString());
 
-        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, "/api/einvoice/taxpayers/2222222222", account.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Get, "/api/einvoice/taxpayers/2222222222", account.Token)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, "/api/einvoice/taxpayers/12AB", account.Token)).StatusCode);
     }
 

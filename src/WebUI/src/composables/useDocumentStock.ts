@@ -9,6 +9,9 @@ interface StockDocument {
     enabled: boolean;
 }
 
+export const STOCK_PENDING_MESSAGE =
+    'Belge kesildi ama stok hareketi henüz oluşmadı. Bağlantı sorunu olabilir; gecikme birkaç dakikayı aşarsa sistem yöneticinize bildirin.';
+
 /**
  * What an issued document did to stock. The inventory module acts on it a moment after the document is issued,
  * so the answer is asked for separately.
@@ -16,6 +19,20 @@ interface StockDocument {
 export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
     const toast = useToast();
     const completingStock = ref(false);
+    /** The issued document whose stock is still waiting to be processed, if the one last asked about is. */
+    const stockPendingFor = ref<string | null>(null);
+
+    const fetchStock = async (id: string) => (await api.get<StockDocument>(`/stock-documents/${sourceType}/${id}`)).data;
+
+    async function checkStock(id: string) {
+        stockPendingFor.value = null;
+        try {
+            const data = await fetchStock(id);
+            if (data.status === 'Pending' && data.enabled) stockPendingFor.value = id;
+        } catch {
+            // A user who may not read stock gets no warning.
+        }
+    }
 
     function showStockWarnings(warnings: string[]) {
         if (!warnings.length) return;
@@ -24,10 +41,11 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
 
     // Shows shortages and units the product card lacks, once the inventory module has handled the document.
     async function followStock(id: string) {
+        stockPendingFor.value = null;
         for (let attempt = 0; attempt < 15; attempt++) {
             await new Promise((resolve) => setTimeout(resolve, 700));
             try {
-                const { data } = await api.get<StockDocument>(`/stock-documents/${sourceType}/${id}`);
+                const data = await fetchStock(id);
                 if (data.status !== 'Pending') {
                     showStockWarnings(data.warnings);
                     return;
@@ -36,7 +54,8 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
                 return; // The document is issued; a user who may not read stock just gets no warnings.
             }
         }
-        toast.add({ severity: 'info', summary: 'Stok henüz güncellenmedi', detail: 'Belge kesildi; stok hareketi birazdan oluşacak.', life: 8000 });
+        stockPendingFor.value = id;
+        toast.add({ severity: 'warn', summary: 'Stok henüz güncellenmedi', detail: STOCK_PENDING_MESSAGE, life: 12000 });
     }
 
     // Posts the stock of an issued document that has none yet, or only some of its products (e.g. after a unit was added to a card).
@@ -47,12 +66,16 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
             if (!data.enabled) {
                 toast.add({ severity: 'info', summary: 'Stok hareketi oluşmadı', detail: 'Firma ayarlarında "Belgeler stoğu etkilesin" kapalı.', life: 8000 });
             } else if (data.status === 'Pending') {
-                toast.add({ severity: 'info', summary: 'Stok kaydı yok', detail: 'Stok modülünde bu belgenin kaydı yok; henüz işleniyor olabilir.', life: 8000 });
+                stockPendingFor.value = id;
+                toast.add({ severity: 'warn', summary: 'Stok henüz güncellenmedi', detail: STOCK_PENDING_MESSAGE, life: 12000 });
             } else if (data.status === 'CoveredByDespatches') {
+                stockPendingFor.value = null;
                 toast.add({ severity: 'info', summary: 'Stok irsaliyelerle hareket etti', detail: 'Bu faturanın stok hareketi, faturalanan irsaliyelerde oluştu.', life: 8000 });
             } else if (data.warnings.length) {
+                stockPendingFor.value = null;
                 showStockWarnings(data.warnings);
             } else {
+                stockPendingFor.value = null;
                 toast.add({ severity: 'success', summary: 'Stok hareketleri güncel.', life: 4000 });
             }
         } catch (error) {
@@ -62,5 +85,5 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
         }
     }
 
-    return { completingStock, completeStock, followStock };
+    return { completingStock, stockPendingFor, checkStock, completeStock, followStock };
 }
