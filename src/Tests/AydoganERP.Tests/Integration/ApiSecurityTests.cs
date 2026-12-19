@@ -470,6 +470,55 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task SerialTrackedProduct_OpensWithOneSerialPerUnit_AndShowsWhenTheyDrift()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateAsync(string sku, int stock, string[] serials, bool track = true) =>
+            SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, stockQuantity = stock, trackSerial = track, serialNumbers = serials });
+
+        // Too few, a repeat in another spelling, or serials on a card that does not track them.
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 2, ["A1"])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 2, ["A1", " a1 "])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-1", 1, ["A1"], track: false)).StatusCode);
+
+        var created = await CreateAsync("SR-1", 2, ["sn-1", "SN-2"]);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        async Task<(decimal Stock, int Serials)> StockAsync()
+        {
+            var rows = await (await SendAsync(HttpMethod.Get, $"/api/serial-inventory/stock?productId={id}", account.TenantToken))
+                .Content.ReadFromJsonAsync<JsonElement>();
+            return (rows[0].GetProperty("stockQuantity").GetDecimal(), rows[0].GetProperty("serialCount").GetInt32());
+        }
+
+        Assert.Equal((2m, 2), await StockAsync());
+
+        // A number already registered is refused, for a later card and for a single entry.
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync("SR-2", 1, ["SN-1"])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = id, serialNumber = "sn-2" })).StatusCode);
+
+        // A serial added later without stock shows as a difference.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = id, serialNumber = "SN-3" })).StatusCode);
+        Assert.Equal((2m, 3), await StockAsync());
+
+        // Marking it sold takes it out of the count again.
+        var all = await (await SendAsync(HttpMethod.Get, $"/api/serial-inventory/?productId={id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var third = all.EnumerateArray().Single(r => r.GetProperty("serialNumber").GetString() == "SN-3").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/api/serial-inventory/{third}/status", account.TenantToken, new { status = 2 })).StatusCode);
+        Assert.Equal((2m, 2), await StockAsync());
+
+        // A card without serial tracking takes none.
+        var plain = await CreateAsync("SR-3", 1, [], track: false);
+        var plainId = (await plain.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/serial-inventory/", account.TenantToken,
+            new { productId = plainId, serialNumber = "X-1" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Barcodes_AreGeneratedUniquely_RenderedAndCheckedAgainstTheirKind()
     {
         var account = await RegisterAsync();

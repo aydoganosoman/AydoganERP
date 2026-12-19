@@ -24,7 +24,9 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 ## Orta
 
 - [x] **O1 — L-01** Fatura satırında birim seçilince fiyat gelsin; birim seçici ürünün kendi birimlerini göstersin — kodlandı: satır birim seçicisi yalnızca ürünün birimlerini sunar, birim değişince fiyat kartın birim fiyatına geçer (elle girilmişse korunur ve not düşer); 632 test geçti, commit edildi (b97d635)
-- [ ] **O2 — BUG-05 + L-03** Seri/lot takipli üründe başlangıç stoğu ve seri adedi mutabakatı
+- [~] **O2 — BUG-05 + L-03** Seri/lot takipli üründe başlangıç stoğu ve seri adedi mutabakatı — karar (b): seri takipli ürün açılırken stok kadar seri numarası zorunlu, takipsiz ürüne seri reddedilir, mükerrer seri reddedilir, stok/satılmamış seri farkı ürün kartında ve seri ekranında gösterilir — kodlandı, commit bekliyor
+  - [ ] O2-ayrı iş: Belgelerde seri seçimi (fatura/irsaliye satırında seri seçilir, kesimde Satıldı, iptalde Mevcut, alışta yeni seri girilir)
+  - [ ] O2-ayrı iş: Gerçek lot yapısı (lot no, son kullanma tarihi, lot bazında stok); şu an lot takibi yalnızca kartta işaret
 - [ ] **O3 — BUG-07** Müşteri formu ve girişte alan bazlı validasyon mesajları
 - [ ] **O4 — L-05** EAN-13 öneki şirket ayarı + kalıcı barkod sayacı
 - [ ] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın

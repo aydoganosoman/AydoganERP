@@ -26,3 +26,20 @@ public class ListSerialInventoryHandler(IInventoryDbContext db) : IRequestHandle
             .ToListAsync(cancellationToken);
     }
 }
+
+/// <summary>A serial-tracked product's stock beside the serials not yet sold; the two differ when stock moved without them.</summary>
+public record SerialStockDto(Guid ProductId, string Sku, string Name, decimal StockQuantity, int SerialCount);
+
+public record ListSerialStockQuery(Guid? ProductId = null) : IRequest<IReadOnlyList<SerialStockDto>>, IInventoryRequest;
+
+public class ListSerialStockHandler(IInventoryDbContext db) : IRequestHandler<ListSerialStockQuery, IReadOnlyList<SerialStockDto>>
+{
+    public async Task<IReadOnlyList<SerialStockDto>> Handle(ListSerialStockQuery request, CancellationToken cancellationToken) =>
+        await db.Products.AsNoTracking()
+            .Where(p => p.TrackSerial && (request.ProductId == null || p.Id == request.ProductId))
+            .OrderBy(p => p.Name)
+            .Select(p => new SerialStockDto(
+                p.Id, p.Sku, p.Name, p.StockQuantity,
+                db.SerialInventories.Count(s => s.ProductId == p.Id && s.Status != SerialStatus.Sold)))
+            .ToListAsync(cancellationToken);
+}

@@ -93,6 +93,10 @@ public class InventoryModule : ICarterModule
             Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status), ct)))
             .RequirePermission("product.read");
 
+        serials.MapGet("/stock", async (Guid? productId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListSerialStockQuery(productId), ct)))
+            .RequirePermission("product.read");
+
         serials.MapPost("/", async (RegisterSerialCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);

@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
+import { apiErrorMessage } from '@/lib/errors';
+import { useAuthStore } from '@/stores/auth';
 
+const toast = useToast();
+const auth = useAuthStore();
 const serials = ref<any[]>([]);
+// Serial-tracked products whose stock and unsold serials differ.
+const gaps = ref<{ productId: string; name: string; stockQuantity: number; serialCount: number }[]>([]);
 const loading = ref(true);
 const dialogVisible = ref(false);
 const saving = ref(false);
@@ -19,7 +26,7 @@ const statusOptions = [
 const form = ref({ productId: '', serialNumber: '' });
 
 onMounted(async () => {
-    await Promise.all([fetchSerials(), fetchProducts()]);
+    await Promise.all([fetchSerials(), fetchProducts(), fetchGaps()]);
 });
 
 async function fetchSerials() {
@@ -30,6 +37,11 @@ async function fetchSerials() {
     } finally {
         loading.value = false;
     }
+}
+
+async function fetchGaps() {
+    const { data } = await api.get('/serial-inventory/stock');
+    gaps.value = data.filter((g: any) => g.stockQuantity !== g.serialCount);
 }
 
 async function fetchProducts() {
@@ -43,9 +55,23 @@ async function save() {
     try {
         await api.post('/serial-inventory', form.value);
         dialogVisible.value = false;
-        await fetchSerials();
+        form.value.serialNumber = '';
+        await Promise.all([fetchSerials(), fetchGaps()]);
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Seri kaydedilemedi', detail: apiErrorMessage(e, 'Seri numarası kaydedilemedi.'), life: 8000 });
     } finally {
         saving.value = false;
+    }
+}
+
+// Only Sold takes a serial out of the stock count, so changing a status also refreshes the differences.
+async function changeStatus(serial: any, status: number) {
+    try {
+        const { data } = await api.put(`/serial-inventory/${serial.id}/status`, { status });
+        Object.assign(serial, data);
+        await fetchGaps();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Durum değiştirilemedi', detail: apiErrorMessage(e, 'Seri durumu kaydedilemedi.'), life: 8000 });
     }
 }
 
@@ -70,6 +96,15 @@ function productName(id: string) {
             <Button label="Seri No Ekle" icon="pi pi-plus" @click="dialogVisible = true" />
         </div>
 
+        <Message v-if="gaps.length" severity="warn" class="mb-4">
+            <div class="font-semibold mb-1">Stok ile seri sayısı uyuşmayan ürünler</div>
+            <ul class="list-disc ml-5">
+                <li v-for="g in gaps" :key="g.productId">
+                    {{ g.name }}: stok {{ g.stockQuantity }} · satılmamış seri {{ g.serialCount }} · fark {{ g.stockQuantity - g.serialCount }}
+                </li>
+            </ul>
+        </Message>
+
         <DataTable :value="serials" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
             <Column header="Ürün">
                 <template #body="{ data }">{{ productName(data.productId) }}</template>
@@ -77,7 +112,9 @@ function productName(id: string) {
             <Column field="serialNumber" header="Seri No" sortable />
             <Column header="Durum">
                 <template #body="{ data }">
-                    <Tag :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
+                    <Select v-if="auth.hasPermission('product.update')" :modelValue="data.status" @update:modelValue="changeStatus(data, $event)"
+                        :options="statusOptions" optionLabel="label" optionValue="value" size="small" :aria-label="`${data.serialNumber} durumu`" />
+                    <Tag v-else :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
                 </template>
             </Column>
             <Column header="Guncelleme">
