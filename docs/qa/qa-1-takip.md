@@ -36,7 +36,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 ## Düşük
 
 - [x] **D1** Türkçe karakter ve çeviri düzeltmeleri (menü, giriş, stok/seri modalları, PrimeVue İngilizce metinleri) — kodlandı: menü, giriş/kayıt, seri takibi ve hata sayfaları, PrimeVue Türkçe dil ayarı, tema paneli, alışta `Faturayı İşle` — commit edildi (e5e6083)
-- [ ] **D2** Ürün listesine Mevcut Stok sütunu
+- [x] **D2** Ürün listesine Mevcut Stok sütunu — kodlandı: `Mevcut Stok` sütunu, eksi stok kırmızı, hizmette `—` — commit edildi (8a39f15)
 - [x] **D3** Alış sekmesinden `Yeni Fatura` yönü Alış gelsin — K2 ile birlikte kodlandı, commit edildi (1ecfede)
 - [ ] **D4** Gerçek kişide Ad+Soyad'dan Ad/Unvan otomatik dolsun
 - [ ] **D5** Boş tablolara bilgi metni
