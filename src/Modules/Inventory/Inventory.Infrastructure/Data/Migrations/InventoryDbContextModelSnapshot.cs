@@ -273,6 +273,13 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -287,6 +294,12 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "ProductId", "MovedAt");
+
+                    b.HasIndex("TenantId", "CompanyId", "SourceType", "SourceId", "ProductId")
+                        .IsUnique()
+                        .HasFilter("\"SourceId\" IS NOT NULL");
 
                     b.ToTable("stock_movements", "inventory");
                 });

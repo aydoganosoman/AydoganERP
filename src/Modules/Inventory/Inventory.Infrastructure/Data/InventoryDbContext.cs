@@ -95,8 +95,15 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
             entity.Property(e => e.ReferenceDocument).HasMaxLength(100);
             entity.Property(e => e.Notes).HasMaxLength(500);
             entity.Property(e => e.MovedAt).IsRequired();
+            entity.Property(e => e.SourceType).HasMaxLength(30);
             entity.Property(e => e.TenantId).IsRequired();
             entity.Property(e => e.CompanyId).IsRequired();
+
+            // One document posts at most one movement per product, so a retry or a second issue cannot double the stock.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SourceType, e.SourceId, e.ProductId })
+                .IsUnique()
+                .HasFilter("\"SourceId\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.MovedAt });
         });
 
         modelBuilder.Entity<SerialInventory>(entity =>

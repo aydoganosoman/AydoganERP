@@ -17,6 +17,7 @@ public class CompanyDefaultsDomainTests
         Assert.Equal(CurrencyCode.Try, defaults.Currency);
         Assert.Equal(DefaultInvoiceScenario.Basic, defaults.InvoiceScenario);
         Assert.Null(defaults.SalesDueDays);
+        Assert.True(defaults.StockFollowsDocuments);
     }
 
     [Theory]

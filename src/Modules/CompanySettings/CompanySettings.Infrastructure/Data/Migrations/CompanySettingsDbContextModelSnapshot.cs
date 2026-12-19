@@ -95,6 +95,9 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.Property<int?>("SalesDueDays")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("StockFollowsDocuments")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 

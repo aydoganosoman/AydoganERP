@@ -75,6 +75,12 @@ public class CreateProductHandler(IInventoryDbContext db) : IRequestHandler<Crea
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
 
         db.Products.Add(product);
+        // The opening stock is a movement too, so the card's balance always equals the sum of its movements.
+        if (product.StockQuantity != 0 && product.ProductType == ProductType.Goods)
+        {
+            db.StockMovements.Add(new StockMovement(
+                Guid.NewGuid(), product.Id, product.StockQuantity, StockMovementType.Opening, notes: "Açılış stoğu"));
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         return ProductDto.From(product);

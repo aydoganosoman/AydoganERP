@@ -384,6 +384,54 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task OpeningStock_IsAMovement_SoTheBalanceEqualsTheSumOfMovements()
+    {
+        var account = await RegisterAsync();
+        async Task<Guid> CreateAsync(string sku, decimal stock, int productType)
+        {
+            var response = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+                new { name = sku, sku, salesPrice = 10, stockQuantity = stock, productType });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        async Task<List<JsonElement>> MovementsAsync(Guid id)
+        {
+            var body = await (await SendAsync(HttpMethod.Get, $"/api/stock-movements?productId={id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+            return (body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items")).EnumerateArray().ToList();
+        }
+
+        var goods = await CreateAsync("OP-1", 5, productType: 0);
+        var empty = await CreateAsync("OP-2", 0, productType: 0);
+        var service = await CreateAsync("OP-3", 4, productType: 1);
+
+        var opening = Assert.Single(await MovementsAsync(goods));
+        Assert.Equal((6, 5m), (opening.GetProperty("movementType").GetInt32(), opening.GetProperty("quantity").GetDecimal()));
+        Assert.Empty(await MovementsAsync(empty));
+        Assert.Empty(await MovementsAsync(service));
+    }
+
+    [Fact]
+    public async Task ManualMovements_KeepTheirDate_MayTakeStockBelowZero_AndCannotBeOpeningOnes()
+    {
+        var account = await RegisterAsync();
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new { name = "Su", sku = "NG-1", salesPrice = 10 });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var sale = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = -3, movementType = 1, movedAt = "2026-12-01T10:30:00Z" });
+        Assert.Equal(HttpStatusCode.Created, sale.StatusCode);
+        Assert.Equal(new DateTime(2026, 12, 1, 10, 30, 0, DateTimeKind.Utc),
+            (await sale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("movedAt").GetDateTime().ToUniversalTime());
+
+        var product = await (await SendAsync(HttpMethod.Get, $"/api/products/{id}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(-3m, product.GetProperty("stockQuantity").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = id, quantity = 1, movementType = 6 })).StatusCode);
+    }
+
+    [Fact]
     public async Task Barcodes_AreGeneratedUniquely_RenderedAndCheckedAgainstTheirKind()
     {
         var account = await RegisterAsync();

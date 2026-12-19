@@ -8,13 +8,21 @@ const dialogVisible = ref(false);
 const saving = ref(false);
 
 const movementTypeOptions = [
-    { label: 'Satin Alma', value: 0 },
-    { label: 'Satis', value: 1 },
-    { label: 'Musteriden Iade', value: 2 },
-    { label: 'Tedarikçiye Iade', value: 3 },
-    { label: 'Duzeltme', value: 4 },
-    { label: 'Transfer', value: 5 }
+    { label: 'Satın Alma', value: 0 },
+    { label: 'Satış', value: 1 },
+    { label: 'Müşteriden İade', value: 2 },
+    { label: 'Tedarikçiye İade', value: 3 },
+    { label: 'Düzeltme', value: 4 },
+    { label: 'Transfer', value: 5 },
+    { label: 'Açılış', value: 6 }
 ];
+// The open stock is written by the system; a manual movement cannot be one.
+const manualTypeOptions = movementTypeOptions.filter((o) => o.value !== 6);
+
+// datetime-local works in local time; the API takes and gives UTC.
+function toLocalInput(value: Date) {
+    return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 
 const form = ref({
     productId: '',
@@ -22,7 +30,8 @@ const form = ref({
     unitCode: null as string | null,
     movementType: 0,
     referenceDocument: '',
-    notes: ''
+    notes: '',
+    movedAt: toLocalInput(new Date())
 });
 
 const products = ref<any[]>([]);
@@ -57,14 +66,14 @@ async function fetchProducts() {
 }
 
 function openNew() {
-    form.value = { productId: '', quantity: 0, unitCode: null, movementType: 0, referenceDocument: '', notes: '' };
+    form.value = { productId: '', quantity: 0, unitCode: null, movementType: 0, referenceDocument: '', notes: '', movedAt: toLocalInput(new Date()) };
     dialogVisible.value = true;
 }
 
 async function save() {
     saving.value = true;
     try {
-        await api.post('/stock-movements', form.value);
+        await api.post('/stock-movements', { ...form.value, movedAt: form.value.movedAt ? new Date(form.value.movedAt).toISOString() : null });
         dialogVisible.value = false;
         await fetchMovements();
     } finally {
@@ -121,15 +130,19 @@ function productName(id: string) {
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Hareket Türü *</label>
-                <Select v-model="form.movementType" :options="movementTypeOptions" optionLabel="label" optionValue="value" />
+                <Select v-model="form.movementType" :options="manualTypeOptions" optionLabel="label" optionValue="value" />
             </div>
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Miktar * (cikis icin negatif)</label>
+                <label class="font-semibold">Miktar * (çıkış için negatif)</label>
                 <InputNumber v-model="form.quantity" :minFractionDigits="0" :maxFractionDigits="4" showButtons />
             </div>
             <div v-if="unitOptions.length > 1" class="flex flex-col gap-1">
                 <label class="font-semibold">Birim</label>
                 <Select v-model="form.unitCode" :options="unitOptions" optionLabel="label" optionValue="code" />
+            </div>
+            <div class="flex flex-col gap-1">
+                <label class="font-semibold">Hareket Tarihi</label>
+                <InputText v-model="form.movedAt" type="datetime-local" />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold">Referans Belge</label>

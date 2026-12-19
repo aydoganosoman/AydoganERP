@@ -143,7 +143,7 @@ public class ProductUnitsDomainTests
     }
 
     [Fact]
-    public void Stock_AllowsFractions_AndRefusesToGoBelowZero()
+    public void Stock_AllowsFractions_AndMayGoBelowZero()
     {
         var product = Create();
 
@@ -151,6 +151,9 @@ public class ProductUnitsDomainTests
         product.AdjustStock(-0.25m);
 
         Assert.Equal(2.25m, product.StockQuantity);
-        Assert.Throws<InvalidOperationException>(() => product.AdjustStock(-2.5m));
+
+        // A shortage is shown, not refused: goods are often sold before the purchase is booked.
+        product.AdjustStock(-2.5m);
+        Assert.Equal(-0.25m, product.StockQuantity);
     }
 }

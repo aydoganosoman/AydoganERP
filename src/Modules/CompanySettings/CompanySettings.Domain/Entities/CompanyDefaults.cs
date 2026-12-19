@@ -7,7 +7,8 @@ namespace CompanySettings.Domain.Entities;
 
 /// <summary>
 /// What a company's new invoices, despatches and product cards open with. A company without a row uses
-/// <see cref="Standard"/>; nothing stored here changes a saved document.
+/// <see cref="Standard"/>; nothing stored here changes a saved document
+/// (the stock setting only governs documents issued after it is changed).
 /// </summary>
 public partial class CompanyDefaults : ICompanyEntity
 {
@@ -24,6 +25,9 @@ public partial class CompanyDefaults : ICompanyEntity
     public CurrencyCode Currency { get; private set; }
     public DefaultInvoiceScenario InvoiceScenario { get; private set; }
     public int? SalesDueDays { get; private set; }
+
+    /// <summary>Whether issuing or cancelling an invoice or despatch moves stock. On for a company that has not chosen.</summary>
+    public bool StockFollowsDocuments { get; private set; } = true;
 
     private CompanyDefaults() { }
 
@@ -45,7 +49,8 @@ public partial class CompanyDefaults : ICompanyEntity
         string unitCode,
         CurrencyCode currency,
         DefaultInvoiceScenario invoiceScenario,
-        int? salesDueDays
+        int? salesDueDays,
+        bool stockFollowsDocuments = true
     )
     {
         var unit = unitCode?.Trim().ToUpperInvariant() ?? "";
@@ -61,6 +66,7 @@ public partial class CompanyDefaults : ICompanyEntity
         Currency = currency;
         InvoiceScenario = invoiceScenario;
         SalesDueDays = salesDueDays;
+        StockFollowsDocuments = stockFollowsDocuments;
     }
 
     [GeneratedRegex("^[A-Z0-9]{1,10}$")]

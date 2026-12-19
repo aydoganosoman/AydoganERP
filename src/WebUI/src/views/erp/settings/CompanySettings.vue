@@ -411,6 +411,14 @@ async function saveDefaults() {
                         <InputNumber inputId="df-due" v-model="defaultsForm.defaultSalesDueDays" :min="0" :max="365" :useGrouping="false" placeholder="Vade yok" fluid />
                         <small class="text-muted-color">Carinin kendi vade günü yoksa kullanılır.</small>
                     </div>
+                    <div class="flex flex-col gap-2 md:col-span-3">
+                        <label for="df-stock" class="font-medium">Belgeler stoğu etkilesin</label>
+                        <div class="flex items-center gap-2">
+                            <ToggleSwitch inputId="df-stock" v-model="defaultsForm.stockFollowsDocuments" :disabled="!canEditDefaults" />
+                            <span class="text-muted-color">{{ defaultsForm.stockFollowsDocuments ? 'Açık' : 'Kapalı' }}</span>
+                        </div>
+                        <small class="text-muted-color">Açıkken kesilen fatura ve irsaliyeler stok hareketi oluşturur, iptal edilen fatura hareketini geri alır. Kapalıyken stok yalnızca elle girilen hareketlerle değişir. Ayarı değiştirmek önceden kesilmiş belgeleri etkilemez.</small>
+                    </div>
                 </fieldset>
             </template>
         </form>

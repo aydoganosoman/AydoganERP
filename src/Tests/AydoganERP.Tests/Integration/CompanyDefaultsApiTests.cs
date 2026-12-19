@@ -19,6 +19,19 @@ public class CompanyDefaultsApiTests
     }
 
     [Fact]
+    public async Task StockFollowsDocuments_IsOnUntilTheCompanyTurnsItOff()
+    {
+        var account = await _accounts.RegisterAsync();
+        Assert.True((await _accounts.GetJsonAsync(Path, account.Token)).GetProperty("stockFollowsDocuments").GetBoolean());
+
+        await _accounts.SendAsync(HttpMethod.Put, Path, account.Token, new { defaultUnitCode = "C62", stockFollowsDocuments = false });
+        Assert.False((await _accounts.GetJsonAsync(Path, account.Token)).GetProperty("stockFollowsDocuments").GetBoolean());
+
+        await _accounts.SendAsync(HttpMethod.Put, Path, account.Token, new { defaultUnitCode = "C62", stockFollowsDocuments = true });
+        Assert.True((await _accounts.GetJsonAsync(Path, account.Token)).GetProperty("stockFollowsDocuments").GetBoolean());
+    }
+
+    [Fact]
     public async Task Defaults_AreStandardUntilSaved_ThenKeptPerCompany()
     {
         var account = await _accounts.RegisterAsync();

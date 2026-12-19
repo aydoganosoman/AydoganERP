@@ -106,12 +106,11 @@ public partial class Product : ICompanyEntity
         SalesPrice = newPrice;
     }
 
-    public void AdjustStock(decimal quantity)
-    {
-        if (StockQuantity + quantity < 0)
-            throw new InvalidOperationException("Insufficient stock.");
-        StockQuantity += quantity;
-    }
+    /// <summary>
+    /// Changes the stock by the given base-unit quantity. Stock may go negative: goods are often sold before the
+    /// purchase is booked, so a shortage is shown rather than refused.
+    /// </summary>
+    public void AdjustStock(decimal quantity) => StockQuantity += quantity;
 
     private void Apply(ProductData data)
     {

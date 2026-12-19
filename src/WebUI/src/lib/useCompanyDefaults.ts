@@ -15,6 +15,8 @@ export interface CompanyDefaults {
     defaultInvoiceScenario: number;
     /** Due days of a sale when the customer card has none. */
     defaultSalesDueDays: number | null;
+    /** Issuing or cancelling an invoice or despatch moves stock. */
+    stockFollowsDocuments: boolean;
 }
 
 /** The server's defaults for a company that has not set its own. */
@@ -24,7 +26,8 @@ export const STANDARD_COMPANY_DEFAULTS: Readonly<CompanyDefaults> = Object.freez
     defaultUnitCode: DEFAULT_UNIT_CODE,
     defaultCurrency: 0,
     defaultInvoiceScenario: 1,
-    defaultSalesDueDays: null
+    defaultSalesDueDays: null,
+    stockFollowsDocuments: true
 });
 
 export const defaultScenarioOptions = [

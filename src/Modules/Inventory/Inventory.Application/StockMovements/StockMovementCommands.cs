@@ -12,7 +12,8 @@ public record CreateStockMovementCommand(
     StockMovementType MovementType,
     string? ReferenceDocument = null,
     string? Notes = null,
-    string? UnitCode = null)
+    string? UnitCode = null,
+    DateTime? MovedAt = null)
     : IRequest<StockMovementDto>, IInventoryRequest;
 
 public class CreateStockMovementValidator : AbstractValidator<CreateStockMovementCommand>
@@ -20,11 +21,15 @@ public class CreateStockMovementValidator : AbstractValidator<CreateStockMovemen
     public CreateStockMovementValidator()
     {
         RuleFor(c => c.ProductId).NotEmpty();
+        RuleFor(c => c.MovementType).IsInEnum().NotEqual(StockMovementType.Opening)
+            .WithMessage("Açılış hareketini sistem oluşturur; elle girilemez.");
         RuleFor(c => c.Quantity).NotEqual(0).WithMessage("Miktar sıfır olamaz.");
         RuleFor(c => c.ReferenceDocument).MaximumLength(100).When(c => c.ReferenceDocument != null);
         RuleFor(c => c.Quantity).PrecisionScale(14, 4, false).WithMessage("Miktar en çok 4 ondalık basamak içerebilir.");
         RuleFor(c => c.UnitCode).MaximumLength(10).When(c => c.UnitCode != null);
         RuleFor(c => c.Notes).MaximumLength(500).When(c => c.Notes != null);
+        RuleFor(c => c.MovedAt).Must(d => d!.Value <= DateTime.UtcNow.AddDays(1))
+            .When(c => c.MovedAt.HasValue).WithMessage("Hareket tarihi gelecekte olamaz.");
     }
 }
 
@@ -44,7 +49,7 @@ public class CreateStockMovementHandler(IInventoryDbContext db) : IRequestHandle
         var movement = new StockMovement(
             Guid.NewGuid(), request.ProductId, baseQuantity,
             request.MovementType, request.ReferenceDocument, request.Notes,
-            unit?.UnitCode, unit is null ? null : request.Quantity);
+            unit?.UnitCode, unit is null ? null : request.Quantity, request.MovedAt);
 
         db.StockMovements.Add(movement);
         await db.SaveChangesAsync(cancellationToken);

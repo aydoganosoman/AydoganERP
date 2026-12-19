@@ -9,7 +9,9 @@ public enum StockMovementType
     ReturnFromCustomer = 2,
     ReturnToSupplier = 3,
     Adjustment = 4,
-    Transfer = 5
+    Transfer = 5,
+    /// <summary>The stock a card was opened with, or what a card held before its movements were recorded.</summary>
+    Opening = 6
 }
 
 public class StockMovement : ICompanyEntity
@@ -31,10 +33,21 @@ public class StockMovement : ICompanyEntity
     public string? Notes { get; private set; }
     public DateTime MovedAt { get; private set; }
 
+    /// <summary>What produced the movement: a document type (e.g. <see cref="SourceInvoice"/>) or null for a manual one.</summary>
+    public string? SourceType { get; private set; }
+
+    /// <summary>The document the movement came from; with <see cref="SourceType"/> and the product it is unique.</summary>
+    public Guid? SourceId { get; private set; }
+
+    public const string SourceInvoice = "Invoice";
+    public const string SourceInvoiceCancellation = "InvoiceCancellation";
+    public const string SourceDespatch = "Despatch";
+
     private StockMovement() { }
 
     public StockMovement(Guid id, Guid productId, decimal quantity, StockMovementType movementType,
-        string? referenceDocument = null, string? notes = null, string? unitCode = null, decimal? unitQuantity = null)
+        string? referenceDocument = null, string? notes = null, string? unitCode = null, decimal? unitQuantity = null, DateTime? movedAt = null,
+        string? sourceType = null, Guid? sourceId = null)
     {
         if (quantity == 0) throw new ArgumentException("Quantity cannot be zero.", nameof(quantity));
 
@@ -46,6 +59,8 @@ public class StockMovement : ICompanyEntity
         Notes = notes?.Trim();
         UnitCode = unitCode;
         UnitQuantity = unitQuantity;
-        MovedAt = DateTime.UtcNow;
+        MovedAt = DateTime.SpecifyKind(movedAt ?? DateTime.UtcNow, DateTimeKind.Utc);
+        SourceType = sourceType;
+        SourceId = sourceId;
     }
 }
