@@ -177,7 +177,8 @@ public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
         if (Party.Name is null) problems.Add("Alıcının adı gerekli.");
         if (Party.City is null || Party.District is null) problems.Add("Alıcının ili ve ilçesi gerekli.");
         if (Party.PkAlias is null) problems.Add("E-irsaliye alıcının e-irsaliye posta kutusuna (PK etiketi) gider; PK etiketi gerekli.");
-        if (ShipmentDate < DespatchDate.Date) problems.Add("Mallar irsaliye tarihinden önce sevk edilemez.");
+        // Compared as days in Turkey: in UTC the day changes three hours late.
+        if (TurkeyTime.FromUtc(ShipmentDate).Date < TurkeyTime.FromUtc(DespatchDate).Date) problems.Add("Mallar irsaliye tarihinden önce sevk edilemez.");
         if ((DeliveryCity is null) != (DeliveryDistrict is null))
             problems.Add("Teslimat adresinde hem il hem ilçe gerekli.");
         if (DeliveryPostalCode is null || DeliveryPostalCode.Length != 5 || !DeliveryPostalCode.All(char.IsAsciiDigit))

@@ -25,6 +25,10 @@ public class FinanceDashboardReader : IFinanceDashboardReader
             var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var monthEnd = monthStart.AddMonths(1);
             var yearEnd = yearStart.AddYears(1);
+            // A despatch is dated with a real instant, so its bounds and month are those of the Turkish day.
+            var despatchYearStart = yearStart - TurkeyTime.Offset;
+            var despatchYearEnd = yearEnd - TurkeyTime.Offset;
+            var offsetHours = TurkeyTime.Offset.TotalHours;
 
             var invoices = _db.Invoices.AsNoTracking();
             var drafts = await invoices.CountAsync(
@@ -67,8 +71,8 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                 .ToListAsync(cancellationToken);
             var despatchMonths = await _db
                 .Despatches.AsNoTracking()
-                .Where(d => d.Status == DespatchStatus.Issued && d.DespatchDate >= yearStart && d.DespatchDate < yearEnd)
-                .GroupBy(d => d.DespatchDate.Month)
+                .Where(d => d.Status == DespatchStatus.Issued && d.DespatchDate >= despatchYearStart && d.DespatchDate < despatchYearEnd)
+                .GroupBy(d => d.DespatchDate.AddHours(offsetHours).Month)
                 .Select(g => new { Month = g.Key, Count = g.Count() })
                 .ToListAsync(cancellationToken);
 

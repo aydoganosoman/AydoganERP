@@ -71,6 +71,38 @@ public class DashboardApiTests
     }
 
     [Fact]
+    public async Task Summary_CountsADespatchInTheMonthItIsInTurkey()
+    {
+        var account = await _accounts.RegisterAsync();
+        Assert.Equal(HttpStatusCode.Created, (await _accounts.SendAsync(HttpMethod.Post, "/api/company-settings/document-series/",
+            account.Token, new { documentType = 2, prefix = "IRS", isDefault = true })).StatusCode);
+
+        // Half past midnight on the first of this month in Turkey, which in UTC is still last month.
+        var date = new DateTime(TurkeyToday.Year, TurkeyToday.Month, 1, 0, 30, 0, DateTimeKind.Utc) - TimeSpan.FromHours(3);
+        var created = await _accounts.SendAsync(HttpMethod.Post, "/api/finance/despatches", account.Token, new
+        {
+            despatchDate = date,
+            shipmentDate = date,
+            party = new
+            {
+                taxNumber = "1234567890", name = "Alıcı A.Ş.", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy",
+                addressLine = "Moda Cd. 1", pkAlias = "urn:mail:irsaliyepk@alici.com"
+            },
+            transport = new { driverName = "Ali", driverSurname = "Yılmaz", driverIdNumber = "10000000146", vehiclePlate = "34 abc 123" },
+            deliveryPostalCode = "34710",
+            lines = new[] { new { productId = (Guid?)null, description = "Ürün", quantity = 1m, unitCode = "C62" } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var issued = await _accounts.SendAsync(HttpMethod.Post, $"/api/finance/despatches/{id}/issue", account.Token);
+        Assert.True(issued.StatusCode == HttpStatusCode.OK, await issued.Content.ReadAsStringAsync());
+
+        var monthly = (await _accounts.GetJsonAsync(Path, account.Token)).GetProperty("monthly").EnumerateArray().ToList();
+
+        Assert.Equal(1, monthly[^1].GetProperty("outgoingDespatches").GetInt32());
+    }
+
+    [Fact]
     public async Task Summary_LeavesOutWhatTheUserMayNotSee()
     {
         var account = await _accounts.RegisterAsync();
