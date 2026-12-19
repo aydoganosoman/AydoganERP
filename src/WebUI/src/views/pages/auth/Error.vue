@@ -10,10 +10,10 @@
                         <div class="flex justify-center items-center border-2 border-pink-500 rounded-full" style="width: 3.2rem; height: 3.2rem">
                             <i class="text-pink-500 pi pi-fw pi-times text-2xl!"></i>
                         </div>
-                        <h1 class="text-surface-900 dark:text-surface-0 font-bold text-4xl lg:text-5xl mb-2">Hata Olustu</h1>
-                        <span class="text-muted-color mb-8">Beklenmeyen bir hata olustu. Lutfen daha sonra tekrar deneyin.</span>
+                        <h1 class="text-surface-900 dark:text-surface-0 font-bold text-4xl lg:text-5xl mb-2">Hata Oluştu</h1>
+                        <span class="text-muted-color mb-8">Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.</span>
                         <div class="col-span-12 mt-8 text-center">
-                            <Button as="router-link" label="Ana Sayfaya Don" to="/" severity="danger" />
+                            <Button as="router-link" label="Ana Sayfaya Dön" to="/" severity="danger" />
                         </div>
                     </div>
                 </div>

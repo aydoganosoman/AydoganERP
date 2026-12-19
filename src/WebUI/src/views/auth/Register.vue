@@ -23,7 +23,7 @@ async function handleRegister() {
                 <div class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
                     <div class="text-center mb-8">
                         <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">AydoganERP</div>
-                        <span class="text-muted-color font-medium">Hesap olusturun</span>
+                        <span class="text-muted-color font-medium">Hesap oluşturun</span>
                     </div>
 
                     <Message v-if="errorMessage" severity="error" class="mb-4">{{ errorMessage }}</Message>
@@ -35,16 +35,16 @@ async function handleRegister() {
                                 <InputText id="email" v-model="email" type="email" placeholder="E-posta adresiniz" class="w-full md:w-30rem" size="large" />
                             </div>
                             <div>
-                                <label for="password" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Sifre</label>
-                                <Password id="password" v-model="password" placeholder="Sifreniz" class="w-full" inputClass="w-full" size="large" toggleMask />
+                                <label for="password" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Şifre</label>
+                                <Password id="password" v-model="password" placeholder="Şifreniz" class="w-full" inputClass="w-full" size="large" toggleMask />
                             </div>
                             <div>
-                                <label for="confirmPassword" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Sifre Tekrar</label>
-                                <Password id="confirmPassword" v-model="confirmPassword" placeholder="Sifrenizi tekrar girin" :feedback="false" class="w-full" inputClass="w-full" size="large" toggleMask />
+                                <label for="confirmPassword" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Şifre Tekrar</label>
+                                <Password id="confirmPassword" v-model="confirmPassword" placeholder="Şifrenizi tekrar girin" :feedback="false" class="w-full" inputClass="w-full" size="large" toggleMask />
                             </div>
-                            <Button type="submit" label="Kayit Ol" class="w-full" size="large" :loading="loading" />
+                            <Button type="submit" label="Kayıt Ol" class="w-full" size="large" :loading="loading" />
                             <div class="text-center">
-                                <router-link to="/auth/login" class="text-primary font-medium">Zaten hesabiniz var mi? Giris yapin</router-link>
+                                <router-link to="/auth/login" class="text-primary font-medium">Zaten hesabınız var mı? Giriş yapın</router-link>
                             </div>
                         </div>
                     </form>

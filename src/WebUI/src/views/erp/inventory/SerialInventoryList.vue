@@ -117,7 +117,7 @@ function productName(id: string) {
                     <Tag v-else :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
                 </template>
             </Column>
-            <Column header="Guncelleme">
+            <Column header="Güncelleme">
                 <template #body="{ data }">{{ new Date(data.updatedAt).toLocaleString('tr-TR') }}</template>
             </Column>
         </DataTable>
@@ -130,7 +130,7 @@ function productName(id: string) {
                 <Select v-model="form.productId" :options="products" optionLabel="name" optionValue="id" placeholder="Ürün seçiniz" filter />
             </div>
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Seri Numarasi *</label>
+                <label class="font-semibold">Seri Numarası *</label>
                 <InputText v-model="form.serialNumber" />
             </div>
         </div>

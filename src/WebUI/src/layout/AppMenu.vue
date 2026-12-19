@@ -34,13 +34,13 @@ const items: MenuItem[] = [
     {
         label: 'Ana Sayfa',
         items: [
-            { label: 'Gosterge Paneli', icon: 'pi pi-fw pi-home', to: '/' }
+            { label: 'Gösterge Paneli', icon: 'pi pi-fw pi-home', to: '/' }
         ]
     },
     {
         label: 'Kartlar',
         items: [
-            { label: 'Musteriler', icon: 'pi pi-fw pi-users', to: '/customers' }
+            { label: 'Müşteriler', icon: 'pi pi-fw pi-users', to: '/customers' }
         ]
     },
     {
@@ -61,7 +61,7 @@ const items: MenuItem[] = [
     {
         label: 'E-Belge',
         items: [
-            { label: 'Gonderimler', icon: 'pi pi-fw pi-send', to: '/einvoice/submissions', permission: 'einvoice.read' },
+            { label: 'Gönderimler', icon: 'pi pi-fw pi-send', to: '/einvoice/submissions', permission: 'einvoice.read' },
             { label: 'Gelen Faturalar', icon: 'pi pi-fw pi-inbox', to: '/einvoice/inbox', permission: 'einvoice.read' },
             { label: 'Gelen İrsaliyeler', icon: 'pi pi-fw pi-truck', to: '/einvoice/despatch-inbox', permission: 'einvoice.read' }
         ]
@@ -78,12 +78,12 @@ const items: MenuItem[] = [
     {
         label: 'Ayarlar',
         items: [
-            { label: 'Firma Ayarlari', icon: 'pi pi-fw pi-building', to: '/settings/company' },
-            { label: 'Banka Hesaplari', icon: 'pi pi-fw pi-credit-card', to: '/settings/bank-accounts' },
+            { label: 'Firma Ayarları', icon: 'pi pi-fw pi-building', to: '/settings/company' },
+            { label: 'Banka Hesapları', icon: 'pi pi-fw pi-credit-card', to: '/settings/bank-accounts' },
             { label: 'Belge Serileri', icon: 'pi pi-fw pi-file', to: '/settings/document-series' },
             { label: 'Şoför ve Araçlar', icon: 'pi pi-fw pi-truck', to: '/settings/drivers-vehicles', permission: 'finance.read' },
-            { label: 'E-Fatura Hesabi', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
-            { label: 'Kullanicilar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
+            { label: 'E-Fatura Hesabı', icon: 'pi pi-fw pi-key', to: '/settings/einvoice', permission: 'einvoice.settings.manage' },
+            { label: 'Kullanıcılar', icon: 'pi pi-fw pi-user', to: '/settings/users', permission: 'user.read' },
             { label: 'Roller', icon: 'pi pi-fw pi-lock', to: '/settings/roles', permission: 'role.read' }
         ]
     }

@@ -283,7 +283,7 @@ async function issueInvoice() {
         invoice.value = data;
         if (form.value.lines.some((l) => l.productId)) void followStock(data.id);
     } catch (error) {
-        toast.add({ severity: 'error', summary: 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
+        toast.add({ severity: 'error', summary: form.value.invoiceType === 1 ? 'Fatura işlenemedi' : 'Fatura kesilemedi', detail: errorMessage(error), life: 8000 });
     } finally {
         issuing.value = false;
     }
@@ -507,7 +507,7 @@ function cancelInvoice() {
                 <Button v-if="canCancel" label="İptal Et" icon="pi pi-ban" severity="danger" outlined :loading="cancelling" @click="cancelInvoice" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
                 <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" placeholder="Tedarikçi belge no" />
-                <Button v-if="!isNew && isDraft" label="Fatura Kes" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
+                <Button v-if="!isNew && isDraft" :label="form.invoiceType === 1 ? 'Faturayı İşle' : 'Fatura Kes'" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
             </div>
         </div>
 
