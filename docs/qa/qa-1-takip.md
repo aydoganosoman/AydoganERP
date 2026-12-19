@@ -14,10 +14,10 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [ ] **K1b** İrsaliye formuna `Seri` seçici (ertelendi)
 - [x] **K2 — BUG-02** Alış faturasında ürün araması, seçim ve barkod alış fiyatı/KDV'si ile doluyor (lookup ve scan alış alanlarını döndürüyor) — kodlandı ve commit edildi (1ecfede). Kararlar: yön sonradan değişirse satırlara dokunulmaz, uyarı gösterilir; alış KDV 0 ise istisna kodu dolar; tevkifat aynı
 - [x] **K3 — BUG-03** Fatura ve müşteri notu "bugün"/saat Europe/Istanbul'a göre (`lib/turkeyTime.ts`); dashboard'da irsaliye saati 3 saat erken görünüyordu, düzeltildi — kodlandı ve commit edildi (65a4c30)
-- [~] **K4 — BUG-01 + L-02** Fatura/irsaliye kesilince ve başlangıç stoğu girilince stok hareketi oluşsun. Kararlar: stok yetmezse belge yine kesilir, stok eksiye düşer (uyarı); şirket ayarı `Belgeler stoğu etkilesin` (mevcut firmalar kapalı, yeniler açık); mevcut ürünlere tek seferlik açılış hareketi; hareket tarihi elle girilebilir, belgelerde belge tarihi; iade yönü: giden iade +, gelen iade −
+- [x] **K4 — BUG-01 + L-02** Fatura/irsaliye kesilince ve başlangıç stoğu girilince stok hareketi oluşsun. Kararlar: stok yetmezse belge yine kesilir, stok eksiye düşer (uyarı); şirket ayarı `Belgeler stoğu etkilesin` (mevcut firmalar kapalı, yeniler açık); mevcut ürünlere tek seferlik açılış hareketi; hareket tarihi elle girilebilir, belgelerde belge tarihi; iade yönü: giden iade +, gelen iade −
   - [x] K4-1 Altyapı: açılış hareketi, kaynak belge alanları, eksi stok, hareket tarihi, şirket ayarı, mevcut ürünlere açılış migration'ı — kodlandı, tam test paketi geçti, commit edildi (60b6498)
   - [x] K4-2 `IStockPosting` (Finance transaction'ında atomik), giden irsaliye, satış faturası, giden iade faturası, e-arşiv GİB iptalinde ters hareket, stok uyarıları arayüzde — kodlandı, 629 testin tamamı geçti, commit edildi (3021a67)
-  - [~] K4-3 Alış faturası (giriş), gelen iade faturası (çıkış), iptalde ters hareket, kesilmiş belgede `Stok hareketini tamamla` düğmesi (fatura ve irsaliye) — kodlandı, 631 testin tamamı geçti, commit bekliyor
+  - [x] K4-3 Alış faturası (giriş), gelen iade faturası (çıkış), iptalde ters hareket, kesilmiş belgede `Stok hareketini tamamla` düğmesi (fatura ve irsaliye) — kodlandı, 631 testin tamamı geçti, commit edildi (3af4e1b6)
   - Not: e-fatura içe aktarımıyla gelen alış faturalarının satırlarında ürün bağlantısı yok, hareket üretmez
 - [ ] **K5 — BUG-04** Hareket türü yönü belirlesin (Satış/Tedarikçiye İade çıkış); yalnızca Düzeltme'de +/- seçimi; Hizmet kartları listede olmasın
 
