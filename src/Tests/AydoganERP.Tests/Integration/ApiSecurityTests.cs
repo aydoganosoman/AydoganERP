@@ -432,6 +432,44 @@ public class ApiSecurityTests
     }
 
     [Fact]
+    public async Task MovementType_SetsTheDirection_AndOnlyAdjustmentsKeepTheSignTyped()
+    {
+        var account = await RegisterAsync();
+        async Task<Guid> CreateAsync(string sku, int productType = 0)
+        {
+            var created = await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new { name = sku, sku, salesPrice = 10, productType });
+            return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        async Task<decimal> MoveAsync(Guid id, decimal quantity, int type)
+        {
+            var response = await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken, new { productId = id, quantity, movementType = type });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("quantity").GetDecimal();
+        }
+
+        var id = await CreateAsync("DR-1");
+
+        // A sale or a return to the supplier takes stock out, a purchase or a return from a customer brings it in,
+        // whatever sign was typed.
+        Assert.Equal(-2m, await MoveAsync(id, 2, 1));
+        Assert.Equal(-2m, await MoveAsync(id, -2, 1));
+        Assert.Equal(-3m, await MoveAsync(id, 3, 3));
+        Assert.Equal(4m, await MoveAsync(id, 4, 0));
+        Assert.Equal(4m, await MoveAsync(id, -4, 0));
+        Assert.Equal(1m, await MoveAsync(id, 1, 2));
+
+        // An adjustment goes the way it is typed.
+        Assert.Equal(5m, await MoveAsync(id, 5, 4));
+        Assert.Equal(-5m, await MoveAsync(id, -5, 4));
+
+        // A service has no stock to move.
+        var service = await CreateAsync("DR-2", productType: 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, "/api/stock-movements", account.TenantToken,
+            new { productId = service, quantity = 1, movementType = 0 })).StatusCode);
+    }
+
+    [Fact]
     public async Task Barcodes_AreGeneratedUniquely_RenderedAndCheckedAgainstTheirKind()
     {
         var account = await RegisterAsync();

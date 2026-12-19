@@ -14,6 +14,24 @@ public enum StockMovementType
     Opening = 6
 }
 
+public static class StockMovementTypes
+{
+    /// <summary>
+    /// The way a movement type moves stock: +1 in, -1 out, null when the person says (an adjustment or a transfer may be either).
+    /// The sign is part of the type, so a sale cannot be entered as stock coming in.
+    /// </summary>
+    public static int? Direction(this StockMovementType type) => type switch
+    {
+        StockMovementType.Purchase or StockMovementType.ReturnFromCustomer or StockMovementType.Opening => 1,
+        StockMovementType.Sale or StockMovementType.ReturnToSupplier => -1,
+        _ => null
+    };
+
+    /// <summary>The entered quantity with the direction the type implies; adjustments and transfers keep the sign that was entered.</summary>
+    public static decimal Signed(this StockMovementType type, decimal entered) =>
+        type.Direction() is { } direction ? Math.Abs(entered) * direction : entered;
+}
+
 public class StockMovement : ICompanyEntity
 {
     public Guid Id { get; private set; }

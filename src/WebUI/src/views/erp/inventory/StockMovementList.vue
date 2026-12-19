@@ -36,6 +36,12 @@ const form = ref({
 
 const products = ref<any[]>([]);
 
+// Adjustments and transfers go either way, so their sign is typed; every other type has one direction.
+const signedType = computed(() => form.value.movementType === 4 || form.value.movementType === 5);
+const directionHint = computed(() =>
+    form.value.movementType === 1 || form.value.movementType === 3 ? 'Miktarı pozitif girin, stoktan düşer.' : 'Miktarı pozitif girin, stoğa eklenir.'
+);
+
 /** The base unit first, then the product's further units, for the unit picker. */
 const unitOptions = computed(() => {
     const product = products.value.find((p) => p.id === form.value.productId);
@@ -62,7 +68,8 @@ async function fetchMovements() {
 
 async function fetchProducts() {
     const { data } = await api.get('/products', { params: { pageSize: 100 } });
-    products.value = data.items;
+    // A service has no stock to move.
+    products.value = data.items.filter((p: any) => p.productType === 0);
 }
 
 function openNew() {
@@ -133,8 +140,9 @@ function productName(id: string) {
                 <Select v-model="form.movementType" :options="manualTypeOptions" optionLabel="label" optionValue="value" />
             </div>
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Miktar * (çıkış için negatif)</label>
+                <label class="font-semibold">Miktar *{{ signedType ? ' (çıkış için negatif)' : '' }}</label>
                 <InputNumber v-model="form.quantity" :minFractionDigits="0" :maxFractionDigits="4" showButtons />
+                <small class="text-muted-color">{{ signedType ? 'Düzeltme ve transferde yönü işaret belirler.' : directionHint }}</small>
             </div>
             <div v-if="unitOptions.length > 1" class="flex flex-col gap-1">
                 <label class="font-semibold">Birim</label>
