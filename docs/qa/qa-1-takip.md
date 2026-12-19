@@ -56,9 +56,12 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 
 ## Veri ve referans listeleri
 
-- [ ] **V1 — L-14** GİB birim listesi (~2.153)
-- [ ] **V2 — L-15** Vergi daireleri (Eskişehir, malmüdürlükleri)
-- [ ] **V3 — L-16** Elle denenmemiş arayüz akışları (vergi/istisna/tevkifat seçicileri, toplu ekranlar, kiracı yönetimi)
+- [-] **V1 — L-14** GİB birim listesi (~2.153) (eklenmeyecek: 55 birim yeterli, gereken kod çıktıkça eklenir)
+- [ ] **V2 — L-15** Vergi daireleri (Eskişehir, malmüdürlükleri) — ertelendi: güvenilir kaynak yok; listede olmayan daire cari kartında elle yazılabiliyor
+- [ ] **V3 — L-16** Elle denenmemiş arayüz akışları (vergi/istisna/tevkifat seçicileri, toplu ekranlar, kiracı yönetimi) — yerelde gezildi (kayıt oluşturulmadı); açık bulgular aşağıda
+  - [x] KDV istisna listesi açılınca ekrandan taşıyor (1440 px ekranda 2668 px); tevkifat listesi de pencereden geniş — düzeltildi, commit edildi (83c8328)
+  - [x] 1024 px genişlikte fatura kalem tablosunda Birim Fiyat / İsk. / KDV kutuları okunmuyor — düzeltildi, commit edildi (83c8328)
+  - Denenemeyenler: toplu gönderim/PDF (gönderilebilir fatura ve entegratör gerekiyor), e-belge listeleri boş olduğu için satır işlemleri, kiracı askıya alma / plan / yönetici ekleme
 - [-] **V4 — L-17** Ülke/banka/Incoterms listeleri (kullanıcı istemedi)
 
 ## Temizlik ve çalışma ağacı
