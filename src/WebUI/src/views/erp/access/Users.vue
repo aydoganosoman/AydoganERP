@@ -87,6 +87,7 @@ async function saveRoles() {
 
 function toggleStatus(user: TenantUser) {
     const suspend = user.status === 'Active';
+    const self = user.userId === auth.user?.userId;
     const run = async () => {
         try {
             await accessApi.setStatus(user.userId, suspend ? 'Suspended' : 'Active');
@@ -98,8 +99,10 @@ function toggleStatus(user: TenantUser) {
     };
     if (!suspend) return run();
     confirm.require({
-        header: 'Kullanıcıyı askıya al',
-        message: `${user.email} bu kiracıya erişimini kaybeder. Devam edilsin mi?`,
+        header: self ? 'Kendi hesabınızı askıya alıyorsunuz' : 'Kullanıcıyı askıya al',
+        message: self
+            ? 'Bu kiracıya erişiminiz hemen kesilir ve geri almak için başka bir yönetici gerekir. Devam edilsin mi?'
+            : `${user.email} bu kiracıya erişimini kaybeder. Devam edilsin mi?`,
         icon: 'pi pi-exclamation-triangle',
         rejectProps: { label: 'Vazgeç', severity: 'secondary', outlined: true },
         acceptProps: { label: 'Askıya al', severity: 'danger' },

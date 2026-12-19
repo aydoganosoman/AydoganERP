@@ -140,12 +140,24 @@ public class CompleteStockDocumentHandler(IInventoryDbContext db, IStockSettings
 
 public record GetStockDocumentQuery(string SourceType, Guid SourceId) : IRequest<StockDocumentDto>, IInventoryRequest;
 
-public class GetStockDocumentHandler(IInventoryDbContext db) : IRequestHandler<GetStockDocumentQuery, StockDocumentDto>
+public class GetStockDocumentHandler(IInventoryDbContext db, IStockSettings settings) : IRequestHandler<GetStockDocumentQuery, StockDocumentDto>
 {
     public async Task<StockDocumentDto> Handle(GetStockDocumentQuery request, CancellationToken cancellationToken)
     {
         var document = await db.StockDocuments.AsNoTracking().FirstOrDefaultAsync(
             d => d.SourceType == request.SourceType && d.SourceId == request.SourceId, cancellationToken);
-        return document is null ? StockDocumentDto.Pending : StockDocumentDto.From(document);
+        if (document is not null)
+        {
+            return StockDocumentDto.From(document);
+        }
+
+        // A document issued before stock followed events has movements but no record of its own.
+        if (await db.StockMovements.AnyAsync(m => m.SourceType == request.SourceType && m.SourceId == request.SourceId, cancellationToken))
+        {
+            return new StockDocumentDto(nameof(StockDocumentStatus.Posted), []);
+        }
+
+        // With the setting off nothing is owed to stock, so there is nothing to wait for.
+        return StockDocumentDto.Pending with { Enabled = await settings.StockFollowsDocumentsAsync(db.CurrentDbTransaction!, cancellationToken) };
     }
 }
