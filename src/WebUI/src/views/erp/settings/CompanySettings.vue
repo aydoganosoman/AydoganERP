@@ -241,6 +241,7 @@ async function saveDefaults() {
             </div>
             <DataTable :value="companies" :loading="loading" dataKey="id" size="small" rowHover class="cursor-pointer"
                 :rowClass="(row: Company) => (row.id === selectedId ? 'bg-emphasis' : '')" @row-click="(e) => select(e.data)">
+                <template #empty><div class="text-center text-muted-color py-6">Henüz firma yok.</div></template>
                 <Column header="Firma">
                     <template #body="{ data }">
                         <span class="font-medium">{{ data.name }}</span>

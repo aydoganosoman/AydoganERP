@@ -106,6 +106,7 @@ function productName(id: string) {
         </Message>
 
         <DataTable :value="serials" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
+            <template #empty><div class="text-center text-muted-color py-6">Henüz seri numarası kaydı yok.</div></template>
             <Column header="Ürün">
                 <template #body="{ data }">{{ productName(data.productId) }}</template>
             </Column>

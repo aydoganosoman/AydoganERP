@@ -170,6 +170,7 @@ function roleText(role: { roleName: string; companyId: string | null }) {
             <div class="card">
                 <h3 class="text-lg font-semibold mt-0 mb-3">Firmalar</h3>
                 <DataTable :value="tenant.companies" dataKey="id" size="small">
+                    <template #empty><div class="text-center text-muted-color py-6">Bu kiracının henüz firması yok.</div></template>
                     <Column header="Firma">
                         <template #body="{ data }">
                             {{ data.name }}
