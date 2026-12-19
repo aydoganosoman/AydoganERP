@@ -19,7 +19,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
   - [x] K4-2 `IStockPosting` (Finance transaction'ında atomik), giden irsaliye, satış faturası, giden iade faturası, e-arşiv GİB iptalinde ters hareket, stok uyarıları arayüzde — kodlandı, 629 testin tamamı geçti, commit edildi (3021a67)
   - [x] K4-3 Alış faturası (giriş), gelen iade faturası (çıkış), iptalde ters hareket, kesilmiş belgede `Stok hareketini tamamla` düğmesi (fatura ve irsaliye) — kodlandı, 631 testin tamamı geçti, commit edildi (3af4e1b6)
   - Not: e-fatura içe aktarımıyla gelen alış faturalarının satırlarında ürün bağlantısı yok, hareket üretmez
-- [~] **K5 — BUG-04** Hareket türü yönü belirler (Satış/Tedarikçiye İade çıkış, Satın Alma/Müşteriden İade giriş; yazılan işaret yok sayılır), yalnızca Düzeltme ve Transfer'de işaret yazılır; hizmet kartlarında hareket reddedilir ve ürün seçicide görünmez — kodlandı, 632 testin tamamı geçti, commit bekliyor
+- [x] **K5 — BUG-04** Hareket türü yönü belirler (Satış/Tedarikçiye İade çıkış, Satın Alma/Müşteriden İade giriş; yazılan işaret yok sayılır), yalnızca Düzeltme ve Transfer'de işaret yazılır; hizmet kartlarında hareket reddedilir ve ürün seçicide görünmez — kodlandı, 632 testin tamamı geçti, commit edildi (963bb11)
 
 ## Orta
 
