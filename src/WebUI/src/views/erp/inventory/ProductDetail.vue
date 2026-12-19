@@ -121,7 +121,7 @@ async function generateBarcode(row: BarcodeRow) {
     generating.value = row;
     try {
         const baseEan = barcodeRows.value.find((b) => b.unitId === null && b.symbology === 1 && b.value.trim().length === 13)?.value.trim();
-        const { data } = await api.get<{ value: string }>('/barcodes/next', {
+        const { data } = await api.post<{ value: string }>('/barcodes/next', null, {
             params: { type: kind, ...(kind === 'Itf14' && baseEan ? { fromEan13: baseEan } : {}) }
         });
         row.value = data.value;

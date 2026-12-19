@@ -17,6 +17,7 @@ export interface CompanyDefaults {
     defaultSalesDueDays: number | null;
     /** Issuing or cancelling an invoice or despatch moves stock. */
     stockFollowsDocuments: boolean;
+    ean13Prefix: string | null;
 }
 
 /** The server's defaults for a company that has not set its own. */
@@ -27,7 +28,8 @@ export const STANDARD_COMPANY_DEFAULTS: Readonly<CompanyDefaults> = Object.freez
     defaultCurrency: 0,
     defaultInvoiceScenario: 1,
     defaultSalesDueDays: null,
-    stockFollowsDocuments: true
+    stockFollowsDocuments: true,
+    ean13Prefix: null
 });
 
 export const defaultScenarioOptions = [

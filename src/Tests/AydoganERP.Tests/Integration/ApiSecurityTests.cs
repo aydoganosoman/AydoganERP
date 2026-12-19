@@ -523,7 +523,7 @@ public class ApiSecurityTests
     {
         var account = await RegisterAsync();
 
-        var first = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var first = await (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         var value = first.GetProperty("value").GetString()!;
         Assert.Equal(13, value.Length);
         Assert.StartsWith("20", value);
@@ -535,10 +535,10 @@ public class ApiSecurityTests
             name = "Su", sku = "BC-1", barcodes = new[] { new { unitId = (Guid?)null, value, symbology = 1, isPrimary = true } }
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var second = await (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var second = await (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.NotEqual(value, second.GetProperty("value").GetString());
 
-        var carton = await (await SendAsync(HttpMethod.Get, $"/api/barcodes/next?type=Itf14&fromEan13={value}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var carton = await (await SendAsync(HttpMethod.Post, $"/api/barcodes/next?type=Itf14&fromEan13={value}", account.TenantToken)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(14, carton.GetProperty("value").GetString()!.Length);
 
         var svg = await SendAsync(HttpMethod.Get, $"/api/barcodes/render?type=Ean13&value={value}", account.TenantToken);
@@ -559,7 +559,51 @@ public class ApiSecurityTests
             name = "Serbest", sku = "BC-3", barcodes = new[] { new { unitId = (Guid?)null, value = "ANY-THING", symbology = 0, isPrimary = true } }
         });
         Assert.Equal(HttpStatusCode.Created, free.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Get, "/api/barcodes/next?type=Ean13")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13")).StatusCode);
+    }
+
+    [Fact]
+    public async Task GeneratedBarcodes_NeverRepeat_AndUseTheCompanysPrefix()
+    {
+        var account = await RegisterAsync();
+        async Task<string> NextAsync(string type = "Ean13")
+        {
+            var response = await SendAsync(HttpMethod.Post, $"/api/barcodes/next?type={type}", account.TenantToken);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("value").GetString()!;
+        }
+
+        // A number is spent when it is generated: not saving it, or deleting it later, never brings it back.
+        var first = await NextAsync();
+        var second = await NextAsync();
+        Assert.Equal(("200000000001", "200000000002"), (first[..12], second[..12]));
+
+        // The carton barcode counts in the same number space, so it does not repeat a piece's number.
+        Assert.Equal("1200000000003", (await NextAsync("Itf14"))[..13]);
+
+        // With a GS1 prefix the counter of that prefix starts after the numbers already typed in under it.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Eski", sku = "GS-1", barcodes = new[] { new { unitId = (Guid?)null, value = "8690000000050", symbology = 0, isPrimary = true } }
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "869" })).StatusCode);
+        Assert.Equal("869000000006", (await NextAsync())[..12]);
+        Assert.Equal("869000000007", (await NextAsync())[..12]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "86A" })).StatusCode);
+
+        // A ten digit prefix leaves 99 numbers; when they are used up the answer says so.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", account.TenantToken,
+            new { defaultUnitCode = "C62", ean13Prefix = "8691234567" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken, new
+        {
+            name = "Son", sku = "GS-2", barcodes = new[] { new { unitId = (Guid?)null, value = "8691234567990", symbology = 0, isPrimary = true } }
+        })).StatusCode);
+        var full = await SendAsync(HttpMethod.Post, "/api/barcodes/next?type=Ean13", account.TenantToken);
+        Assert.Equal(HttpStatusCode.BadRequest, full.StatusCode);
+        Assert.Contains("tükendi", System.Text.RegularExpressions.Regex.Unescape(await full.Content.ReadAsStringAsync()));
     }
 
     [Fact]

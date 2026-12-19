@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Inventory.Domain\Inventory.Domain.csproj" />
     <ProjectReference Include="..\Inventory.Barcodes\Inventory.Barcodes.csproj" />
+    <ProjectReference Include="..\..\CompanySettings\CompanySettings.Contracts\CompanySettings.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
   </ItemGroup>
 

@@ -42,3 +42,9 @@ public interface IStockSettings
     /// </summary>
     Task<bool> StockFollowsDocumentsAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
 }
+
+public interface IBarcodeSettings
+{
+    /// <summary>The company's GS1 prefix for the EAN-13 numbers it generates; null when it has none.</summary>
+    Task<string?> Ean13PrefixAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
+}

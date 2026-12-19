@@ -411,6 +411,11 @@ async function saveDefaults() {
                         <InputNumber inputId="df-due" v-model="defaultsForm.defaultSalesDueDays" :min="0" :max="365" :useGrouping="false" placeholder="Vade yok" fluid />
                         <small class="text-muted-color">Carinin kendi vade günü yoksa kullanılır.</small>
                     </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="df-ean" class="font-medium">EAN-13 öneki (GS1)</label>
+                        <InputText id="df-ean" v-model="defaultsForm.ean13Prefix" maxlength="10" inputmode="numeric" placeholder="Yok (20)" :disabled="!canEditDefaults" />
+                        <small class="text-muted-color">İsteğe bağlı. Üretilen EAN-13 ve koli barkodları bununla başlar; boşsa dahili kullanım aralığı 20.</small>
+                    </div>
                     <div class="flex flex-col gap-2 md:col-span-3">
                         <label for="df-stock" class="font-medium">Belgeler stoğu etkilesin</label>
                         <div class="flex items-center gap-2">

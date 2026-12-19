@@ -62,6 +62,7 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.VatRate).HasPrecision(5, 2);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Ean13Prefix).HasMaxLength(10);
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
         });
     }

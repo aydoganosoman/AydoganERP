@@ -1,8 +1,10 @@
+using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Inventory.Infrastructure.Data;
 
@@ -13,6 +15,9 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
+    public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
+
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
     public InventoryDbContext(DbContextOptions<InventoryDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -104,6 +109,18 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
                 .IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.MovedAt });
+        });
+
+        modelBuilder.Entity<BarcodeSequence>(entity =>
+        {
+            entity.ToTable("barcode_sequences", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Symbology).IsRequired();
+            entity.Property(e => e.Prefix).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.LastValue).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Symbology, e.Prefix }).IsUnique();
         });
 
         modelBuilder.Entity<SerialInventory>(entity =>

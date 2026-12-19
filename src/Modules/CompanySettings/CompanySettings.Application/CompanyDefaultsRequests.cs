@@ -14,11 +14,12 @@ public record CompanyDefaultsDto(
     CurrencyCode DefaultCurrency,
     DefaultInvoiceScenario DefaultInvoiceScenario,
     int? DefaultSalesDueDays,
-    bool StockFollowsDocuments
+    bool StockFollowsDocuments,
+    string? Ean13Prefix
 )
 {
     public static CompanyDefaultsDto From(CompanyDefaults d) =>
-        new(d.VatRate, d.PriceIncludesVat, d.UnitCode, d.Currency, d.InvoiceScenario, d.SalesDueDays, d.StockFollowsDocuments);
+        new(d.VatRate, d.PriceIncludesVat, d.UnitCode, d.Currency, d.InvoiceScenario, d.SalesDueDays, d.StockFollowsDocuments, d.Ean13Prefix);
 }
 
 /// <summary>The defaults of the company in the caller's token; the standard ones until the company saves its own.</summary>
@@ -46,7 +47,8 @@ public record SaveCompanyDefaultsCommand(
     CurrencyCode DefaultCurrency = CurrencyCode.Try,
     DefaultInvoiceScenario DefaultInvoiceScenario = DefaultInvoiceScenario.Basic,
     int? DefaultSalesDueDays = null,
-    bool StockFollowsDocuments = true
+    bool StockFollowsDocuments = true,
+    string? Ean13Prefix = null
 ) : IRequest<CompanyDefaultsDto>, ICompanySettingsRequest;
 
 public class SaveCompanyDefaultsValidator : AbstractValidator<SaveCompanyDefaultsCommand>
@@ -89,7 +91,8 @@ public class SaveCompanyDefaultsHandler : IRequestHandler<SaveCompanyDefaultsCom
             request.DefaultCurrency,
             request.DefaultInvoiceScenario,
             request.DefaultSalesDueDays,
-            request.StockFollowsDocuments
+            request.StockFollowsDocuments,
+            request.Ean13Prefix
         );
         await _db.SaveChangesAsync(cancellationToken);
         return CompanyDefaultsDto.From(defaults);

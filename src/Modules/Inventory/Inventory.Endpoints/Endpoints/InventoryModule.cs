@@ -52,10 +52,10 @@ public class InventoryModule : ICarterModule
         // ── Barcodes ─────────────────────────────────────────────────
         var barcodes = app.MapGroup("/api/barcodes");
 
-        // The next free barcode of a kind, e.g. /api/barcodes/next?type=Ean13.
-        barcodes.MapGet("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GenerateBarcodeQuery(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
-            .RequirePermission("product.read");
+        // Takes the next free barcode of a kind, e.g. POST /api/barcodes/next?type=Ean13.
+        barcodes.MapPost("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GenerateBarcodeCommand(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
+            .RequireAnyPermission("product.create", "product.update");
 
         // The barcode as an SVG picture, for labels and previews.
         barcodes.MapGet("/render", (BarcodeType type, string value, bool? showText, int? moduleWidth, int? height) =>

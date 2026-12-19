@@ -61,6 +61,41 @@ public static class BarcodeGenerator
         );
     }
 
+    /// <summary>The prefix <see cref="Next"/> works with: the given one, or the type's internal-use default.</summary>
+    public static string EffectivePrefix(BarcodeType type, string? companyPrefix)
+    {
+        var prefix = companyPrefix?.Trim() ?? string.Empty;
+        if (type == BarcodeType.Code39)
+            return prefix.ToUpperInvariant();
+        if (prefix.Length > 0)
+            return prefix;
+        return type switch
+        {
+            BarcodeType.Ean13 or BarcodeType.Itf14 => DefaultEan13Prefix,
+            BarcodeType.Ean8 => DefaultEan8Prefix,
+            BarcodeType.UpcA => DefaultUpcAPrefix,
+            _ => string.Empty,
+        };
+    }
+
+    /// <summary>The counter inside an existing value of this type and prefix; null when the value is not one of them.</summary>
+    public static long? CounterOf(BarcodeType type, string prefix, string value)
+    {
+        // Where the counter sits: after the prefix (and the ITF-14 indicator), before the check digit of the numeric kinds.
+        var (start, end, length) = type switch
+        {
+            BarcodeType.Ean13 => (prefix.Length, 12, 13),
+            BarcodeType.Itf14 => (1 + prefix.Length, 13, 14),
+            BarcodeType.Ean8 => (prefix.Length, 7, 8),
+            BarcodeType.UpcA => (prefix.Length, 11, 12),
+            _ => (prefix.Length, prefix.Length + DefaultTextCounterWidth, prefix.Length + DefaultTextCounterWidth),
+        };
+        var prefixAt = type == BarcodeType.Itf14 ? 1 : 0;
+        if (value.Length != length || start >= end || string.CompareOrdinal(value, prefixAt, prefix, 0, prefix.Length) != 0)
+            return null;
+        return long.TryParse(value.AsSpan(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out var counter) ? counter : null;
+    }
+
     private static string NumericBody(BarcodeType type, int bodyLength, string prefix, string defaultPrefix, long counter)
     {
         if (prefix.Length == 0)
