@@ -119,6 +119,57 @@ public class StockPostingApiTests
         Assert.Equal(10m, await StockAsync(account.Token, mine));
     }
 
+    [Fact]
+    public async Task PurchaseInvoice_BringsStockIn_AReturnToTheSupplierTakesItOut_AndCancellingReversesIt()
+    {
+        var account = await ReadyAccountAsync();
+        var (productId, _) = await CreateProductAsync(account.Token, "A-1", stock: 2);
+
+        var purchase = await CreateIncomingInvoiceAsync(account.Token, kind: 1, InvoiceLine(productId, 5, "C62"));
+        await IssueWithNumberAsync(account.Token, purchase, "TED2026000000001");
+        Assert.Equal(7m, await StockAsync(account.Token, productId));
+        Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 0);
+
+        var supplierReturn = await CreateIncomingInvoiceAsync(account.Token, kind: 2, InvoiceLine(productId, 3, "C62"));
+        await IssueWithNumberAsync(account.Token, supplierReturn, "TED2026000000002");
+        Assert.Equal(4m, await StockAsync(account.Token, productId));
+        Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 3);
+
+        // Cancelling the purchase takes its five back out.
+        Assert.Equal(HttpStatusCode.NoContent, (await _accounts.SendAsync(HttpMethod.Delete, $"/api/finance/invoices/{purchase}", account.Token)).StatusCode);
+        Assert.Equal(-1m, await StockAsync(account.Token, productId));
+    }
+
+    [Fact]
+    public async Task CompletingStock_PostsWhatWasMissed_OnceOnly()
+    {
+        var account = await ReadyAccountAsync();
+        var (productId, _) = await CreateProductAsync(account.Token, "K-1", stock: 10);
+        await SetStockSettingAsync(account.Token, false);
+
+        var despatch = await CreateDespatchAsync(account.Token, Line(productId, 4, "C62"));
+        await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
+        Assert.Equal(10m, await StockAsync(account.Token, productId));
+
+        // Still off: the answer says so and nothing moves.
+        var off = await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        Assert.False(off.GetProperty("enabled").GetBoolean());
+        Assert.Equal(10m, await StockAsync(account.Token, productId));
+
+        await SetStockSettingAsync(account.Token, true);
+        var done = await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        Assert.True(done.GetProperty("enabled").GetBoolean());
+        Assert.Equal(6m, await StockAsync(account.Token, productId));
+
+        // A second time posts nothing more.
+        await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        Assert.Equal(6m, await StockAsync(account.Token, productId));
+
+        // A draft has no stock to complete.
+        var draft = await CreateDespatchAsync(account.Token, Line(productId, 1, "C62"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _accounts.SendAsync(HttpMethod.Post, $"/api/finance/despatches/{draft}/stock", account.Token)).StatusCode);
+    }
+
     // --- Helpers -------------------------------------------------------------------------------------------
 
     private async Task<TestAccounts.Account> ReadyAccountAsync()
@@ -183,6 +234,33 @@ public class StockPostingApiTests
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private async Task SetStockSettingAsync(string token, bool on) =>
+        Assert.Equal(HttpStatusCode.OK, (await _accounts.SendAsync(HttpMethod.Put, "/api/company-settings/defaults/", token,
+            new { defaultUnitCode = "C62", stockFollowsDocuments = on })).StatusCode);
+
+    private async Task<Guid> CreateIncomingInvoiceAsync(string token, int kind, params object[] lines)
+    {
+        var response = await _accounts.SendAsync(HttpMethod.Post, "/api/finance/invoices", token, new
+        {
+            invoiceType = 1,
+            kind,
+            invoiceDate = "2026-12-12T09:00:00Z",
+            documentType = 0,
+            returnInvoiceNumber = kind == 2 ? "TED2026000000001" : null,
+            returnInvoiceDate = kind == 2 ? "2026-12-11T09:00:00Z" : null,
+            party = new { taxNumber = "1234567890", name = "Tedarikçi A.Ş.", taxOffice = "Kadıköy", city = "İstanbul", district = "Kadıköy", addressLine = "Moda Cd. 1" },
+            lines
+        });
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private async Task IssueWithNumberAsync(string token, Guid invoiceId, string documentNumber)
+    {
+        var response = await _accounts.SendAsync(HttpMethod.Post, $"/api/finance/invoices/{invoiceId}/issue", token, new { documentNumber });
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
     private async Task<JsonElement> IssueAsync(string token, string path)

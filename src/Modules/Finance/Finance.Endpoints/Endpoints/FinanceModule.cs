@@ -70,6 +70,10 @@ public class FinanceModule : ICarterModule
             Results.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
             .RequirePermission("finance.update");
 
+        group.MapPost("/{id:guid}/stock", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CompleteInvoiceStockCommand(id), ct)))
+            .RequirePermission("finance.update");
+
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new CancelInvoiceCommand(id), ct);
@@ -125,6 +129,10 @@ public class FinanceModule : ICarterModule
 
         despatches.MapPost("/{id:guid}/issue", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new IssueDespatchCommand(id), ct)))
+            .RequirePermission("finance.update");
+
+        despatches.MapPost("/{id:guid}/stock", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CompleteDespatchStockCommand(id), ct)))
             .RequirePermission("finance.update");
 
         despatches.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>

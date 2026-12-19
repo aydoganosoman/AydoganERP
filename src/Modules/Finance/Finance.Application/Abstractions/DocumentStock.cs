@@ -20,7 +20,10 @@ public class DocumentStock
         _settings = settings.FirstOrDefault();
     }
 
-    /// <summary>Stock an issued outgoing invoice takes out (or, for a return invoice, brings back). Billing despatches takes none: they did.</summary>
+    /// <summary>
+    /// What an issued invoice does to stock: a sale takes it out, a purchase brings it in, and a return does the opposite of
+    /// the invoice it returns. An invoice that bills despatches takes none: they did.
+    /// </summary>
     public async Task<IReadOnlyList<string>> PostInvoiceAsync(
         Invoice invoice,
         bool billsDespatches,
@@ -28,23 +31,35 @@ public class DocumentStock
         CancellationToken cancellationToken
     )
     {
-        if (invoice.InvoiceType != InvoiceType.Outgoing || billsDespatches || !await EnabledAsync(transaction, cancellationToken))
+        if (billsDespatches || !await EnabledAsync(transaction, cancellationToken))
         {
             return [];
         }
 
+        var outgoing = invoice.InvoiceType == InvoiceType.Outgoing;
         var returned = invoice.Kind == InvoiceKind.Return;
+        var (kind, direction) = (outgoing, returned) switch
+        {
+            (true, false) => (StockMovementKind.Sale, StockDirection.Out),
+            (true, true) => (StockMovementKind.ReturnFromCustomer, StockDirection.In),
+            (false, false) => (StockMovementKind.Purchase, StockDirection.In),
+            (false, true) => (StockMovementKind.ReturnToSupplier, StockDirection.Out)
+        };
+
         var posting = new StockPosting(
             StockSources.Invoice,
             invoice.Id,
             invoice.DocumentNumber,
-            returned ? StockMovementKind.ReturnFromCustomer : StockMovementKind.Sale,
-            returned ? StockDirection.In : StockDirection.Out,
+            kind,
+            direction,
             TurkeyTime.InstantOf(invoice.InvoiceDate, invoice.IssueTime),
             invoice.Lines.Where(l => l.ProductId.HasValue).Select(l => new StockPostingLine(l.ProductId!.Value, l.UnitCode, l.Quantity)).ToList()
         );
         return (await _stock!.PostAsync(transaction, posting, cancellationToken)).Warnings;
     }
+
+    /// <summary>Whether issuing moves this company's stock now: the inventory module is there and the company has not turned it off.</summary>
+    public Task<bool> IsOnAsync(DbTransaction transaction, CancellationToken cancellationToken) => EnabledAsync(transaction, cancellationToken);
 
     public async Task<IReadOnlyList<string>> PostDespatchAsync(Despatch despatch, DbTransaction transaction, CancellationToken cancellationToken)
     {

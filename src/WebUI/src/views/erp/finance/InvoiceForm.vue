@@ -274,6 +274,30 @@ function showStockWarnings(warnings: string[] | undefined) {
     toast.add({ severity: 'warn', summary: 'Stok uyarısı', detail: warnings.join('  ·  '), life: 12000 });
 }
 
+// Posts the stock of an issued document that has none yet, or only some of its products (e.g. after a unit was added to a card).
+const completingStock = ref(false);
+async function completeStock() {
+    completingStock.value = true;
+    try {
+        const { data } = await api.post<{ enabled: boolean; warnings: string[] }>(`/finance/invoices/${route.params.id}/stock`);
+        if (!data.enabled) {
+            toast.add({ severity: 'info', summary: 'Stok hareketi oluşmadı', detail: 'Firma ayarlarında "Belgeler stoğu etkilesin" kapalı.', life: 8000 });
+        } else if (data.warnings.length) {
+            showStockWarnings(data.warnings);
+        } else {
+            toast.add({ severity: 'success', summary: 'Stok hareketleri güncel.', life: 4000 });
+        }
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Stok hareketi tamamlanamadı', detail: errorMessage(error), life: 8000 });
+    } finally {
+        completingStock.value = false;
+    }
+}
+
+const canCompleteStock = computed(
+    () => invoice.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
+);
+
 async function issueInvoice() {
     issuing.value = true;
     try {
@@ -502,6 +526,7 @@ function cancelInvoice() {
             </div>
             <div class="flex gap-2 items-center">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'invoices' })" />
+                <Button v-if="canCompleteStock" label="Stok hareketini tamamla" icon="pi pi-box" outlined :loading="completingStock" @click="completeStock" />
                 <Button v-if="canCancel" label="İptal Et" icon="pi pi-ban" severity="danger" outlined :loading="cancelling" @click="cancelInvoice" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
                 <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" placeholder="Tedarikçi belge no" />
