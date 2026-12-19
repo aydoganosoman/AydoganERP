@@ -31,7 +31,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **O4 — L-05** EAN-13 öneki şirket ayarı + kalıcı barkod sayacı — kodlandı: isteğe bağlı GS1 öneki (firma ayarı, boşsa 20), firma+tür+önek başına kalıcı sayaç (silinen numara yeniden üretilmez), üretim POST ve product.create/update ister — commit edildi (a24524a)
 - [x] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın — kodlandı: fatura satırı ve ürün kartında kod GİB listesinde olmalı; tevkifat oranı bilerek serbest; içe aktarılan alış faturaları denetlenmez; 638 test geçti, commit edildi (885947b)
   - [ ] O5-ayrı iş: İstisna grubunun fatura türüyle uyumu (ör. ihraç kayıtlı kodlar yalnızca ihraç kayıtlı faturada); GİB kuralları araştırılacak
-- [ ] **O6 — BUG-08** Hizmet türünde Başlangıç stoğu ve GTİP alanları kapansın
+- [~] **O6 — BUG-08** Hizmet türünde Başlangıç stoğu ve GTİP alanları kapansın — kodlandı: hizmet kartında başlangıç stoğu ve GTİP gizli, sunucu stoğu reddeder ve GTİP'i boşaltır — commit bekliyor
 
 ## Düşük
 

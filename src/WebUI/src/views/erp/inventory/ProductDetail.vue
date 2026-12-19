@@ -164,12 +164,14 @@ const unitRowsValid = computed(
 onMounted(load);
 watch(() => route.params.id, () => route.name?.toString().startsWith('product-') && load());
 
-// An exemption code only means something on a 0% sale, and a service has no serials or lots.
+// An exemption code only means something on a 0% sale, and a service has no stock, tariff code, serials or lots.
 watch(() => form.value.salesVatRate, (rate) => rate !== 0 && (form.value.vatExemptionCode = ''));
 watch(
     () => form.value.productType,
     (type) => {
         if (type === 1) {
+            form.value.stockQuantity = isNew.value ? 0 : form.value.stockQuantity;
+            form.value.gtip = '';
             form.value.trackSerial = false;
             form.value.trackLot = false;
         }
@@ -353,11 +355,11 @@ async function save() {
                                 <label for="p-brand" class="font-medium">Marka</label>
                                 <InputText id="p-brand" v-model="form.brand" maxlength="100" />
                             </div>
-                            <div class="flex flex-col gap-2">
+                            <div v-if="form.productType !== 1" class="flex flex-col gap-2">
                                 <label for="p-gtip" class="font-medium">GTİP</label>
                                 <InputText id="p-gtip" v-model="form.gtip" maxlength="20" placeholder="0000.00.00.00.00" />
                             </div>
-                            <div v-if="isNew && !bySerials" class="flex flex-col gap-2">
+                            <div v-if="isNew && !bySerials && form.productType !== 1" class="flex flex-col gap-2">
                                 <label for="p-stock" class="font-medium">Başlangıç stoğu</label>
                                 <InputNumber inputId="p-stock" v-model="form.stockQuantity" :min="0" fluid />
                             </div>

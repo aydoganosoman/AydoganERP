@@ -156,7 +156,8 @@ public partial class Product : ICompanyEntity
         ProductType = data.ProductType;
         CategoryId = data.CategoryId;
         Brand = Clean(data.Brand);
-        Gtip = gtip;
+        // A service does not cross customs, so it carries no tariff code.
+        Gtip = data.ProductType == ProductType.Service ? null : gtip;
         PurchasePrice = data.PurchasePrice;
         SalesPrice = data.SalesPrice;
         Currency = data.Currency;

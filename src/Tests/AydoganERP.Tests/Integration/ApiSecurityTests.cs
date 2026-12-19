@@ -403,7 +403,7 @@ public class ApiSecurityTests
 
         var goods = await CreateAsync("OP-1", 5, productType: 0);
         var empty = await CreateAsync("OP-2", 0, productType: 0);
-        var service = await CreateAsync("OP-3", 4, productType: 1);
+        var service = await CreateAsync("OP-3", 0, productType: 1);
 
         var opening = Assert.Single(await MovementsAsync(goods));
         Assert.Equal((6, 5m), (opening.GetProperty("movementType").GetInt32(), opening.GetProperty("quantity").GetDecimal()));
@@ -635,6 +635,19 @@ public class ApiSecurityTests
         // The rate may differ from the code's usual one.
         var invoice = await CreateInvoiceAsync("351", "624", 50);
         Assert.True(invoice.StatusCode == HttpStatusCode.Created, await invoice.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ServiceCard_TakesNoOpeningStockOrTariffCode()
+    {
+        var account = await RegisterAsync();
+        Task<HttpResponseMessage> CreateAsync(int stock) => SendAsync(HttpMethod.Post, "/api/products/", account.TenantToken,
+            new { name = "Montaj", sku = "HZ-1", salesPrice = 10, productType = 1, stockQuantity = stock, gtip = "8471.30.00" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync(3)).StatusCode);
+        var created = await CreateAsync(0);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gtip").ValueKind);
     }
 
     [Fact]

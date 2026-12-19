@@ -81,6 +81,8 @@ public class CreateProductHandler(IInventoryDbContext db, ITaxCodeDirectory taxC
         var product = new Product(Guid.NewGuid(), request.Sku, request.ToData(), request.StockQuantity);
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
 
+        Guard.Against(product.ProductType == ProductType.Service && product.StockQuantity != 0, "Hizmet kartında başlangıç stoğu olmaz.");
+
         db.Products.Add(product);
         await RegisterOpeningSerialsAsync(product, request.SerialNumbers, cancellationToken);
         // The opening stock is a movement too, so the card's balance always equals the sum of its movements.
