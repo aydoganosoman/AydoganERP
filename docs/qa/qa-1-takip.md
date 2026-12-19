@@ -29,7 +29,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
   - [ ] O2-ayrı iş: Gerçek lot yapısı (lot no, son kullanma tarihi, lot bazında stok); şu an lot takibi yalnızca kartta işaret
 - [x] **O3 — BUG-07** Müşteri formu ve girişte alan bazlı validasyon mesajları — kodlandı: müşteri formunda alan altı mesajlar ve ilk hatalı alana gitme, VKN/TCKN 10/11 hane kuralı (form ve sunucu, boş serbest; caride ülke alanı olmadığından herkese), giriş ekranında boş alan uyarıları; 636 test geçti, commit edildi (7eabcf2)
 - [x] **O4 — L-05** EAN-13 öneki şirket ayarı + kalıcı barkod sayacı — kodlandı: isteğe bağlı GS1 öneki (firma ayarı, boşsa 20), firma+tür+önek başına kalıcı sayaç (silinen numara yeniden üretilmez), üretim POST ve product.create/update ister — commit edildi (a24524a)
-- [~] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın — kodlandı: fatura satırı ve ürün kartında kod GİB listesinde olmalı; tevkifat oranı bilerek serbest; içe aktarılan alış faturaları denetlenmez; 638 test geçti, commit bekliyor
+- [x] **O5 — L-13** İstisna/tevkifat kodları sunucuda da doğrulansın — kodlandı: fatura satırı ve ürün kartında kod GİB listesinde olmalı; tevkifat oranı bilerek serbest; içe aktarılan alış faturaları denetlenmez; 638 test geçti, commit edildi (885947b)
   - [ ] O5-ayrı iş: İstisna grubunun fatura türüyle uyumu (ör. ihraç kayıtlı kodlar yalnızca ihraç kayıtlı faturada); GİB kuralları araştırılacak
 - [ ] **O6 — BUG-08** Hizmet türünde Başlangıç stoğu ve GTİP alanları kapansın
 
