@@ -71,3 +71,4 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 
 - Önerilen ilk tur: K1, K2, K3 (küçük, bağımsız, belge kesmeyi etkiliyor). K4 ayrı bir iş.
 - QA ortamı: `demo-erp.aydogan-yazilim.com`.
+- Modüller arası stok akışı olaylara taşındı (QA maddesi değil): Finance outbox → RabbitMQ → Inventory tüketicisi, `inventory.stock_documents` tekrar teslimi ve erken gelen iptali karşılar. Açık: tüketici 5 denemede başaramazsa mesaj `_error` kuyruğunda kalır; bu değişiklikten önce kesilen belgelerde "Stok hareketini tamamla" çalışmaz.
