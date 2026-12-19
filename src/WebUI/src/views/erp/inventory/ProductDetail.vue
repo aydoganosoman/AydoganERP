@@ -447,12 +447,12 @@ async function save() {
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-exempt" class="font-medium">KDV istisna kodu</label>
-                                <Select inputId="p-exempt" v-model="form.vatExemptionCode" :options="exemptionOptionsFor(form.vatExemptionCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 301)" :disabled="form.salesVatRate !== 0" fluid />
+                                <Select inputId="p-exempt" v-model="form.vatExemptionCode" :options="exemptionOptionsFor(form.vatExemptionCode)" overlayClass="wrap-options" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 301)" :disabled="form.salesVatRate !== 0" fluid />
                                 <small class="text-muted-color">Yalnızca satış KDV oranı %0 iken girilir.</small>
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-withholding" class="font-medium">Tevkifat kodu</label>
-                                <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
+                                <Select inputId="p-withholding" v-model="form.withholdingCode" :options="withholdingOptionsFor(form.withholdingCode)" overlayClass="wrap-options" optionLabel="label" optionValue="value" filter showClear placeholder="Seçin (ör. 601)" fluid />
                             </div>
                         </fieldset>
                     </TabPanel>
