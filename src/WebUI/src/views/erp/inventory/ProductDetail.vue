@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
+import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { barcodeSymbologies, productTypes, type Product } from '@/lib/products';
@@ -13,6 +14,7 @@ import { useAuthStore } from '@/stores/auth';
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 const auth = useAuthStore();
 const { options: unitOptions, loading: unitsLoading } = useUnitCodes();
 const { optionsFor: exemptionOptionsFor } = useVatExemptionCodes();
@@ -87,13 +89,44 @@ const barcodeUnitOptions = computed(() => [
     ...unitRows.value.filter((u) => u.unitCode).map((u) => ({ id: u.id, label: `${u.unitCode} (×${u.multiplier ?? '?'})` }))
 ]);
 
+// Units added on this screen; only their prices are filled in from the multiplier. Saved units keep what they have.
+const newUnitIds = new Set<string>();
+
 function addUnit() {
-    unitRows.value.push({ id: crypto.randomUUID(), unitCode: null, multiplier: null, salesPrice: form.value.salesPrice, purchasePrice: form.value.purchasePrice });
+    const id = crypto.randomUUID();
+    newUnitIds.add(id);
+    unitRows.value.push({ id, unitCode: null, multiplier: null, salesPrice: null, purchasePrice: null });
+}
+
+// A new unit's price is the base price times the multiplier for as long as it has not been typed over.
+function setMultiplier(row: UnitRow, multiplier: number | null) {
+    const priceFor = (base: number | null, times: number | null) => (base && times ? Math.round(base * times * 100) / 100 : null);
+    if (newUnitIds.has(row.id)) {
+        for (const field of ['salesPrice', 'purchasePrice'] as const) {
+            if (row[field] === null || row[field] === priceFor(form.value[field], row.multiplier)) {
+                row[field] = priceFor(form.value[field], multiplier);
+            }
+        }
+    }
+    row.multiplier = multiplier;
 }
 
 function removeUnit(row: UnitRow) {
-    unitRows.value = unitRows.value.filter((u) => u.id !== row.id);
-    barcodeRows.value = barcodeRows.value.filter((b) => b.unitId !== row.id);
+    const remove = () => {
+        unitRows.value = unitRows.value.filter((u) => u.id !== row.id);
+        barcodeRows.value = barcodeRows.value.filter((b) => b.unitId !== row.id);
+    };
+    const barcodes = barcodeRows.value.filter((b) => b.unitId === row.id && b.value.trim()).length;
+    if (!barcodes) return remove();
+
+    confirm.require({
+        header: 'Birimi sil',
+        message: `${row.unitCode ?? 'Bu'} birimine bağlı ${barcodes} barkod da silinecek.`,
+        icon: 'pi pi-trash',
+        acceptProps: { label: 'Sil', severity: 'danger' },
+        rejectProps: { label: 'Vazgeç', severity: 'secondary', outlined: true },
+        accept: remove
+    });
 }
 
 function addBarcode() {
@@ -442,7 +475,7 @@ async function save() {
                                     </Column>
                                     <Column header="Çarpan" style="min-width: 9rem">
                                         <template #body="{ data }">
-                                            <InputNumber v-model="data.multiplier" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
+                                            <InputNumber :modelValue="data.multiplier" @update:modelValue="(v: number | null) => setMultiplier(data, v)" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
                                         </template>
                                     </Column>
                                     <Column header="Satış fiyatı" style="min-width: 10rem">
