@@ -47,9 +47,9 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 
 ## Etiket / barkod doğrulama (basıma geçmeden)
 
-- [ ] **E1 — L-09** SVG çıktılarını gerçek okuyucuyla tara
-- [ ] **E2 — L-08** Code 39 desen tablosunu doğrula
-- [ ] **E3 — L-07** Etiket yazdırma (boyut, toplu, fiyat/raf etiketi)
+- [x] **E1 — L-09** SVG çıktılarını gerçek okuyucuyla tara — ZXing ile yazılımda okutuldu, deneme sayfası kullanıcı tarafından okutuldu: `docs/qa/barkod-deneme-sayfasi.html` — commit edildi (58db773)
+- [x] **E2 — L-08** Code 39 desen tablosunu doğrula — 43 karakterin tamamı ZXing ile geri okundu, tablo doğru — commit edildi (58db773)
+- [x] **E3 — L-07** Etiket yazdırma (boyut, toplu, fiyat/raf etiketi) — kodlandı: listeden toplu ve karttan etiket, fiyatlı raf etiketi, termal/A4 boyutları; gerçek baskı denenmedi — commit edildi (62bb216)
 - [ ] **E4 — L-04** Barkod okutma: irsaliye formu ve "Bulunamadı" mesajı elle denensin
 - [ ] **E5 — L-06** "Diğer" barkod türü ve eski kayıtların doğrulaması
 - [ ] **E6 — L-10** Ürün listesinde tüm barkodların görünümü
