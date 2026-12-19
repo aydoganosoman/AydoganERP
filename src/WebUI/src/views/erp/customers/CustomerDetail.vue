@@ -134,6 +134,15 @@ async function load() {
     }
 }
 
+// A real person's title follows the first and last name for as long as it is still exactly those; a title typed by hand stays.
+function setPersonName(field: 'name' | 'surName', value: string) {
+    const fullName = () => [form.value.name, form.value.surName].map((part) => part?.trim()).filter(Boolean).join(' ');
+    const title = form.value.customerName.trim();
+    const follows = !title || title === fullName();
+    form.value[field] = value;
+    if (follows) form.value.customerName = fullName();
+}
+
 function fill(c: Customer) {
     status.value = c.status;
     form.value = {
@@ -532,11 +541,11 @@ function removeAt<T>(list: T[], index: number) {
                         <template v-if="form.partyType === 1">
                             <div class="flex flex-col gap-2">
                                 <label for="c-name" class="font-medium">Ad</label>
-                                <InputText id="c-name" v-model="form.name" maxlength="100" />
+                                <InputText id="c-name" :modelValue="form.name" maxlength="100" @update:modelValue="(value) => setPersonName('name', value ?? '')" />
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="c-surname" class="font-medium">Soyad</label>
-                                <InputText id="c-surname" v-model="form.surName" maxlength="100" />
+                                <InputText id="c-surname" :modelValue="form.surName" maxlength="100" @update:modelValue="(value) => setPersonName('surName', value ?? '')" />
                             </div>
                         </template>
                         <div class="flex flex-col gap-2">
