@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
+import LabelDialog from '@/components/inventory/LabelDialog.vue';
+import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { barcodeSymbologies, productTypes, type Product } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
@@ -165,27 +167,23 @@ async function generateBarcode(row: BarcodeRow) {
     }
 }
 
-// Preview and label of one barcode, drawn by the API as SVG.
-const label = ref<{ visible: boolean; svg: string; value: string }>({ visible: false, svg: '', value: '' });
-async function showLabel(row: BarcodeRow) {
-    const kind = barcodeSymbologies.find((s) => s.value === row.symbology)?.api ?? 'Code128';
-    error.value = '';
-    try {
-        const { data } = await api.get<string>('/barcodes/render', { params: { type: kind, value: row.value.trim() }, responseType: 'text' });
-        label.value = { visible: true, svg: data, value: row.value.trim() };
-    } catch (e) {
-        error.value = apiErrorMessage(e, 'Barkod çizilemedi.');
-    }
-}
-
-function printLabel() {
-    const w = window.open('', '_blank', 'width=420,height=320');
-    if (!w) return;
-    const name = form.value.name.replace(/[<>&]/g, '');
-    w.document.write(`<html><head><title>Etiket</title><style>body{font-family:sans-serif;text-align:center;margin:16px}svg{max-width:100%}</style></head><body><div>${name}</div>${label.value.svg}</body></html>`);
-    w.document.close();
-    w.focus();
-    w.print();
+// The label of one barcode, with the price of the unit it belongs to.
+const labelsVisible = ref(false);
+const labelItems = ref<LabelItem[]>([]);
+function showLabel(row: BarcodeRow) {
+    const f = form.value;
+    const unit = unitRows.value.find((u) => u.id === row.unitId);
+    labelItems.value = [
+        {
+            key: row.value,
+            name: unit ? `${f.name} (${unit.unitCode})` : f.name,
+            sku: f.sku,
+            barcode: { value: row.value.trim(), symbology: row.symbology },
+            price: priceWithVat((unit ? unit.salesPrice : f.salesPrice) ?? 0, f.salesVatRate ?? 0, f.priceIncludesVat),
+            currency: currencyOptions.find((c) => c.value === f.currency)?.label ?? 'TRY'
+        }
+    ];
+    labelsVisible.value = true;
 }
 
 const unitRowsValid = computed(
@@ -539,15 +537,6 @@ async function save() {
                 </TabPanels>
             </Tabs>
         </form>
-        <Dialog v-model:visible="label.visible" header="Barkod etiketi" modal style="width: 28rem">
-            <div class="flex flex-col items-center gap-3">
-                <div class="font-medium">{{ form.name }}</div>
-                <div class="w-full flex justify-center" v-html="label.svg"></div>
-            </div>
-            <template #footer>
-                <Button label="Kapat" text @click="label.visible = false" />
-                <Button label="Yazdır" icon="pi pi-print" @click="printLabel" />
-            </template>
-        </Dialog>
+        <LabelDialog v-model:visible="labelsVisible" :items="labelItems" />
     </div>
 </template>
