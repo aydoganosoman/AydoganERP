@@ -65,7 +65,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 
 - [ ] **T1 — L-12** Dev DB test verisi (`ui-222614693@test.local`, "Su 0,5 L"); demo ortamındaki QA verisi de karar bekliyor
 - [ ] **T2** `.dockerignore` değişikliği (kullanıcının, commit'lere katılmadı)
-- [ ] **T3** Hiçbir commit push edilmedi
+- [x] **T3** Commit'ler `origin/feature/modular-monolith`'a push edildi; `main`'e birleştirilmedi
 
 ## Notlar
 
