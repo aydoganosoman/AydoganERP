@@ -43,7 +43,7 @@ Her maddenin yanına commit hash'i ve kısa not yazılır.
 - [x] **D6** Konsol 404'leri (einvoice invoices/despatches, einvoice hesabı) — kodlandı: üç uç "henüz yok" için 204 döner — commit edildi (988256c)
 - [x] **D8** Yılbaşı kenar durumu: dashboard yıl toplamı sınırı UTC gece yarısı; 31 Aralık 21:00–1 Ocak 03:00 UTC arası kesilen irsaliye önceki yıla sayılabilir — kodlandı: panel irsaliyeleri yıl ve ay toplamlarına Türkiye gününe göre giriyor — commit edildi (0d68d43)
 - [x] **D9** İrsaliye domain kontrolü `ShipmentDate < DespatchDate.Date` UTC gününe göre; Türkiye saatiyle 00:00–03:00 arasında sevk tarihi bir gün önce görünebilir — kodlandı: sevk tarihi kontrolü Türkiye gününe göre — commit edildi (0d68d43)
-- [ ] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı)
+- [x] **D7 — L-11** Birim tablosu pürüzleri (fiyat alanı `0,00`, birim silince barkod uyarısı) — kodlandı: yeni birim fiyatı çarpandan dolar, barkodlu birim silinirken onay — commit edildi (0ab8635)
 
 ## Etiket / barkod doğrulama (basıma geçmeden)
 
