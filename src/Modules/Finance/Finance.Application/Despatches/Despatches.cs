@@ -229,13 +229,11 @@ public class IssueDespatchHandler : IRequestHandler<IssueDespatchCommand, Despat
 {
     private readonly IFinanceDbContext _db;
     private readonly IDocumentNumberAllocator _numbers;
-    private readonly DocumentStock _stock;
 
-    public IssueDespatchHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers, DocumentStock stock)
+    public IssueDespatchHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers)
     {
         _db = db;
         _numbers = numbers;
-        _stock = stock;
     }
 
     public async Task<DespatchDto> Handle(IssueDespatchCommand request, CancellationToken cancellationToken)
@@ -260,8 +258,7 @@ public class IssueDespatchHandler : IRequestHandler<IssueDespatchCommand, Despat
 
         despatch.Issue(number);
         await _db.SaveChangesAsync(cancellationToken);
-        var warnings = await _stock.PostDespatchAsync(despatch, transaction, cancellationToken);
-        return DespatchDto.From(despatch) with { StockWarnings = warnings };
+        return DespatchDto.From(despatch);
     }
 }
 
@@ -474,9 +471,6 @@ public record DespatchDto(
     Guid? FolderId,
     IReadOnlyList<Guid> TagIds)
 {
-    /// <summary>What issuing did to stock that needs a look: shortages, units the product card lacks. Only set on that response.</summary>
-    public IReadOnlyList<string> StockWarnings { get; init; } = [];
-
     public static DespatchDto From(Despatch d, string? invoiceNumber = null)
     {
         var t = d.Transport;

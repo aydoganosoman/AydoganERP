@@ -1,16 +1,27 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Finance.Contracts.Events;
+using MassTransit;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AydoganERP.Tests.Integration;
 
-/// <summary>Issuing a despatch or an invoice moves the company's stock, in the same transaction, once.</summary>
+/// <summary>
+/// Issuing a despatch or an invoice moves the company's stock, once: the finance module says what happened through its
+/// outbox, and the inventory module acts on it.
+/// </summary>
 [Collection(PostgresCollection.Name)]
 public class StockPostingApiTests
 {
     private readonly TestAccounts _accounts;
+    private readonly PostgresFixture _fixture;
 
-    public StockPostingApiTests(PostgresFixture fixture) => _accounts = new TestAccounts(fixture.Factory.CreateClient());
+    public StockPostingApiTests(PostgresFixture fixture)
+    {
+        _fixture = fixture;
+        _accounts = new TestAccounts(fixture.Factory.CreateClient());
+    }
 
     [Fact]
     public async Task IssuedDespatch_TakesStockOut_InTheBaseUnit_AndOnlyOnce()
@@ -21,8 +32,9 @@ public class StockPostingApiTests
         // Two cartons of twelve, then half a dozen pieces more on a second line of the same product.
         var despatch = await CreateDespatchAsync(account.Token, Line(productId, 2, "BX"), Line(productId, 6, "C62"));
         var issued = await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
+        var handled = await _accounts.ForStockAsync(account.Token, "Despatch", despatch);
 
-        Assert.Empty(issued.GetProperty("stockWarnings").EnumerateArray());
+        Assert.Empty(handled.GetProperty("warnings").EnumerateArray());
         Assert.Equal(0m, await StockAsync(account.Token, productId));
         var movement = Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 1);
         Assert.Equal(-30m, movement.GetProperty("quantity").GetDecimal());
@@ -41,11 +53,12 @@ public class StockPostingApiTests
         var (productId, _) = await CreateProductAsync(account.Token, "V-2", stock: 5);
 
         var invoice = await CreateInvoiceAsync(account.Token, InvoiceLine(productId, 1, "BX"));
-        var issued = await IssueAsync(account.Token, $"/api/finance/invoices/{invoice}/issue");
+        await IssueAsync(account.Token, $"/api/finance/invoices/{invoice}/issue");
+        var handled = await _accounts.ForStockAsync(account.Token, "Invoice", invoice);
 
         // One carton is twelve pieces; five were on hand, so the invoice is issued and stock is seven short.
         Assert.Equal(-7m, await StockAsync(account.Token, productId));
-        var warnings = issued.GetProperty("stockWarnings").EnumerateArray().Select(w => w.GetString()).ToList();
+        var warnings = handled.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()).ToList();
         Assert.Contains(warnings, w => w!.Contains("V-2") && w.Contains("-7"));
         var movement = Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 1);
         Assert.Equal((-12m, "BX", -1m), (movement.GetProperty("quantity").GetDecimal(), movement.GetProperty("unitCode").GetString(),
@@ -59,6 +72,7 @@ public class StockPostingApiTests
         var (productId, _) = await CreateProductAsync(account.Token, "V-3", stock: 10);
         var despatch = await CreateDespatchAsync(account.Token, Line(productId, 4, "C62"));
         await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
+        await _accounts.ForStockAsync(account.Token, "Despatch", despatch);
         Assert.Equal(6m, await StockAsync(account.Token, productId));
 
         var billed = await _accounts.SendAsync(HttpMethod.Post, "/api/finance/despatches/invoice", account.Token, new { ids = new[] { despatch } });
@@ -66,6 +80,7 @@ public class StockPostingApiTests
         var invoiceId = (await billed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invoiceId").GetGuid();
 
         await IssueAsync(account.Token, $"/api/finance/invoices/{invoiceId}/issue");
+        await _accounts.ForStockAsync(account.Token, "Invoice", invoiceId, "CoveredByDespatches");
 
         Assert.Equal(6m, await StockAsync(account.Token, productId));
         Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 1);
@@ -79,10 +94,11 @@ public class StockPostingApiTests
         var service = await CreateProductAsync(account.Token, "H-1", stock: 0, productType: 1);
 
         var invoice = await CreateInvoiceAsync(account.Token, InvoiceLine(productId, 2, "KGM"), InvoiceLine(service.ProductId, 1, "C62"), InvoiceLine(null, 1, "C62"));
-        var issued = await IssueAsync(account.Token, $"/api/finance/invoices/{invoice}/issue");
+        await IssueAsync(account.Token, $"/api/finance/invoices/{invoice}/issue");
+        var handled = await _accounts.ForStockAsync(account.Token, "Invoice", invoice);
 
         Assert.Equal(10m, await StockAsync(account.Token, productId));
-        var warning = Assert.Single(issued.GetProperty("stockWarnings").EnumerateArray()).GetString()!;
+        var warning = Assert.Single(handled.GetProperty("warnings").EnumerateArray()).GetString()!;
         Assert.Contains("V-4", warning);
         Assert.Contains("KGM", warning);
         Assert.Empty(await MovementsAsync(account.Token, service.ProductId));
@@ -100,6 +116,8 @@ public class StockPostingApiTests
         await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
         var invoice = await CreateInvoiceAsync(account.Token, InvoiceLine(productId, 3, "C62"));
         await IssueAsync(account.Token, $"/api/finance/invoices/{invoice}/issue");
+        await _accounts.ForStockAsync(account.Token, "Despatch", despatch, "SettingOff");
+        await _accounts.ForStockAsync(account.Token, "Invoice", invoice, "SettingOff");
 
         Assert.Equal(10m, await StockAsync(account.Token, productId));
         Assert.DoesNotContain(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 1);
@@ -115,6 +133,7 @@ public class StockPostingApiTests
         // The other company names this company's product on its own despatch: nothing of ours moves.
         var despatch = await CreateDespatchAsync(other.Token, Line(mine, 3, "C62"));
         await IssueAsync(other.Token, $"/api/finance/despatches/{despatch}/issue");
+        await _accounts.ForStockAsync(other.Token, "Despatch", despatch);
 
         Assert.Equal(10m, await StockAsync(account.Token, mine));
     }
@@ -127,16 +146,19 @@ public class StockPostingApiTests
 
         var purchase = await CreateIncomingInvoiceAsync(account.Token, kind: 1, InvoiceLine(productId, 5, "C62"));
         await IssueWithNumberAsync(account.Token, purchase, "TED2026000000001");
+        await _accounts.ForStockAsync(account.Token, "Invoice", purchase);
         Assert.Equal(7m, await StockAsync(account.Token, productId));
         Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 0);
 
         var supplierReturn = await CreateIncomingInvoiceAsync(account.Token, kind: 2, InvoiceLine(productId, 3, "C62"));
         await IssueWithNumberAsync(account.Token, supplierReturn, "TED2026000000002");
+        await _accounts.ForStockAsync(account.Token, "Invoice", supplierReturn);
         Assert.Equal(4m, await StockAsync(account.Token, productId));
         Assert.Single(await MovementsAsync(account.Token, productId), m => m.GetProperty("movementType").GetInt32() == 3);
 
         // Cancelling the purchase takes its five back out.
         Assert.Equal(HttpStatusCode.NoContent, (await _accounts.SendAsync(HttpMethod.Delete, $"/api/finance/invoices/{purchase}", account.Token)).StatusCode);
+        await _accounts.ForStockAsync(account.Token, "Invoice", purchase, "Cancelled");
         Assert.Equal(-1m, await StockAsync(account.Token, productId));
     }
 
@@ -149,25 +171,98 @@ public class StockPostingApiTests
 
         var despatch = await CreateDespatchAsync(account.Token, Line(productId, 4, "C62"));
         await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
-        Assert.Equal(10m, await StockAsync(account.Token, productId));
+        await _accounts.ForStockAsync(account.Token, "Despatch", despatch, "SettingOff");
+        var apply = $"/api/stock-documents/Despatch/{despatch}/apply";
 
         // Still off: the answer says so and nothing moves.
-        var off = await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        var off = await IssueAsync(account.Token, apply);
         Assert.False(off.GetProperty("enabled").GetBoolean());
         Assert.Equal(10m, await StockAsync(account.Token, productId));
 
         await SetStockSettingAsync(account.Token, true);
-        var done = await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        var done = await IssueAsync(account.Token, apply);
         Assert.True(done.GetProperty("enabled").GetBoolean());
+        Assert.Equal("Posted", done.GetProperty("status").GetString());
         Assert.Equal(6m, await StockAsync(account.Token, productId));
 
         // A second time posts nothing more.
-        await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/stock");
+        await IssueAsync(account.Token, apply);
         Assert.Equal(6m, await StockAsync(account.Token, productId));
 
-        // A draft has no stock to complete.
+        // A draft was never issued, so there is nothing to complete.
         var draft = await CreateDespatchAsync(account.Token, Line(productId, 1, "C62"));
-        Assert.Equal(HttpStatusCode.BadRequest, (await _accounts.SendAsync(HttpMethod.Post, $"/api/finance/despatches/{draft}/stock", account.Token)).StatusCode);
+        var nothing = await IssueAsync(account.Token, $"/api/stock-documents/Despatch/{draft}/apply");
+        Assert.Equal("Pending", nothing.GetProperty("status").GetString());
+        Assert.Equal(6m, await StockAsync(account.Token, productId));
+    }
+
+    [Fact]
+    public async Task ARedeliveredMessage_MovesNothingTwice_AndACancellationThatArrivesFirstIsRemembered()
+    {
+        var account = await ReadyAccountAsync();
+        var (productId, _) = await CreateProductAsync(account.Token, "M-1", stock: 10);
+        var (tenant, company) = (Guid.Parse(account.TenantId), Guid.Parse(account.CompanyId));
+        var bus = _fixture.Factory.Services.GetRequiredService<IBus>();
+        InvoiceIssuedIntegrationEvent Issued(Guid id) => new(tenant, company, id, "X1", Incoming: false, IsReturn: false,
+            CoveredByDespatches: false, DateTime.UtcNow, [new DocumentProductLine(productId, "C62", 3)]);
+
+        var twice = Issued(Guid.NewGuid());
+        await bus.Publish(twice);
+        await bus.Publish(twice);
+        await _accounts.ForStockAsync(account.Token, "Invoice", twice.InvoiceId, "Posted");
+
+        var overtaken = Issued(Guid.NewGuid());
+        await bus.Publish(new InvoiceCancelledIntegrationEvent(tenant, company, overtaken.InvoiceId, "X1", DateTime.UtcNow));
+        await _accounts.ForStockAsync(account.Token, "Invoice", overtaken.InvoiceId, "Cancelled");
+        await bus.Publish(overtaken);
+
+        // A later document is the sign that the ones before it have been through.
+        var last = Issued(Guid.NewGuid());
+        await bus.Publish(last);
+        await _accounts.ForStockAsync(account.Token, "Invoice", last.InvoiceId, "Posted");
+        await Task.Delay(1000);
+
+        Assert.Equal(4m, await StockAsync(account.Token, productId));
+        await _accounts.ForStockAsync(account.Token, "Invoice", overtaken.InvoiceId, "Cancelled");
+    }
+
+    [Fact]
+    public async Task DocumentsIssuedTogether_DoNotOverwriteEachOthersStock()
+    {
+        var account = await ReadyAccountAsync();
+        var (productId, _) = await CreateProductAsync(account.Token, "M-2", stock: 100);
+        var despatches = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            despatches.Add(await CreateDespatchAsync(account.Token, Line(productId, 1, "C62")));
+        }
+
+        foreach (var despatch in despatches)
+        {
+            await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
+        }
+
+        foreach (var despatch in despatches)
+        {
+            await _accounts.ForStockAsync(account.Token, "Despatch", despatch);
+        }
+
+        Assert.Equal(92m, await StockAsync(account.Token, productId));
+    }
+
+    [Fact]
+    public async Task LinesThatCancelOut_MoveNothing_AndAreStillRecorded()
+    {
+        var account = await ReadyAccountAsync();
+        var (productId, _) = await CreateProductAsync(account.Token, "M-3", stock: 10);
+        var message = new InvoiceIssuedIntegrationEvent(Guid.Parse(account.TenantId), Guid.Parse(account.CompanyId), Guid.NewGuid(), "X2",
+            Incoming: false, IsReturn: false, CoveredByDespatches: false, DateTime.UtcNow,
+            [new DocumentProductLine(productId, "C62", 3), new DocumentProductLine(productId, "C62", -3)]);
+
+        await _fixture.Factory.Services.GetRequiredService<IBus>().Publish(message);
+        await _accounts.ForStockAsync(account.Token, "Invoice", message.InvoiceId, "Posted");
+
+        Assert.Equal(10m, await StockAsync(account.Token, productId));
     }
 
     // --- Helpers -------------------------------------------------------------------------------------------

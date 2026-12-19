@@ -38,6 +38,7 @@ public class CreateStockMovementHandler(IInventoryDbContext db) : IRequestHandle
 {
     public async Task<StockMovementDto> Handle(CreateStockMovementCommand request, CancellationToken cancellationToken)
     {
+        await db.LockProductsAsync([request.ProductId], cancellationToken);
         var product = await db.Products.Include(p => p.Units).FirstOrDefaultAsync(p => p.Id == request.ProductId, cancellationToken)
             ?? throw new KeyNotFoundException($"{request.ProductId} numaralı ürün bulunamadı.");
 

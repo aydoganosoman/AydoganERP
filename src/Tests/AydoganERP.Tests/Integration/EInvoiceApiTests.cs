@@ -239,6 +239,8 @@ public class EInvoiceApiTests
         async Task<decimal> StockAsync() =>
             (await (await SendAsync(HttpMethod.Get, $"/api/products/{productId}", account.Token)).Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("stockQuantity").GetDecimal();
+        var accounts = new TestAccounts(_fixture.Factory.CreateClient());
+        await accounts.ForStockAsync(account.Token, "Invoice", invoiceId, "Posted");
         Assert.Equal(7m, await StockAsync());
 
         await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoiceId}/send", account.Token);
@@ -246,6 +248,7 @@ public class EInvoiceApiTests
         var cancelled = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoiceId}/cancel", account.Token, new { reason = "Yanlış tutar" });
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
 
+        await accounts.ForStockAsync(account.Token, "Invoice", invoiceId, "Cancelled");
         Assert.Equal(10m, await StockAsync());
     }
 

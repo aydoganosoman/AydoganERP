@@ -4,6 +4,7 @@ using Inventory.Application.Barcodes;
 using Inventory.Application.Products;
 using Inventory.Barcodes;
 using Inventory.Application.SerialInventory;
+using Inventory.Application.StockDocuments;
 using Inventory.Application.StockMovements;
 using BuildingBlocks.Application.Messaging;
 using Inventory.Domain.Entities;
@@ -85,6 +86,18 @@ public class InventoryModule : ICarterModule
             var result = await sender.Send(command, ct);
             return Results.Created($"/api/stock-movements/{result.Id}", result);
         }).RequirePermission("product.update");
+
+        // ── Stock of documents ───────────────────────────────────────
+        // What another module's issued document did to stock; sourceType is Invoice or Despatch.
+        var documents = app.MapGroup("/api/stock-documents");
+
+        documents.MapGet("/{sourceType}/{sourceId:guid}", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetStockDocumentQuery(sourceType, sourceId), ct)))
+            .RequireAnyPermission("product.read", "finance.read");
+
+        documents.MapPost("/{sourceType}/{sourceId:guid}/apply", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CompleteStockDocumentCommand(sourceType, sourceId), ct)))
+            .RequireAnyPermission("product.update", "finance.update");
 
         // ── Serial Inventory ─────────────────────────────────────────
         var serials = app.MapGroup("/api/serial-inventory");

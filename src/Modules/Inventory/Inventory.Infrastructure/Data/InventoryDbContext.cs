@@ -16,6 +16,15 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
     public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
+    public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
+
+    public Task LockDocumentAsync(Guid sourceId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({sourceId.ToString()}, 0))", cancellationToken);
+
+    // In id order, so two documents sharing products cannot deadlock.
+    public Task LockProductsAsync(Guid[] productIds, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM inventory.products WHERE \"Id\" = ANY({productIds}) ORDER BY \"Id\" FOR UPDATE", cancellationToken);
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -109,6 +118,20 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
                 .IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.MovedAt });
+        });
+
+        modelBuilder.Entity<StockDocument>(entity =>
+        {
+            entity.ToTable("stock_documents", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SourceType).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Reference).HasMaxLength(100);
+            entity.Property(e => e.LinesJson).HasColumnName("Lines").HasColumnType("jsonb").IsRequired();
+            entity.Property(e => e.WarningsJson).HasColumnName("Warnings").HasColumnType("jsonb").IsRequired();
+            entity.Ignore(e => e.Lines);
+            entity.Ignore(e => e.Warnings);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SourceType, e.SourceId }).IsUnique();
         });
 
         modelBuilder.Entity<BarcodeSequence>(entity =>

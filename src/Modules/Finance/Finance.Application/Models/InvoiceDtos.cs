@@ -103,9 +103,6 @@ public record InvoiceDto(
     IReadOnlyList<Guid> TagIds)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
-    /// <summary>What issuing or cancelling did to stock that needs a look: shortages, units the product card lacks. Only set on that response.</summary>
-    public IReadOnlyList<string> StockWarnings { get; init; } = [];
-
     public static InvoiceDto From(Invoice invoice) =>
         new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status, invoice.DocumentType,
             invoice.Scenario, invoice.Kind, invoice.Ettn, invoice.CustomerId, invoice.CustomerName,

@@ -29,13 +29,11 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
 {
     private readonly IFinanceDbContext _db;
     private readonly IDocumentNumberAllocator _numbers;
-    private readonly DocumentStock _stock;
 
-    public IssueInvoiceHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers, DocumentStock stock)
+    public IssueInvoiceHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers)
     {
         _db = db;
         _numbers = numbers;
-        _stock = stock;
     }
 
     public async Task<InvoiceDto> Handle(IssueInvoiceCommand request, CancellationToken cancellationToken)
@@ -59,15 +57,12 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
                 new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
 
-        invoice.Issue(number);
+        // Despatches billed on this invoice moved the goods when they were issued; the event says so.
+        var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
+        invoice.Issue(number, billsDespatches);
         await _db.SaveChangesAsync(cancellationToken);
 
-        // Despatches billed on this invoice moved the stock when they were issued; the invoice must not take it out again.
-        var transaction = _db.CurrentDbTransaction
-            ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
-        var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
-        var warnings = await _stock.PostInvoiceAsync(invoice, billsDespatches, transaction, cancellationToken);
-        return InvoiceDto.From(invoice) with { StockWarnings = warnings };
+        return InvoiceDto.From(invoice);
     }
 
     private Task<string> AllocateAsync(Invoice invoice, CancellationToken cancellationToken)
@@ -134,12 +129,10 @@ public record CancelInvoiceCommand(Guid Id) : IRequest<bool>, IFinanceRequest;
 public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
 {
     private readonly IFinanceDbContext _db;
-    private readonly DocumentStock _stock;
 
-    public CancelInvoiceHandler(IFinanceDbContext db, DocumentStock stock)
+    public CancelInvoiceHandler(IFinanceDbContext db)
     {
         _db = db;
-        _stock = stock;
     }
 
     public async Task<bool> Handle(CancelInvoiceCommand request, CancellationToken cancellationToken)
@@ -151,10 +144,6 @@ public class CancelInvoiceHandler : IRequestHandler<CancelInvoiceCommand, bool>
         invoice.Cancel();
         await Despatches.DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
-
-        var transaction = _db.CurrentDbTransaction
-            ?? throw new InvalidOperationException("Cancelling must run inside the request transaction.");
-        await _stock.ReverseInvoiceAsync(invoice, transaction, cancellationToken);
         return true;
     }
 }
