@@ -126,7 +126,7 @@ public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, Submissi
         new(new[] { new ValidationFailure(nameof(SendDespatchCommand.DespatchId), message) });
 }
 
-/// <summary>Sends again a document that failed before reaching the integrator, once its problem is fixed.</summary>
+/// <summary>Sends a failed document again, once its problem is fixed.</summary>
 public record RetrySubmissionCommand(Guid InvoiceId) : IRequest<SubmissionDto>, IEInvoiceRequest;
 
 public class RetrySubmissionHandler : IRequestHandler<RetrySubmissionCommand, SubmissionDto>

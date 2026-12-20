@@ -152,18 +152,27 @@ public class EInvoiceSubmission : ICompanyEntity
         ProviderKey = providerKey;
     }
 
-    /// <summary>Queues a document that never reached the integrator again, after its problem was fixed.</summary>
+    /// <summary>
+    /// Queues a failed document again, after its problem was fixed. It may never have reached the integrator, or
+    /// have failed there afterwards; either way it did not reach its receiver, so it goes out again, written
+    /// afresh, under the same number and ETTN. A document the receiver rejected is not failed.
+    /// </summary>
     public void Retry(DateTime now)
     {
-        if (Status != SubmissionStatus.Failed || IsSent)
+        if (Status != SubmissionStatus.Failed)
         {
-            throw new DomainException("Yalnızca entegratöre ulaşmadan hata alan bir belge yeniden gönderilebilir.");
+            throw new DomainException("Yalnızca hata alan bir belge yeniden gönderilebilir.");
         }
 
         Status = SubmissionStatus.Queued;
         SendAttempts = 0;
         Detail = null;
         NextAttemptAt = now;
+        SentAt = null;
+        ProviderReference = null;
+        ProviderStatus = null;
+        StatusChecks = 0;
+        LastCheckedAt = null;
     }
 
     public void ApplyStatus(SubmissionStatus status, string? providerStatus, string? detail, DateTime now)

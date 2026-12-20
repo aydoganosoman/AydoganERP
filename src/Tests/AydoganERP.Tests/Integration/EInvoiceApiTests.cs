@@ -107,6 +107,29 @@ public class EInvoiceApiTests
     }
 
     [Fact]
+    public async Task Bien_DocumentThatFailedThereAfterSending_IsSentAgain_WithTheSameNumber()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        await FillInCompanyAsync(account.Token);
+        var invoice = await IssueAsync(account.Token, "Alıcı A.Ş.");
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/send", account.Token);
+        await WaitForStatusAsync(account.Token, invoice.Id, Processing);
+
+        _fixture.Bien.SetStatus(invoice.Ettn, "Error");
+        var refreshed = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/refresh", account.Token);
+        var failed = await refreshed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(Failed, failed.GetProperty("status").GetInt32());
+        Assert.True(failed.GetProperty("canRetry").GetBoolean());
+
+        var retried = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/retry", account.Token);
+        Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        await WaitForStatusAsync(account.Token, invoice.Id, Processing);
+        Assert.Equal(2, _fixture.Bien.SendCount(invoice.Ettn));
+    }
+
+    [Fact]
     public async Task RefusedDocument_FailsWithTheReason_AndCanBeRetried()
     {
         var account = await ReadyAccountAsync();

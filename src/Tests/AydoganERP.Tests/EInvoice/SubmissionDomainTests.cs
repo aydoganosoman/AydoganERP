@@ -31,7 +31,7 @@ public class SubmissionDomainTests
     }
 
     [Fact]
-    public void UnsentFailure_CanBeRetried_ButASentDocumentCannot()
+    public void FailedDocument_CanBeRetried_WhetherOrNotItReachedTheIntegrator()
     {
         var refused = Queued();
         refused.MarkRejectedOnSend("bad address");
@@ -42,8 +42,18 @@ public class SubmissionDomainTests
         var sent = Queued();
         sent.MarkSent("ref", Now);
         sent.ApplyStatus(SubmissionStatus.Failed, "HATA", "schema", Now);
-        Assert.Throws<DomainException>(() => sent.Retry(Now));
         Assert.Throws<DomainException>(() => sent.AssignProvider("bien"));
+
+        sent.Retry(Now);
+        Assert.Equal(SubmissionStatus.Queued, sent.Status);
+        Assert.False(sent.IsSent);
+        Assert.Null(sent.ProviderStatus);
+        Assert.Equal(Now, sent.NextAttemptAt);
+
+        var rejected = Queued();
+        rejected.MarkSent("ref", Now);
+        rejected.ApplyStatus(SubmissionStatus.Rejected, "RED", null, Now);
+        Assert.Throws<DomainException>(() => rejected.Retry(Now));
     }
 
     [Fact]

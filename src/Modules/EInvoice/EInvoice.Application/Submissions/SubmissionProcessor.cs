@@ -189,12 +189,13 @@ public class SubmissionProcessor
 
         try
         {
-            // An earlier attempt may have arrived even though its answer was lost; the ETTN tells.
+            // An earlier attempt may have arrived even though its answer was lost; the ETTN tells. A record in
+            // error there is what a retry replaces, so it does not count as arrived.
             var existing = submission.SendAttempts > 0
                 ? await integrator.GetStatusAsync(account, submission.Ettn, kind, cancellationToken)
                 : null;
 
-            if (existing is null)
+            if (existing is null or { State: DocumentState.Failed })
             {
                 var seller = await LoadSellerAsync(cancellationToken);
                 var result = await send(seller);
