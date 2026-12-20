@@ -7,6 +7,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using TenantManagement.Application.Abstractions;
+using TenantManagement.Contracts.Events;
 using TenantManagement.Domain.Entities;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
@@ -195,6 +196,7 @@ public class CreateCompanyHandler : IRequestHandler<CreateCompanyCommand, Compan
         company.Apply(request);
 
         _db.Companies.Add(company);
+        _db.EnqueueOutboxMessage(new CompanyCreatedIntegrationEvent(company.TenantId, company.Id, company.Name));
         await _db.SaveChangesAsync(cancellationToken);
 
         return CompanyDto.From(company);

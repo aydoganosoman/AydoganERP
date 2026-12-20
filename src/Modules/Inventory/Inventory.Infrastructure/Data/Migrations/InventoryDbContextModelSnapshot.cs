@@ -199,6 +199,58 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.ToTable("product_barcodes", "inventory");
                 });
 
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "ProductId", "SortOrder");
+
+                    b.ToTable("product_images", "inventory");
+                });
+
             modelBuilder.Entity("Inventory.Domain.Entities.ProductUnit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -401,6 +453,15 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ProductUnitId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductImage", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Inventory.Domain.Entities.ProductUnit", b =>

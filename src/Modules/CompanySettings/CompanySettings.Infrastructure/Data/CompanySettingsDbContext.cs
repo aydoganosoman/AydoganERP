@@ -68,6 +68,9 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.VatRate).HasPrecision(5, 2);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Ean13Prefix).HasMaxLength(10);
+            entity.Property(e => e.LogoObjectKey).HasMaxLength(500);
+            entity.Property(e => e.LogoFileName).HasMaxLength(255);
+            entity.Property(e => e.LogoContentType).HasMaxLength(100);
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
         });
     }

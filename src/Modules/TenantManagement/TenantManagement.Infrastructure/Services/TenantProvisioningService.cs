@@ -37,11 +37,12 @@ public class TenantProvisioningService : ITenantProvisioningService
         }
 
         var tenant = new Tenant(Guid.NewGuid(), request.Name, request.Subdomain.Trim(), request.CustomDomain, request.Plan);
+        var defaultCompany = new Company(Guid.NewGuid(), tenant.Id, tenant.Name, isDefault: true);
 
         _db.Tenants.Add(tenant);
-        _db.Companies.Add(new Company(Guid.NewGuid(), tenant.Id, tenant.Name, isDefault: true));
+        _db.Companies.Add(defaultCompany);
         _db.OutboxMessages.Add(OutboxMessage.Create(new TenantCreatedIntegrationEvent(
-            tenant.Id, tenant.Name, tenant.Subdomain, tenant.CustomDomain, request.OwnerUserId)));
+            tenant.Id, tenant.Name, tenant.Subdomain, tenant.CustomDomain, request.OwnerUserId, defaultCompany.Id)));
 
         try
         {

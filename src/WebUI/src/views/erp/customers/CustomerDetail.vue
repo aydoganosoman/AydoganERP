@@ -6,6 +6,7 @@ import { useToast } from 'primevue/usetoast';
 import CityDistrictSelect from '@/components/common/CityDistrictSelect.vue';
 import TaxOfficeSelect from '@/components/common/TaxOfficeSelect.vue';
 import AddressDetailFields from './AddressDetailFields.vue';
+import CustomerDocumentList from '@/components/customers/CustomerDocumentList.vue';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { findTaxpayer } from '@/lib/einvoice';
@@ -662,6 +663,7 @@ function removeAt<T>(list: T[], index: number) {
                         <Tab value="contacts">Yetkililer ({{ form.contacts.length }})</Tab>
                         <Tab value="numbers">Numaralar ({{ form.numbers.length }})</Tab>
                         <Tab value="notes">Notlar ({{ form.notes.length }})</Tab>
+                        <Tab v-if="!isNew" value="documents">Belgeler</Tab>
                     </TabList>
                     <TabPanels>
                         <TabPanel value="aliases">
@@ -813,6 +815,9 @@ function removeAt<T>(list: T[], index: number) {
                                 </div>
                                 <p v-if="!form.notes.length" class="text-muted-color m-0">Not yok.</p>
                             </fieldset>
+                        </TabPanel>
+                        <TabPanel v-if="!isNew" value="documents">
+                            <CustomerDocumentList :customer-id="String(route.params.id)" :can-edit="canEdit" />
                         </TabPanel>
                     </TabPanels>
                 </Tabs>

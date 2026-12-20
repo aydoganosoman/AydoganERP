@@ -12,6 +12,9 @@ public class MasterDbContext : DbContext, IOutboxDbContext, ITenantManagementDbC
     public DbSet<CompanyEInvoiceSettings> EInvoiceSettings => Set<CompanyEInvoiceSettings>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public void EnqueueOutboxMessage<TMessage>(TMessage message) where TMessage : class =>
+        OutboxMessages.Add(OutboxMessage.Create(message));
+
     public MasterDbContext(DbContextOptions<MasterDbContext> options)
         : base(options)
     {

@@ -93,6 +93,18 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.Property<int>("InvoiceScenario")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("LogoFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("LogoObjectKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<bool>("PriceIncludesVat")
                         .HasColumnType("boolean");
 

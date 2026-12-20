@@ -1,4 +1,5 @@
 using BuildingBlocks.Infrastructure.Security;
+using BuildingBlocks.Infrastructure.Storage;
 using Carter;
 using Inventory.Application.Barcodes;
 using Inventory.Application.Products;
@@ -49,6 +50,41 @@ public class InventoryModule : ICarterModule
         products.MapPut("/{id:guid}", async (Guid id, UpdateProductCommand command, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("product.update");
+
+        // ── Product Images ───────────────────────────────────────────
+        products.MapGet("/{productId:guid}/images", async (Guid productId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListProductImagesQuery(productId), ct)))
+            .RequirePermission("product.read");
+
+        products.MapPost("/{productId:guid}/images", async (Guid productId, IFormFile file, ISender sender, CancellationToken ct) =>
+        {
+            await using var stream = file.OpenReadStream();
+            var image = await sender.Send(
+                new UploadProductImageCommand(productId, stream, file.FileName, file.ContentType, file.Length),
+                ct);
+            return Results.Created($"/api/products/{productId}/images/{image.Id}", image);
+        })
+        .RequirePermission("product.update")
+        .DisableAntiforgery();
+
+        products.MapGet("/{productId:guid}/images/{imageId:guid}", async (
+            Guid productId, Guid imageId, HttpContext httpContext, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new DownloadProductImageQuery(productId, imageId), ct);
+            return StoredFileHttpResults.FromDownload(httpContext, result.File, result.Meta.OriginalFileName, inline: true);
+        }).RequirePermission("product.read");
+
+        products.MapPatch("/{productId:guid}/images/{imageId:guid}/primary", async (
+            Guid productId, Guid imageId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new SetPrimaryProductImageCommand(productId, imageId), ct)))
+            .RequirePermission("product.update");
+
+        products.MapDelete("/{productId:guid}/images/{imageId:guid}", async (
+            Guid productId, Guid imageId, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteProductImageCommand(productId, imageId), ct);
+            return Results.NoContent();
+        }).RequirePermission("product.update");
 
         // ── Barcodes ─────────────────────────────────────────────────
         var barcodes = app.MapGroup("/api/barcodes");
