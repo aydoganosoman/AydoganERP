@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using AydoganERP.WebAPI.Middleware;
 using AydoganERP.WebAPI.Services;
 using BuildingBlocks.Application.Common.Behaviours;
@@ -31,6 +31,7 @@ using Inventory.Application.Products;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Services;
+using BuildingBlocks.Infrastructure.Storage;
 using Inventory.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -106,6 +107,9 @@ builder.Services.AddValidatorsFromAssemblyContaining<SendInvoiceCommand>();
 // Encrypts integrator credentials; a missing or malformed key stops startup below.
 builder.Services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 
+// Object storage (MinIO); invalid configuration stops startup, and the bucket is ensured below.
+builder.Services.AddMinioStorage(builder.Configuration);
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
@@ -126,6 +130,8 @@ builder.Services.AddMassTransit(x =>
     x.SetKebabCaseEndpointNameFormatter();
     x.AddConsumers(typeof(Identity.Infrastructure.Consumers.TenantCreatedConsumer).Assembly);
     x.AddConsumers(typeof(Inventory.Infrastructure.Consumers.StockDocumentConsumer).Assembly);
+    x.AddConsumers(typeof(TenantManagement.Infrastructure.Consumers.TenantStorageProvisioningConsumer).Assembly);
+    x.AddConsumers(typeof(BuildingBlocks.Infrastructure.Storage.FileDeletionConsumer).Assembly);
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -144,6 +150,7 @@ builder.Services.AddMassTransit(x =>
 builder.Services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
 builder.Services.AddScoped<ITenantDirectory, TenantDirectory>();
 builder.Services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();
+builder.Services.AddScoped<MinioExistingTenantBackfill>();
 builder.Services.AddScoped<ITenantManagementDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
 builder.Services.AddHostedService<OutboxProcessor<MasterDbContext>>();
 builder.Services.AddHostedService<OutboxProcessor<Finance.Infrastructure.Data.FinanceDbContext>>();
@@ -371,6 +378,15 @@ using (var scope = app.Services.CreateScope())
     {
         throw new InvalidOperationException("ConnectionStrings:AppDb must use a role that cannot bypass row-level security.");
     }
+}
+
+// Ensure the MinIO bucket exists before serving requests.
+await app.Services.GetRequiredService<MinioBucketInitializer>().EnsureBucketExistsAsync();
+
+// TEMPORARY: Backfill MinIO folders for pre-existing tenants/companies. Remove once all environments are backfilled.
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<MinioExistingTenantBackfill>().RunAsync();
 }
 
 app.Run();

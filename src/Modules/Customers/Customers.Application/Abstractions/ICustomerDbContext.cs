@@ -7,6 +7,7 @@ namespace Customers.Application.Abstractions;
 public interface ICustomerDbContext
 {
     DbSet<Customer> Customers { get; }
+    DbSet<CustomerDocument> Documents { get; }
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

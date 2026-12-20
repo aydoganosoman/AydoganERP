@@ -19,6 +19,7 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
     public DbSet<CustomerNumber> Numbers => Set<CustomerNumber>();
     public DbSet<CustomerNote> Notes => Set<CustomerNote>();
     public DbSet<CustomerEInvoiceAlias> EInvoiceAliases => Set<CustomerEInvoiceAlias>();
+    public DbSet<CustomerDocument> Documents => Set<CustomerDocument>();
 
     public CustomerDbContext(DbContextOptions<CustomerDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext) { }
@@ -86,6 +87,27 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Iban).HasMaxLength(34).IsRequired();
             entity.Property(e => e.BankName).HasMaxLength(150).IsRequired();
+        });
+
+        modelBuilder.Entity<CustomerDocument>(entity =>
+        {
+            entity.ToTable("customer_documents", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CustomerId).IsRequired();
+            entity.Property(e => e.DocumentType).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.ObjectKey).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.OriginalFileName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.SizeBytes).IsRequired();
+            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasOne<Customer>().WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.CreatedAt });
         });
 
         modelBuilder.Entity<CustomerBranch>(entity =>

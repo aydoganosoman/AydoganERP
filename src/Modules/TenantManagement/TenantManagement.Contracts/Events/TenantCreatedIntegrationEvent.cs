@@ -7,5 +7,6 @@ public record TenantCreatedIntegrationEvent(
     string Name,
     string Subdomain,
     string? CustomDomain,
-    Guid? OwnerUserId
+    Guid? OwnerUserId,
+    Guid? DefaultCompanyId = null
 );

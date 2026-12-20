@@ -10,6 +10,7 @@ public interface IInventoryDbContext
     DbSet<Product> Products { get; }
     DbSet<ProductUnit> ProductUnits { get; }
     DbSet<ProductBarcode> ProductBarcodes { get; }
+    DbSet<ProductImage> ProductImages { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<BarcodeSequence> BarcodeSequences { get; }
     DbSet<StockDocument> StockDocuments { get; }

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import CityDistrictSelect from '@/components/common/CityDistrictSelect.vue';
+import CompanyLogoCard from '@/components/settings/CompanyLogoCard.vue';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { defaultScenarioOptions, rememberCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
@@ -428,5 +429,12 @@ async function saveDefaults() {
                 </fieldset>
             </template>
         </form>
+
+        <CompanyLogoCard
+            v-if="!isNew && selected"
+            :company-name="selected.name"
+            :is-current-company="isCurrentCompany"
+            :can-edit="canEditDefaults"
+        />
     </div>
 </template>

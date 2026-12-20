@@ -32,6 +32,10 @@ public partial class CompanyDefaults : ICompanyEntity
     /// <summary>The company's GS1 prefix for generated EAN-13 and carton barcodes; null uses the internal-use range.</summary>
     public string? Ean13Prefix { get; private set; }
 
+    public string? LogoObjectKey { get; private set; }
+    public string? LogoFileName { get; private set; }
+    public string? LogoContentType { get; private set; }
+
     private CompanyDefaults() { }
 
     public CompanyDefaults(Guid id)
@@ -74,6 +78,24 @@ public partial class CompanyDefaults : ICompanyEntity
         SalesDueDays = salesDueDays;
         StockFollowsDocuments = stockFollowsDocuments;
         Ean13Prefix = prefix;
+    }
+
+    public void SetLogo(string objectKey, string fileName, string contentType)
+    {
+        Guard.Against(string.IsNullOrWhiteSpace(objectKey), "Logo depolama anahtarı boş olamaz.");
+        Guard.Against(string.IsNullOrWhiteSpace(fileName), "Logo dosya adı boş olamaz.");
+        Guard.Against(string.IsNullOrWhiteSpace(contentType), "Logo içerik türü boş olamaz.");
+
+        LogoObjectKey = objectKey.Trim();
+        LogoFileName = fileName.Trim();
+        LogoContentType = contentType.Trim();
+    }
+
+    public void ClearLogo()
+    {
+        LogoObjectKey = null;
+        LogoFileName = null;
+        LogoContentType = null;
     }
 
     [GeneratedRegex("^[A-Z0-9]{1,10}$")]

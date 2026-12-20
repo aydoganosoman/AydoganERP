@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
 import LabelDialog from '@/components/inventory/LabelDialog.vue';
+import ProductImageGallery from '@/components/inventory/ProductImageGallery.vue';
 import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { barcodeSymbologies, gs1Hint, productTypes, type Product } from '@/lib/products';
@@ -358,6 +359,7 @@ async function save() {
                     <Tab value="general">Genel</Tab>
                     <Tab value="pricing">Fiyat ve Vergi</Tab>
                     <Tab value="units">Birimler ve Barkodlar</Tab>
+                    <Tab v-if="!isNew" value="images">Görseller</Tab>
                 </TabList>
                 <TabPanels>
                     <TabPanel value="general">
@@ -539,6 +541,9 @@ async function save() {
                                 <div><Button label="Barkod ekle" icon="pi pi-plus" size="small" severity="secondary" @click="addBarcode" /></div>
                             </section>
                         </fieldset>
+                    </TabPanel>
+                    <TabPanel v-if="!isNew" value="images">
+                        <ProductImageGallery :product-id="String(route.params.id)" :can-edit="canEdit" />
                     </TabPanel>
                 </TabPanels>
             </Tabs>

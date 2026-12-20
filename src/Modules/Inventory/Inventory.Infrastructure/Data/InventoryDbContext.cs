@@ -13,6 +13,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
     public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
@@ -95,6 +96,26 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
 
             // A scan must find one product and one unit within the company.
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Value }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProductImage>(entity =>
+        {
+            entity.ToTable("product_images", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ProductId).IsRequired();
+            entity.Property(e => e.ObjectKey).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.OriginalFileName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.SizeBytes).IsRequired();
+            entity.Property(e => e.IsPrimary).IsRequired();
+            entity.Property(e => e.SortOrder).IsRequired();
+            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasOne<Product>().WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.SortOrder });
         });
 
         modelBuilder.Entity<StockMovement>(entity =>

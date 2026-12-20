@@ -1,6 +1,7 @@
 using System.Threading;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
+using BuildingBlocks.Infrastructure.Storage;
 using Carter;
 using CompanySettings.Application;
 using Microsoft.AspNetCore.Builder;
@@ -37,6 +38,51 @@ public class CompanyDefaultsModule : ICarterModule
                 "/",
                 async (SaveCompanyDefaultsCommand command, ISender sender, CancellationToken ct) =>
                     Results.Ok(await sender.Send(command, ct))
+            )
+            .RequirePermission("company.update");
+
+        var logo = app.MapGroup("/api/company-settings/logo");
+        logo.MapGet(
+                "/meta",
+                async (ISender sender, CancellationToken ct) => Results.Ok(await sender.Send(new GetCompanyLogoMetaQuery(), ct))
+            )
+            .RequireAnyPermission(Readers);
+
+        logo.MapGet(
+                "/",
+                async (HttpContext httpContext, ISender sender, CancellationToken ct) =>
+                {
+                    var result = await sender.Send(new DownloadCompanyLogoQuery(), ct);
+                    return result is null
+                        ? Results.NotFound()
+                        : StoredFileHttpResults.FromDownload(httpContext, result.File, result.FileName, inline: true);
+                }
+            )
+            .RequireAnyPermission(Readers);
+
+        logo.MapPost(
+                "/",
+                async (IFormFile file, ISender sender, CancellationToken ct) =>
+                {
+                    await using var stream = file.OpenReadStream();
+                    return Results.Ok(
+                        await sender.Send(
+                            new UploadCompanyLogoCommand(stream, file.FileName, file.ContentType, file.Length),
+                            ct
+                        )
+                    );
+                }
+            )
+            .RequirePermission("company.update")
+            .DisableAntiforgery();
+
+        logo.MapDelete(
+                "/",
+                async (ISender sender, CancellationToken ct) =>
+                {
+                    await sender.Send(new DeleteCompanyLogoCommand(), ct);
+                    return Results.NoContent();
+                }
             )
             .RequirePermission("company.update");
     }
