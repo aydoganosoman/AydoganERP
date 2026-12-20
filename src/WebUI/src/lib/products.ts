@@ -1,3 +1,5 @@
+import api from '@/lib/axios';
+
 /** Barcode kinds the card can hold; the numbers are the API's BarcodeSymbology. */
 export const barcodeSymbologies = [
     { value: 0, label: 'Diğer / elle girilen', api: null },
@@ -105,3 +107,14 @@ export const productTypes = [
     { value: 0, label: 'Fiziksel ürün' },
     { value: 1, label: 'Hizmet' }
 ];
+
+/** The lookup row of one product, for a line that already names it; null when it is gone. */
+export async function lookupProduct(id: string): Promise<ProductLookup | null> {
+    try {
+        const { data: product } = await api.get<{ sku: string }>(`/products/${id}`);
+        const { data } = await api.get<ProductLookup[]>('/products/lookup', { params: { q: product.sku } });
+        return data.find((p) => p.id === id) ?? null;
+    } catch {
+        return null;
+    }
+}

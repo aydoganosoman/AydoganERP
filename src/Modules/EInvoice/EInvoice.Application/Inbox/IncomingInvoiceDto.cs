@@ -78,3 +78,11 @@ public record ReceiptLineInput(
 
 /// <param name="Issued">False when the purchase invoice was kept as a draft, or had been recorded before.</param>
 public record PurchaseRecordResult(Guid PurchaseInvoiceId, bool Issued, IReadOnlyList<string> Problems, IncomingInvoiceDto Invoice);
+
+public record PurchasePreviewSupplier(string? TaxNumber, string? Name, string? TaxOffice, string? City, string? District,
+    string? AddressLine, string? Email, string? Phone);
+
+public record PurchasePreviewLine(int LineNumber, string? ProductCode, string Description, string UnitCode, decimal Quantity,
+    decimal UnitPrice, Guid? ProductId, bool NoProduct);
+
+public record PurchasePreview(PurchasePreviewSupplier Supplier, IReadOnlyList<PurchasePreviewLine> Lines);

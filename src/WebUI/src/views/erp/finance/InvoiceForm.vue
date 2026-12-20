@@ -149,6 +149,10 @@ const dateOf = (value: string | null | undefined) => value?.split('T')[0] ?? '';
 async function load() {
     const { data } = await api.get(`/finance/invoices/${route.params.id}`);
     invoice.value = data;
+    // A received e-invoice kept as a draft is issued under its seller's number, which its notes open with.
+    if (data.status === 0 && data.invoiceType === 1 && data.ettn) {
+        supplierDocumentNumber.value = /^Gelen e-belge (\S+), ETTN/.exec(data.notes ?? '')?.[1] ?? '';
+    }
     if (data.status === 1 && data.lines.some((l: { productId?: string | null }) => l.productId)) void checkStock(data.id);
     form.value = {
         invoiceType: data.invoiceType,
@@ -313,10 +317,10 @@ async function saveClassification() {
     }
 }
 
-const { completingStock, stockPendingFor, checkStock, completeStock, followStock } = useDocumentStock('Invoice');
+const { completingStock, stockPendingFor, stockIncomplete, checkStock, completeStock, followStock } = useDocumentStock('Invoice');
 
 const canCompleteStock = computed(
-    () => invoice.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
+    () => invoice.value?.status === 1 && stockIncomplete.value && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
 );
 
 async function issueInvoice() {
@@ -677,7 +681,7 @@ function cancelInvoice() {
                     <Message v-if="directionWarning && isDraft" severity="warn" closable class="mb-3" @close="directionWarning = false">
                         Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
                     </Message>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :exported="isExport" :lineDefaults="lineDefaults" />
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :linkOnly="!isOutgoing && !!invoice?.ettn" :withholding="isWithholding" :exported="isExport" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">

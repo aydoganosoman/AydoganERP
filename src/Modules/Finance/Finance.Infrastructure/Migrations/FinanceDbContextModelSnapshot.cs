@@ -520,6 +520,40 @@ namespace Finance.Infrastructure.Migrations
                     b.ToTable("invoice_lines", "finance");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.SupplierProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SupplierKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("SupplierTaxNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "SupplierTaxNumber", "SupplierKey")
+                        .IsUnique();
+
+                    b.ToTable("supplier_products", "finance");
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.Vehicle", b =>
                 {
                     b.Property<Guid>("Id")

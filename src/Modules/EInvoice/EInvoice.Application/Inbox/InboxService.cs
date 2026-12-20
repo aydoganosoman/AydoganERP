@@ -346,7 +346,8 @@ public class InboxService
     /// Records the invoice as a purchase invoice from its UBL, once. It is issued when its lines come to the
     /// seller's totals, otherwise kept as a draft with the reasons.
     /// </summary>
-    public async Task<PurchaseRecordResult> RecordPurchaseAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<PurchaseRecordResult> RecordPurchaseAsync(Guid id, Guid? customerId,
+        IReadOnlyList<PurchaseLineChoice>? choices, CancellationToken cancellationToken)
     {
         var invoice = await LoadAsync(id, cancellationToken);
         if (invoice.PurchaseInvoiceId is { } recorded)
@@ -355,18 +356,40 @@ public class InboxService
         }
 
         invoice.EnsureCanRecordPurchase();
-        var (account, integrator) = await ConnectAsync(invoice, cancellationToken);
-        var ubl = await CallAsync(() => integrator.GetInboxUblAsync(account, invoice.Ettn, cancellationToken), cancellationToken);
-        var draft = UblInvoiceReader.Read(ubl.Content);
-        if (draft.Ettn != invoice.Ettn)
-        {
-            throw new IntegratorRejectedException($"Entegratör başka bir faturanın XML'ini verdi ({draft.Ettn}).");
-        }
-
-        var result = await _purchases.ImportAsync(draft, cancellationToken);
+        var draft = await ReadDraftAsync(invoice, cancellationToken);
+        var result = await _purchases.ImportAsync(draft, customerId, choices, cancellationToken);
         invoice.LinkPurchase(result.InvoiceId);
         await SaveAsync(cancellationToken);
         return new PurchaseRecordResult(result.InvoiceId, result.Issued, result.Problems, IncomingInvoiceDto.From(invoice, Now));
+    }
+
+    /// <summary>What recording the invoice would take: its seller and lines, with the products already known.</summary>
+    public async Task<PurchasePreview> PreviewPurchaseAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var invoice = await LoadAsync(id, cancellationToken);
+        invoice.EnsureCanRecordPurchase();
+        var draft = await ReadDraftAsync(invoice, cancellationToken);
+        var known = (await _purchases.MatchAsync(draft, cancellationToken)).ToDictionary(c => c.LineNumber);
+        var seller = draft.Seller;
+        return new PurchasePreview(
+            new PurchasePreviewSupplier(seller.TaxNumber, seller.Name, seller.TaxOffice, seller.City, seller.District,
+                seller.AddressLine, seller.Email, seller.Phone),
+            draft.Lines.Select((l, index) =>
+            {
+                var match = known.GetValueOrDefault(index + 1);
+                return new PurchasePreviewLine(index + 1, l.ProductCode, l.Description, l.UnitCode, l.Quantity, l.UnitPrice,
+                    match?.ProductId, match?.NoProduct ?? false);
+            }).ToList());
+    }
+
+    private async Task<PurchaseInvoiceDraft> ReadDraftAsync(IncomingInvoice invoice, CancellationToken cancellationToken)
+    {
+        var (account, integrator) = await ConnectAsync(invoice, cancellationToken);
+        var ubl = await CallAsync(() => integrator.GetInboxUblAsync(account, invoice.Ettn, cancellationToken), cancellationToken);
+        var draft = UblInvoiceReader.Read(ubl.Content);
+        return draft.Ettn == invoice.Ettn
+            ? draft
+            : throw new IntegratorRejectedException($"Entegratör başka bir faturanın XML'ini verdi ({draft.Ettn}).");
     }
 
     /// <summary>Sends the answer through the integrator, then records it.</summary>

@@ -8,13 +8,33 @@ namespace Inventory.Application.StockDocuments;
 
 /// <summary>
 /// Where a document stands for stock. <paramref name="Status"/> is "Pending" while its event has not arrived;
-/// <paramref name="Enabled"/> is false when completing found the company's setting off.
+/// <paramref name="Enabled"/> is false when completing found the company's setting off; <paramref name="Incomplete"/>
+/// is true while some goods of the document have not moved.
 /// </summary>
-public record StockDocumentDto(string Status, IReadOnlyList<string> Warnings, bool Enabled = true)
+public record StockDocumentDto(string Status, IReadOnlyList<string> Warnings, bool Enabled = true, bool Incomplete = false)
 {
-    public static StockDocumentDto Pending { get; } = new("Pending", []);
+    public static StockDocumentDto Pending { get; } = new("Pending", [], Incomplete: true);
 
-    public static StockDocumentDto From(StockDocument d, bool enabled = true) => new(d.Status.ToString(), d.Warnings, enabled);
+    public static StockDocumentDto From(StockDocument d, bool enabled = true) =>
+        new(d.Status.ToString(), d.Warnings, enabled, d.Status == StockDocumentStatus.SettingOff);
+
+    /// <summary><see cref="From"/>, with a posted document's goods checked against what has moved.</summary>
+    public static async Task<StockDocumentDto> OfAsync(IInventoryDbContext db, StockDocument d, CancellationToken cancellationToken)
+    {
+        var dto = From(d);
+        if (d.Status != StockDocumentStatus.Posted)
+        {
+            return dto;
+        }
+
+        var ids = d.Lines.Where(l => l.Quantity != 0).Select(l => l.ProductId).Distinct().ToArray();
+        var moved = db.StockMovements.Where(m => m.SourceType == d.SourceType && m.SourceId == d.SourceId).Select(m => m.ProductId);
+        return dto with
+        {
+            Incomplete = await db.Products.AnyAsync(
+                p => ids.Contains(p.Id) && p.ProductType == ProductType.Goods && !moved.Contains(p.Id), cancellationToken)
+        };
+    }
 }
 
 /// <summary>A document was issued elsewhere; move its goods once, if the company lets documents do that.</summary>
@@ -134,7 +154,7 @@ public class CompleteStockDocumentHandler(IInventoryDbContext db, IStockSettings
 
         document.Posted(await StockPoster.PostAsync(db, document, cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
-        return StockDocumentDto.From(document);
+        return await StockDocumentDto.OfAsync(db, document, cancellationToken);
     }
 }
 
@@ -148,7 +168,7 @@ public class GetStockDocumentHandler(IInventoryDbContext db, IStockSettings sett
             d => d.SourceType == request.SourceType && d.SourceId == request.SourceId, cancellationToken);
         if (document is not null)
         {
-            return StockDocumentDto.From(document);
+            return await StockDocumentDto.OfAsync(db, document, cancellationToken);
         }
 
         // A document issued before stock followed events has movements but no record of its own.

@@ -60,6 +60,16 @@ public class IssueInvoiceHandler : IRequestHandler<IssueInvoiceCommand, InvoiceD
         // Despatches billed on this invoice moved the goods when they were issued; the event says so.
         var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
         invoice.Issue(number, billsDespatches);
+
+        // Products linked on a received invoice's draft are remembered for the supplier's next one.
+        if (invoice.InvoiceType == InvoiceType.Incoming && invoice.Ettn is not null)
+        {
+            await SupplierProducts.RememberAsync(_db, invoice.Party.TaxNumber,
+                invoice.Lines.Where(l => l.ProductId is not null)
+                    .Select(l => (SupplierProduct.KeyOf(l.ProductCode, l.Description), l.ProductId)),
+                cancellationToken);
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
 
         return InvoiceDto.From(invoice);

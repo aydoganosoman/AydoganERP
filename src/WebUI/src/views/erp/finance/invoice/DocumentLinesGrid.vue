@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { AutoCompleteCompleteEvent, AutoCompleteOptionSelectEvent } from 'primevue/autocomplete';
 import api from '@/lib/axios';
-import type { ProductLookup } from '@/lib/products';
+import { lookupProduct, type ProductLookup } from '@/lib/products';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { computeInvoiceTotals, newLine, priceExcludingVat, type EditableLine, type LineAmounts } from '@/lib/invoiceTotals';
@@ -23,10 +23,12 @@ const props = withDefaults(
         exported?: boolean;
         /** Without the priced columns, still offer an optional unit price (a despatch may print one). */
         optionalPrice?: boolean;
+        /** A received invoice: its lines are the seller's, so picking a product only links it. */
+        linkOnly?: boolean;
         /** Values a new line opens with, e.g. the company's default VAT rate and unit. */
         lineDefaults?: Partial<EditableLine> | null;
     }>(),
-    { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, exported: false, optionalPrice: false, lineDefaults: null }
+    { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, exported: false, optionalPrice: false, linkOnly: false, lineDefaults: null }
 );
 
 const { options: unitOptions, unitName } = useUnitCodes();
@@ -91,6 +93,13 @@ watch(
             if (!id || lookups.value[id] || fetching.has(id)) continue;
             const line = lines.value.find((l) => l.productId === id);
             fetching.add(id);
+            // A received invoice's line carries the seller's code, which finds nothing here.
+            if (props.linkOnly) {
+                void lookupProduct(id)
+                    .then((p) => p && remember(p))
+                    .finally(() => fetching.delete(id));
+                continue;
+            }
             api.get<ProductLookup[]>('/products/lookup', { params: { q: line?.productCode || undefined } })
                 .then(({ data }) => data.forEach(remember))
                 .catch(() => undefined)
@@ -129,7 +138,7 @@ const priceNote = ref('');
 function changeUnit(line: EditableLine, previousUnit: string) {
     priceNote.value = '';
     const p = line.productId ? lookups.value[line.productId] : undefined;
-    if (!props.priced || !p || !p.units.some((u) => u.unitCode === line.unitCode)) return;
+    if (props.linkOnly || !props.priced || !p || !p.units.some((u) => u.unitCode === line.unitCode)) return;
     if (Math.abs(line.unitPrice - cardPrice(p, previousUnit)) < 0.005) {
         line.unitPrice = cardPrice(p, line.unitCode);
     } else {
@@ -140,6 +149,7 @@ function changeUnit(line: EditableLine, previousUnit: string) {
 function applyProduct(line: EditableLine, p: ProductLookup) {
     remember(p);
     line.productId = p.id;
+    if (props.linkOnly) return;
     line.productCode = p.sku;
     line.description = p.name;
     line.unitCode = p.unitCode || DEFAULT_UNIT_CODE;
@@ -199,10 +209,24 @@ async function addScanned(code: string) {
     }
 }
 
+// A received invoice keeps the seller's wording, so its product is searched for in a box of its own.
+const typed = reactive(new Map<EditableLine, string>());
+
+function linkProduct(line: EditableLine, value: string | ProductLookup | null) {
+    if (value && typeof value === 'object') {
+        remember(value);
+        line.productId = value.id;
+        typed.delete(line);
+    } else {
+        line.productId = null;
+        typed.set(line, value ?? '');
+    }
+}
+
 // The AutoComplete edits the description; typing over a picked product unlinks it.
 function setDescription(line: EditableLine, value: string | ProductLookup | null) {
     if (value && typeof value === 'object') return;
-    if (line.productId && value !== line.description) {
+    if (!props.linkOnly && line.productId && value !== line.description) {
         line.productId = null;
     }
     line.description = value ?? '';
@@ -254,7 +278,21 @@ defineExpose({ addLine });
             </Column>
             <Column header="Mal / Hizmet" style="min-width: 16rem">
                 <template #body="{ data }">
-                    <AutoComplete :modelValue="data.description" @update:modelValue="setDescription(data, $event)" :suggestions="suggestions" optionLabel="name" :delay="250"
+                    <template v-if="linkOnly">
+                        <div>{{ data.description }}</div>
+                        <small v-if="data.productCode" class="text-muted-color block mb-1">Satıcı kodu {{ data.productCode }}</small>
+                        <AutoComplete :modelValue="data.productId ? lookups[data.productId] : typed.get(data)" @update:modelValue="linkProduct(data, $event)"
+                            :suggestions="suggestions" optionLabel="name" :delay="250" dropdown forceSelection :disabled="disabled" fluid
+                            placeholder="Bizdeki ürünü seçin" :aria-label="`${data.description} için ürün`" @complete="searchProducts">
+                            <template #option="{ option }">
+                                <div class="flex justify-between gap-3 w-full">
+                                    <span>{{ option.name }}</span>
+                                    <span class="text-sm text-muted-color">{{ option.sku }}</span>
+                                </div>
+                            </template>
+                        </AutoComplete>
+                    </template>
+                    <AutoComplete v-else :modelValue="data.description" @update:modelValue="setDescription(data, $event)" :suggestions="suggestions" optionLabel="name" :delay="250"
                         :disabled="disabled" placeholder="Ürün arayın ya da yazın" fluid :class="!data.description ? 'field-required' : ''"
                         @complete="searchProducts" @option-select="pickProduct(data, $event)">
                         <template #option="{ option }">
@@ -264,7 +302,7 @@ defineExpose({ addLine });
                             </div>
                         </template>
                     </AutoComplete>
-                    <small v-if="data.productCode" class="text-muted-color">{{ data.productCode }}</small>
+                    <small v-if="!linkOnly && data.productCode" class="text-muted-color">{{ data.productCode }}</small>
                 </template>
             </Column>
             <Column header="Miktar" style="min-width: 6rem">

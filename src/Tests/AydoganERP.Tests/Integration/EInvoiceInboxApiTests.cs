@@ -132,7 +132,8 @@ public class EInvoiceInboxApiTests
         Assert.Equal("application/xml", xml.Content.Headers.ContentType?.MediaType);
         Assert.Equal(received.Xml, await xml.Content.ReadAsByteArrayAsync());
 
-        var recorded = await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token);
+        var recorded = await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token,
+            new { lines = new[] { new { lineNumber = 1, noProduct = true } } });
         Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
         var result = await recorded.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(result.GetProperty("issued").GetBoolean(), result.ToString());
@@ -154,6 +155,71 @@ public class EInvoiceInboxApiTests
         Assert.Equal(purchaseId, again.GetProperty("purchaseInvoiceId").GetGuid());
         var incoming = await GetJsonAsync("/api/finance/invoices?type=1", token);
         Assert.Equal(1, incoming.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task ReceivedInvoice_WithAnUnmatchedLine_IsKeptAsADraft_AndTheProductPickedIsRemembered()
+    {
+        var username = NewUsername();
+        var first = Received("SAT2026000000081");
+        var token = await AccountAsync(username, BienProvider);
+        _fixture.Bien.Inbox.Add(username, first);
+        var id = (await WaitForInboxAsync(token, 1))[0].GetProperty("id").GetGuid();
+
+        var draft = await (await SendAsync(HttpMethod.Post, $"/api/einvoice/inbox/{id}/purchase", token))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(draft.GetProperty("issued").GetBoolean());
+        Assert.Contains(draft.GetProperty("problems").EnumerateArray(), p => p.GetString()!.Contains("eşleştirilmedi"));
+
+        // The product is linked on the draft and the invoice issued; the supplier's next one comes matched.
+        var purchase = await GetJsonAsync($"/api/finance/invoices/{draft.GetProperty("purchaseInvoiceId").GetGuid()}", token);
+        var created = await SendAsync(HttpMethod.Post, "/api/products/", token,
+            new { name = "Konteyner", sku = Guid.NewGuid().ToString("N"), salesPrice = 10m });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var productId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var line = purchase.GetProperty("lines")[0];
+        var update = await SendAsync(HttpMethod.Put, $"/api/finance/invoices/{purchase.GetProperty("id").GetGuid()}", token, new
+        {
+            invoiceDate = purchase.GetProperty("invoiceDate").GetDateTime(),
+            party = purchase.GetProperty("party"),
+            documentType = purchase.GetProperty("documentType").GetInt32(),
+            scenario = purchase.GetProperty("scenario").GetInt32(),
+            kind = purchase.GetProperty("kind").GetInt32(),
+            lines = new[]
+            {
+                new
+                {
+                    productId,
+                    productCode = line.GetProperty("productCode").GetString(),
+                    description = line.GetProperty("description").GetString(),
+                    unitCode = line.GetProperty("unitCode").GetString(),
+                    quantity = line.GetProperty("quantity").GetDecimal(),
+                    unitPrice = line.GetProperty("unitPrice").GetDecimal(),
+                    discountRate = line.GetProperty("discountRate").GetDecimal(),
+                    vatRate = line.GetProperty("vatRate").GetDecimal()
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var issued = await SendAsync(HttpMethod.Post, $"/api/finance/invoices/{purchase.GetProperty("id").GetGuid()}/issue", token,
+            new { documentNumber = "SAT2026000000081" });
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+
+        var second = Received("SAT2026000000082");
+        _fixture.Bien.Inbox.Add(username, second);
+        await SendAsync(HttpMethod.Post, "/api/einvoice/inbox/sync", token);
+        var secondId = (await WaitForInboxAsync(token, 2)).Single(i => i.GetProperty("ettn").GetGuid() == second.Ettn)
+            .GetProperty("id").GetGuid();
+        var preview = await GetJsonAsync($"/api/einvoice/inbox/{secondId}/purchase", token);
+        Assert.Equal(productId, preview.GetProperty("lines")[0].GetProperty("productId").GetGuid());
+
+        static FakeInboxInvoice Received(string number)
+        {
+            var received = new FakeInboxInvoice { Status = "SentToGib", Profile = "TEMELFATURA", Number = number };
+            received.Xml = UblInvoiceReaderTests.Xml(EDocumentSamples.Document() with { Ettn = received.Ettn, DocumentNumber = number });
+            return received;
+        }
     }
 
     [Fact]

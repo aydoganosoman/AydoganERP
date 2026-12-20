@@ -117,7 +117,7 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 return received is null
                     ? Result<object?>(null, false, "Belge bulunamadı.", "E404")
                     : Result(new { id = received.Id, invoiceETTN = ettn, docNo = received.Number, invoiceStatusText = received.Status,
-                        envelopeStatusCode = "1300", envelopeStatusText = "Başarıyla tamamlandı", eDocumentType = 1 });
+                        envelopeStatusCode = 1300, envelopeStatusText = "Başarıyla tamamlandı", eDocumentType = 1 });
             case "/api/InvoiceInbox/getInvoiceInboxPdfAsZip":
                 return received is null ? Result<object?>(null, false, "Belge bulunamadı.", "E404") : Result(ZipWithPdf(ettn!));
             case "/api/InvoiceInbox/getInvoiceInboxUBLXMLWithEnvelopeInfoAsZip":
@@ -205,7 +205,7 @@ public sealed class FakeMySoftServer : HttpMessageHandler
 
                 return path.EndsWith("PdfAsZip")
                     ? Result(ZipWithPdf(despatchEttn!))
-                    : Result(new { envelopeIdentifier = Guid.NewGuid(), despatchTypeStrAsZip = Zip(despatchEttn + ".xml", despatch.Xml!) });
+                    : Result(new { envelopeIdentifier = Guid.NewGuid(), despatchAdviceTypeStrAsZip = Zip(despatchEttn + ".xml", despatch.Xml!) });
             }
             case "/api/ReceiptOutbox/receiptOutbox":
             {
@@ -251,7 +251,7 @@ public sealed class FakeMySoftServer : HttpMessageHandler
             }
             case "/api/InvoiceOutbox/getInvoiceOutboxStatus":
                 return ettn != null && _statuses.TryGetValue(ettn, out var status)
-                    ? Result(new { id = 1, invoiceETTN = ettn, invoiceStatusText = status, gibEnvelopeStatusCode = 1300,
+                    ? Result(new { id = 1, invoiceETTN = ettn, invoiceStatusText = status, envelopeStatusCode = 1300,
                         envelopeStatusText = "Başarıyla tamamlandı", declineReason = status == "RED" ? "Fiyat hatalı" : null })
                     : Result<object?>(null, false, "Belge bulunamadı.", "E404");
             case "/api/InvoiceOutbox/getInvoiceOutboxPdfAsZip":

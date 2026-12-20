@@ -33,7 +33,7 @@ internal sealed record MySoftStatus(
     string? InvoiceStatusText,
     string? DeclineReason,
     string? EnvelopeIdentifier,
-    int GibEnvelopeStatusCode,
+    int? EnvelopeStatusCode,
     string? EnvelopeStatusText);
 
 internal sealed record MySoftGibAccount(string? GibAccountName, string? IdentifierNumber, List<MySoftGibAlias>? GibAccountAliasList);
@@ -183,7 +183,7 @@ internal sealed record MySoftInboxStatus(
     string? InvoiceETTN,
     string? DocNo,
     string? InvoiceStatusText,
-    string? EnvelopeStatusCode,
+    int? EnvelopeStatusCode,
     string? EnvelopeStatusText);
 
 internal sealed record MySoftName(string? Name);
@@ -268,7 +268,7 @@ internal sealed record MySoftDespatchInboxQuery(string StartDate, string EndDate
 internal sealed record MySoftDespatchInboxItem(long Id, string? DespatchStatusText, string? Ettn, string? DocNo, string? DocDate,
     string? VknTckn, string? AccountName, string? CreateDate);
 
-internal sealed record MySoftDespatchInboxUbl(string? EnvelopeIdentifier, byte[]? DespatchTypeStrAsZip);
+internal sealed record MySoftDespatchInboxUbl(string? EnvelopeIdentifier, byte[]? DespatchAdviceTypeStrAsZip);
 
 /// <summary>A receipt advice for api/ReceiptOutbox/receiptOutbox; MySoft writes and numbers its UBL.</summary>
 internal sealed record MySoftReceiptRequest(string DespatchEttn, string Ettn, string DocDate, string DocTime,
