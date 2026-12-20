@@ -173,13 +173,21 @@ public class PublicSectorAndCancelTests
     }
 
     [Fact]
-    public async Task MySoft_CannotCancelEArchive_AndSaysSo()
+    public async Task MySoft_CancelsAnEArchiveInvoice()
     {
+        var ettn = Guid.NewGuid();
+        _mySoft.SetStatus(ettn, "ONAYLANDI");
+
+        await _mySoftIntegrator.CancelEArchiveAsync(MySoftAccount(), ettn, new DateTime(2026, 12, 20, 22, 30, 0, DateTimeKind.Utc),
+            CancellationToken.None);
+
+        var query = System.Web.HttpUtility.ParseQueryString(_mySoft.Requests.Last().Query);
+        Assert.Equal("2026-12-21 01:30", query["cancelDate"]);
+        Assert.Equal("PORTAL", query["cancelType"]);
+
         var refused = await Assert.ThrowsAsync<IntegratorRejectedException>(() =>
             _mySoftIntegrator.CancelEArchiveAsync(MySoftAccount(), Guid.NewGuid(), DateTime.UtcNow, CancellationToken.None));
-
-        Assert.Contains("desteklenmiyor", refused.Message);
-        Assert.Empty(_mySoft.Requests);
+        Assert.Contains("Fatura bulunamadı", refused.Message);
     }
 
     // --- Bien: e-archive cancellation ---------------------------------------------------------------------

@@ -145,6 +145,15 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                 }
 
                 return Result(received is not null);
+            case "/api/InvoiceOutbox/cancelEArchiveInvoice":
+                var cancelled = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["invoiceETTN"]!;
+                var known = _statuses.ContainsKey(cancelled);
+                if (known)
+                {
+                    _statuses[cancelled] = "IPTAL_EDILDI";
+                }
+
+                return Result(known, known, known ? null : "Fatura bulunamadı.", known ? null : "E404");
             case "/api/InvoiceOutbox/invoiceOutbox":
             {
                 var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
@@ -259,6 +268,8 @@ public sealed class FakeMySoftServer : HttpMessageHandler
                         gibAccountAliasList = new object[]
                         {
                             new { alias = "urn:mail:defaultpk@kayitli.com", aliasType = 1, gibDocumentType = 1, aliasDeleteDate = (DateTime?)null },
+                            new { alias = "urn:mail:defaultgb@kayitli.com", aliasType = 2, gibDocumentType = 1, aliasDeleteDate = (DateTime?)null },
+                            new { alias = "urn:mail:irsaliyepk@kayitli.com", aliasType = 1, gibDocumentType = 2, aliasDeleteDate = (DateTime?)null },
                             new { alias = "urn:mail:eski@kayitli.com", aliasType = 1, gibDocumentType = 1, aliasDeleteDate = (DateTime?)new DateTime(2024, 1, 1) }
                         }
                     })

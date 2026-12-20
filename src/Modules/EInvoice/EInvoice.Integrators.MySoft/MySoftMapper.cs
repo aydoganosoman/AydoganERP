@@ -48,7 +48,8 @@ internal static class MySoftMapper
             OrderNo = document.OrderReference?.Number,
             OrderDate = document.OrderReference is { } order ? UsDate(order.Date) : null,
             WaybillInfo = (document.DespatchReferences ?? [])
-                .Select(r => new MySoftWaybillInfo(r.Number, UsDate(r.Date)))
+                // Unlike the other dates, and unlike its documentation, the service takes this one as yyyy-MM-dd.
+                .Select(r => new MySoftWaybillInfo(r.Number, (r.Date + TurkeyOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))
                 .ToList(),
             Notes = InvoiceNotes(document),
             // E-archive goes to no inbox, so it carries no alias.
@@ -244,11 +245,13 @@ internal static class MySoftMapper
     }
 
     /// <summary>MySoft's status words, from its outbox API.</summary>
-    public static DocumentStatus ToStatus(MySoftStatus status)
+    public static DocumentStatus ToStatus(MySoftStatus status, EDocumentKind kind = EDocumentKind.EInvoice)
     {
         var text = status.InvoiceStatusText?.Trim().ToUpperInvariant();
         var state = text switch
         {
+            // Nobody answers an e-archive invoice, so GİB's approval is the end of it.
+            "ONAYLANDI" when kind == EDocumentKind.EArchive => DocumentState.Accepted,
             "ALICIYA_ULASTI" or "KABUL_KUYRUGUNDA" or "RED_KUYRUGUNDA" or "YANIT_BEKLENIYOR" or "ONAYLANDI" => DocumentState.Delivered,
             "KABUL" => DocumentState.Accepted,
             "RED" => DocumentState.Rejected,

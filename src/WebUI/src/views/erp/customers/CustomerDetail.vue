@@ -418,8 +418,11 @@ async function fetchAliases() {
         const data = await findTaxpayer(taxNumber);
         const existing = new Set(form.value.eInvoiceAliases.map((a) => aliasKey(a.alias, a.documentKind)));
         let added = 0;
-        for (const alias of data.aliases) {
-            const kind: EInvoiceDocumentKind = /irsaliye|despatch/i.test(alias) ? 2 : 1;
+        // Where the integrator does not say which document a box is for, its name is the only clue.
+        const found = data.despatchAliases
+            ? [...data.aliases.map((alias) => ({ alias, kind: 1 })), ...data.despatchAliases.map((alias) => ({ alias, kind: 2 }))]
+            : data.aliases.map((alias) => ({ alias, kind: /irsaliye|despatch/i.test(alias) ? 2 : 1 }));
+        for (const { alias, kind } of found as { alias: string; kind: EInvoiceDocumentKind }[]) {
             if (existing.has(aliasKey(alias, kind))) continue;
             existing.add(aliasKey(alias, kind));
             form.value.eInvoiceAliases.push({ id: null, alias, documentKind: kind, isDefault: false });

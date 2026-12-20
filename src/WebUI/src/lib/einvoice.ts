@@ -114,6 +114,7 @@ export interface Taxpayer {
     taxNumber: string;
     name: string;
     aliases: string[];
+    despatchAliases?: string[] | null;
 }
 
 export interface Paged<T> {
