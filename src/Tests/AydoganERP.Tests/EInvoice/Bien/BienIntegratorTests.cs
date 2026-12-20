@@ -170,6 +170,7 @@ public class BienIntegratorTests
         Assert.Equal("98.99", Text(ubls[0], Cac + "LegalMonetaryTotal", Cbc + "PayableAmount"));
         Assert.Equal("ABC2026000000000", Text(ubls[1], Cac + "BillingReference", Cac + "InvoiceDocumentReference", Cbc + "ID"));
         Assert.Equal("2026-12-01", Text(ubls[1], Cac + "BillingReference", Cac + "InvoiceDocumentReference", Cbc + "IssueDate"));
+        Assert.Equal("IADE", Text(ubls[1], Cac + "BillingReference", Cac + "InvoiceDocumentReference", Cbc + "DocumentTypeCode"));
         Assert.Equal("IADE", Text(ubls[1], Cbc + "InvoiceTypeCode"));
         Assert.Equal("USD", Text(ubls[2], Cbc + "DocumentCurrencyCode"));
         Assert.Equal("34.5", Text(ubls[2], Cac + "PricingExchangeRate", Cbc + "CalculationRate"));

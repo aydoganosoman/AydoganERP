@@ -175,13 +175,14 @@ public static class UblInvoiceWriter
                     Basic("CurrencyCode", currency)));
     }
 
-    /// <summary>A return names the invoice it returns.</summary>
+    /// <summary>A return names the invoice it returns; GİB counts the reference only when its type code says IADE.</summary>
     private static XElement? BillingReference(InvoiceDocument document) =>
         document is { Kind: DocumentInvoiceKind.Return, ReturnInvoiceNumber: { } number }
             ? new XElement(Cac + "BillingReference",
                 new XElement(Cac + "InvoiceDocumentReference",
                     Basic("ID", number),
-                    document.ReturnInvoiceDate is { } date ? Basic("IssueDate", Date(date + TurkeyOffset)) : null))
+                    document.ReturnInvoiceDate is { } date ? Basic("IssueDate", Date(date + TurkeyOffset)) : null,
+                    Basic("DocumentTypeCode", "IADE")))
             : null;
 
     /// <summary>Says who signs; the integrator puts the signature itself in the extensions.</summary>
