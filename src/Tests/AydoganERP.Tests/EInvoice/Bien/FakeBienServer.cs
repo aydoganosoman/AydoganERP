@@ -112,6 +112,7 @@ public sealed class FakeBienServer : HttpMessageHandler
         return call.Name.LocalName switch
         {
             "SendInvoice" => Send(call),
+            "MoveToDraftStatus" => MoveToDraft(call),
             "ValidateInvoice" => Result("ValidateInvoice", true, null, flag: true),
             "QueryOutboxInvoiceStatus" => Status(call),
             "GetOutboxInvoicePdf" => PdfOf(call),
@@ -145,8 +146,15 @@ public sealed class FakeBienServer : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("<html>busy</html>") };
         }
 
+        // Bien takes an ETTN it already holds only as a draft.
+        if (_statuses.TryGetValue(ettn, out var held) && held != "Draft")
+        {
+            return Result("SendInvoice", false,
+                $"Sadece Taslak durumundaki bir fatura üzerinde değişiklik işlemi yapabilirsiniz, aynı UUID'ye sahip ve taslak durumunda olmayan bir fatura zaten sistemde mevcut. UUID: '{ettn}'");
+        }
+
         SentInvoices.Enqueue(info);
-        _statuses.TryAdd(ettn, "Queued");
+        _statuses[ettn] = "Queued";
         if (name.Contains("KAYIP"))
         {
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
@@ -156,6 +164,13 @@ public sealed class FakeBienServer : HttpMessageHandler
         return Result("SendInvoice", true, null, new XElement(Tns + "Value",
             new XAttribute("Id", id), new XAttribute("Number", ubl.Element(Cbc + "ID")!.Value),
             new XAttribute("InvoiceScenario", "eInvoice")));
+    }
+
+    private HttpResponseMessage MoveToDraft(XElement call)
+    {
+        var ettn = Guid.Parse(call.Element(Tns + "invoiceIds")!.Element(Tns + "string")!.Value);
+        var moved = _statuses.TryUpdate(ettn, "Draft", "Error");
+        return Result("MoveToDraftStatus", moved, moved ? null : "Fatura taslağa alınamaz.", flag: moved);
     }
 
     private HttpResponseMessage SendDespatch(XElement call)

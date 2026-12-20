@@ -125,8 +125,10 @@ public class EInvoiceApiTests
 
         var retried = await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{invoice.Id}/retry", account.Token);
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        // Bien holds the failed one under the same ETTN, so it is moved to draft and replaced.
         await WaitForStatusAsync(account.Token, invoice.Id, Processing);
         Assert.Equal(2, _fixture.Bien.SendCount(invoice.Ettn));
+        Assert.Empty(_fixture.Bien.SchemaErrors);
     }
 
     [Fact]

@@ -44,8 +44,14 @@ public class BienIntegrator : IEInvoiceIntegrator, IDespatchAnswerReader
         CancellationToken cancellationToken)
     {
         var invoice = ToInvoiceInfo(document, seller, _time.GetUtcNow().UtcDateTime);
-        var result = await _soap.CallAsync(Endpoint(account), account, "SendInvoice",
+        Task<XElement> Send() => _soap.CallAsync(Endpoint(account), account, "SendInvoice",
             new XElement(Service + "invoices", invoice), cancellationToken);
+        var result = await Send();
+        if (!Succeeded(result) && await ReopenFailedAsync(account, document.Ettn, cancellationToken))
+        {
+            result = await Send();
+        }
+
         if (!Succeeded(result))
         {
             throw new IntegratorRejectedException(Clean(Message(result), account) ?? "Bien belgeyi gerekçe belirtmeden reddetti.");
@@ -63,6 +69,28 @@ public class BienIntegrator : IEInvoiceIntegrator, IDespatchAnswerReader
         return new SendResult(id, number is { Length: > 0 } && number != document.DocumentNumber
             ? $"Bien belgeye {number} numarasını verdi."
             : Clean(Message(result), account));
+    }
+
+    /// <summary>
+    /// Bien keeps an invoice that failed there and takes the same ETTN again only as a draft, so a failed one is
+    /// moved back to draft for the corrected invoice to replace it. One already a draft, left by an attempt that
+    /// got no further, needs no move. Anything else Bien holds is left alone.
+    /// </summary>
+    private async Task<bool> ReopenFailedAsync(EInvoiceCredentials account, Guid ettn, CancellationToken cancellationToken)
+    {
+        var query = await _soap.CallAsync(Endpoint(account), account, "QueryOutboxInvoiceStatus",
+            new XElement(Service + "invoiceIds", new XElement(Service + "string", ettn.ToString())), cancellationToken);
+        var status = Succeeded(query) ? query.Element(Service + "Value")?.Attribute("Status")?.Value : null;
+        if (status != "Error")
+        {
+            return status == "Draft";
+        }
+
+        var moved = await _soap.CallAsync(Endpoint(account), account, "MoveToDraftStatus",
+            new XElement(Service + "invoiceIds", new XElement(Service + "string", ettn.ToString())), cancellationToken);
+        return Succeeded(moved)
+            ? true
+            : throw new IntegratorRejectedException(Clean(Message(moved), account) ?? "Bien hatalı faturayı taslağa alamadı.");
     }
 
     /// <summary>
