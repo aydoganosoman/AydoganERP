@@ -1,5 +1,6 @@
 using System.Globalization;
 using BuildingBlocks.Domain.Common;
+using Finance.Application.Invoices;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
@@ -10,7 +11,8 @@ namespace Finance.Infrastructure.Services;
 
 /// <summary>
 /// Records a received e-invoice as an incoming invoice. It is issued under the seller's number when the invoice's
-/// own calculation comes to the seller's totals; otherwise it stays a draft for someone to look at.
+/// own calculation comes to the seller's totals and every line is a product or is said to have none; otherwise it
+/// stays a draft for someone to look at.
 /// </summary>
 public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 {
@@ -18,7 +20,26 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 
     public PurchaseInvoiceImporter(FinanceDbContext db) => _db = db;
 
-    public async Task<PurchaseInvoiceImportResult> ImportAsync(PurchaseInvoiceDraft draft, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<PurchaseLineChoice>> MatchAsync(PurchaseInvoiceDraft draft,
+        CancellationToken cancellationToken = default) =>
+        InTransactionAsync<IReadOnlyList<PurchaseLineChoice>>(async () =>
+        {
+            var known = await SupplierProducts.LoadAsync(_db, draft.Seller.TaxNumber?.Trim(), cancellationToken);
+            return draft.Lines.Select((line, index) =>
+                    known.TryGetValue(SupplierProduct.KeyOf(line.ProductCode, line.Description), out var productId)
+                        ? new PurchaseLineChoice(index + 1, productId, productId is null)
+                        : null)
+                .OfType<PurchaseLineChoice>()
+                .ToList();
+        }, cancellationToken);
+
+    public Task<PurchaseInvoiceImportResult> ImportAsync(PurchaseInvoiceDraft draft, Guid? customerId = null,
+        IReadOnlyList<PurchaseLineChoice>? choices = null, CancellationToken cancellationToken = default) =>
+        // Recorded before (the e-invoice side may have failed to note it): hand back the same invoice.
+        InTransactionAsync(async () => await ExistingAsync(draft.Ettn, cancellationToken)
+            ?? await AddAsync(draft, customerId, choices ?? [], cancellationToken), cancellationToken);
+
+    private async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
     {
         // RLS only lets rows in inside a transaction; join the caller's when there is one.
         var ownTransaction = _db.Database.CurrentTransaction is null
@@ -26,8 +47,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
             : null;
         try
         {
-            // Recorded before (the e-invoice side may have failed to note it): hand back the same invoice.
-            var result = await ExistingAsync(draft.Ettn, cancellationToken) ?? await AddAsync(draft, cancellationToken);
+            var result = await work();
             if (ownTransaction is not null)
             {
                 await ownTransaction.CommitAsync(cancellationToken);
@@ -55,15 +75,54 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
             : new PurchaseInvoiceImportResult(existing.Id, existing.Status == InvoiceStatus.Issued, []);
     }
 
-    private async Task<PurchaseInvoiceImportResult> AddAsync(PurchaseInvoiceDraft draft, CancellationToken cancellationToken)
+    private async Task<PurchaseInvoiceImportResult> AddAsync(PurchaseInvoiceDraft draft, Guid? customerId,
+        IReadOnlyList<PurchaseLineChoice> choices, CancellationToken cancellationToken)
     {
-        var invoice = Invoice.Create(InvoiceType.Incoming, Header(draft));
+        var invoice = Invoice.Create(InvoiceType.Incoming, Header(draft) with { CustomerId = customerId });
         invoice.RecordReceivedEttn(draft.Ettn);
-        invoice.ReplaceLines(draft.Lines.Select(l => new InvoiceLineData(null, l.Description, l.Quantity, l.UnitPrice,
+        var seller = invoice.Party.TaxNumber;
+        var known = await SupplierProducts.LoadAsync(_db, seller, cancellationToken);
+        var chosen = choices.GroupBy(c => c.LineNumber).ToDictionary(g => g.Key, g => g.Last());
+        var links = new List<(string Key, Guid? ProductId)>();
+        var products = new List<Guid?>();
+        var cleared = new List<string>();
+        var unmatched = 0;
+        foreach (var (line, index) in draft.Lines.Select((l, i) => (l, i)))
+        {
+            var key = SupplierProduct.KeyOf(line.ProductCode, line.Description);
+            Guid? productId = null;
+            if (chosen.TryGetValue(index + 1, out var choice))
+            {
+                // A choice with neither takes back what was remembered: the user cleared it.
+                if (choice.NoProduct || choice.ProductId is not null)
+                {
+                    productId = choice.NoProduct ? null : choice.ProductId;
+                    links.Add((key, productId));
+                }
+                else
+                {
+                    cleared.Add(key);
+                    unmatched++;
+                }
+            }
+            else if (!known.TryGetValue(key, out productId))
+            {
+                unmatched++;
+            }
+
+            products.Add(productId);
+        }
+
+        invoice.ReplaceLines(draft.Lines.Select((l, i) => new InvoiceLineData(products[i], l.Description, l.Quantity, l.UnitPrice,
             l.VatRate, l.ProductCode, l.UnitCode, l.DiscountRate, l.VatExemptionCode, l.VatExemptionReason,
             l.WithholdingCode, l.WithholdingRate)));
 
         var problems = invoice.GetIssueProblems().ToList();
+        if (unmatched > 0)
+        {
+            problems.Add($"{unmatched} kalem bir ürünle eşleştirilmedi; taslakta ürününü seçip faturayı işleyin.");
+        }
+
         if (invoice.VatTotal != draft.VatTotal || invoice.PayableTotal != draft.PayableTotal)
         {
             problems.Add(string.Format(CultureInfo.InvariantCulture,
@@ -73,7 +132,6 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 
         // Two sellers can print the same number; one seller cannot.
         var number = draft.DocumentNumber.Trim();
-        var seller = invoice.Party.TaxNumber;
         if (await _db.Invoices.AnyAsync(i => i.InvoiceType == InvoiceType.Incoming && i.DocumentNumber == number
                 && i.Party.TaxNumber == seller, cancellationToken))
         {
@@ -86,6 +144,8 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         }
 
         _db.Invoices.Add(invoice);
+        await SupplierProducts.ForgetAsync(_db, seller, cleared.Except(links.Select(l => l.Key)).ToList(), cancellationToken);
+        await SupplierProducts.RememberAsync(_db, seller, links, cancellationToken);
         try
         {
             await _db.SaveChangesAsync(cancellationToken);

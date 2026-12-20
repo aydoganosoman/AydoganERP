@@ -23,6 +23,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     public DbSet<DespatchLine> DespatchLines => Set<DespatchLine>();
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
@@ -79,6 +80,16 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
 
         // No tenant column and no row-level security: the background processor publishes every company's messages.
         modelBuilder.ConfigureOutbox(Schema);
+
+        modelBuilder.Entity<SupplierProduct>(entity =>
+        {
+            entity.ToTable("supplier_products", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SupplierTaxNumber).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.SupplierKey).HasMaxLength(SupplierProduct.MaxKeyLength).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SupplierTaxNumber, e.SupplierKey }).IsUnique();
+        });
 
         modelBuilder.Entity<Invoice>(entity =>
         {

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Finance.Contracts;
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
@@ -150,8 +152,14 @@ public class EInvoiceModule : ICarterModule
         }).RequirePermission("einvoice.read");
 
         // It writes a Finance invoice, so it needs both modules' permission.
-        inbox.MapPost("/{id:guid}/purchase", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new RecordPurchaseInvoiceCommand(id), ct)))
+        inbox.MapGet("/{id:guid}/purchase", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new PreviewPurchaseInvoiceQuery(id), ct)))
+            .RequirePermission("einvoice.read")
+            .RequirePermission("finance.create");
+
+        // The body is optional: without it only what was remembered for the supplier is linked.
+        inbox.MapPost("/{id:guid}/purchase", async (Guid id, [FromBody] RecordPurchaseRequest? body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new RecordPurchaseInvoiceCommand(id, body?.CustomerId, body?.Lines), ct)))
             .RequirePermission("einvoice.read")
             .RequirePermission("finance.create");
 
@@ -198,6 +206,7 @@ public class EInvoiceModule : ICarterModule
     }
 }
 
+public record RecordPurchaseRequest(Guid? CustomerId, IReadOnlyList<PurchaseLineChoice>? Lines);
 public record RejectIncomingInvoiceRequest(string? Reason);
 
 public record ReceiptAdviceRequest(DateTime DeliveredAt, string? Note, IReadOnlyList<ReceiptLineInput>? Lines);

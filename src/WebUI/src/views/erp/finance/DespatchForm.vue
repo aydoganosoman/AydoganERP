@@ -242,10 +242,10 @@ async function save() {
     }
 }
 
-const { completingStock, stockPendingFor, checkStock, completeStock, followStock } = useDocumentStock('Despatch');
+const { completingStock, stockPendingFor, stockIncomplete, checkStock, completeStock, followStock } = useDocumentStock('Despatch');
 
 const canCompleteStock = computed(
-    () => despatch.value?.status === 1 && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
+    () => despatch.value?.status === 1 && stockIncomplete.value && form.value.lines.some((l) => l.productId) && auth.hasPermission('finance.update')
 );
 
 async function issue() {

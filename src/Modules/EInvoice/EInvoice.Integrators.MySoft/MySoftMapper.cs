@@ -261,9 +261,9 @@ internal static class MySoftMapper
         };
 
         var detail = !string.IsNullOrWhiteSpace(status.DeclineReason) ? status.DeclineReason : status.EnvelopeStatusText;
-        var providerStatus = status.GibEnvelopeStatusCode == 0
+        var providerStatus = status.EnvelopeStatusCode is null or 0
             ? status.InvoiceStatusText
-            : $"{status.InvoiceStatusText} (GİB {status.GibEnvelopeStatusCode})";
+            : $"{status.InvoiceStatusText} (GİB {status.EnvelopeStatusCode})";
         return new DocumentStatus(state, providerStatus, detail);
     }
 

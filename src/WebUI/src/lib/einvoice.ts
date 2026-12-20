@@ -292,3 +292,27 @@ export async function findTaxpayer(taxNumber: string): Promise<Taxpayer> {
     if (status === 204) throw Object.assign(new Error('not a taxpayer'), { response: { status: 404 } });
     return data;
 }
+
+/** What recording a received invoice as a purchase would take; productId/noProduct are what was remembered. */
+export interface PurchasePreview {
+    supplier: {
+        taxNumber: string | null;
+        name: string | null;
+        taxOffice: string | null;
+        city: string | null;
+        district: string | null;
+        addressLine: string | null;
+        email: string | null;
+        phone: string | null;
+    };
+    lines: {
+        lineNumber: number;
+        productCode: string | null;
+        description: string;
+        unitCode: string;
+        quantity: number;
+        unitPrice: number;
+        productId: string | null;
+        noProduct: boolean;
+    }[];
+}

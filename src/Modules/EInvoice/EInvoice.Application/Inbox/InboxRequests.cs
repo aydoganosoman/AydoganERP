@@ -1,3 +1,4 @@
+using Finance.Contracts;
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
@@ -160,7 +161,8 @@ public class GetIncomingInvoiceUblHandler : IRequestHandler<GetIncomingInvoiceUb
 }
 
 /// <summary>Records a received invoice as the company's purchase invoice, once.</summary>
-public record RecordPurchaseInvoiceCommand(Guid Id) : IRequest<PurchaseRecordResult>;
+public record RecordPurchaseInvoiceCommand(Guid Id, Guid? CustomerId = null, IReadOnlyList<PurchaseLineChoice>? Lines = null)
+    : IRequest<PurchaseRecordResult>;
 
 public class RecordPurchaseInvoiceHandler : IRequestHandler<RecordPurchaseInvoiceCommand, PurchaseRecordResult>
 {
@@ -169,7 +171,19 @@ public class RecordPurchaseInvoiceHandler : IRequestHandler<RecordPurchaseInvoic
     public RecordPurchaseInvoiceHandler(InboxService inbox) => _inbox = inbox;
 
     public Task<PurchaseRecordResult> Handle(RecordPurchaseInvoiceCommand request, CancellationToken cancellationToken) =>
-        _inbox.RecordPurchaseAsync(request.Id, cancellationToken);
+        _inbox.RecordPurchaseAsync(request.Id, request.CustomerId, request.Lines, cancellationToken);
+}
+
+public record PreviewPurchaseInvoiceQuery(Guid Id) : IRequest<PurchasePreview>;
+
+public class PreviewPurchaseInvoiceHandler : IRequestHandler<PreviewPurchaseInvoiceQuery, PurchasePreview>
+{
+    private readonly InboxService _inbox;
+
+    public PreviewPurchaseInvoiceHandler(InboxService inbox) => _inbox = inbox;
+
+    public Task<PurchasePreview> Handle(PreviewPurchaseInvoiceQuery request, CancellationToken cancellationToken) =>
+        _inbox.PreviewPurchaseAsync(request.Id, cancellationToken);
 }
 
 /// <summary>Accepts or rejects a received commercial invoice; a rejection needs a reason.</summary>

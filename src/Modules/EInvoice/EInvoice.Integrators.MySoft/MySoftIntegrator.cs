@@ -289,12 +289,12 @@ public class MySoftIntegrator : IEInvoiceIntegrator
         var result = await SendAsync<MySoftDespatchInboxUbl>(account,
             () => new HttpRequestMessage(HttpMethod.Get, $"api/DespatchInbox/getDespatchInboxUBLXMLWithEnvelopeInfoAsZip?despatchETTN={ettn}"),
             cancellationToken);
-        if (result is not { Succeed: true, Data.DespatchTypeStrAsZip.Length: > 0 })
+        if (result is not { Succeed: true, Data.DespatchAdviceTypeStrAsZip.Length: > 0 })
         {
             throw new IntegratorRejectedException(Describe(result, "MySoft'ta bu irsaliyenin XML'i yok."));
         }
 
-        return new DocumentFile(Extract(result.Data.DespatchTypeStrAsZip, ".xml", "MySoft'un arşivinde XML yok."),
+        return new DocumentFile(Extract(result.Data.DespatchAdviceTypeStrAsZip, ".xml", "MySoft'un arşivinde XML yok."),
             "application/xml", $"{ettn}.xml");
     }
 

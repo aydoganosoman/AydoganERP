@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
+import PurchaseImportDialog from '@/components/einvoice/PurchaseImportDialog.vue';
 import ListToolbar from '@/components/list/ListToolbar.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
@@ -108,32 +109,24 @@ async function act(row: IncomingInvoice, action: 'pdf' | 'xml' | 'refresh' | 'ac
     }
 }
 
-// Reads the invoice's UBL and records it in Finance. It is issued when its lines come to the seller's totals,
-// otherwise kept as a draft with the reasons, to be checked on the invoice screen.
-async function recordPurchase(row: IncomingInvoice) {
+// Opens the recorded purchase invoice, or the dialog that records it.
+const importing = ref<IncomingInvoice | null>(null);
+
+function recordPurchase(row: IncomingInvoice) {
     if (row.purchaseInvoiceId) {
         router.push(`/finance/invoices/${row.purchaseInvoiceId}`);
         return;
     }
+    importing.value = row;
+}
 
-    busy.value = `${row.id}:purchase`;
-    try {
-        const { data } = await api.post<PurchaseRecordResult>(`/einvoice/inbox/${row.id}/purchase`);
-        replace(data.invoice);
-        if (data.issued) {
-            toast.add({ severity: 'success', summary: `${row.documentNumber} alış faturası olarak kaydedildi`, life: 4000 });
-        } else {
-            toast.add({
-                severity: 'warn',
-                summary: 'Alış faturası taslak olarak kaydedildi',
-                detail: data.problems.join(' '),
-                life: 10000
-            });
-        }
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Alış faturası kaydedilemedi', detail: errorMessage(error), life: 6000 });
-    } finally {
-        busy.value = null;
+function recorded(data: PurchaseRecordResult) {
+    importing.value = null;
+    replace(data.invoice);
+    if (data.issued) {
+        toast.add({ severity: 'success', summary: `${data.invoice.documentNumber} alış faturası olarak kaydedildi`, life: 4000 });
+    } else {
+        toast.add({ severity: 'warn', summary: 'Alış faturası taslak olarak kaydedildi', detail: data.problems.join(' '), life: 10000 });
     }
 }
 
@@ -304,12 +297,14 @@ function bulkAccept() {
                         <Button v-if="data.purchaseInvoiceId" v-tooltip.left="'Alış faturasını aç'" icon="pi pi-external-link" text rounded
                             severity="success" aria-label="Alış faturasını aç" @click="recordPurchase(data)" />
                         <Button v-else-if="canRecordPurchase && data.status !== 4 && data.status !== 5" v-tooltip.left="'Alış faturası olarak kaydet'"
-                            icon="pi pi-file-import" text rounded :loading="busy === `${data.id}:purchase`"
+                            icon="pi pi-file-import" text rounded
                             aria-label="Alış faturası olarak kaydet" @click="recordPurchase(data)" />
                     </div>
                 </template>
             </Column>
         </DataTable>
+
+        <PurchaseImportDialog :invoice="importing" @close="importing = null" @recorded="recorded" />
 
         <Dialog :visible="!!rejecting" modal header="Faturayı reddet" :style="{ width: '32rem' }" @update:visible="(v: boolean) => !v && (rejecting = null)">
             <p class="mb-3">

@@ -7,6 +7,7 @@ interface StockDocument {
     status: 'Pending' | 'Posted' | 'SettingOff' | 'Cancelled' | 'CoveredByDespatches';
     warnings: string[];
     enabled: boolean;
+    incomplete: boolean;
 }
 
 export const STOCK_PENDING_MESSAGE =
@@ -21,13 +22,17 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
     const completingStock = ref(false);
     /** The issued document whose stock is still waiting to be processed, if the one last asked about is. */
     const stockPendingFor = ref<string | null>(null);
+    /** Whether some goods of the document last asked about have not moved, so completing has something to do. */
+    const stockIncomplete = ref(false);
 
     const fetchStock = async (id: string) => (await api.get<StockDocument>(`/stock-documents/${sourceType}/${id}`)).data;
 
     async function checkStock(id: string) {
         stockPendingFor.value = null;
+        stockIncomplete.value = false;
         try {
             const data = await fetchStock(id);
+            stockIncomplete.value = data.incomplete;
             if (data.status === 'Pending' && data.enabled) stockPendingFor.value = id;
         } catch {
             // A user who may not read stock gets no warning.
@@ -47,6 +52,7 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
             try {
                 const data = await fetchStock(id);
                 if (data.status !== 'Pending') {
+                    stockIncomplete.value = data.incomplete;
                     showStockWarnings(data.warnings);
                     return;
                 }
@@ -55,6 +61,7 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
             }
         }
         stockPendingFor.value = id;
+        stockIncomplete.value = true;
         toast.add({ severity: 'warn', summary: 'Stok henüz güncellenmedi', detail: STOCK_PENDING_MESSAGE, life: 12000 });
     }
 
@@ -63,6 +70,7 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
         completingStock.value = true;
         try {
             const { data } = await api.post<StockDocument>(`/stock-documents/${sourceType}/${id}/apply`);
+            stockIncomplete.value = data.incomplete;
             if (!data.enabled) {
                 toast.add({ severity: 'info', summary: 'Stok hareketi oluşmadı', detail: 'Firma ayarlarında "Belgeler stoğu etkilesin" kapalı.', life: 8000 });
             } else if (data.status === 'Pending') {
@@ -85,5 +93,5 @@ export function useDocumentStock(sourceType: 'Invoice' | 'Despatch') {
         }
     }
 
-    return { completingStock, stockPendingFor, checkStock, completeStock, followStock };
+    return { completingStock, stockPendingFor, stockIncomplete, checkStock, completeStock, followStock };
 }
