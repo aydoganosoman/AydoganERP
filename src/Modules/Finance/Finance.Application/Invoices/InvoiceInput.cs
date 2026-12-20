@@ -33,11 +33,12 @@ public record InvoiceLineItem(
     string? VatExemptionReason = null,
     string? WithholdingCode = null,
     decimal? WithholdingRate = null,
-    string? Note = null)
+    string? Note = null,
+    string? CustomsCode = null)
 {
     public InvoiceLineData ToDomain() =>
         new(ProductId, Description, Quantity, UnitPrice, VatRate, ProductCode, UnitCode, DiscountRate,
-            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate, Note);
+            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate, Note, CustomsCode);
 }
 
 public record DocumentReferenceInput(string Number, DateTime Date)
@@ -73,6 +74,8 @@ public interface IInvoiceInput
     IReadOnlyList<DocumentReferenceInput>? DespatchReferences { get; }
     string? OrderNumber { get; }
     DateTime? OrderDate { get; }
+    string? IncotermsCode { get; }
+    string? TransportModeCode { get; }
     IReadOnlyList<InvoiceLineItem>? Lines { get; }
 }
 
@@ -85,7 +88,7 @@ internal static class InvoiceInputMapping
             input.PaymentIban, input.InvoiceDiscountRate, input.InvoiceDiscountAmount, input.RoundingAmount,
             input.IssueTime, input.ReplacesDespatch, input.DocumentSeriesId, input.PaymentMeansCode,
             input.PaymentDueDate, input.PaymentNote, input.DespatchReferences?.Select(r => r.ToDomain()).ToList(),
-            input.OrderNumber, input.OrderDate);
+            input.OrderNumber, input.OrderDate, input.IncotermsCode, input.TransportModeCode);
 
     public static IEnumerable<InvoiceLineData> ToLines(this IInvoiceInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());
@@ -115,6 +118,8 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
             .WithMessage("Bilinmeyen ödeme şekli kodu.");
         RuleFor(c => c.PaymentNote).MaximumLength(500);
         RuleFor(c => c.OrderNumber).MaximumLength(50);
+        RuleFor(c => c.IncotermsCode).MaximumLength(3);
+        RuleFor(c => c.TransportModeCode).MaximumLength(2);
         RuleFor(c => c.DespatchReferences).Must(r => r is null || r.Count <= 50)
             .WithMessage("En fazla 50 irsaliye referansı girilebilir.");
         RuleForEach(c => c.DespatchReferences).ChildRules(reference =>
@@ -123,10 +128,15 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
             reference.RuleFor(r => r.Date).NotEmpty();
         });
 
+        RuleFor(c => c.Party!.TaxNumber).Matches("^[0-9]{10,11}$")
+            .When(c => !string.IsNullOrWhiteSpace(c.Party?.TaxNumber) && c.Scenario != InvoiceScenario.Export)
+            .WithMessage("Vergi numarası 10 ya da 11 haneli olmalı.");
+        // A buyer abroad has their own country's number.
+        RuleFor(c => c.Party!.TaxNumber).MaximumLength(20)
+            .When(c => c.Party is not null && c.Scenario == InvoiceScenario.Export);
+
         RuleFor(c => c.Party!).ChildRules(party =>
         {
-            party.RuleFor(p => p.TaxNumber).Matches("^[0-9]{10,11}$").When(p => !string.IsNullOrWhiteSpace(p.TaxNumber))
-                .WithMessage("Vergi numarası 10 ya da 11 haneli olmalı.");
             party.RuleFor(p => p.Name).MaximumLength(250);
             party.RuleFor(p => p.TaxOffice).MaximumLength(100);
             party.RuleFor(p => p.Country).MaximumLength(100);
@@ -152,6 +162,7 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
             line.RuleFor(l => l.WithholdingCode).MaximumLength(10);
             line.RuleFor(l => l.WithholdingRate).InclusiveBetween(0, 100);
             line.RuleFor(l => l.Note).MaximumLength(500);
+            line.RuleFor(l => l.CustomsCode).MaximumLength(20);
         });
     }
 }

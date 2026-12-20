@@ -19,12 +19,14 @@ const props = withDefaults(
         incoming?: boolean;
         /** Allow withholding (tevkifat) on lines; only a withholding invoice has it. */
         withholding?: boolean;
+        /** An export invoice: lines carry a GTİP number and are exempt from VAT. */
+        exported?: boolean;
         /** Without the priced columns, still offer an optional unit price (a despatch may print one). */
         optionalPrice?: boolean;
         /** Values a new line opens with, e.g. the company's default VAT rate and unit. */
         lineDefaults?: Partial<EditableLine> | null;
     }>(),
-    { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, optionalPrice: false, lineDefaults: null }
+    { disabled: false, amounts: null, priced: true, incoming: false, withholding: false, exported: false, optionalPrice: false, lineDefaults: null }
 );
 
 const { options: unitOptions, unitName } = useUnitCodes();
@@ -148,6 +150,12 @@ function applyProduct(line: EditableLine, p: ProductLookup) {
     line.vatRate = vatRate;
     line.unitPrice = p.priceIncludesVat ? priceExcludingVat(price, vatRate) : price;
     line.vatExemptionCode = vatRate === 0 ? (p.vatExemptionCode ?? '') : '';
+    // Whatever the card says, goods sold abroad carry no VAT.
+    if (props.exported) {
+        line.vatRate = 0;
+        line.vatExemptionCode = props.lineDefaults?.vatExemptionCode ?? '';
+        line.vatExemptionReason = props.lineDefaults?.vatExemptionReason ?? '';
+    }
     if (props.withholding && p.withholdingCode) {
         line.withholdingCode = p.withholdingCode;
     }
@@ -274,6 +282,12 @@ defineExpose({ addLine });
             <Column v-if="!priced && optionalPrice" header="Birim Fiyat (isteğe bağlı)" style="min-width: 11rem">
                 <template #body="{ data }">
                     <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
+                </template>
+            </Column>
+            <Column v-if="exported" header="GTİP No" style="min-width: 10rem">
+                <template #body="{ data }">
+                    <InputText v-model="data.customsCode" :disabled="disabled" maxlength="20" placeholder="12 hane" fluid
+                        :class="!data.customsCode ? 'field-required' : ''" />
                 </template>
             </Column>
             <template v-if="priced">

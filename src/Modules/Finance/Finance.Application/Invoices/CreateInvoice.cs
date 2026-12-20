@@ -40,7 +40,9 @@ public record CreateInvoiceCommand(
     DateTime? OrderDate = null,
     Guid? CategoryId = null,
     Guid? FolderId = null,
-    IReadOnlyList<Guid>? TagIds = null)
+    IReadOnlyList<Guid>? TagIds = null,
+    string? IncotermsCode = null,
+    string? TransportModeCode = null)
     : IRequest<InvoiceDto>, IFinanceRequest, IInvoiceInput;
 
 public class CreateInvoiceValidator : InvoiceInputValidator<CreateInvoiceCommand>

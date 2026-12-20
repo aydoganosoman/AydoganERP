@@ -61,7 +61,14 @@ public record InvoiceDocumentLine(
     decimal WithholdingAmount,
     decimal LineTotal,
     decimal InvoiceDiscountShare = 0,
-    string? Note = null);
+    string? Note = null,
+    string? CustomsCode = null);
+
+/// <summary>
+/// What an export (IHRACAT) invoice adds. The document is addressed to the customs administration, which is its
+/// <see cref="InvoiceDocument.Buyer"/>; the customer abroad and how the goods reach them are here.
+/// </summary>
+public record InvoiceDocumentExport(InvoiceDocumentParty ForeignBuyer, string IncotermsCode, string TransportModeCode);
 
 /// <summary>A despatch advice or order the invoice refers to.</summary>
 public record InvoiceDocumentReference(string Number, DateTime Date);
@@ -100,7 +107,8 @@ public record InvoiceDocument(
     DateTime? PaymentDueDate = null,
     string? PaymentNote = null,
     IReadOnlyList<InvoiceDocumentReference>? DespatchReferences = null,
-    InvoiceDocumentReference? OrderReference = null);
+    InvoiceDocumentReference? OrderReference = null,
+    InvoiceDocumentExport? Export = null);
 
 /// <summary>Read access to issued e-documents for the module that sends them. Runs under the current company.</summary>
 public interface IInvoiceDocumentReader

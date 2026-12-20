@@ -95,6 +95,8 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.PaymentMeansCode).HasMaxLength(4);
             entity.Property(e => e.PaymentNote).HasMaxLength(500);
             entity.Property(e => e.OrderNumber).HasMaxLength(50);
+            entity.Property(e => e.IncotermsCode).HasMaxLength(3);
+            entity.Property(e => e.TransportModeCode).HasMaxLength(2);
             foreach (var amount in new[] { nameof(Invoice.SubTotal), nameof(Invoice.DiscountTotal), nameof(Invoice.VatTotal),
                          nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal),
                          nameof(Invoice.InvoiceDiscountAmount), nameof(Invoice.RoundingAmount) })
@@ -230,6 +232,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.VatExemptionReason).HasMaxLength(250);
             entity.Property(e => e.WithholdingCode).HasMaxLength(10);
             entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.CustomsCode).HasMaxLength(12);
             entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
             entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
             entity.Property(e => e.VatRate).HasColumnType("numeric(5,2)");
@@ -247,7 +250,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
 
     private static void ConfigureParty<TOwner>(OwnedNavigationBuilder<TOwner, InvoiceParty> party) where TOwner : class
     {
-        party.Property(p => p.TaxNumber).HasColumnName("PartyTaxNumber").HasMaxLength(11);
+        party.Property(p => p.TaxNumber).HasColumnName("PartyTaxNumber").HasMaxLength(20);
         party.Property(p => p.Name).HasColumnName("PartyName").HasMaxLength(250);
         party.Property(p => p.TaxOffice).HasColumnName("PartyTaxOffice").HasMaxLength(100);
         party.Property(p => p.Country).HasColumnName("PartyCountry").HasMaxLength(100);

@@ -22,6 +22,12 @@ internal static class MySoftMapper
             throw new IntegratorRejectedException("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
         }
 
+        // MySoft takes export fields in its own shape, which has not been worked out: better refuse than send half.
+        if (document.Export is not null)
+        {
+            throw new IntegratorRejectedException("MySoft ile ihracat faturası gönderimi henüz desteklenmiyor.");
+        }
+
         return new MySoftInvoiceRequest
         {
             ConnectorGuid = connectorGuid,

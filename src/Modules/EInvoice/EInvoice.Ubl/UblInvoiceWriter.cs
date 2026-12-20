@@ -76,6 +76,7 @@ public static class UblInvoiceWriter
             new XElement(Cac + "AccountingCustomerParty",
                 Party(buyer.TaxNumber, buyer.Name, buyer.TaxOffice, buyer.Country, buyer.City, buyer.District,
                     buyer.AddressLine, buyer.Email, buyer.Phone, null)),
+            document.Export is { } export ? ForeignBuyer(export.ForeignBuyer) : null,
             PaymentMeans(document, currency),
             foreign
                 ? new XElement(Cac + "PricingExchangeRate",
@@ -92,7 +93,7 @@ public static class UblInvoiceWriter
                 Amount("AllowanceTotalAmount", document.DiscountTotal, currency),
                 document.RoundingAmount != 0 ? Amount("PayableRoundingAmount", document.RoundingAmount, currency) : null,
                 Amount("PayableAmount", document.PayableTotal, currency)),
-            lines.Select(line => Line(line, currency)));
+            lines.Select(line => Line(line, currency, document.Export)));
     }
 
     /// <summary>GİB requires the seller's tax number and where it is; the rest is printed when present.</summary>
@@ -277,12 +278,47 @@ public static class UblInvoiceWriter
     private static XElement WithholdingCategory(string code) =>
         new(Cac + "TaxCategory", new XElement(Cac + "TaxScheme", Basic("TaxTypeCode", code)));
 
-    private static XElement Line(InvoiceDocumentLine line, string currency) =>
+    /// <summary>The customer abroad on an export; they need no Turkish tax number or district.</summary>
+    private static XElement ForeignBuyer(InvoiceDocumentParty buyer) =>
+        new(Cac + "BuyerCustomerParty",
+            new XElement(Cac + "Party",
+                Identification("PARTYTYPE", "EXPORT"),
+                new XElement(Cac + "PartyName", Basic("Name", buyer.Name)),
+                ForeignAddress("PostalAddress", buyer),
+                new XElement(Cac + "PartyLegalEntity",
+                    Basic("RegistrationName", buyer.Name),
+                    string.IsNullOrWhiteSpace(buyer.TaxNumber) ? null : Basic("CompanyID", buyer.TaxNumber.Trim())),
+                string.IsNullOrWhiteSpace(buyer.Email)
+                    ? null
+                    : new XElement(Cac + "Contact", Basic("ElectronicMail", buyer.Email.Trim()))));
+
+    /// <summary>The schema wants a district; an address abroad often has none, so its city stands in.</summary>
+    private static XElement ForeignAddress(string name, InvoiceDocumentParty buyer)
+    {
+        var address = Address(buyer.AddressLine,
+            string.IsNullOrWhiteSpace(buyer.District) ? buyer.City : buyer.District, buyer.City, buyer.Country);
+        address.Name = Cac + name;
+        return address;
+    }
+
+    /// <summary>GİB reads an export's delivery from each line: where to, on what terms, the GTİP and how it travels.</summary>
+    private static XElement Delivery(InvoiceDocumentLine line, InvoiceDocumentExport export) =>
+        new(Cac + "Delivery",
+            ForeignAddress("DeliveryAddress", export.ForeignBuyer),
+            new XElement(Cac + "DeliveryTerms",
+                new XElement(Cbc + "ID", new XAttribute("schemeID", "INCOTERMS"), export.IncotermsCode)),
+            new XElement(Cac + "Shipment",
+                Basic("ID", line.LineNumber.ToString(CultureInfo.InvariantCulture)),
+                new XElement(Cac + "GoodsItem", Basic("RequiredCustomsID", line.CustomsCode ?? "")),
+                new XElement(Cac + "ShipmentStage", Basic("TransportModeCode", export.TransportModeCode))));
+
+    private static XElement Line(InvoiceDocumentLine line, string currency, InvoiceDocumentExport? export = null) =>
         new(Cac + "InvoiceLine",
             Basic("ID", line.LineNumber.ToString(CultureInfo.InvariantCulture)),
             string.IsNullOrWhiteSpace(line.Note) ? null : Basic("Note", line.Note.Trim()),
             new XElement(Cbc + "InvoicedQuantity", new XAttribute("unitCode", line.UnitCode), Number(line.Quantity)),
             Amount("LineExtensionAmount", line.NetAmount, currency),
+            export is null ? null : Delivery(line, export),
             LineAllowance(line, currency),
             new XElement(Cac + "TaxTotal",
                 Amount("TaxAmount", line.VatAmount, currency),
