@@ -22,9 +22,9 @@ public class InventoryModule : ICarterModule
         // ── Products ─────────────────────────────────────────────────
         var products = app.MapGroup("/api/products");
 
-        products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, ISender sender, CancellationToken ct,
+        products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize), ct)))
+            Results.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize, categoryId), ct)))
             .RequirePermission("product.read");
 
         // For invoice and despatch line pickers: active products only, at most 20.

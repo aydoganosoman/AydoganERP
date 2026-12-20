@@ -37,6 +37,7 @@ function emptyForm() {
         name: '',
         name2: '' as string | null,
         productType: 0,
+        categoryId: null as string | null,
         unitCode: DEFAULT_UNIT_CODE,
         brand: '' as string | null,
         gtip: '' as string | null,
@@ -193,7 +194,33 @@ const unitRowsValid = computed(
         new Set([form.value.unitCode, ...unitRows.value.map((u) => u.unitCode)]).size === unitRows.value.length + 1
 );
 
-onMounted(load);
+// Stock categories from Shared (groups unmarked or marked "Stok"), shown with parent paths.
+const categories = ref<{ value: string; label: string }[]>([]);
+async function loadCategories() {
+    if (!auth.hasPermission('shared.categories.read')) return;
+    try {
+        const { data } = await api.get<{ id: string; name: string; parentId: string | null }[]>('/shared/categories', {
+            params: { usage: 'Stock' }
+        });
+        const byId = new Map(data.map((c) => [c.id, c]));
+        const path = (id: string, seen = new Set<string>()): string => {
+            const c = byId.get(id);
+            if (!c) return '';
+            if (!c.parentId || seen.has(c.parentId)) return c.name;
+            seen.add(id);
+            const parent = path(c.parentId, seen);
+            return parent ? `${parent} / ${c.name}` : c.name;
+        };
+        categories.value = data.map((c) => ({ value: c.id, label: path(c.id) })).sort((a, b) => a.label.localeCompare(b.label, 'tr'));
+    } catch {
+        categories.value = [];
+    }
+}
+
+onMounted(() => {
+    loadCategories();
+    load();
+});
 watch(() => route.params.id, () => route.name?.toString().startsWith('product-') && load());
 
 // An exemption code only means something on a 0% sale, and a service has no stock, tariff code, serials or lots.
@@ -249,6 +276,7 @@ function fill(p: Product) {
         name: p.name,
         name2: p.name2,
         productType: p.productType,
+        categoryId: p.categoryId ?? null,
         unitCode: p.unitCode,
         brand: p.brand,
         gtip: p.gtip,
@@ -276,6 +304,7 @@ function payload() {
         name: f.name.trim(),
         name2: blank(f.name2),
         productType: f.productType,
+        categoryId: f.categoryId || null,
         unitCode: f.unitCode,
         brand: blank(f.brand),
         gtip: blank(f.gtip),
@@ -383,6 +412,10 @@ async function save() {
                             <div class="flex flex-col gap-2">
                                 <label for="p-unit" class="font-medium">Birim</label>
                                 <Select inputId="p-unit" v-model="form.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" fluid />
+                            </div>
+                            <div v-if="auth.hasPermission('shared.categories.read')" class="flex flex-col gap-2">
+                                <label for="p-category" class="font-medium">Kategori</label>
+                                <Select inputId="p-category" v-model="form.categoryId" :options="categories" optionLabel="label" optionValue="value" filter showClear placeholder="Kategori seçin" fluid />
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-brand" class="font-medium">Marka</label>

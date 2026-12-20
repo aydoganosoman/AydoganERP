@@ -30,7 +30,8 @@ public record ListProductsQuery(
     bool? IsActive = null,
     bool? TrackSerial = null,
     int Page = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? CategoryId = null
 ) : IRequest<PagedResult<ProductDto>>, IInventoryRequest;
 
 public class ListProductsValidator : AbstractValidator<ListProductsQuery>
@@ -53,6 +54,8 @@ public class ListProductsHandler(IInventoryDbContext db) : IRequestHandler<ListP
             query = query.Where(p => p.IsActive == request.IsActive.Value);
         if (request.TrackSerial.HasValue)
             query = query.Where(p => p.TrackSerial == request.TrackSerial.Value);
+        if (request.CategoryId.HasValue)
+            query = query.Where(p => p.CategoryId == request.CategoryId.Value);
 
         var total = await query.CountAsync(cancellationToken);
         var products = await query

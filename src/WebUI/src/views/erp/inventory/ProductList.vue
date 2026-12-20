@@ -27,7 +27,10 @@ const total = ref(0);
 const page = ref(1);
 const pageSize = ref(20);
 const search = ref('');
+const categoryId = ref<string | null>(null);
 const isActive = ref<boolean | null>(true);
+const categories = ref<{ value: string; label: string }[]>([]);
+const categoryNameMap = ref(new Map<string, string>());
 const loading = ref(true);
 // Kept across pages, so products can be picked from more than one.
 const selected = ref<Product[]>([]);
@@ -56,13 +59,41 @@ function openLabels() {
 }
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(load);
+async function loadCategories() {
+    if (!auth.hasPermission('shared.categories.read')) return;
+    try {
+        const { data } = await api.get<{ id: string; name: string; parentId: string | null }[]>('/shared/categories', {
+            params: { usage: 'Stock' }
+        });
+        const byId = new Map(data.map((c) => [c.id, c]));
+        const path = (id: string, seen = new Set<string>()): string => {
+            const c = byId.get(id);
+            if (!c) return '';
+            if (!c.parentId || seen.has(c.parentId)) return c.name;
+            seen.add(id);
+            const parent = path(c.parentId, seen);
+            return parent ? `${parent} / ${c.name}` : c.name;
+        };
+        const items = data.map((c) => ({ value: c.id, label: path(c.id) })).sort((a, b) => a.label.localeCompare(b.label, 'tr'));
+        categories.value = items;
+        categoryNameMap.value = new Map(items.map((c) => [c.value, c.label]));
+    } catch {
+        categories.value = [];
+        categoryNameMap.value = new Map();
+    }
+}
+
+onMounted(() => {
+    loadCategories();
+    load();
+});
 
 async function load() {
     loading.value = true;
     try {
         const params: Record<string, unknown> = { page: page.value, pageSize: pageSize.value };
         if (search.value.trim()) params.q = search.value.trim();
+        if (categoryId.value) params.categoryId = categoryId.value;
         if (isActive.value !== null) params.isActive = isActive.value;
         const { data } = await api.get('/products', { params });
         products.value = data.items;
@@ -115,6 +146,19 @@ function money(value: number, currency: number) {
                 <InputIcon class="pi pi-search" />
                 <InputText v-model="search" placeholder="Stok kodu, ad veya barkod ara" fluid aria-label="Ürün ara" @input="onSearch" />
             </IconField>
+            <Select
+                v-if="auth.hasPermission('shared.categories.read') && categories.length"
+                v-model="categoryId"
+                :options="categories"
+                optionLabel="label"
+                optionValue="value"
+                filter
+                showClear
+                placeholder="Tüm kategoriler"
+                aria-label="Kategori filtresi"
+                class="min-w-52"
+                @change="reloadFromFirstPage"
+            />
             <SelectButton v-model="isActive" :options="statusOptions" optionLabel="label" optionValue="value" :allowEmpty="false" aria-label="Durum" @change="reloadFromFirstPage" />
         </div>
 
@@ -145,6 +189,9 @@ function money(value: number, currency: number) {
                     <div class="font-medium">{{ data.name }}</div>
                     <div v-if="data.name2" class="text-sm text-muted-color">{{ data.name2 }}</div>
                 </template>
+            </Column>
+            <Column v-if="auth.hasPermission('shared.categories.read')" header="Kategori">
+                <template #body="{ data }">{{ (data.categoryId && categoryNameMap.get(data.categoryId)) || '-' }}</template>
             </Column>
             <Column header="Birim">
                 <template #body="{ data }">{{ unitName(data.unitCode) }}</template>
