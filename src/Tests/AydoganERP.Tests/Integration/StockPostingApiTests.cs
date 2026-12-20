@@ -44,6 +44,15 @@ public class StockPostingApiTests
         await IssueAsync(account.Token, $"/api/finance/despatches/{despatch}/issue");
         Assert.Equal(0m, await StockAsync(account.Token, productId));
         Assert.NotEqual(Guid.Empty, cartonId);
+
+        // Finance's outbox Id arrives as the MassTransit MessageId and is recorded in Inventory's inbox.
+        var outboxId = await PostgresFixture.ScalarAsync<Guid>(_fixture.AppAdminConnection, $"""
+            SELECT "Id" FROM finance.outbox_messages WHERE "Payload"->>'DespatchId' = '{despatch}'
+            """);
+        Assert.Equal(1L, await PostgresFixture.ScalarAsync<long>(_fixture.AppAdminConnection, $"""
+            SELECT count(*) FROM inventory.inbox_messages
+            WHERE "MessageId" = '{outboxId}' AND "Consumer" = 'StockDocumentConsumer'
+            """));
     }
 
     [Fact]

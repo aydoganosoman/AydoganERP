@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Inbox;
 using BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using TenantManagement.Application.Abstractions;
@@ -5,12 +6,13 @@ using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Infrastructure.Data;
 
-public class MasterDbContext : DbContext, IOutboxDbContext, ITenantManagementDbContext
+public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInboxDbContext, ITenantManagementDbContext
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyEInvoiceSettings> EInvoiceSettings => Set<CompanyEInvoiceSettings>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public void EnqueueOutboxMessage<TMessage>(TMessage message) where TMessage : class =>
         OutboxMessages.Add(OutboxMessage.Create(message));
@@ -27,6 +29,7 @@ public class MasterDbContext : DbContext, IOutboxDbContext, ITenantManagementDbC
         const string schema = "master";
 
         modelBuilder.ConfigureOutbox(schema);
+        modelBuilder.ConfigureInbox(schema);
 
         modelBuilder.Entity<Company>(entity =>
         {

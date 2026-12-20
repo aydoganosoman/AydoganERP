@@ -30,6 +30,11 @@ public abstract class TenantTransactionBehaviour<TRequest, TResponse> : IPipelin
             throw new ForbiddenAccessException();
         }
 
+        if (_database.CurrentTransaction != null)
+        {
+            return await next();
+        }
+
         await using var transaction = await _database.BeginTransactionAsync(cancellationToken);
         var response = await next();
         await transaction.CommitAsync(cancellationToken);

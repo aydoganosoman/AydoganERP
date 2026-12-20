@@ -1,13 +1,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using BuildingBlocks.Infrastructure.Inbox;
 using Identity.Application.Access;
 using Microsoft.EntityFrameworkCore;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Data;
 
-public class IdentityDbContext : DbContext, IIdentityDbContext
+public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
@@ -17,6 +18,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options)
         : base(options)
@@ -39,6 +41,9 @@ public class IdentityDbContext : DbContext, IIdentityDbContext
         base.OnModelCreating(modelBuilder);
 
         const string schema = "master";
+
+        // master.inbox_messages is owned and migrated by TenantManagement; Identity only maps it.
+        modelBuilder.ConfigureInbox(schema, excludeFromMigrations: true);
 
         // master.tenants is owned and migrated by TenantManagement; Identity only maps it.
         modelBuilder.Entity<Tenant>(entity =>

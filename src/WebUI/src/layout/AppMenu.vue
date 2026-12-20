@@ -93,7 +93,10 @@ const platformItems: MenuItem[] = [
     {
         label: 'Yönetim',
         superAdmin: true,
-        items: [{ label: 'Kiracılar', icon: 'pi pi-fw pi-globe', to: '/admin/tenants', superAdmin: true }]
+        items: [
+            { label: 'Kiracılar', icon: 'pi pi-fw pi-globe', to: '/admin/tenants', superAdmin: true },
+            { label: 'Outbox / Dead-Letter', icon: 'pi pi-fw pi-envelope', to: '/admin/outbox', superAdmin: true }
+        ]
     }
 ];
 

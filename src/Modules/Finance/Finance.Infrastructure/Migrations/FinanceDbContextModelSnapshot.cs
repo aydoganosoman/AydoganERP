@@ -40,6 +40,9 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<DateTime?>("FailedOn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("OccurredOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -57,6 +60,9 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasIndex("OccurredOn")
                         .HasFilter("\"ProcessedOn\" IS NULL AND \"FailedOn\" IS NULL");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasFilter("\"ProcessedOn\" IS NOT NULL");
 
                     b.ToTable("outbox_messages", "finance");
                 });

@@ -324,7 +324,9 @@ Bu test suite'i CI/CD pipeline'ında **her PR'da zorunlu** çalıştırılmalı;
 
 ---
 
-## 23. Integration Event Bus (MediatR + Outbox Pattern)
+## 23. Integration Event Bus (Outbox + Inbox Pattern)
+
+> **Güncel Uygulama Notu:** Sistemde her event üreten/tüketen modül kendi şemasında `ConfigureOutbox(schema)` ve/veya `ConfigureInbox(schema)` kullanır; `Program.cs`'de tek satırlık `AddModuleOutbox<TContext>(name)` (publisher + 30 günlük retention cleanup + admin dead-letter kaynağı) ve `AddModuleInbox<TContext>()` (30 günlük retention cleanup) ile kaydedilir. `OutboxProcessor` iki aşamalı lease (`LockedUntil`, 2 dk) ile DB kilidi tutmadan RabbitMQ'ya deterministik `MessageId = OutboxMessage.Id` ile yayınlar; tüm consumer'lar `TryExecuteInboxAsync` ile iş verisini ve `(MessageId, Consumer)` kaydını tek DB transaction'ında commit eder. Dead-letter kayıtları `GlobalSuperAdmin` yetkisiyle `/api/admin/outbox/summary`, `/api/admin/outbox/dead-letters` ve `/api/admin/outbox/dead-letters/{source}/{id}/requeue` üzerinden izlenir ve yeniden kuyruğa alınır.
 
 Modüller arası iletişimde iki farklı event türü ayrılmalı:
 

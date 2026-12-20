@@ -184,6 +184,12 @@ const router = createRouter({
                     component: () => import('@/views/admin/TenantDetail.vue'),
                     meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
                 },
+                {
+                    path: '/admin/outbox',
+                    name: 'admin-outbox',
+                    component: () => import('@/views/admin/OutboxMonitor.vue'),
+                    meta: { requiresAuth: false, requiresUserAuth: true, superAdmin: true }
+                },
                 // Pages
                 {
                     path: '/pages/notfound',
