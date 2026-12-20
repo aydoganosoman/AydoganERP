@@ -44,13 +44,15 @@ public record InvoiceLineDto(
     decimal WithholdingAmount,
     decimal LineTotal,
     decimal InvoiceDiscountShare,
-    string? Note)
+    string? Note,
+    string? CustomsCode)
 {
     public static InvoiceLineDto From(InvoiceLine line) =>
         new(line.Id, line.LineNumber, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
             line.UnitPrice, line.DiscountRate, line.VatRate, line.VatExemptionCode, line.VatExemptionReason,
             line.WithholdingCode, line.WithholdingRate, line.GrossAmount, line.DiscountAmount, line.NetAmount,
-            line.VatAmount, line.WithholdingAmount, line.LineTotal, line.InvoiceDiscountShare, line.Note);
+            line.VatAmount, line.WithholdingAmount, line.LineTotal, line.InvoiceDiscountShare, line.Note,
+            line.CustomsCode);
 }
 
 public record DocumentReferenceDto(string Number, DateTime Date);
@@ -100,7 +102,9 @@ public record InvoiceDto(
     DateTime? OrderDate,
     Guid? CategoryId,
     Guid? FolderId,
-    IReadOnlyList<Guid> TagIds)
+    IReadOnlyList<Guid> TagIds,
+    string? IncotermsCode = null,
+    string? TransportModeCode = null)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
     public static InvoiceDto From(Invoice invoice) =>
@@ -114,7 +118,8 @@ public record InvoiceDto(
             invoice.InvoiceDiscountRate, invoice.InvoiceDiscountAmount, invoice.RoundingAmount, invoice.IssueTime,
             invoice.ReplacesDespatch, invoice.DocumentSeriesId, invoice.PaymentMeansCode, invoice.PaymentDueDate,
             invoice.PaymentNote, invoice.DespatchReferences.Select(r => new DocumentReferenceDto(r.Number, r.Date)).ToList(),
-            invoice.OrderNumber, invoice.OrderDate, invoice.CategoryId, invoice.FolderId, invoice.TagIds.ToList());
+            invoice.OrderNumber, invoice.OrderDate, invoice.CategoryId, invoice.FolderId, invoice.TagIds.ToList(),
+            invoice.IncotermsCode, invoice.TransportModeCode);
 }
 
 /// <summary>An invoice's e-document journey as the list shows it; null when it was never sent.</summary>

@@ -12,6 +12,7 @@ import type { CustomerLookup } from '@/lib/customers';
 import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { computeInvoiceTotals, paymentMeansOptions, totalsFromServer, type EditableLine } from '@/lib/invoiceTotals';
 import { useCompanyDefaults } from '@/lib/useCompanyDefaults';
+import { useVatExemptionCodes } from '@/lib/useTaxCodes';
 import PartyPicker from './invoice/PartyPicker.vue';
 import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
 import InvoiceTotalsPanel from './invoice/InvoiceTotalsPanel.vue';
@@ -53,6 +54,19 @@ const kindOptions = [
     { label: 'Özel Matrah', value: 5 },
     { label: 'İhraç Kayıtlı', value: 6 }
 ];
+const incotermsOptions = ['CFR', 'CIF', 'CIP', 'CPT', 'DAP', 'DAT', 'DDP', 'DPU', 'EXW', 'FAS', 'FCA', 'FOB'];
+const transportModeOptions = [
+    { label: 'Denizyolu', value: '1' },
+    { label: 'Demiryolu', value: '2' },
+    { label: 'Karayolu', value: '3' },
+    { label: 'Havayolu', value: '4' },
+    { label: 'Posta', value: '5' },
+    { label: 'Çok araçlı taşıma', value: '6' },
+    { label: 'Sabit taşıma tesisleri', value: '7' },
+    { label: 'İç su yolu', value: '8' }
+];
+/** VAT exemption 301: goods exported (KDV Kanunu 11/1-a). */
+const EXPORT_EXEMPTION_CODE = '301';
 const currencyCodes = ['TRY', 'USD', 'EUR', 'GBP'];
 const currencyOptions = currencyCodes.map((label, value) => ({ label, value }));
 
@@ -93,6 +107,8 @@ function emptyForm() {
         despatchReferences: [] as DespatchReference[],
         orderNumber: '',
         orderDate: '',
+        incotermsCode: null as string | null,
+        transportModeCode: null as string | null,
         categoryId: null as string | null,
         folderId: null as string | null,
         tagIds: [] as string[],
@@ -105,9 +121,13 @@ const invoice = ref<any>(null);
 
 // A new invoice opens with the company's currency and scenario; its lines with the company's VAT rate and unit.
 const { defaults: companyDefaults, ready: companyDefaultsReady } = useCompanyDefaults();
+const { nameOf: exemptionName } = useVatExemptionCodes();
 const lineDefaults = computed<Partial<EditableLine>>(() => ({
-    vatRate: companyDefaults.value.defaultVatRate,
-    unitCode: companyDefaults.value.defaultUnitCode
+    vatRate: isExport.value ? 0 : companyDefaults.value.defaultVatRate,
+    unitCode: companyDefaults.value.defaultUnitCode,
+    ...(isExport.value
+        ? { vatExemptionCode: EXPORT_EXEMPTION_CODE, vatExemptionReason: exemptionName(EXPORT_EXEMPTION_CODE) }
+        : {})
 }));
 
 onMounted(async () => {
@@ -157,6 +177,8 @@ async function load() {
         despatchReferences: (data.despatchReferences ?? []).map((r: any) => ({ number: r.number, date: dateOf(r.date) })),
         orderNumber: data.orderNumber ?? '',
         orderDate: dateOf(data.orderDate),
+        incotermsCode: data.incotermsCode ?? null,
+        transportModeCode: data.transportModeCode ?? null,
         categoryId: data.categoryId ?? null,
         folderId: data.folderId ?? null,
         tagIds: [...(data.tagIds ?? [])],
@@ -173,7 +195,8 @@ async function load() {
             vatExemptionReason: l.vatExemptionReason ?? '',
             withholdingCode: l.withholdingCode ?? '',
             withholdingRate: l.withholdingRate ?? null,
-            note: l.note ?? ''
+            note: l.note ?? '',
+            customsCode: l.customsCode ?? ''
         }))
     };
 }
@@ -192,6 +215,24 @@ watch(
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
 const isWithholding = computed(() => form.value.kind === 3);
+// An export: the customer abroad is the buyer here; the e-document itself goes to the customs administration.
+const isExport = computed(() => isOutgoing.value && isEInvoice.value && form.value.scenario === 4);
+// Choosing the export scenario turns the draft into what GİB accepts for one: an exemption invoice without VAT.
+function onScenarioChange() {
+    if (!isExport.value) return;
+    form.value.kind = 4;
+    taxpayer.value = null;
+    taxpayerNote.value = null;
+    for (const line of form.value.lines) {
+        Object.assign(line, {
+            vatRate: 0,
+            vatExemptionCode: lineDefaults.value.vatExemptionCode,
+            vatExemptionReason: lineDefaults.value.vatExemptionReason,
+            withholdingCode: '',
+            withholdingRate: null
+        });
+    }
+}
 const currencyCode = computed(() => currencyCodes[form.value.currency] ?? 'TRY');
 
 // A draft is computed here as the server will; a saved invoice shows what the server stored.
@@ -213,6 +254,8 @@ function payload() {
     return {
         ...blankToNull(f),
         scenario: f.documentType === 1 ? f.scenario : null,
+        incotermsCode: isExport.value ? f.incotermsCode : null,
+        transportModeCode: isExport.value ? f.transportModeCode : null,
         issueTime: f.issueTime ? `${f.issueTime.slice(0, 5)}:00` : null,
         paymentIban: f.paymentIban.replace(/\s/g, '') || null,
         invoiceDiscountRate: f.invoiceDiscountRate ?? null,
@@ -358,7 +401,8 @@ function onCustomerSelected(customer: CustomerLookup) {
     if (dueDays != null && form.value.invoiceDate) {
         form.value.dueDate = addDays(form.value.invoiceDate, dueDays);
     }
-    if (!isOutgoing.value || form.value.documentType === 0) return;
+    // A buyer abroad is not in GİB's registry; asking would turn the export into an e-archive invoice.
+    if (!isOutgoing.value || form.value.documentType === 0 || isExport.value) return;
     // A card with e-Fatura mailboxes is an e-invoice to its default one; otherwise GİB's registry decides.
     if (customer.aliases.some((a) => a.documentKind === 1)) {
         form.value.documentType = 1;
@@ -384,7 +428,7 @@ const lookingUp = ref(false);
 let lastLookup = '';
 
 async function lookUpTaxpayer(taxNumber: string) {
-    if (!isDraft.value || !isOutgoing.value || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
+    if (!isDraft.value || !isOutgoing.value || isExport.value || taxNumber === lastLookup || !auth.hasPermission('einvoice.read')) {
         return;
     }
 
@@ -536,7 +580,7 @@ function cancelInvoice() {
                         <div>
                             <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
                             <PartyPicker v-model:party="form.party" v-model:customerId="form.customerId" :customerType="form.invoiceType === 0 ? 0 : 1"
-                                :title="isOutgoing ? 'Alıcı' : 'Satıcı'" :showAlias="isEInvoice && isOutgoing" :aliasKind="1"
+                                :title="isOutgoing ? 'Alıcı' : 'Satıcı'" :showAlias="isEInvoice && isOutgoing && !isExport" :foreign="isExport" :aliasKind="1"
                                 :extraAliases="taxpayer?.aliases ?? []" :lookingUp="lookingUp" :disabled="!isDraft" :required="isOutgoing"
                                 @selected="onCustomerSelected" @taxNumberEntered="lookUpTaxpayer" />
                         </div>
@@ -563,7 +607,7 @@ function cancelInvoice() {
                             <div v-if="isEInvoice" class="flex flex-col gap-1">
                                 <label class="font-semibold text-sm">Senaryo</label>
                                 <Select v-model="form.scenario" :options="scenarioOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
-                                    class="field-required" />
+                                    class="field-required" @change="onScenarioChange" />
                             </div>
                             <div class="flex flex-col gap-1">
                                 <label class="font-semibold text-sm">Fatura Tipi</label>
@@ -573,6 +617,21 @@ function cancelInvoice() {
                                 <label class="font-semibold text-sm">Vade Tarihi</label>
                                 <InputText v-model="form.dueDate" type="date" :disabled="!isDraft" />
                             </div>
+                            <template v-if="isExport">
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Teslim Şartı (Incoterms)</label>
+                                    <Select v-model="form.incotermsCode" :options="incotermsOptions" placeholder="Seçin" :disabled="!isDraft"
+                                        class="field-required" />
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label class="font-semibold text-sm">Taşıma Şekli</label>
+                                    <Select v-model="form.transportModeCode" :options="transportModeOptions" optionLabel="label" optionValue="value"
+                                        placeholder="Seçin" :disabled="!isDraft" class="field-required" />
+                                </div>
+                                <small class="col-span-2 text-muted-color">
+                                    Alıcıya yurt dışındaki müşteriyi yazın; fatura GİB'e Gümrük Bakanlığı adına gönderilir. Teslim adresi alıcının adresidir.
+                                </small>
+                            </template>
                             <template v-if="isReturn">
                                 <div class="flex flex-col gap-1">
                                     <label class="font-semibold text-sm">İade Edilen Fatura No</label>
@@ -618,7 +677,7 @@ function cancelInvoice() {
                     <Message v-if="directionWarning && isDraft" severity="warn" closable class="mb-3" @close="directionWarning = false">
                         Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
                     </Message>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :lineDefaults="lineDefaults" />
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :withholding="isWithholding" :exported="isExport" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">

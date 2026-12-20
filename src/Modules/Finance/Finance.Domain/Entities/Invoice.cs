@@ -32,7 +32,9 @@ public sealed record InvoiceHeader(
     string? PaymentNote = null,
     IReadOnlyList<DocumentReference>? DespatchReferences = null,
     string? OrderNumber = null,
-    DateTime? OrderDate = null);
+    DateTime? OrderDate = null,
+    string? IncotermsCode = null,
+    string? TransportModeCode = null);
 
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
@@ -109,6 +111,17 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
     public string? OrderNumber { get; private set; }
     public DateTime? OrderDate { get; private set; }
 
+    /// <summary>How an export is delivered (Incoterms) and carried (UN/ECE mode); only an export invoice has them.</summary>
+    public string? IncotermsCode { get; private set; }
+    public string? TransportModeCode { get; private set; }
+
+    /// <summary>
+    /// An export e-invoice: <see cref="Party"/> is the buyer abroad, while the e-document itself is addressed to
+    /// the customs administration.
+    /// </summary>
+    public bool IsExport => InvoiceType == InvoiceType.Outgoing && DocumentType == EDocumentType.EInvoice
+        && Scenario == InvoiceScenario.Export;
+
     public List<InvoiceLine> Lines { get; private set; } = new();
 
     /// <summary>The shared module's category the company files it under; not printed, not sent.</summary>
@@ -179,6 +192,11 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
         Guard.Against((orderNumber is null) != (header.OrderDate is null),
             "Sipariş referansında numara ve tarih birlikte gerekli.");
 
+        var incoterms = Clean(header.IncotermsCode)?.ToUpperInvariant();
+        Guard.Against(incoterms is not null && !ExportTerms.Incoterms.Contains(incoterms), "Bilinmeyen teslim şartı (Incoterms).");
+        var transportMode = Clean(header.TransportModeCode);
+        Guard.Against(transportMode is not null && !ExportTerms.TransportModes.Contains(transportMode), "Bilinmeyen taşıma şekli.");
+
         var party = header.Party.Normalized();
         InvoiceDate = ToUtc(header.InvoiceDate);
         DueDate = header.DueDate.HasValue ? ToUtc(header.DueDate.Value.Date) : null;
@@ -209,6 +227,8 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
         DespatchReferences = despatches.Select(r => new DocumentReference(r.Number, ToUtc(r.Date.Date))).ToList();
         OrderNumber = orderNumber;
         OrderDate = header.OrderDate.HasValue ? ToUtc(header.OrderDate.Value.Date) : null;
+        IncotermsCode = incoterms;
+        TransportModeCode = transportMode;
     }
 
     /// <summary>UN/EDIFACT 4461 as GİB lists it: 1 to 97, or ZZZ for any other means.</summary>
@@ -320,11 +340,18 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
             return problems;
         }
 
-        if (!Party.HasValidTaxNumber) problems.Add("Alıcı için 10 haneli vergi numarası ya da 11 haneli kimlik numarası gerekli.");
         if (Party.Name == null) problems.Add("Alıcının adı gerekli.");
-        if (Party.City == null || Party.District == null) problems.Add("Alıcının ili ve ilçesi gerekli.");
-        if (Party.TaxNumber is { Length: 10 } && Party.TaxOffice == null)
-            problems.Add("Şirket alıcı için vergi dairesi gerekli.");
+        if (IsExport)
+        {
+            AddExportProblems(problems);
+        }
+        else
+        {
+            if (!Party.HasValidTaxNumber) problems.Add("Alıcı için 10 haneli vergi numarası ya da 11 haneli kimlik numarası gerekli.");
+            if (Party.City == null || Party.District == null) problems.Add("Alıcının ili ve ilçesi gerekli.");
+            if (Party.TaxNumber is { Length: 10 } && Party.TaxOffice == null)
+                problems.Add("Şirket alıcı için vergi dairesi gerekli.");
+        }
 
         if (DocumentType == EDocumentType.EInvoice)
         {
@@ -348,6 +375,18 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
             problems.Add("Yalnızca tevkifatlı faturada tevkifatlı kalem olabilir.");
 
         return problems;
+    }
+
+    /// <summary>What GİB asks of an export invoice beyond the usual; the buyer is abroad and has no Turkish tax number.</summary>
+    private void AddExportProblems(List<string> problems)
+    {
+        if (string.Equals(Party.Country, "Türkiye", StringComparison.OrdinalIgnoreCase))
+            problems.Add("İhracat faturasında alıcı olarak yurt dışındaki müşteri, ülkesiyle birlikte yazılmalı.");
+        if (Party.City == null || Party.AddressLine == null) problems.Add("Yurt dışındaki alıcının şehri ve adresi gerekli.");
+        if (IncotermsCode == null) problems.Add("İhracat faturasında teslim şartı (Incoterms) gerekli.");
+        if (TransportModeCode == null) problems.Add("İhracat faturasında taşıma şekli gerekli.");
+        if (Lines.Any(l => l.CustomsCode == null)) problems.Add("İhracat faturasında her kalem için GTİP numarası gerekli.");
+        if (Lines.Any(l => l.VatRate != 0)) problems.Add("İhracat faturasında kalemlerin KDV oranı 0 olmalı.");
     }
 
     /// <summary>Issues the invoice with a number allocated by the caller, inside the same transaction.</summary>

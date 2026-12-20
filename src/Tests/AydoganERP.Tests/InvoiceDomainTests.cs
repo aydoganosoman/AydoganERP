@@ -108,6 +108,26 @@ public class InvoiceDomainTests
     }
 
     [Fact]
+    public void ExportInvoice_NeedsABuyerAbroad_AndItsDeliveryTerms()
+    {
+        var header = Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception, currency: CurrencyCode.Usd, rate: 35);
+        var missing = Outgoing(header, Line(vat: 0, exemption: "301")).GetIssueProblems();
+        foreach (var expected in new[] { "yurt dışındaki", "Incoterms", "taşıma şekli", "GTİP" })
+        {
+            Assert.Contains(missing, p => p.Contains(expected));
+        }
+
+        var abroad = new InvoiceParty(null, "Acme GmbH", null, "Almanya", "Berlin", null, "Hauptstr. 1", null, null, null);
+        var complete = header with { Party = abroad, IncotermsCode = "fob", TransportModeCode = "1" };
+        var invoice = Outgoing(complete, Line(vat: 0, exemption: "301") with { CustomsCode = "8471.30.00.00.00" });
+
+        Assert.Empty(invoice.GetIssueProblems());
+        Assert.Equal("FOB", invoice.IncotermsCode);
+        Assert.Equal("847130000000", invoice.Lines[0].CustomsCode);
+        Assert.Throws<DomainException>(() => Outgoing(complete, Line() with { CustomsCode = "8471" }));
+    }
+
+    [Fact]
     public void ReturnEInvoice_MustUseBasicScenario()
     {
         var header = Header(scenario: InvoiceScenario.Commercial, kind: InvoiceKind.Return) with

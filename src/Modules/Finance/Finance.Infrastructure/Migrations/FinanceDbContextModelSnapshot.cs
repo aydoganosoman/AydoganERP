@@ -300,6 +300,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("IncotermsCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<DateTime>("InvoiceDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -379,6 +383,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<decimal>("Total")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("TransportModeCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<decimal>("VatTotal")
                         .HasColumnType("numeric(18,2)");
 
@@ -419,6 +427,10 @@ namespace Finance.Infrastructure.Migrations
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CustomsCode")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -588,8 +600,8 @@ namespace Finance.Infrastructure.Migrations
                                 .HasColumnName("PartyPkAlias");
 
                             b1.Property<string>("TaxNumber")
-                                .HasMaxLength(11)
-                                .HasColumnType("character varying(11)")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
                                 .HasColumnName("PartyTaxNumber");
 
                             b1.Property<string>("TaxOffice")
@@ -754,8 +766,8 @@ namespace Finance.Infrastructure.Migrations
                                 .HasColumnName("PartyPkAlias");
 
                             b1.Property<string>("TaxNumber")
-                                .HasMaxLength(11)
-                                .HasColumnType("character varying(11)")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
                                 .HasColumnName("PartyTaxNumber");
 
                             b1.Property<string>("TaxOffice")

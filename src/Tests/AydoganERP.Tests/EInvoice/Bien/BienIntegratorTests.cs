@@ -179,6 +179,36 @@ public class BienIntegratorTests
     }
 
     [Fact]
+    public async Task Export_GoesToCustoms_NamingTheBuyerAbroad_AndHowTheGoodsTravel()
+    {
+        var foreign = Document().Buyer with
+        {
+            TaxNumber = "", Name = "Acme GmbH", Country = "Almanya", City = "Berlin", District = "", AddressLine = "Hauptstr. 1"
+        };
+        var document = Document() with
+        {
+            DocumentKind = EDocumentKind.EInvoice, Scenario = DocumentScenario.Export, Kind = DocumentInvoiceKind.Exception,
+            CurrencyCode = "EUR", ExchangeRate = 37.2m,
+            Export = new InvoiceDocumentExport(foreign, "FOB", "1"),
+            Lines = [Document().Lines[0] with { VatRate = 0, VatAmount = 0, VatExemptionCode = "301", CustomsCode = "847130000000" }]
+        };
+
+        await _integrator.SendAsync(Account(), document, Seller, CancellationToken.None);
+
+        Assert.Empty(_server.SchemaErrors);
+        var ubl = FakeBienServer.Ubl(Assert.Single(_server.SentInvoices));
+        var buyer = ubl.Element(Cac + "BuyerCustomerParty")!.Element(Cac + "Party")!;
+        Assert.Equal("EXPORT", Text(buyer, Cac + "PartyIdentification", Cbc + "ID"));
+        Assert.Equal("Acme GmbH", Text(buyer, Cac + "PartyLegalEntity", Cbc + "RegistrationName"));
+        Assert.Equal("Berlin", Text(buyer, Cac + "PostalAddress", Cbc + "CitySubdivisionName"));
+        var delivery = ubl.Element(Cac + "InvoiceLine")!.Element(Cac + "Delivery")!;
+        Assert.Equal("Almanya", Text(delivery, Cac + "DeliveryAddress", Cac + "Country", Cbc + "Name"));
+        Assert.Equal("FOB", Text(delivery, Cac + "DeliveryTerms", Cbc + "ID"));
+        Assert.Equal("847130000000", Text(delivery, Cac + "Shipment", Cac + "GoodsItem", Cbc + "RequiredCustomsID"));
+        Assert.Equal("1", Text(delivery, Cac + "Shipment", Cac + "ShipmentStage", Cbc + "TransportModeCode"));
+    }
+
+    [Fact]
     public async Task SellerWithoutTaxNumberOrPlace_IsRefusedBeforeSending()
     {
         var error = await Assert.ThrowsAsync<IntegratorRejectedException>(() => _integrator.SendAsync(Account(), Document(),

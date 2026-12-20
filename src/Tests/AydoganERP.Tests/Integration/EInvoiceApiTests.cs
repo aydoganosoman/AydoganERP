@@ -91,6 +91,55 @@ public class EInvoiceApiTests
     }
 
     [Fact]
+    public async Task Bien_ExportInvoice_GoesToCustoms_NamingTheBuyerAbroad()
+    {
+        var account = await RegisterAsync();
+        await CreateSeriesAsync(account.Token);
+        await SaveSettingsAsync(account.Token, FakeBienServer.Password, BienProvider);
+        await FillInCompanyAsync(account.Token);
+
+        // An export is an e-invoice, which numbers from its own series.
+        await SendAsync(HttpMethod.Post, "/api/company-settings/document-series/", account.Token,
+            new { documentType = 0, prefix = "IHR", isDefault = true });
+
+        var created = await SendAsync(HttpMethod.Post, "/api/finance/invoices", account.Token, new
+        {
+            invoiceType = 0, invoiceDate = DateTime.UtcNow, documentType = 1, scenario = 4, kind = 4, currency = 1,
+            exchangeRate = 35, incotermsCode = "FOB", transportModeCode = "1",
+            party = new { taxNumber = "DE123456789", name = "Acme GmbH", country = "Almanya", city = "Berlin", addressLine = "Hauptstr. 1" },
+            lines = new[]
+            {
+                new
+                {
+                    description = "Laptop", quantity = 2, unitPrice = 500, vatRate = 0, vatExemptionCode = "301",
+                    customsCode = "847130000000"
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var issued = await (await SendAsync(HttpMethod.Post, $"/api/finance/invoices/{id}/issue", account.Token, new { }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(issued.TryGetProperty("ettn", out var issuedEttn), issued.ToString());
+        var ettn = issuedEttn.GetGuid();
+
+        await SendAsync(HttpMethod.Post, $"/api/einvoice/invoices/{id}/send", account.Token);
+        await WaitForStatusAsync(account.Token, id, Processing);
+
+        XNamespace cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+        XNamespace cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+        var envelope = _fixture.Bien.SentInvoices.Single(i => i.Descendants(cbc + "UUID").First().Value == ettn.ToString());
+        Assert.Contains(envelope.DescendantsAndSelf().Attributes(), a => a.Value == "urn:mail:ihracatpk@gtb.gov.tr");
+        var ubl = FakeBienServer.Ubl(envelope);
+        Assert.Equal("1460415308", ubl.Element(cac + "AccountingCustomerParty")!.Descendants(cbc + "ID").First().Value);
+        var buyer = ubl.Element(cac + "BuyerCustomerParty")!;
+        Assert.Equal("EXPORT", buyer.Descendants(cbc + "ID").First().Value);
+        Assert.Equal("DE123456789", buyer.Descendants(cbc + "CompanyID").Single().Value);
+        Assert.NotNull(ubl.Element(cac + "InvoiceLine")!.Element(cac + "Delivery"));
+        Assert.Empty(_fixture.Bien.SchemaErrors);
+    }
+
+    [Fact]
     public async Task Bien_CompanyWithoutTaxNumber_FailsWithWhatToFillIn()
     {
         var account = await RegisterAsync();

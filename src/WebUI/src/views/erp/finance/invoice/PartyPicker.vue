@@ -20,6 +20,8 @@ const props = withDefaults(
         title?: string;
         /** Marks the fields a document needs with the global field-required style. */
         required?: boolean;
+        /** A buyer abroad: no tax number or district is asked for, but the country and address are. */
+        foreign?: boolean;
     }>(),
     { aliasKind: 1, showAlias: false, extraAliases: () => [], lookingUp: false, disabled: false, title: 'Alıcı', required: true }
 );
@@ -177,7 +179,7 @@ function taxNumberBlur() {
             <div class="flex flex-col gap-1">
                 <label class="font-semibold text-sm">VKN / TCKN</label>
                 <IconField>
-                    <InputText v-model="party.taxNumber" maxlength="11" :disabled="disabled" :class="['w-full', req]"
+                    <InputText :modelValue="party.taxNumber" @update:modelValue="party.taxNumber = $event ?? ''" :maxlength="foreign ? 20 : 11" :disabled="disabled" :class="['w-full', foreign ? '' : req]"
                         @blur="taxNumberBlur" @keydown.enter="taxNumberBlur" />
                     <InputIcon v-if="lookingUp" class="pi pi-spin pi-spinner" />
                 </IconField>
@@ -196,15 +198,15 @@ function taxNumberBlur() {
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold text-sm">İlçe</label>
-                <InputText v-model="party.district" :disabled="disabled" :class="req" />
+                <InputText v-model="party.district" :disabled="disabled" :class="foreign ? '' : req" />
             </div>
             <div class="flex flex-col gap-1 col-span-2">
                 <label class="font-semibold text-sm">Adres</label>
-                <InputText v-model="party.addressLine" :disabled="disabled" />
+                <InputText v-model="party.addressLine" :disabled="disabled" :class="foreign ? req : ''" />
             </div>
             <div class="flex flex-col gap-1">
                 <label class="font-semibold text-sm">Ülke</label>
-                <InputText v-model="party.country" :disabled="disabled" />
+                <InputText v-model="party.country" :disabled="disabled" :class="foreign ? req : ''" />
             </div>
             <div v-if="showAlias" class="flex flex-col gap-1">
                 <label class="font-semibold text-sm">PK Etiketi</label>

@@ -17,7 +17,8 @@ public sealed record InvoiceLineData(
     string? VatExemptionReason = null,
     string? WithholdingCode = null,
     decimal? WithholdingRate = null,
-    string? Note = null);
+    string? Note = null,
+    string? CustomsCode = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its invoice.</summary>
 public class InvoiceLine : ICompanyEntity
@@ -46,6 +47,8 @@ public class InvoiceLine : ICompanyEntity
     public decimal? WithholdingRate { get; private set; }
     /// <summary>Printed under the line, e.g. a serial number or a delivery detail.</summary>
     public string? Note { get; private set; }
+    /// <summary>The GTİP number an export declares the goods under.</summary>
+    public string? CustomsCode { get; private set; }
 
     /// <summary>Quantity × unit price, before discount.</summary>
     public decimal GrossAmount { get; private set; }
@@ -100,6 +103,9 @@ public class InvoiceLine : ICompanyEntity
         WithholdingCode = hasWithholding ? data.WithholdingCode!.Trim() : null;
         WithholdingRate = hasWithholding ? data.WithholdingRate : null;
         Note = Clean(data.Note);
+        var customsCode = ExportTerms.NormalizeCustomsCode(data.CustomsCode);
+        Guard.Against(customsCode is not null && !ExportTerms.IsCustomsCode(customsCode), "GTİP numarası 12 haneli olmalı.");
+        CustomsCode = customsCode;
         Recalculate();
     }
 

@@ -76,6 +76,11 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
         }
     }
 
+    /// <summary>GİB has every export invoice addressed to this account of the customs administration.</summary>
+    private static readonly InvoiceDocumentParty CustomsAdministration = new("1460415308",
+        "Gümrük ve Ticaret Bakanlığı Gümrükler Genel Müdürlüğü - Bilgi İşlem Dairesi Başkanlığı", "Ulus", "Türkiye",
+        "Ankara", "Çankaya", "Dumlupınar Bulvarı No:151", null, null, "urn:mail:ihracatpk@gtb.gov.tr");
+
     private static InvoiceDocument ToDocument(Invoice invoice)
     {
         var party = invoice.Party;
@@ -87,8 +92,16 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             .Select(l => new InvoiceDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                 l.UnitPrice, l.DiscountRate, l.GrossAmount, l.DiscountAmount, l.NetAmount, l.VatRate, l.VatAmount,
                 l.VatExemptionCode, l.VatExemptionReason, l.WithholdingCode, l.WithholdingRate, l.WithholdingAmount,
-                l.LineTotal, l.InvoiceDiscountShare, l.Note))
+                l.LineTotal, l.InvoiceDiscountShare, l.Note, l.CustomsCode))
             .ToList();
+
+        var export = invoice.IsExport
+            ? new InvoiceDocumentExport(buyer, invoice.IncotermsCode ?? "", invoice.TransportModeCode ?? "")
+            : null;
+        if (export is not null)
+        {
+            buyer = CustomsAdministration;
+        }
 
         return new InvoiceDocument(invoice.Id, invoice.DocumentNumber!, invoice.Ettn!.Value,
             (EDocumentKind)(int)invoice.DocumentType, (DocumentScenario)(int)invoice.Scenario!.Value,
@@ -100,6 +113,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             invoice.DespatchReferences.Select(r => new InvoiceDocumentReference(r.Number, r.Date)).ToList(),
             invoice is { OrderNumber: { } order, OrderDate: { } orderDate }
                 ? new InvoiceDocumentReference(order, orderDate)
-                : null);
+                : null,
+            export);
     }
 }

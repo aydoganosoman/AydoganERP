@@ -22,6 +22,8 @@ export interface EditableLine {
     withholdingCode: string;
     withholdingRate: number | null;
     note: string;
+    /** The GTİP number; only an export invoice declares it. */
+    customsCode?: string;
 }
 
 export function newLine(): EditableLine {
@@ -38,7 +40,8 @@ export function newLine(): EditableLine {
         vatExemptionReason: '',
         withholdingCode: '',
         withholdingRate: null,
-        note: ''
+        note: '',
+        customsCode: ''
     };
 }
 
