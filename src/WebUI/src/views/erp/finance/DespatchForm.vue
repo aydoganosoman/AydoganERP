@@ -332,7 +332,8 @@ async function lookUpTaxpayer(taxNumber: string) {
     taxpayerNote.value = null;
     lookingUp.value = true;
     try {
-        const data = await findTaxpayer(taxNumber);
+        const found = await findTaxpayer(taxNumber);
+        const data = { ...found, aliases: found.despatchAliases ?? found.aliases };
         taxpayer.value = data;
         if (!form.value.party.name) {
             form.value.party.name = data.name;

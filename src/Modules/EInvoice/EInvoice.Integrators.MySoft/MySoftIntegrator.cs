@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
@@ -51,10 +52,19 @@ public class MySoftIntegrator : IEInvoiceIntegrator
 
     public string ProviderKey => Key;
 
-    /// <summary>Not wired yet: the reference project has no MySoft call for it to follow.</summary>
-    public Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc,
-        CancellationToken cancellationToken) =>
-        throw new IntegratorRejectedException("MySoft üzerinden e-arşiv fatura iptali henüz desteklenmiyor.");
+    public async Task CancelEArchiveAsync(EInvoiceCredentials account, Guid ettn, DateTime cancelledAtUtc,
+        CancellationToken cancellationToken)
+    {
+        // Turkey keeps UTC+3 all year. PORTAL: cancelled by the issuer through the integrator.
+        var date = cancelledAtUtc.AddHours(3).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        var path = $"api/InvoiceOutbox/cancelEArchiveInvoice?invoiceETTN={ettn}&cancelDate={Uri.EscapeDataString(date)}&cancelType=PORTAL";
+        var result = await SendAsync<bool>(account, () => new HttpRequestMessage(HttpMethod.Get, path), cancellationToken);
+
+        if (!result.Succeed || !result.Data)
+        {
+            throw new IntegratorRejectedException(Describe(result, "MySoft e-arşiv faturayı iptal etmedi."));
+        }
+    }
 
     public async Task<SendResult> SendAsync(EInvoiceCredentials account, InvoiceDocument document, SellerParty seller,
         CancellationToken cancellationToken)
@@ -114,7 +124,7 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             () => new HttpRequestMessage(HttpMethod.Get, $"api/InvoiceOutbox/getInvoiceOutboxStatus?invoiceETTN={ettn}"),
             cancellationToken);
 
-        return result is { Succeed: true, Data: { } status } ? MySoftMapper.ToStatus(status) : null;
+        return result is { Succeed: true, Data: { } status } ? MySoftMapper.ToStatus(status, kind) : null;
     }
 
     public async Task<DocumentFile> GetPdfAsync(EInvoiceCredentials account, Guid ettn, EDocumentKind kind,
@@ -144,12 +154,14 @@ public class MySoftIntegrator : IEInvoiceIntegrator
             return null;
         }
 
-        var aliases = (result.Data.GibAccountAliasList ?? [])
-            .Where(a => a.AliasDeleteDate is null && !string.IsNullOrWhiteSpace(a.Alias))
+        // AliasType 1 is a post box (PK), 2 a sender unit; GibDocumentType 1 is invoices, 2 despatches.
+        List<string> PostBoxes(int documentType) => (result.Data.GibAccountAliasList ?? [])
+            .Where(a => a.AliasType == 1 && a.GibDocumentType == documentType
+                        && a.AliasDeleteDate is null && !string.IsNullOrWhiteSpace(a.Alias))
             .Select(a => a.Alias!)
             .Distinct()
             .ToList();
-        return new TaxpayerInfo(result.Data.IdentifierNumber, result.Data.GibAccountName ?? "", aliases);
+        return new TaxpayerInfo(result.Data.IdentifierNumber, result.Data.GibAccountName ?? "", PostBoxes(1), PostBoxes(2));
     }
 
     internal const int InboxPageSize = 100;

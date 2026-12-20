@@ -134,6 +134,30 @@ public class MySoftIntegratorTests
     }
 
     [Fact]
+    public async Task EArchiveApproval_IsTheEndOfIt()
+    {
+        var ettn = Guid.NewGuid();
+        _server.SetStatus(ettn, "ONAYLANDI");
+
+        var status = await _integrator.GetStatusAsync(Account(), ettn, EDocumentKind.EArchive, CancellationToken.None);
+
+        Assert.Equal(DocumentState.Accepted, status!.State);
+    }
+
+    [Fact]
+    public async Task DespatchReferenceDate_IsSentAsYearMonthDay()
+    {
+        var document = Document() with
+        {
+            DespatchReferences = [new InvoiceDocumentReference("OTI2026000000002", new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc))]
+        };
+
+        await _integrator.SendAsync(Account(), document, Seller, CancellationToken.None);
+
+        Assert.Equal("2026-12-20", _server.SentDocuments.Single()["WaybillInfo"]![0]!["WaybillDate"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task UnknownDocument_HasNoStatus()
     {
         Assert.Null(await _integrator.GetStatusAsync(Account(), Guid.NewGuid(), EDocumentKind.EInvoice, CancellationToken.None));
@@ -158,6 +182,7 @@ public class MySoftIntegratorTests
 
         Assert.Equal("Kayıtlı Mükellef A.Ş.", taxpayer!.Name);
         Assert.Equal(["urn:mail:defaultpk@kayitli.com"], taxpayer.Aliases);
+        Assert.Equal(["urn:mail:irsaliyepk@kayitli.com"], taxpayer.DespatchAliases);
         Assert.Null(await _integrator.FindTaxpayerAsync(Account(), "2222222222", CancellationToken.None));
     }
 

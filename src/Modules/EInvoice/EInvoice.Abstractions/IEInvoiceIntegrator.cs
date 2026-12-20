@@ -221,7 +221,8 @@ public record DocumentStatus(DocumentState State, string? ProviderStatus, string
 public record DocumentFile(byte[] Content, string ContentType, string FileName);
 
 /// <param name="Aliases">Inbox (PK) aliases to address an e-invoice to.</param>
-public record TaxpayerInfo(string TaxNumber, string Name, IReadOnlyList<string> Aliases);
+/// <param name="DespatchAliases">Those for e-despatches, where the integrator tells them apart; null where it does not.</param>
+public record TaxpayerInfo(string TaxNumber, string Name, IReadOnlyList<string> Aliases, IReadOnlyList<string>? DespatchAliases = null);
 
 /// <summary>The integrator refused the request for a reason that retrying will not change.</summary>
 public class IntegratorRejectedException : Exception
