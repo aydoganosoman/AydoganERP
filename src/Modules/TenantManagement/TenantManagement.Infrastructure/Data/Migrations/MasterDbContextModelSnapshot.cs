@@ -22,6 +22,25 @@ namespace TenantManagement.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BuildingBlocks.Infrastructure.Inbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.HasIndex("ProcessedOn");
+
+                    b.ToTable("inbox_messages", "master");
+                });
+
             modelBuilder.Entity("BuildingBlocks.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -37,6 +56,9 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("FailedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LockedUntil")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("OccurredOn")
@@ -56,6 +78,9 @@ namespace TenantManagement.Infrastructure.Data.Migrations
 
                     b.HasIndex("OccurredOn")
                         .HasFilter("\"ProcessedOn\" IS NULL AND \"FailedOn\" IS NULL");
+
+                    b.HasIndex("ProcessedOn")
+                        .HasFilter("\"ProcessedOn\" IS NOT NULL");
 
                     b.ToTable("outbox_messages", "master");
                 });

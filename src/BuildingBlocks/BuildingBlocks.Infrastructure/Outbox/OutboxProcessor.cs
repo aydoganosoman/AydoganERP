@@ -21,6 +21,7 @@ public class OutboxProcessor<TContext> : BackgroundService
     private const int BatchSize = 50;
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PublishTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OutboxProcessor<TContext>> _logger;
@@ -64,24 +65,49 @@ public class OutboxProcessor<TContext> : BackgroundService
 
         var entity = db.Model.FindEntityType(typeof(OutboxMessage))!;
         var table = $"\"{entity.GetSchema()}\".\"{entity.GetTableName()}\"";
+        var now = DateTime.UtcNow;
+        var leaseUntil = now.Add(LeaseDuration);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
+        // Phase 1: Short transaction to claim a batch with a time-bounded lease so no DB locks are held during broker I/O.
+        List<OutboxMessage> messages;
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
 #pragma warning disable EF1002 // The table name comes from the EF model, not from user input.
-        var messages = await db.OutboxMessages
-            .FromSqlRaw($"""
-                SELECT * FROM {table}
-                WHERE "ProcessedOn" IS NULL AND "FailedOn" IS NULL
-                ORDER BY "OccurredOn"
-                LIMIT {BatchSize}
-                FOR UPDATE SKIP LOCKED
-                """)
-            .ToListAsync(cancellationToken);
+            messages = await db.OutboxMessages
+                .FromSqlRaw(
+                    $$"""
+                    SELECT * FROM {{table}}
+                    WHERE "ProcessedOn" IS NULL
+                      AND "FailedOn" IS NULL
+                      AND ("LockedUntil" IS NULL OR "LockedUntil" <= {0})
+                    ORDER BY "OccurredOn"
+                    LIMIT {1}
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    now,
+                    BatchSize)
+                .ToListAsync(cancellationToken);
 #pragma warning restore EF1002
 
+            if (messages.Count == 0)
+            {
+                return 0;
+            }
+
+            foreach (var message in messages)
+            {
+                message.Claim(leaseUntil);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        // Phase 2: Publish to RabbitMQ outside any database transaction.
         var brokerAvailable = true;
-        foreach (var message in messages)
+        for (var i = 0; i < messages.Count; i++)
         {
+            var message = messages[i];
             Type eventType;
             object integrationEvent;
             try
@@ -101,20 +127,28 @@ public class OutboxProcessor<TContext> : BackgroundService
             {
                 using var publishTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 publishTimeout.CancelAfter(PublishTimeout);
-                await publisher.Publish(integrationEvent, eventType, publishTimeout.Token);
+                await publisher.Publish(integrationEvent, eventType, sendContext =>
+                {
+                    sendContext.MessageId = message.Id;
+                }, publishTimeout.Token);
                 message.MarkProcessed();
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // A broker outage says nothing about the message: keep it and all later ones pending.
+                // A broker outage says nothing about the message: release the lease on it and all later ones so they retry immediately.
                 _logger.LogWarning(exception, "Outbox publish failed; retrying when the broker is available");
                 brokerAvailable = false;
+                for (var remaining = i; remaining < messages.Count; remaining++)
+                {
+                    messages[remaining].ReleaseLock();
+                }
+
                 break;
             }
         }
 
+        // Phase 3: Persist processed/failed/released state in a short update.
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return brokerAvailable ? messages.Count : 0;
     }
 }

@@ -29,6 +29,7 @@ using Inventory.Application.Abstractions;
 using Inventory.Application.Behaviours;
 using Inventory.Application.Products;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Inbox;
 using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Services;
 using BuildingBlocks.Infrastructure.Storage;
@@ -152,8 +153,13 @@ builder.Services.AddScoped<ITenantDirectory, TenantDirectory>();
 builder.Services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();
 builder.Services.AddScoped<MinioExistingTenantBackfill>();
 builder.Services.AddScoped<ITenantManagementDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
-builder.Services.AddHostedService<OutboxProcessor<MasterDbContext>>();
-builder.Services.AddHostedService<OutboxProcessor<Finance.Infrastructure.Data.FinanceDbContext>>();
+builder.Services.AddScoped<IDefaultOutboxDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
+builder.Services.AddScoped<IDefaultInboxDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
+builder.Services.AddMessagingRetention(builder.Configuration);
+builder.Services.AddModuleOutbox<MasterDbContext>("master");
+builder.Services.AddModuleOutbox<FinanceDbContext>("finance");
+builder.Services.AddModuleInbox<MasterDbContext>();
+builder.Services.AddModuleInbox<InventoryDbContext>();
 
 // Register Scoped TenantContext
 builder.Services.AddScoped<ITenantContext, TenantContext>();

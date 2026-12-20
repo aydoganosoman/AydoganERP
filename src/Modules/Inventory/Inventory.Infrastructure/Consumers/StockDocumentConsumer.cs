@@ -1,17 +1,19 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Inbox;
 using Finance.Contracts.Events;
 using Inventory.Application.StockDocuments;
 using Inventory.Domain.Entities;
+using Inventory.Infrastructure.Data;
 using MassTransit;
 
 namespace Inventory.Infrastructure.Consumers;
 
 /// <summary>
 /// What Finance's documents mean for stock is decided here: a sale takes goods out, a purchase brings them in, and a return
-/// does the opposite. Messages can arrive more than once and out of order; the commands allow for both.
+/// does the opposite. Messages can arrive more than once and out of order; both the inbox and the commands allow for that.
 /// </summary>
-public class StockDocumentConsumer(ITenantContext tenant, ISender sender)
+public class StockDocumentConsumer(ITenantContext tenant, ISender sender, InventoryDbContext db)
     : IConsumer<InvoiceIssuedIntegrationEvent>, IConsumer<InvoiceCancelledIntegrationEvent>, IConsumer<DespatchIssuedIntegrationEvent>
 {
     public Task Consume(ConsumeContext<InvoiceIssuedIntegrationEvent> context)
@@ -26,15 +28,22 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender)
         };
 
         Enter(m.TenantId, m.CompanyId);
-        return sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceInvoice, m.InvoiceId, m.DocumentNumber, type, m.OccurredAt,
-            Lines(m.Lines), m.CoveredByDespatches), context.CancellationToken);
+        return db.TryExecuteInboxAsync(
+            context.MessageId,
+            nameof(StockDocumentConsumer),
+            ct => sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceInvoice, m.InvoiceId, m.DocumentNumber, type, m.OccurredAt,
+                Lines(m.Lines), m.CoveredByDespatches), ct),
+            context.CancellationToken);
     }
 
     public Task Consume(ConsumeContext<InvoiceCancelledIntegrationEvent> context)
     {
         var m = context.Message;
         Enter(m.TenantId, m.CompanyId);
-        return sender.Send(new CancelStockDocumentCommand(StockMovement.SourceInvoice, m.InvoiceId, m.DocumentNumber, m.CancelledAt),
+        return db.TryExecuteInboxAsync(
+            context.MessageId,
+            nameof(StockDocumentConsumer),
+            ct => sender.Send(new CancelStockDocumentCommand(StockMovement.SourceInvoice, m.InvoiceId, m.DocumentNumber, m.CancelledAt), ct),
             context.CancellationToken);
     }
 
@@ -42,8 +51,12 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender)
     {
         var m = context.Message;
         Enter(m.TenantId, m.CompanyId);
-        return sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceDespatch, m.DespatchId, m.DocumentNumber,
-            StockMovementType.Sale, m.DespatchedAt, Lines(m.Lines)), context.CancellationToken);
+        return db.TryExecuteInboxAsync(
+            context.MessageId,
+            nameof(StockDocumentConsumer),
+            ct => sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceDespatch, m.DespatchId, m.DocumentNumber,
+                StockMovementType.Sale, m.DespatchedAt, Lines(m.Lines)), ct),
+            context.CancellationToken);
     }
 
     // There is no request here: the message says whose data this is, and row-level security works from that.

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
+using BuildingBlocks.Infrastructure.Inbox;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Inventory.Infrastructure.Data;
 
-public class InventoryDbContext : TenantDbContext, IInventoryDbContext
+public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDbContext
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
@@ -18,6 +19,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
     public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
     public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public Task LockDocumentAsync(Guid sourceId, CancellationToken cancellationToken) =>
         Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({sourceId.ToString()}, 0))", cancellationToken);
@@ -37,6 +39,9 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // No tenant column and no row-level security: message ids are globally unique.
+        modelBuilder.ConfigureInbox("inventory");
 
         modelBuilder.Entity<Product>(entity =>
         {

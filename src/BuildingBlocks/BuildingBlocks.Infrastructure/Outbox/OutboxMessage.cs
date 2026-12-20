@@ -14,6 +14,7 @@ public class OutboxMessage
     public DateTime OccurredOn { get; private set; }
     public DateTime? ProcessedOn { get; private set; }
     public DateTime? FailedOn { get; private set; }
+    public DateTime? LockedUntil { get; private set; }
     public int RetryCount { get; private set; }
     public string? Error { get; private set; }
 
@@ -31,15 +32,33 @@ public class OutboxMessage
         };
     }
 
-    public void MarkProcessed() => ProcessedOn = DateTime.UtcNow;
+    public void Claim(DateTime lockedUntil) => LockedUntil = lockedUntil;
+
+    public void ReleaseLock() => LockedUntil = null;
+
+    public void MarkProcessed()
+    {
+        ProcessedOn = DateTime.UtcNow;
+        LockedUntil = null;
+    }
 
     public void MarkAttemptFailed(string error)
     {
         RetryCount++;
         Error = error;
+        LockedUntil = null;
         if (RetryCount >= MaxAttempts)
         {
             FailedOn = DateTime.UtcNow;
         }
+    }
+
+    public void Requeue()
+    {
+        RetryCount = 0;
+        Error = null;
+        FailedOn = null;
+        ProcessedOn = null;
+        LockedUntil = null;
     }
 }

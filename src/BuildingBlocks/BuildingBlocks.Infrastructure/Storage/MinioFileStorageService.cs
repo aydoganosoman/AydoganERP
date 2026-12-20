@@ -1,6 +1,6 @@
 using BuildingBlocks.Application.Common.Storage;
 using BuildingBlocks.Domain.Interfaces;
-using MassTransit;
+using BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minio;
@@ -15,20 +15,20 @@ public sealed class MinioFileStorageService : IFileStorageService
     private readonly ITenantContext _tenantContext;
     private readonly MinioOptions _options;
     private readonly ILogger<MinioFileStorageService> _logger;
-    private readonly IPublishEndpoint? _publishEndpoint;
+    private readonly IDefaultOutboxDbContext? _outboxDb;
 
     public MinioFileStorageService(
         IMinioClient client,
         ITenantContext tenantContext,
         IOptions<MinioOptions> options,
         ILogger<MinioFileStorageService> logger,
-        IPublishEndpoint? publishEndpoint = null)
+        IDefaultOutboxDbContext? outboxDb = null)
     {
         _client = client;
         _tenantContext = tenantContext;
         _options = options.Value;
         _logger = logger;
-        _publishEndpoint = publishEndpoint;
+        _outboxDb = outboxDb;
     }
 
     public async Task<StoredFileResult> UploadAsync(FileUploadRequest request, CancellationToken cancellationToken = default)
@@ -176,17 +176,18 @@ public sealed class MinioFileStorageService : IFileStorageService
     {
         EnsureCurrentTenantOwnership(objectKey);
 
-        if (_publishEndpoint is null)
+        if (_outboxDb is null)
         {
             _logger.LogWarning(
-                "IPublishEndpoint is unavailable; could not enqueue async deletion for '{ObjectKey}'.",
+                "IDefaultOutboxDbContext is unavailable; could not enqueue async deletion for '{ObjectKey}'.",
                 objectKey);
             return;
         }
 
-        await _publishEndpoint.Publish(new FileDeletionRequestedEvent(objectKey), cancellationToken);
+        _outboxDb.OutboxMessages.Add(OutboxMessage.Create(new FileDeletionRequestedEvent(objectKey)));
+        await _outboxDb.SaveChangesAsync(cancellationToken);
         _logger.LogWarning(
-            "Enqueued async deletion for object '{ObjectKey}' in bucket '{BucketName}'.",
+            "Enqueued outbox deletion for object '{ObjectKey}' in bucket '{BucketName}'.",
             objectKey,
             _options.BucketName);
     }

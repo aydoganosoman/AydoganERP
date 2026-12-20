@@ -1,7 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using BuildingBlocks.Application.Common.Storage;
+using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Inbox;
+using BuildingBlocks.Infrastructure.Outbox;
+using Microsoft.Extensions.Hosting;
 using Identity.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -157,6 +163,19 @@ public class TenantProvisioningTests
         {
             Assert.Equal(1L, await ScalarAsync<long>($"""SELECT count(*) FROM master.{table} WHERE "TenantId" = '{tenantId}'"""));
         }
+
+        // The outbox message's Id is preserved as the MassTransit MessageId and recorded per consumer in the inbox.
+        var outboxId = await ScalarAsync<Guid>($"""
+            SELECT "Id" FROM master.outbox_messages WHERE "Payload"->>'TenantId' = '{tenantId}'
+            """);
+        Assert.Equal(1L, await ScalarAsync<long>($"""
+            SELECT count(*) FROM master.inbox_messages
+            WHERE "MessageId" = '{outboxId}' AND "Consumer" = 'TenantCreatedConsumer'
+            """));
+        Assert.Equal(1L, await ScalarAsync<long>($"""
+            SELECT count(*) FROM master.inbox_messages
+            WHERE "MessageId" = '{outboxId}' AND "Consumer" = 'TenantStorageProvisioningConsumer'
+            """));
     }
 
     [Fact]
@@ -174,6 +193,177 @@ public class TenantProvisioningTests
             "dead letter");
 
         await WaitForAdminRoleAsync(await CreateTenantAsync(Unique()));
+    }
+
+    [Fact]
+    public async Task ScheduleDeleteAsync_RoutesThroughOutboxAndInbox_AndDeletesObject()
+    {
+        var tenantId = Guid.Parse(await CreateTenantAsync(Unique()));
+        var companyId = await ScalarAsync<Guid>($"""SELECT "Id" FROM master.companies WHERE "TenantId" = '{tenantId}' LIMIT 1""");
+
+        string objectKey;
+        using (var scope = _fixture.Factory.Services.CreateScope())
+        {
+            var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+            tenantContext.SetTenant(tenantId);
+            tenantContext.SetCompany(companyId);
+
+            var storage = scope.ServiceProvider.GetRequiredService<IFileStorageService>();
+            await using var content = new MemoryStream(Encoding.UTF8.GetBytes("outbox-delete-test"));
+            var uploaded = await storage.UploadAsync(new FileUploadRequest(
+                StorageArea.Products,
+                content,
+                "outbox-test.txt",
+                "text/plain",
+                content.Length));
+            objectKey = uploaded.ObjectKey;
+
+            Assert.True(await storage.ExistsAsync(objectKey));
+            await storage.ScheduleDeleteAsync(objectKey);
+        }
+
+        await PostgresFixture.WaitUntilAsync(
+            async () => await ScalarAsync<long>($"""
+                SELECT count(*) FROM master.outbox_messages
+                WHERE "Payload"->>'ObjectKey' = '{objectKey}' AND "ProcessedOn" IS NOT NULL
+                """) == 1,
+            "file deletion outbox processed");
+
+        var outboxId = await ScalarAsync<Guid>($"""
+            SELECT "Id" FROM master.outbox_messages WHERE "Payload"->>'ObjectKey' = '{objectKey}'
+            """);
+
+        await PostgresFixture.WaitUntilAsync(
+            async () => await ScalarAsync<long>($"""
+                SELECT count(*) FROM master.inbox_messages
+                WHERE "MessageId" = '{outboxId}' AND "Consumer" = 'FileDeletionConsumer'
+                """) == 1,
+            "file deletion inbox recorded");
+
+        using (var scope = _fixture.Factory.Services.CreateScope())
+        {
+            var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+            tenantContext.SetTenant(tenantId);
+            tenantContext.SetCompany(companyId);
+            var storage = scope.ServiceProvider.GetRequiredService<IFileStorageService>();
+            Assert.False(await storage.ExistsAsync(objectKey));
+        }
+    }
+
+    [Fact]
+    public async Task RetentionCleanup_PurgesExpiredProcessedRows_AndPreservesRecentAndFailedRows()
+    {
+        var oldProcessedId = Guid.NewGuid();
+        var recentProcessedId = Guid.NewGuid();
+        var oldFailedId = Guid.NewGuid();
+        var oldInboxId = Guid.NewGuid();
+        var recentInboxId = Guid.NewGuid();
+
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection, $"""
+            INSERT INTO master.outbox_messages ("Id", "EventType", "Payload", "OccurredOn", "ProcessedOn", "FailedOn", "RetryCount")
+            VALUES
+                ('{oldProcessedId}', 'Test.Old', '{"{}"}', now() - interval '35 days', now() - interval '31 days', NULL, 0),
+                ('{recentProcessedId}', 'Test.Recent', '{"{}"}', now() - interval '6 days', now() - interval '5 days', NULL, 0),
+                ('{oldFailedId}', 'Test.Failed', '{"{}"}', now() - interval '65 days', NULL, now() - interval '60 days', 5);
+            INSERT INTO master.inbox_messages ("MessageId", "Consumer", "ProcessedOn")
+            VALUES
+                ('{oldInboxId}', 'RetentionTestConsumer', now() - interval '31 days'),
+                ('{recentInboxId}', 'RetentionTestConsumer', now() - interval '5 days');
+            """);
+
+        var hostedServices = _fixture.Factory.Services.GetServices<IHostedService>().ToList();
+        var outboxCleanup = hostedServices.OfType<OutboxCleanupService<TenantManagement.Infrastructure.Data.MasterDbContext>>().Single();
+        var inboxCleanup = hostedServices.OfType<InboxCleanupService<TenantManagement.Infrastructure.Data.MasterDbContext>>().Single();
+
+        await outboxCleanup.CleanupOnceAsync(DateTime.UtcNow);
+        await inboxCleanup.CleanupOnceAsync(DateTime.UtcNow);
+
+        Assert.Equal(0L, await ScalarAsync<long>($"""SELECT count(*) FROM master.outbox_messages WHERE "Id" = '{oldProcessedId}'"""));
+        Assert.Equal(1L, await ScalarAsync<long>($"""SELECT count(*) FROM master.outbox_messages WHERE "Id" = '{recentProcessedId}'"""));
+        Assert.Equal(1L, await ScalarAsync<long>($"""SELECT count(*) FROM master.outbox_messages WHERE "Id" = '{oldFailedId}'"""));
+
+        Assert.Equal(0L, await ScalarAsync<long>($"""SELECT count(*) FROM master.inbox_messages WHERE "MessageId" = '{oldInboxId}'"""));
+        Assert.Equal(1L, await ScalarAsync<long>($"""SELECT count(*) FROM master.inbox_messages WHERE "MessageId" = '{recentInboxId}'"""));
+    }
+
+    [Fact]
+    public async Task OutboxLease_SkipsActiveLocks_AndReclaimsExpiredLocks()
+    {
+        var activeLockId = Guid.NewGuid();
+        var expiredLockId = Guid.NewGuid();
+        var payload = System.Text.Json.JsonSerializer.Serialize(
+            new BuildingBlocks.Application.Common.Storage.FileDeletionRequestedEvent("tenants/00000000-0000-0000-0000-000000000001/users/missing.txt"));
+        var eventType = typeof(BuildingBlocks.Application.Common.Storage.FileDeletionRequestedEvent).AssemblyQualifiedName!;
+
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection, $"""
+            INSERT INTO master.outbox_messages ("Id", "EventType", "Payload", "OccurredOn", "LockedUntil", "RetryCount")
+            VALUES
+                ('{activeLockId}', '{eventType}', '{payload}', now() - interval '5 minutes', now() + interval '10 minutes', 0),
+                ('{expiredLockId}', '{eventType}', '{payload}', now() - interval '5 minutes', now() - interval '1 minute', 0);
+            """);
+
+        await PostgresFixture.WaitUntilAsync(
+            async () => await ScalarAsync<long>($"""
+                SELECT count(*) FROM master.outbox_messages
+                WHERE "Id" = '{expiredLockId}' AND "ProcessedOn" IS NOT NULL AND "LockedUntil" IS NULL
+                """) == 1,
+            "expired lease reclaimed");
+
+        // The message with an active future lease must remain untouched.
+        Assert.Equal(1L, await ScalarAsync<long>($"""
+            SELECT count(*) FROM master.outbox_messages
+            WHERE "Id" = '{activeLockId}' AND "ProcessedOn" IS NULL AND "LockedUntil" > now()
+            """));
+    }
+
+    [Fact]
+    public async Task DeadLetterAdminEndpoints_ListSummary_AndRequeueFailedMessage()
+    {
+        // Unauthenticated requests are rejected.
+        var unauth = await _client.GetAsync("/api/admin/outbox/dead-letters");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
+
+        // Insert a dead-lettered valid message (e.g., failed after max attempts) so requeuing succeeds on retry.
+        var deadLetterId = Guid.NewGuid();
+        var payload = System.Text.Json.JsonSerializer.Serialize(
+            new BuildingBlocks.Application.Common.Storage.FileDeletionRequestedEvent("tenants/00000000-0000-0000-0000-000000000001/users/requeue-test.txt"));
+        var eventType = typeof(BuildingBlocks.Application.Common.Storage.FileDeletionRequestedEvent).AssemblyQualifiedName!;
+
+        await PostgresFixture.ExecuteAsync(_fixture.MasterAdminConnection, $"""
+            INSERT INTO master.outbox_messages ("Id", "EventType", "Payload", "OccurredOn", "FailedOn", "RetryCount", "Error")
+            VALUES ('{deadLetterId}', '{eventType}', '{payload}', now() - interval '10 minutes', now() - interval '5 minutes', 5, 'Simulated failure')
+            """);
+
+        var login = await _client.PostAsJsonAsync("/api/identity/login",
+            new { email = PostgresFixture.SuperAdminEmail, password = PostgresFixture.SuperAdminPassword });
+        var token = (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userToken").GetString()!;
+
+        using var summaryReq = new HttpRequestMessage(HttpMethod.Get, "/api/admin/outbox/summary");
+        summaryReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var summaryRes = await _client.SendAsync(summaryReq);
+        Assert.Equal(HttpStatusCode.OK, summaryRes.StatusCode);
+        var summaryJson = await summaryRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(summaryJson.GetProperty("totalFailed").GetInt64() >= 1);
+
+        using var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/admin/outbox/dead-letters?source=master");
+        listReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var listRes = await _client.SendAsync(listReq);
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+        var items = (await listRes.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        Assert.Contains(items, item => item.GetProperty("id").GetGuid() == deadLetterId);
+
+        using var requeueReq = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/outbox/dead-letters/master/{deadLetterId}/requeue");
+        requeueReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var requeueRes = await _client.SendAsync(requeueReq);
+        Assert.Equal(HttpStatusCode.OK, requeueRes.StatusCode);
+
+        // Once requeued, OutboxProcessor picks it up and marks it processed.
+        await PostgresFixture.WaitUntilAsync(
+            async () => await ScalarAsync<long>($"""
+                SELECT count(*) FROM master.outbox_messages
+                WHERE "Id" = '{deadLetterId}' AND "ProcessedOn" IS NOT NULL AND "FailedOn" IS NULL
+                """) == 1,
+            "requeued dead-letter processed");
     }
 
     private static string Unique() => "t" + Guid.NewGuid().ToString("N");
