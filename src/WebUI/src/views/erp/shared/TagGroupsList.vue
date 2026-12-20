@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue';
+import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
+import { apiErrorMessage } from '@/lib/errors';
 import { activeFilterOptions, fromUsageFlags, toUsageFlags, usageAreaOptions, usageLabel } from '@/lib/classification';
+
+const toast = useToast();
 
 const tagGroups = ref<any[]>([]);
 const loading = ref(true);
@@ -42,9 +46,11 @@ function openEditGroup(item: any) {
 }
 
 async function saveGroup() {
+    const name = groupForm.value.name.trim();
+    if (!name) return;
     saving.value = true;
     try {
-        const body = { name: groupForm.value.name, usageArea: toUsageFlags(groupForm.value.usage), isActive: groupForm.value.isActive };
+        const body = { name, usageArea: toUsageFlags(groupForm.value.usage), isActive: groupForm.value.isActive };
         if (editingGroup.value) {
             await api.put(`/shared/tag-groups/${editingGroup.value.id}`, body);
         } else {
@@ -52,14 +58,20 @@ async function saveGroup() {
         }
         groupDialog.value = false;
         await fetch();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Etiket grubu kaydedilemedi', detail: apiErrorMessage(e), life: 6000 });
     } finally {
         saving.value = false;
     }
 }
 
 async function removeGroup(id: string) {
-    await api.delete(`/shared/tag-groups/${id}`);
-    await fetch();
+    try {
+        await api.delete(`/shared/tag-groups/${id}`);
+        await fetch();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Etiket grubu silinemedi', detail: apiErrorMessage(e), life: 6000 });
+    }
 }
 
 function openNewTag(group: any) {
@@ -77,23 +89,32 @@ function openEditTag(group: any, tag: any) {
 }
 
 async function saveTag() {
+    const name = tagForm.value.name.trim();
+    if (!name) return;
     saving.value = true;
     try {
+        const body = { name, color: tagForm.value.color };
         if (editingTag.value) {
-            await api.put(`/shared/tags/${editingTag.value.id}`, tagForm.value);
+            await api.put(`/shared/tags/${editingTag.value.id}`, body);
         } else {
-            await api.post('/shared/tags', { ...tagForm.value, tagGroupId: selectedGroup.value.id });
+            await api.post('/shared/tags', { ...body, tagGroupId: selectedGroup.value.id });
         }
         tagDialog.value = false;
         await fetch();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Etiket kaydedilemedi', detail: apiErrorMessage(e), life: 6000 });
     } finally {
         saving.value = false;
     }
 }
 
 async function removeTag(id: string) {
-    await api.delete(`/shared/tags/${id}`);
-    await fetch();
+    try {
+        await api.delete(`/shared/tags/${id}`);
+        await fetch();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Etiket silinemedi', detail: apiErrorMessage(e), life: 6000 });
+    }
 }
 </script>
 
@@ -126,11 +147,13 @@ async function removeTag(id: string) {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <span v-for="tag in group.tags" :key="tag.id"
-                        class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium text-white cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium text-white cursor-pointer"
                         :style="{ backgroundColor: tag.color ?? '#6B7280' }"
+                        title="Düzenlemek için tıklayın"
                         @click="openEditTag(group, tag)">
                         {{ tag.name }}
-                        <i class="pi pi-times text-xs" @click.stop="removeTag(tag.id)"></i>
+                        <i class="pi pi-pencil text-[10px] opacity-80" aria-hidden="true"></i>
+                        <i class="pi pi-times text-xs" title="Sil" @click.stop="removeTag(tag.id)"></i>
                     </span>
                     <span v-if="!group.tags?.length" class="text-sm text-gray-400">Henüz etiket yok</span>
                 </div>
@@ -161,24 +184,24 @@ async function removeTag(id: string) {
         </div>
         <template #footer>
             <Button label="Vazgeç" text @click="groupDialog = false" />
-            <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="saveGroup" />
+            <Button label="Kaydet" icon="pi pi-check" :loading="saving" :disabled="!groupForm.name.trim() || saving" @click="saveGroup" />
         </template>
     </Dialog>
 
     <Dialog v-model:visible="tagDialog" :header="editingTag ? 'Etiketi Düzenle' : `Etiket Ekle — ${selectedGroup?.name}`" modal style="width: 24rem">
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Ad *</label>
-                <InputText v-model="tagForm.name" />
+                <label class="font-semibold" for="tag-name">Ad *</label>
+                <InputText id="tag-name" v-model="tagForm.name" maxlength="100" />
             </div>
             <div class="flex flex-col gap-1">
-                <label class="font-semibold">Renk</label>
-                <InputText v-model="tagForm.color" type="color" class="h-10 w-full" />
+                <label class="font-semibold" for="tag-color">Renk</label>
+                <InputText id="tag-color" v-model="tagForm.color" type="color" class="h-10 w-full" />
             </div>
         </div>
         <template #footer>
             <Button label="Vazgeç" text @click="tagDialog = false" />
-            <Button label="Kaydet" icon="pi pi-check" :loading="saving" @click="saveTag" />
+            <Button label="Kaydet" icon="pi pi-check" :loading="saving" :disabled="!tagForm.name.trim() || saving" @click="saveTag" />
         </template>
     </Dialog>
 </template>
