@@ -65,6 +65,19 @@ public class SenderTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => sender.Send(new Unhandled()));
     }
 
+    [Fact]
+    public async Task Send_DispatchesCommandAndQueryHandlers()
+    {
+        var log = new List<string>();
+        var sender = CreateSender(log);
+
+        var cmdResult = await sender.Send(new SampleCommand("abc"));
+        var queryResult = await sender.Send(new SampleQuery(42));
+
+        Assert.Equal("cmd:abc", cmdResult);
+        Assert.Equal(84, queryResult);
+    }
+
     private static ISender CreateSender(List<string> log, params Type[] behaviours)
     {
         var services = new ServiceCollection();
@@ -75,7 +88,21 @@ public class SenderTests
     }
 
     public record Ping(string Value) : IRequest<string>;
+    public record SampleCommand(string Value) : ICommand<string>;
+    public record SampleQuery(int Number) : IQuery<int>;
     public interface IMarked;
+
+    public class SampleCommandHandler : ICommandHandler<SampleCommand, string>
+    {
+        public Task<string> Handle(SampleCommand request, CancellationToken cancellationToken) =>
+            Task.FromResult("cmd:" + request.Value);
+    }
+
+    public class SampleQueryHandler : IQueryHandler<SampleQuery, int>
+    {
+        public Task<int> Handle(SampleQuery request, CancellationToken cancellationToken) =>
+            Task.FromResult(request.Number * 2);
+    }
     public record MarkedPing : IRequest<string>, IMarked;
     public record Failing : IRequest<string>;
     public record Cancellable : IRequest<string>;

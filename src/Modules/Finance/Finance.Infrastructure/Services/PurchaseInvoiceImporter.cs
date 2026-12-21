@@ -1,6 +1,6 @@
 using System.Globalization;
 using BuildingBlocks.Domain.Common;
-using Finance.Application.Invoices;
+using Finance.Application.Features.Invoices.Common;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;

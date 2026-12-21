@@ -1,0 +1,39 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using Identity.Application.Common;
+using Identity.Application.Features.Users.Commands.ChangeUserStatus;
+using Identity.Application.Features.Users.Commands.SetUserAssignments;
+using Identity.Application.Features.Users.Queries.ListUsers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Identity.Endpoints.Endpoints;
+
+public class UsersEndpoints : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        var users = app.MapGroup("/api/users");
+
+        users.MapGet("/", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListUsersQuery(), ct)))
+            .RequirePermission("user.read");
+
+        users.MapPut("/{userId:guid}/assignments", async (Guid userId, AssignmentsRequest request, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new SetUserAssignmentsCommand(userId, request.Assignments), ct);
+            return Results.NoContent();
+        }).RequirePermission("user.manage");
+
+        users.MapPatch("/{userId:guid}/status", async (Guid userId, UserStatusRequest request, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new ChangeUserStatusCommand(userId, request.Status), ct);
+            return Results.NoContent();
+        }).RequirePermission("user.manage");
+    }
+}
+
+public record AssignmentsRequest(IReadOnlyList<RoleAssignment> Assignments);
+public record UserStatusRequest(string Status);

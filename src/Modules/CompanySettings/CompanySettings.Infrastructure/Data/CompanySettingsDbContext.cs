@@ -1,7 +1,7 @@
 using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
-using CompanySettings.Application;
+using CompanySettings.Application.Abstractions;
 using CompanySettings.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;

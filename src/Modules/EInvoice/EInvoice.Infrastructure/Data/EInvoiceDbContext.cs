@@ -1,6 +1,6 @@
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
-using EInvoice.Application;
+using EInvoice.Application.Abstractions;
 using EInvoice.Domain;
 using Microsoft.EntityFrameworkCore;
 

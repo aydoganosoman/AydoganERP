@@ -1,5 +1,5 @@
 using Finance.Application.Abstractions;
-using Finance.Application.Despatches;
+using Finance.Application.Features.Despatches.Common;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;

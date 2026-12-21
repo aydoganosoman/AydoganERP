@@ -1,0 +1,39 @@
+using BuildingBlocks.Application.Messaging;
+using Carter;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using SystemReference.Application.Features.GibCodes.Queries.ListUnitCodes;
+using SystemReference.Application.Features.GibCodes.Queries.ListVatExemptionCodes;
+using SystemReference.Application.Features.GibCodes.Queries.ListWithholdingCodes;
+using SystemReference.Application.Features.Places.Queries.ListCities;
+using SystemReference.Application.Features.Places.Queries.ListDistrictsByCity;
+using SystemReference.Application.Features.TaxOffices.Queries.SearchTaxOffices;
+
+namespace SystemReference.Endpoints.Endpoints;
+
+public class SystemReferenceEndpoints : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/system-reference");
+
+        group.MapGet("/cities", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListCitiesQuery(), ct)));
+
+        group.MapGet("/cities/{cityId:guid}/districts", async (Guid cityId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListDistrictsByCityQuery(cityId), ct)));
+
+        group.MapGet("/unit-codes", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListUnitCodesQuery(), ct)));
+
+        group.MapGet("/vat-exemption-codes", async (string? kind, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListVatExemptionCodesQuery(kind), ct)));
+
+        group.MapGet("/withholding-codes", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListWithholdingCodesQuery(), ct)));
+
+        group.MapGet("/tax-offices", async (string? q, string? cityPlateCode, Guid? cityId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new SearchTaxOfficesQuery(q, cityPlateCode, cityId), ct)));
+    }
+}

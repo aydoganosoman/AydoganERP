@@ -6,6 +6,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Services;

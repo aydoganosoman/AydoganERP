@@ -1,9 +1,11 @@
 using System;
+using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
 using BuildingBlocks.Infrastructure.Inbox;
-using Identity.Application.Access;
+using Identity.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.Data;
@@ -19,6 +21,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options)
         : base(options)

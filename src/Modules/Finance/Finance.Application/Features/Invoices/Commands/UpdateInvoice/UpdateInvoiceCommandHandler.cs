@@ -1,0 +1,48 @@
+using BuildingBlocks.Application.Common.Exceptions;
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
+using Finance.Application.Abstractions;
+using Finance.Application.Features.Classification.Common;
+using Finance.Application.Features.Invoices.Common;
+using Finance.Application.Features.Invoices.Dtos;
+using Finance.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Shared.Contracts;
+using SystemReference.Contracts;
+
+namespace Finance.Application.Features.Invoices.Commands.UpdateInvoice;
+
+public class UpdateInvoiceCommandHandler : ICommandHandler<UpdateInvoiceCommand, InvoiceDto>
+{
+    private readonly IFinanceDbContext _db;
+    private readonly IClassificationDirectory? _directory;
+    private readonly ITaxCodeDirectory _taxCodes;
+
+    public UpdateInvoiceCommandHandler(IFinanceDbContext db, IEnumerable<IClassificationDirectory> directory, ITaxCodeDirectory taxCodes)
+    {
+        _db = db;
+        _directory = directory.FirstOrDefault();
+        _taxCodes = taxCodes;
+    }
+
+    public async Task<InvoiceDto> Handle(UpdateInvoiceCommand request, CancellationToken cancellationToken)
+    {
+        var invoice = await _db.Invoices
+            .Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Invoice), request.Id);
+
+        var problem = await _taxCodes.FindProblemAsync(
+            request.ToLines().Select(l => l.VatExemptionCode), request.ToLines().Select(l => l.WithholdingCode), cancellationToken);
+        Guard.Against(problem is not null, problem!);
+
+        invoice.UpdateHeader(request.ToHeader());
+        invoice.ReplaceLines(request.ToLines());
+        var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();
+        await Classifications.EnsureKnownAsync(_directory, classification, cancellationToken);
+        invoice.Classify(classification);
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return InvoiceDto.From(invoice);
+    }
+}

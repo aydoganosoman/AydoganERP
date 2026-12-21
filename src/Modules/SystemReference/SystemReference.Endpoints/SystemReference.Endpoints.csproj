@@ -1,8 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\SystemReference.Application\SystemReference.Application.csproj" />
-    <ProjectReference Include="..\SystemReference.Infrastructure\SystemReference.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

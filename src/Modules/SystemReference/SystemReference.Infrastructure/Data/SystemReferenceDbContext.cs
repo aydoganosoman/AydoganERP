@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using SystemReference.Application.Abstractions;
 using SystemReference.Domain.Entities;
 using SystemReference.Infrastructure.Data.Seed;
 
 namespace SystemReference.Infrastructure.Data;
 
-public class SystemReferenceDbContext : DbContext
+public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
 {
     public DbSet<City> Cities => Set<City>();
     public DbSet<District> Districts => Set<District>();
