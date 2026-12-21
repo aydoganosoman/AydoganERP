@@ -21,13 +21,14 @@ public class LookupProductsQueryHandler(IInventoryDbContext db) : IQueryHandler<
             .Select(p => new
             {
                 Product = p,
-                Barcode = p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).Select(b => b.Value).FirstOrDefault(),
+                Barcode = p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).Select(b => b.Value).FirstOrDefault(),
                 Units = p.Units.OrderBy(u => u.Multiplier).ToList(),
+                Barcodes = p.Barcodes.OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).ToList(),
             })
             .ToListAsync(cancellationToken);
 
         return products
-            .Select(p => ProductLookupDto.Of(p.Product, p.Barcode, p.Product.UnitCode, p.Product.SalesPrice, p.Product.PurchasePrice, p.Units))
+            .Select(p => ProductLookupDto.Of(p.Product, p.Barcode, p.Product.UnitCode, p.Product.SalesPrice, p.Product.PurchasePrice, p.Units, p.Barcodes))
             .ToList();
     }
 }

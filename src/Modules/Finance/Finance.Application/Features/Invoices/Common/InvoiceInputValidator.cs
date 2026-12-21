@@ -72,6 +72,15 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
             line.RuleFor(l => l.WithholdingRate).InclusiveBetween(0, 100);
             line.RuleFor(l => l.Note).MaximumLength(500);
             line.RuleFor(l => l.CustomsCode).MaximumLength(20);
+            line.RuleFor(l => l.Barcode).MaximumLength(100);
+            line.RuleForEach(l => l.Discounts).ChildRules(discount =>
+            {
+                discount.RuleFor(d => d.Type).IsInEnum();
+                discount.RuleFor(d => d.Value).GreaterThanOrEqualTo(0);
+                discount.RuleFor(d => d.Value)
+                    .LessThanOrEqualTo(100)
+                    .When(d => d.Type == DiscountType.Percentage);
+            });
         });
     }
 }

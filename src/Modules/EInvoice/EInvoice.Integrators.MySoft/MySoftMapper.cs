@@ -86,6 +86,7 @@ internal static class MySoftMapper
         };
     }
 
+    // MySoftLine has ProductCode only (no dedicated Barcode / StandardItemIdentification field in MySoft's API model).
     private static MySoftLine ToLine(InvoiceDocumentLine line) => new()
     {
         ProductCode = line.ProductCode,
@@ -218,6 +219,7 @@ internal static class MySoftMapper
             LisancePlate = transport.VehiclePlate,
             TrailerNo = transport.TrailerPlate,
             Notes = string.IsNullOrWhiteSpace(document.Notes) ? [] : [new MySoftNote(document.Notes)],
+            // MySoftDespatchProduct has ProductCode and ProductName only (no Barcode field in MySoft's API model).
             DespatchDetail = document.Lines.OrderBy(l => l.LineNumber)
                 .Select(l => new MySoftDespatchLine(new MySoftDespatchProduct(l.ProductCode, l.Description), l.UnitCode, l.Quantity,
                     l.UnitPrice, l.Amount, "TRY"))

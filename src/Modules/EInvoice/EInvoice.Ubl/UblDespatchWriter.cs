@@ -130,7 +130,10 @@ public static class UblDespatchWriter
                 Basic("Name", line.Description),
                 string.IsNullOrWhiteSpace(line.ProductCode)
                     ? null
-                    : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim()))));
+                    : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim())),
+                string.IsNullOrWhiteSpace(line.Barcode)
+                    ? null
+                    : new XElement(Cac + "StandardItemIdentification", Basic("ID", line.Barcode.Trim()))));
 
     private static string Time(DateTime value) => value.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 }

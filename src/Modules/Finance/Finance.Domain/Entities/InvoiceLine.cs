@@ -3,6 +3,15 @@ using BuildingBlocks.Domain.Interfaces;
 
 namespace Finance.Domain.Entities;
 
+public enum DiscountType
+{
+    Percentage = 0,
+    Amount = 1
+}
+
+/// <summary>One step in a line's cascading discount chain.</summary>
+public sealed record LineDiscount(DiscountType Type, decimal Value);
+
 /// <summary>What a caller supplies for one line; amounts are always computed, never accepted.</summary>
 public sealed record InvoiceLineData(
     Guid? ProductId,
@@ -18,7 +27,9 @@ public sealed record InvoiceLineData(
     string? WithholdingCode = null,
     decimal? WithholdingRate = null,
     string? Note = null,
-    string? CustomsCode = null);
+    string? CustomsCode = null,
+    string? Barcode = null,
+    IReadOnlyList<LineDiscount>? Discounts = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its invoice.</summary>
 public class InvoiceLine : ICompanyEntity
@@ -35,11 +46,13 @@ public class InvoiceLine : ICompanyEntity
     public int LineNumber { get; private set; }
     public Guid? ProductId { get; private set; }
     public string? ProductCode { get; private set; }
+    public string? Barcode { get; private set; }
     public string Description { get; private set; } = null!;
     public string UnitCode { get; private set; } = DefaultUnitCode;
     public decimal Quantity { get; private set; }
     public decimal UnitPrice { get; private set; }
     public decimal DiscountRate { get; private set; }
+    public List<LineDiscount> Discounts { get; private set; } = new();
     public decimal VatRate { get; private set; }
     public string? VatExemptionCode { get; private set; }
     public string? VatExemptionReason { get; private set; }
@@ -92,11 +105,12 @@ public class InvoiceLine : ICompanyEntity
 
         ProductId = data.ProductId;
         ProductCode = Clean(data.ProductCode);
+        Barcode = Clean(data.Barcode);
         Description = data.Description.Trim();
         UnitCode = Clean(data.UnitCode)?.ToUpperInvariant() ?? DefaultUnitCode;
         Quantity = data.Quantity;
         UnitPrice = data.UnitPrice;
-        DiscountRate = data.DiscountRate;
+        Discounts = ResolveDiscounts(data);
         VatRate = data.VatRate;
         VatExemptionCode = Clean(data.VatExemptionCode);
         VatExemptionReason = Clean(data.VatExemptionReason);
@@ -109,11 +123,64 @@ public class InvoiceLine : ICompanyEntity
         Recalculate();
     }
 
+    private static List<LineDiscount> ResolveDiscounts(InvoiceLineData data)
+    {
+        if (data.Discounts is { Count: > 0 })
+        {
+            var resolved = new List<LineDiscount>(data.Discounts.Count);
+            foreach (var step in data.Discounts)
+            {
+                Guard.Against(!Enum.IsDefined(step.Type), "Bilinmeyen iskonto türü.");
+                if (step.Type == DiscountType.Percentage)
+                {
+                    Guard.Against(step.Value is < 0 or > 100, "İskonto oranı 0 ile 100 arasında olmalı.");
+                }
+                else
+                {
+                    Guard.Against(step.Value < 0, "İskonto tutarı negatif olamaz.");
+                }
+
+                if (step.Value > 0)
+                {
+                    resolved.Add(step);
+                }
+            }
+
+            return resolved;
+        }
+
+        if (data.DiscountRate > 0)
+        {
+            return [new LineDiscount(DiscountType.Percentage, data.DiscountRate)];
+        }
+
+        return [];
+    }
+
     /// <summary>Each amount is rounded on the line, so invoice totals are exact sums of what is printed.</summary>
     public void Recalculate()
     {
         GrossAmount = Round(Quantity * UnitPrice);
-        DiscountAmount = Round(GrossAmount * DiscountRate / 100);
+
+        var remaining = GrossAmount;
+        var totalDiscount = 0m;
+        foreach (var step in Discounts)
+        {
+            var stepAmount = step.Type == DiscountType.Percentage
+                ? Round(remaining * step.Value / 100m)
+                : Round(step.Value);
+            totalDiscount += stepAmount;
+            remaining -= stepAmount;
+        }
+
+        Guard.Against(totalDiscount > GrossAmount, "Kalem iskonto tutarı satır brüt tutarını aşamaz.");
+        DiscountAmount = totalDiscount;
+        DiscountRate = Discounts is [{ Type: DiscountType.Percentage, Value: var singleRate }]
+            ? singleRate
+            : GrossAmount > 0
+                ? Round(DiscountAmount / GrossAmount * 100m)
+                : 0m;
+
         NetAmount = GrossAmount - DiscountAmount - InvoiceDiscountShare;
         VatAmount = Round(NetAmount * VatRate / 100);
         WithholdingAmount = WithholdingRate is { } rate ? Round(VatAmount * rate / 100) : 0;

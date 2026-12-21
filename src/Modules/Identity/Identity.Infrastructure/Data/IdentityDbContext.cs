@@ -20,6 +20,7 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -178,6 +179,32 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
             entity.HasOne(e => e.Tenant)
                 .WithMany()
                 .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Map UserPreference
+        modelBuilder.Entity<UserPreference>(entity =>
+        {
+            entity.ToTable("user_preferences", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Key).HasMaxLength(UserPreference.MaxKeyLength).IsRequired();
+            entity.Property(e => e.Value).HasColumnType("jsonb").IsRequired();
+            entity.Property(e => e.UpdatedAt).IsRequired();
+
+            // A null company means a tenant-wide user preference, and that key must be unique too.
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.CompanyId, e.Key })
+                .IsUnique()
+                .AreNullsDistinct(false);
+
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

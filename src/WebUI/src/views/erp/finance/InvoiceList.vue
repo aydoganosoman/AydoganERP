@@ -5,8 +5,10 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
 import ListToolbar from '@/components/list/ListToolbar.vue';
+import ColumnSettingsButton from '@/components/list/ColumnSettingsButton.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
+import { useTableColumns, type TableColumnDef } from '@/composables/useTableColumns';
 import { defaultPeriod, type Period } from '@/lib/period';
 import { useClassificationOptions } from '@/lib/classification';
 import ClassificationFilters from '@/components/classification/ClassificationFilters.vue';
@@ -81,6 +83,21 @@ const busy = ref<string | null>(null);
 const canClassify = computed(() => auth.hasPermission('finance.update'));
 const { options: classificationOptions } = useClassificationOptions();
 const classifyVisible = ref(false);
+
+const defaultColumns: TableColumnDef[] = [
+    { key: 'documentType', defaultLabel: 'Belge Tipi' },
+    { key: 'documentNumber', defaultLabel: 'Belge No', locked: true },
+    { key: 'invoiceDate', defaultLabel: 'Tarih' },
+    { key: 'kind', defaultLabel: 'Fatura Tipi' },
+    { key: 'scenario', defaultLabel: 'Senaryo' },
+    { key: 'customerName', defaultLabel: 'Unvan' },
+    { key: 'taxNumber', defaultLabel: 'VKN/TCKN' },
+    { key: 'payableTotal', defaultLabel: 'Tutar' },
+    { key: 'currency', defaultLabel: 'Para Birimi' },
+    { key: 'status', defaultLabel: 'Durum' },
+    { key: 'ettn', defaultLabel: 'ETTN' }
+];
+const { columns, visibleColumns, saving: savingColumns, hasCustomizations, saveColumns, resetColumns } = useTableColumns('finance.invoices', defaultColumns);
 
 onMounted(list.load);
 
@@ -238,6 +255,7 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                         showClear class="w-40" aria-label="Durum" @change="list.apply" />
                 </template>
                 <template #actions>
+                    <ColumnSettingsButton :columns="columns" :saving="savingColumns" :hasCustomizations="hasCustomizations" @save="saveColumns" @reset="resetColumns" />
                     <Button label="Excel’e aktar" icon="pi pi-file-excel" outlined severity="secondary" :loading="busy === 'export'" @click="exportCsv" />
                 </template>
                 <template #detail>
@@ -288,59 +306,48 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                 <div class="text-center text-muted-color py-6">Bu ölçütlere uyan fatura yok.</div>
             </template>
             <Column selectionMode="multiple" headerStyle="width: 3rem" />
-            <Column header="Belge Tipi">
-                <template #body="{ data }">{{ labelOf(documentTypeOptions, data.documentType) }}</template>
-            </Column>
-            <Column header="Belge No">
+            <Column
+                v-for="col in visibleColumns"
+                :key="col.key"
+                :header="col.label"
+                :style="col.key === 'customerName' ? 'min-width: 14rem' : undefined"
+                :class="col.key === 'payableTotal' ? 'text-right' : undefined"
+                :headerClass="col.key === 'payableTotal' ? 'justify-end' : undefined"
+            >
                 <template #body="{ data }">
-                    <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
-                    <span v-else class="text-muted-color">Taslak</span>
-                    <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
-                        <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
-                            {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
-                        </span>
-                        <TagChips :tags="data.classification.tags" />
-                    </div>
-                </template>
-            </Column>
-            <Column header="Tarih">
-                <template #body="{ data }">{{ formatDate(data.invoiceDate) }}</template>
-            </Column>
-            <Column header="Fatura Tipi">
-                <template #body="{ data }">{{ labelOf(kindOptions, data.kind) }}</template>
-            </Column>
-            <Column header="Senaryo">
-                <template #body="{ data }">{{ data.scenario ? labelOf(scenarioOptions, data.scenario) : '-' }}</template>
-            </Column>
-            <Column header="Unvan" style="min-width: 14rem">
-                <template #body="{ data }">{{ data.customerName || '-' }}</template>
-            </Column>
-            <Column header="VKN/TCKN">
-                <template #body="{ data }">{{ data.taxNumber || '-' }}</template>
-            </Column>
-            <Column header="Tutar" class="text-right" headerClass="justify-end">
-                <template #body="{ data }">
-                    <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
-                </template>
-            </Column>
-            <Column header="Para Birimi">
-                <template #body="{ data }">{{ currencyCodes[data.currency] ?? '-' }}</template>
-            </Column>
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />
-                    <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
-                        v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
-                        {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
-                    </div>
-                    <div v-else-if="isSendable(data)" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
-                </template>
-            </Column>
-            <Column header="ETTN">
-                <template #body="{ data }">
-                    <a v-if="data.ettn" class="font-mono text-xs cursor-copy text-primary" v-tooltip.left="`${data.ettn} — kopyalamak için tıklayın`"
-                        @click.stop="copyEttn(data.ettn)">{{ shortEttn(data.ettn) }}</a>
-                    <span v-else class="text-muted-color">-</span>
+                    <template v-if="col.key === 'documentType'">{{ labelOf(documentTypeOptions, data.documentType) }}</template>
+                    <template v-else-if="col.key === 'documentNumber'">
+                        <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
+                        <span v-else class="text-muted-color">Taslak</span>
+                        <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
+                            <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
+                                {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
+                            </span>
+                            <TagChips :tags="data.classification.tags" />
+                        </div>
+                    </template>
+                    <template v-else-if="col.key === 'invoiceDate'">{{ formatDate(data.invoiceDate) }}</template>
+                    <template v-else-if="col.key === 'kind'">{{ labelOf(kindOptions, data.kind) }}</template>
+                    <template v-else-if="col.key === 'scenario'">{{ data.scenario ? labelOf(scenarioOptions, data.scenario) : '-' }}</template>
+                    <template v-else-if="col.key === 'customerName'">{{ data.customerName || '-' }}</template>
+                    <template v-else-if="col.key === 'taxNumber'">{{ data.taxNumber || '-' }}</template>
+                    <template v-else-if="col.key === 'payableTotal'">
+                        <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
+                    </template>
+                    <template v-else-if="col.key === 'currency'">{{ currencyCodes[data.currency] ?? '-' }}</template>
+                    <template v-else-if="col.key === 'status'">
+                        <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />
+                        <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
+                            v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
+                            {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
+                        </div>
+                        <div v-else-if="isSendable(data)" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
+                    </template>
+                    <template v-else-if="col.key === 'ettn'">
+                        <a v-if="data.ettn" class="font-mono text-xs cursor-copy text-primary" v-tooltip.left="`${data.ettn} — kopyalamak için tıklayın`"
+                            @click.stop="copyEttn(data.ettn)">{{ shortEttn(data.ettn) }}</a>
+                        <span v-else class="text-muted-color">-</span>
+                    </template>
                 </template>
             </Column>
             <Column v-if="isOutgoing" style="width: 6rem">

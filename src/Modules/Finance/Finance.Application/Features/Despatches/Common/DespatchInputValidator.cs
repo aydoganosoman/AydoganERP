@@ -57,6 +57,7 @@ public abstract class DespatchInputValidator<T> : AbstractValidator<T> where T :
             line.RuleFor(l => l.Quantity).GreaterThan(0);
             line.RuleFor(l => l.UnitPrice).GreaterThanOrEqualTo(0);
             line.RuleFor(l => l.ProductCode).MaximumLength(100);
+            line.RuleFor(l => l.Barcode).MaximumLength(100);
             line.RuleFor(l => l.UnitCode).MaximumLength(10);
         });
     }

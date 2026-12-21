@@ -1,3 +1,4 @@
+using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
 
 namespace Finance.Application.Features.Invoices.Common;
@@ -16,9 +17,12 @@ public record InvoiceLineItem(
     string? WithholdingCode = null,
     decimal? WithholdingRate = null,
     string? Note = null,
-    string? CustomsCode = null)
+    string? CustomsCode = null,
+    string? Barcode = null,
+    IReadOnlyList<LineDiscountDto>? Discounts = null)
 {
     public InvoiceLineData ToDomain() =>
         new(ProductId, Description, Quantity, UnitPrice, VatRate, ProductCode, UnitCode, DiscountRate,
-            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate, Note, CustomsCode);
+            VatExemptionCode, VatExemptionReason, WithholdingCode, WithholdingRate, Note, CustomsCode,
+            Barcode, Discounts?.Select(d => new LineDiscount(d.Type, d.Value)).ToList());
 }

@@ -101,7 +101,8 @@ public static class DespatchInvoicing
             vatRate,
             line.ProductCode,
             line.UnitCode,
-            VatExemptionCode: vatRate == 0 ? terms?.VatExemptionCode : null
+            VatExemptionCode: vatRate == 0 ? terms?.VatExemptionCode : null,
+            Barcode: line.Barcode
         );
     }
 }

@@ -9,4 +9,5 @@ public record DespatchLineDto(
     string UnitCode,
     decimal Quantity,
     decimal? UnitPrice,
-    decimal? Amount);
+    decimal? Amount,
+    string? Barcode = null);
