@@ -215,3 +215,14 @@ Entity configurations should be placed in `AydoganERP.Base.Infrastructure/Persis
 - FluentValidation validators are automatically discovered and executed via `ValidationBehaviour`
 - Use `Carter` library for minimal API endpoint definitions
 - Password hashing uses MD5 with salt pattern: `<<password>>`
+
+## Messaging: Transactional Outbox & Inbox Rules
+
+All cross-module integration events MUST follow the Transactional Outbox + Inbox architecture documented in `architecture.md` (Section 23):
+
+- **No direct broker publish:** Never call `IPublishEndpoint.Publish(...)` directly from application/domain/infrastructure services or endpoints. Only `OutboxProcessor<TContext>` publishes to RabbitMQ. Write integration events into `OutboxMessages` in the same DB transaction as the state change (use `IDefaultOutboxDbContext` only for cross-cutting infrastructure without a module DbContext).
+- **Deterministic `MessageId`:** `OutboxProcessor<TContext>` always publishes with `sendContext.MessageId = message.Id` and uses a 3-phase lease (`LockedUntil`, 2 min) so no PostgreSQL transaction or row lock is held during broker I/O.
+- **Mandatory consumer Inbox:** Every MassTransit `IConsumer<T>` MUST wrap its work in `db.TryExecuteInboxAsync(context.MessageId, nameof(Consumer), ...)` so business state and the `(MessageId, Consumer)` row in `inbox_messages` commit atomically. For RLS-protected modules, call `tenant.SetTenant(...)` / `tenant.SetCompany(...)` **before** `TryExecuteInboxAsync`.
+- **Shared-schema DbContexts:** When two DbContexts share a schema (e.g. `MasterDbContext` and `IdentityDbContext` on `master`), only the owning DbContext migrates `inbox_messages`; the other maps it with `modelBuilder.ConfigureInbox(schema, excludeFromMigrations: true)`.
+- **Standardized DI registration:** Register every outbox/inbox module in `Program.cs` via `AddModuleOutbox<TContext>("source_name")` (processor + 30-day retention cleanup + SuperAdmin dead-letter source) and `AddModuleInbox<TContext>()` (30-day retention cleanup). Never register these hosted services manually one by one.
+- **Dead-letter preservation:** Retention cleanup (`MessagingRetention` in `appsettings.json`, default 30 days) purges only processed rows (`ProcessedOn IS NOT NULL`). Pending and dead-lettered (`FailedOn IS NOT NULL`) rows are never auto-deleted; they are monitored and requeued only by `GlobalSuperAdmin` via `/admin/outbox` (`/api/admin/outbox/*`).

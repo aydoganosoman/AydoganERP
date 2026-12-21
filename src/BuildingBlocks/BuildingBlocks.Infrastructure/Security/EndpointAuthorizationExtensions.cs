@@ -1,4 +1,8 @@
+using BuildingBlocks.Application.Common.Interfaces;
+using BuildingBlocks.Domain.Interfaces;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BuildingBlocks.Infrastructure.Security;
 
@@ -35,5 +39,39 @@ public static class EndpointAuthorizationExtensions
         return builder.RequireAuthorization(policy => policy
             .RequireAuthenticatedUser()
             .RequireClaim(SuperAdminClaimType, "true"));
+    }
+
+    /// <summary>Requires the active tenant to have the given licensed module/feature enabled. SuperAdmin bypasses.</summary>
+    public static TBuilder RequireFeature<TBuilder>(this TBuilder builder, string featureKey)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        return builder.AddEndpointFilter(async (context, next) =>
+        {
+            if (context.HttpContext.User.HasClaim(SuperAdminClaimType, "true"))
+            {
+                return await next(context);
+            }
+
+            var tenantContext = context.HttpContext.RequestServices.GetService<ITenantContext>();
+            var checker = context.HttpContext.RequestServices.GetService<ITenantFeatureChecker>();
+
+            if (tenantContext?.TenantId is { } tenantId && checker is not null)
+            {
+                var enabled = await checker.IsFeatureEnabledAsync(tenantId, featureKey, context.HttpContext.RequestAborted);
+                if (!enabled)
+                {
+                    return Results.Problem(
+                        statusCode: StatusCodes.Status403Forbidden,
+                        title: "Bu modül mevcut lisans planınızda aktif değil.",
+                        extensions: new Dictionary<string, object?>
+                        {
+                            ["code"] = "feature_not_licensed",
+                            ["feature"] = featureKey
+                        });
+                }
+            }
+
+            return await next(context);
+        });
     }
 }

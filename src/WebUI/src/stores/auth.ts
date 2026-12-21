@@ -34,6 +34,12 @@ export const useAuthStore = defineStore('auth', () => {
     const companies = ref<CompanyInfo[]>(JSON.parse(localStorage.getItem('companies') || '[]'));
     const permissions = ref<string[]>(JSON.parse(localStorage.getItem('permissions') || '[]'));
     const roles = ref<string[]>(JSON.parse(localStorage.getItem('roles') || '[]'));
+    const features = ref<string[]>(JSON.parse(localStorage.getItem('features') || '[]'));
+    const hasFeaturesPayload = ref<boolean>(localStorage.getItem('features') !== null);
+    const licenseStatus = ref<string | null>(localStorage.getItem('licenseStatus'));
+    const licenseRemainingDays = ref<number | null>(
+        localStorage.getItem('licenseRemainingDays') !== null ? Number(localStorage.getItem('licenseRemainingDays')) : null
+    );
 
     const isAuthenticated = computed(() => !!tenantToken.value);
     const isUserAuthenticated = computed(() => !!userToken.value);
@@ -64,6 +70,10 @@ export const useAuthStore = defineStore('auth', () => {
         companies.value = data.companies;
         permissions.value = data.permissions;
         roles.value = data.roles;
+        features.value = data.features ?? [];
+        hasFeaturesPayload.value = Array.isArray(data.features);
+        licenseStatus.value = data.licenseStatus ?? null;
+        licenseRemainingDays.value = data.remainingDays ?? null;
 
         localStorage.setItem('tenantToken', data.accessToken);
         localStorage.setItem('currentTenantId', data.tenantId);
@@ -73,6 +83,13 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.setItem('companies', JSON.stringify(data.companies));
         localStorage.setItem('permissions', JSON.stringify(data.permissions));
         localStorage.setItem('roles', JSON.stringify(data.roles));
+        if (Array.isArray(data.features)) localStorage.setItem('features', JSON.stringify(data.features));
+        else localStorage.removeItem('features');
+        if (data.licenseStatus) localStorage.setItem('licenseStatus', data.licenseStatus);
+        else localStorage.removeItem('licenseStatus');
+        if (data.remainingDays !== null && data.remainingDays !== undefined)
+            localStorage.setItem('licenseRemainingDays', String(data.remainingDays));
+        else localStorage.removeItem('licenseRemainingDays');
 
         return data;
     }
@@ -89,6 +106,12 @@ export const useAuthStore = defineStore('auth', () => {
         return permissions.value.includes(permission);
     }
 
+    function hasFeature(featureKey: string): boolean {
+        if (isGlobalSuperAdmin.value) return true;
+        if (!hasFeaturesPayload.value) return true;
+        return features.value.includes(featureKey);
+    }
+
     /** Drops the tenant session and keeps the user signed in, e.g. when the tenant was suspended. */
     function leaveTenant() {
         tenantToken.value = null;
@@ -99,8 +122,24 @@ export const useAuthStore = defineStore('auth', () => {
         companies.value = [];
         permissions.value = [];
         roles.value = [];
+        features.value = [];
+        hasFeaturesPayload.value = false;
+        licenseStatus.value = null;
+        licenseRemainingDays.value = null;
 
-        for (const key of ['tenantToken', 'currentTenantId', 'currentTenantName', 'currentCompanyId', 'currentCompanyName', 'companies', 'permissions', 'roles']) {
+        for (const key of [
+            'tenantToken',
+            'currentTenantId',
+            'currentTenantName',
+            'currentCompanyId',
+            'currentCompanyName',
+            'companies',
+            'permissions',
+            'roles',
+            'features',
+            'licenseStatus',
+            'licenseRemainingDays'
+        ]) {
             localStorage.removeItem(key);
         }
     }
@@ -117,6 +156,10 @@ export const useAuthStore = defineStore('auth', () => {
         companies.value = [];
         permissions.value = [];
         roles.value = [];
+        features.value = [];
+        hasFeaturesPayload.value = false;
+        licenseStatus.value = null;
+        licenseRemainingDays.value = null;
 
         localStorage.removeItem('userToken');
         localStorage.removeItem('tenantToken');
@@ -129,6 +172,9 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem('companies');
         localStorage.removeItem('permissions');
         localStorage.removeItem('roles');
+        localStorage.removeItem('features');
+        localStorage.removeItem('licenseStatus');
+        localStorage.removeItem('licenseRemainingDays');
     }
 
     return {
@@ -143,6 +189,9 @@ export const useAuthStore = defineStore('auth', () => {
         companies,
         permissions,
         roles,
+        features,
+        licenseStatus,
+        licenseRemainingDays,
         isAuthenticated,
         isUserAuthenticated,
         isGlobalSuperAdmin,
@@ -150,6 +199,7 @@ export const useAuthStore = defineStore('auth', () => {
         exchangeToken,
         refreshMemberships,
         hasPermission,
+        hasFeature,
         leaveTenant,
         logout
     };

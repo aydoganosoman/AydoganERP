@@ -9,7 +9,13 @@ const route = useRoute();
 const auth = useAuthStore();
 const loading = ref(false);
 const selectedTenantId = ref<string | null>(null);
-const error = ref(route.query.suspended ? 'Çalıştığınız kiracı askıya alındı. Lütfen sistem yöneticisiyle iletişime geçin.' : '');
+const error = ref(
+    route.query.expired
+        ? 'Çalıştığınız kiracının lisans süresi doldu. Lütfen sistem yöneticisiyle iletişime geçin.'
+        : route.query.suspended
+          ? 'Çalıştığınız kiracı askıya alındı. Lütfen sistem yöneticisiyle iletişime geçin.'
+          : ''
+);
 
 async function selectTenant(tenantId: string) {
     selectedTenantId.value = tenantId;

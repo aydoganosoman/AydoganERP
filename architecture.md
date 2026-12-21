@@ -324,139 +324,107 @@ Bu test suite'i CI/CD pipeline'ında **her PR'da zorunlu** çalıştırılmalı;
 
 ---
 
-## 23. Integration Event Bus (Outbox + Inbox Pattern)
+## 23. Integration Event Bus (Transactional Outbox + Inbox Pattern)
 
-> **Güncel Uygulama Notu:** Sistemde her event üreten/tüketen modül kendi şemasında `ConfigureOutbox(schema)` ve/veya `ConfigureInbox(schema)` kullanır; `Program.cs`'de tek satırlık `AddModuleOutbox<TContext>(name)` (publisher + 30 günlük retention cleanup + admin dead-letter kaynağı) ve `AddModuleInbox<TContext>()` (30 günlük retention cleanup) ile kaydedilir. `OutboxProcessor` iki aşamalı lease (`LockedUntil`, 2 dk) ile DB kilidi tutmadan RabbitMQ'ya deterministik `MessageId = OutboxMessage.Id` ile yayınlar; tüm consumer'lar `TryExecuteInboxAsync` ile iş verisini ve `(MessageId, Consumer)` kaydını tek DB transaction'ında commit eder. Dead-letter kayıtları `GlobalSuperAdmin` yetkisiyle `/api/admin/outbox/summary`, `/api/admin/outbox/dead-letters` ve `/api/admin/outbox/dead-letters/{source}/{id}/requeue` üzerinden izlenir ve yeniden kuyruğa alınır.
+Modüller arası iletişimde iki farklı event türü ayrılır:
 
-Modüller arası iletişimde iki farklı event türü ayrılmalı:
+- **Domain Event (`IDomainEvent`):** Aynı modül içinde entity metodları tarafından `_domainEvents.Enqueue(...)` ile kuyruklanır (örn. `InvoiceIssued`, `InvoiceCancelled`, `DespatchIssued`).
+- **Integration Event (`*.Contracts.Events`):** Modüller arası (farklı `DbContext` / farklı şema veya veritabanı) asenkron iletişim içindir. Senkron çağrı veya doğrudan `IPublishEndpoint.Publish(...)` kullanılmaz; tüm integration event'ler **Transactional Outbox** üzerinden RabbitMQ'ya (MassTransit 8.x) gider ve hedef modülde **Transactional Inbox** ile tüketilir.
 
-- **Domain Event:** Aynı modül, aynı transaction içinde (örn. "Ürün stoktan düştü → düşük stok uyarısı"). MediatR `INotification` ile senkron, doğrudan aynı DbContext/transaction içinde çalışır.
-- **Integration Event:** Modüller arası (örn. "Sales sipariş oluşturdu → Inventory stok düşsün"). Farklı DbContext'ler arasında geçtiği için (aynı `app_db` olsa bile ayrı transaction) senkron `Publish()` çağrısı **atomiklik garantisi vermez** — Sales commit olur ama Inventory güncellemesi bir hata nedeniyle kaybolabilir.
+### Uçtan Uca Mimari Şema
 
-### Neden Outbox Gerekli
+```mermaid
+flowchart LR
+    subgraph Producer["Producer Modül (Örn. Finance / TenantManagement)"]
+        E["Entity / Service<br/>(Domain Event veya EnqueueOutboxMessage)"]
+        DB1[("Modül DbContext<br/>Tek DB Transaction")]
+        OB[("schema.outbox_messages<br/>(Id, EventType, Payload,<br/>LockedUntil, ProcessedOn, FailedOn)")]
+        E --> DB1
+        DB1 -->|"İş verisi + Outbox atomik commit"| OB
+    end
 
-Vibe coding ile en sık düşülen tuzak: modül A, işlemini kaydettikten hemen sonra `_mediator.Publish(evt)` çağırıp modül B'yi senkron tetiklemek. Bu, iki modülün transaction'larını görünmez şekilde birbirine bağlar ve kısmi hata (network, deadlock, timeout) durumunda veri tutarsızlığı üretir. Çözüm: event'i **aynı transaction içinde outbox tablosuna yaz**, gerçek dağıtımı ayrı bir worker'a bırak.
+    subgraph Worker["OutboxProcessor&lt;TContext&gt; (3 Fazlı Lease)"]
+        P1["Faz 1: Kısa TX<br/>FOR UPDATE SKIP LOCKED<br/>LockedUntil = now + 2dk"]
+        P2["Faz 2: TX Dışı Publish<br/>SendContext.MessageId = Outbox.Id"]
+        P3["Faz 3: Kısa Update<br/>ProcessedOn / FailedOn / ReleaseLock"]
+        P1 --> P2 --> P3
+    end
 
-### Tenant-Aware Outbox Tablosu
+    MQ(("RabbitMQ<br/>(MassTransit 8.x)"))
 
-Outbox tablosu da bir iş tablosu olduğundan **RLS ve tenant_id kuralına tabidir** (Bölüm 2 ve 9-10'daki tüm kurallar geçerli):
+    subgraph Consumer["Consumer Modül (Örn. Inventory / Identity / Storage)"]
+        C["IConsumer&lt;TEvent&gt;"]
+        IX["TryExecuteInboxAsync<br/>(Tek DB Transaction + RLS)"]
+        IB[("schema.inbox_messages<br/>PK: (MessageId, Consumer)")]
+        BIZ[("Hedef İş Tabloları<br/>(Stok, Rol, vb.)")]
+        C --> IX
+        IX -->|"UniqueViolation (23505) → Skip"| IB
+        IX -->|"Atomik commit"| BIZ
+    end
 
-```sql
-CREATE TABLE shared.outbox_messages (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL,
-    event_type VARCHAR(200) NOT NULL,
-    payload JSONB NOT NULL,
-    occurred_on TIMESTAMPTZ NOT NULL DEFAULT now(),
-    processed_on TIMESTAMPTZ NULL,
-    retry_count INT NOT NULL DEFAULT 0,
-    error_message TEXT NULL
-);
+    subgraph Ops["Bakım & Yönetim"]
+        CL["OutboxCleanupService /<br/>InboxCleanupService<br/>(30 gün retention, batch 1000)"]
+        DL["SuperAdmin UI & API<br/>/admin/outbox<br/>Summary / Dead-Letters / Requeue"]
+    end
 
-CREATE INDEX ix_outbox_tenant_unprocessed
-    ON shared.outbox_messages (tenant_id, occurred_on)
-    WHERE processed_on IS NULL;
-
-ALTER TABLE shared.outbox_messages ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_policy ON shared.outbox_messages
-    FOR ALL
-    USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
+    OB --> P1
+    P2 --> MQ
+    P3 -.-> OB
+    MQ --> C
+    CL -.->|"ProcessedOn &lt; 30g siler<br/>(FailedOn korunur)"| OB
+    CL -.->|"ProcessedOn &lt; 30g siler"| IB
+    DL <-->|"İzleme & Requeue"| OB
 ```
 
-### Yazma Tarafı — Aynı Transaction İçinde Outbox'a Yaz
+### Tablo Şemaları
 
-```csharp
-public class SalesDbContext : DbContext
-{
-    public override async Task<int> SaveChangesAsync(CancellationToken ct = default)
-    {
-        var domainEvents = ChangeTracker.Entries<IHasDomainEvents>()
-            .SelectMany(e => e.Entity.DomainEvents)
-            .ToList();
+#### Outbox (`<schema>.outbox_messages`)
+`BuildingBlocks.Infrastructure/Outbox/OutboxModelBuilderExtensions.cs` → `modelBuilder.ConfigureOutbox(schema)` ile oluşturulur:
 
-        foreach (var domainEvent in domainEvents)
-        {
-            OutboxMessages.Add(new OutboxMessage
-            {
-                Id = Guid.NewGuid(),
-                TenantId = _tenantContext.TenantId!.Value,
-                EventType = domainEvent.GetType().AssemblyQualifiedName!,
-                Payload = JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
-                OccurredOn = DateTime.UtcNow
-            });
-        }
+| Sütun | Tip | Açıklama |
+|---|---|---|
+| `Id` | `uuid` (PK) | Aynı zamanda RabbitMQ'ya gönderilen deterministik `MessageId` |
+| `EventType` | `varchar(500)` | Integration event'in `AssemblyQualifiedName` değeri |
+| `Payload` | `jsonb` | Serialize edilmiş integration event içeriği |
+| `OccurredOn` | `timestamptz` | Event'in üretildiği UTC zamanı |
+| `LockedUntil` | `timestamptz` (nullable) | 2 dakikalık lease kilidi; worker crash olursa süre bitiminde başka instance devralır |
+| `ProcessedOn` | `timestamptz` (nullable) | Broker kabul ettikten (publish confirm) sonra set edilir |
+| `FailedOn` | `timestamptz` (nullable) | `MaxAttempts = 5` sonrası dead-letter işareti |
+| `RetryCount` | `int` | Geçersiz/deserialize edilemeyen mesaj deneme sayacı |
+| `Error` | `text` (nullable) | Son hata mesajı |
 
-        // Sipariş kaydı ve event kaydı AYNI transaction'da, atomik commit olur.
-        var result = await base.SaveChangesAsync(ct);
-        return result;
-    }
-}
-```
+- **İndeksler:**
+  - `OccurredOn` üzerinde partial index: `WHERE "ProcessedOn" IS NULL AND "FailedOn" IS NULL`
+  - `ProcessedOn` üzerinde partial index: `WHERE "ProcessedOn" IS NOT NULL` (retention temizliği için)
+- **RLS Notu:** `outbox_messages` ve `inbox_messages` tablolarında `TenantId`/RLS yoktur; `OutboxProcessor` tüm kiracıların bekleyen mesajlarını tek havuzdan yayınlar, tenant/company bağlamı event payload'ı içinde taşınır ve consumer girişinde `ITenantContext` ile geri yüklenir.
 
-### Okuma Tarafı — Background Worker (Polling Publisher)
+#### Inbox (`<schema>.inbox_messages`)
+`BuildingBlocks.Infrastructure/Inbox/InboxModelBuilderExtensions.cs` → `modelBuilder.ConfigureInbox(schema)` ile oluşturulur:
 
-```csharp
-public class OutboxProcessor : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            using var scope = _serviceProvider.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<SharedOutboxDbContext>();
-            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+| Sütun | Tip | Açıklama |
+|---|---|---|
+| `MessageId` | `uuid` (PK) | MassTransit `ConsumeContext.MessageId` (= kaynak `OutboxMessage.Id`) |
+| `Consumer` | `varchar(250)` (PK) | Consumer sınıf adı (`nameof(...)`); aynı event'i birden fazla consumer bağımsız tüketebilir |
+| `ProcessedOn` | `timestamptz` | İşlenme UTC zamanı (indeksli — retention temizliği için) |
 
-            // RLS bypass edilmemeli: her mesaj kendi tenant context'i ile işlenmeli
-            var pending = await dbContext.OutboxMessages
-                .FromSqlRaw("SELECT * FROM shared.outbox_messages WHERE processed_on IS NULL ORDER BY occurred_on LIMIT 50")
-                .ToListAsync(ct); // bu sorgu superuser/bypass-rls bağlantısı ile atılır, çünkü worker tüm tenant'lara bakmalı
+### Aktif Modül Dağılımı
 
-            foreach (var msg in pending)
-            {
-                try
-                {
-                    tenantContext.SetTenant(msg.TenantId); // hedef modülün işlemesi kendi tenant izolasyonu içinde olsun
-                    var eventType = Type.GetType(msg.EventType)!;
-                    var domainEvent = JsonSerializer.Deserialize(msg.Payload, eventType)!;
-                    await mediator.Publish(domainEvent, ct);
+| Veritabanı | Şema / Tablo | Sahip DbContext | Kapsam |
+|---|---|---|---|
+| `MasterDb` | `master.outbox_messages` | `MasterDbContext` (`IDefaultOutboxDbContext`) | `TenantCreated`, `CompanyCreated`, `FileDeletionRequested` |
+| `MasterDb` | `master.inbox_messages` | `MasterDbContext` (`IDefaultInboxDbContext`), `IdentityDbContext` (`excludeFromMigrations: true`) | `TenantCreatedConsumer`, `TenantStorageProvisioningConsumer`, `CompanyStorageProvisioningConsumer`, `FileDeletionConsumer` |
+| `AppDb` | `finance.outbox_messages` | `FinanceDbContext` | `InvoiceIssued`, `InvoiceCancelled`, `DespatchIssued` |
+| `AppDb` | `inventory.inbox_messages` | `InventoryDbContext` | `StockDocumentConsumer` |
 
-                    msg.ProcessedOn = DateTime.UtcNow;
-                }
-                catch (Exception ex)
-                {
-                    msg.RetryCount++;
-                    msg.ErrorMessage = ex.Message;
-                    // 5 denemeden sonra dead-letter'a taşı (ayrı tablo/flag), sonsuz retry döngüsüne girme
-                }
-            }
-            await dbContext.SaveChangesAsync(ct);
-            await Task.Delay(TimeSpan.FromSeconds(2), ct);
-        }
-    }
-}
-```
+### Bağlayıcı Mimari Kurallar (Zorunlu)
 
-> **Not:** Worker'ın tüm tenant'ların bekleyen mesajlarını görebilmesi için bu tek sorgu RLS-bypass bir bağlantı (örn. ayrı bir DB rolü, `BYPASSRLS` yetkili) kullanır — bu **istisnai ve tek noktadır**, uygulamanın geri kalanı asla bu yetkiyi kullanmamalı. Mesaj işlenirken (`mediator.Publish`) ise tenant context tekrar set edilerek normal RLS akışına dönülür.
-
-### Soyutlama — İleride Gerçek Message Broker'a Geçiş
-
-```csharp
-public interface IIntegrationEventBus
-{
-    Task PublishAsync(IIntegrationEvent @event, CancellationToken ct = default);
-}
-
-// Faz 1: Outbox + MediatR implementasyonu
-// Faz 2 (mikroservise bölünme ihtimali doğarsa): RabbitMQ/MassTransit implementasyonu
-// Modül kodları PublishAsync çağırdığı için implementasyon değişimi modüllere sızmaz.
-```
-
-### Kritik Kurallar
-
-- **Idempotency:** Handler'lar aynı event'i iki kez alabileceğini varsaymalı (worker restart, retry). Her event'e `EventId` taşıyın ve handler tarafında "bu event daha önce işlendi mi" kontrolü (processed-events tablosu) ekleyin.
-- **Sıra Garantisi Yok:** Polling publisher tek worker/tek partition değilse event sırası garanti edilmez. Sıra kritikse (örn. stok artır/azalt) `occurred_on` + tek worker per tenant-batch stratejisi düşünün.
-- **Dead-Letter:** Belirli retry sayısından sonra mesajı `failed` olarak işaretleyip alarm üretin — sonsuz döngüde retry etmeyin.
+1. **Direct Publish Yasağı:** Üretim kodunda `OutboxProcessor<TContext>` dışında hiçbir servis, handler veya endpoint doğrudan `IPublishEndpoint.Publish(...)` çağıramaz. Tüm integration event'ler (MinIO dosya silme dahil) iş verisiyle aynı DB transaction'ında `OutboxMessages`'a yazılır.
+2. **Deterministik `MessageId`:** `OutboxProcessor` publish ederken her zaman `sendContext.MessageId = message.Id` set eder. Bu sayede outbox retry veya lease devralma durumlarında aynı mesaj aynı kimlikle gider ve Inbox tarafından tekilleştirilir.
+3. **Kısa DB Transaction (3 Fazlı Lease):** RabbitMQ network I/O'su hiçbir zaman açık PostgreSQL transaction'ı içinde yapılmaz. `OutboxProcessor` batch'i `FOR UPDATE SKIP LOCKED` + `LockedUntil` (2 dk) ile kısa transaction'da claim eder, transaction'ı kapatır, publish eder ve sonucu ayrı kısa update ile yazar.
+4. **Consumer Atomik Inbox Zorunluluğu:** Her MassTransit `IConsumer<T>` iş mantığını `db.TryExecuteInboxAsync(context.MessageId, nameof(Consumer), ...)` içinde çalıştırır. RLS kullanan modüllerde `tenant.SetTenant(...)` / `tenant.SetCompany(...)` çağrısı `TryExecuteInboxAsync`'den **önce** yapılır. `TenantTransactionBehaviour` aktif bir transaction varsa yeniden açmaz; böylece iş verisi + `inbox_messages` kaydı tek transaction'da commit edilir.
+5. **Aynı Şemayı Paylaşan DbContext'ler:** İki `DbContext` aynı şemayı paylaşıyorsa (örn. `MasterDbContext` ve `IdentityDbContext` → `master`), tabloyu yalnızca sahip context migrate eder; diğeri `ConfigureInbox(schema, excludeFromMigrations: true)` kullanır.
+6. **Tek Satırlık DI Kaydı:** Yeni bir modüle Outbox veya Inbox eklendiğinde `Program.cs`'de hosted service'ler tek tek değil, mutlaka `AddModuleOutbox<TContext>("kaynak_adi")` (publisher + cleanup + dead-letter admin kaynağı) ve `AddModuleInbox<TContext>()` (cleanup) extension'larıyla kaydedilir.
+7. **Retention ve Dead-Letter Koruması:** `MessagingRetention` (`appsettings.json`, varsayılan 30 gün) yalnızca `ProcessedOn IS NOT NULL` kayıtları 1000'lik batch'lerle temizler. Bekleyen (`ProcessedOn IS NULL`) ve dead-letter (`FailedOn IS NOT NULL`) kayıtları **asla** otomatik silinmez; yalnızca `GlobalSuperAdmin` yetkisiyle `/admin/outbox` ekranından (`/api/admin/outbox/*`) izlenir ve yeniden kuyruğa alınır (`Requeue`).
 
 ---
 

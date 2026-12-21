@@ -147,11 +147,17 @@ public class IdentityModule : ICarterModule
                 return Results.BadRequest("Kiracı bulunamadı.");
             }
 
-            // A suspended tenant stays closed to its own users; the global SuperAdmin may still enter it.
-            if (!tenant.IsActive && !user.IsGlobalSuperAdmin)
+            // A suspended or expired tenant stays closed to its own users; the global SuperAdmin may still enter it.
+            var licenseAccess = await directory.GetLicenseAccessAsync(request.TenantId, cancellationToken);
+            if (!user.IsGlobalSuperAdmin && (licenseAccess is null || !licenseAccess.IsAllowed))
             {
-                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: TenantSuspended.Message,
-                    extensions: new Dictionary<string, object?> { [TenantSuspended.CodeKey] = TenantSuspended.Code });
+                return Results.Problem(
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: licenseAccess?.DenialMessage ?? TenantSuspended.Message,
+                    extensions: new Dictionary<string, object?>
+                    {
+                        [TenantSuspended.CodeKey] = licenseAccess?.DenialCode ?? TenantSuspended.Code
+                    });
             }
 
             var activeCompanies = await directory.GetActiveCompaniesAsync(request.TenantId, cancellationToken);
@@ -211,8 +217,12 @@ public class IdentityModule : ICarterModule
             }
 
             var token = tokenService.GenerateTenantToken(user, tenant, roles, permissions, company.Id, tenantPermissions);
+            var enabledFeatures = await directory.GetEnabledFeaturesAsync(request.TenantId, cancellationToken);
 
-            return Results.Ok(new TokenExchangeResponse(token, request.TenantId, tenant.Name, company.Id, company.Name, companies, roles, permissions));
+            return Results.Ok(new TokenExchangeResponse(
+                token, request.TenantId, tenant.Name, company.Id, company.Name, companies, roles, permissions,
+                licenseAccess?.EffectiveStatus, licenseAccess?.LicenseEndsAt, licenseAccess?.TrialEndsAt, licenseAccess?.RemainingDays,
+                enabledFeatures));
         });
     }
 
@@ -257,12 +267,17 @@ public record LoginResponse(
 public record TokenExchangeRequest(Guid TenantId, Guid? CompanyId = null);
 
 public record TokenExchangeResponse(
-    string AccessToken, 
-    Guid TenantId, 
-    string TenantName, 
+    string AccessToken,
+    Guid TenantId,
+    string TenantName,
     Guid CompanyId,
     string CompanyName,
     IReadOnlyList<CompanyInfo> Companies,
-    List<string> Roles, 
-    List<string> Permissions
+    List<string> Roles,
+    List<string> Permissions,
+    string? LicenseStatus = null,
+    DateTime? LicenseEndsAt = null,
+    DateTime? TrialEndsAt = null,
+    int? RemainingDays = null,
+    IReadOnlyList<string>? Features = null
 );

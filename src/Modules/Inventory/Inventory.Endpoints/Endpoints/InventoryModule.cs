@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Infrastructure.Security;
 using BuildingBlocks.Infrastructure.Storage;
 using Carter;
@@ -20,7 +21,7 @@ public class InventoryModule : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // ── Products ─────────────────────────────────────────────────
-        var products = app.MapGroup("/api/products");
+        var products = app.MapGroup("/api/products").RequireFeature(FeatureKeys.Inventory);
 
         products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
@@ -87,7 +88,7 @@ public class InventoryModule : ICarterModule
         }).RequirePermission("product.update");
 
         // ── Barcodes ─────────────────────────────────────────────────
-        var barcodes = app.MapGroup("/api/barcodes");
+        var barcodes = app.MapGroup("/api/barcodes").RequireFeature(FeatureKeys.Inventory);
 
         // Takes the next free barcode of a kind, e.g. POST /api/barcodes/next?type=Ean13.
         barcodes.MapPost("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
@@ -110,7 +111,7 @@ public class InventoryModule : ICarterModule
         }).RequirePermission("product.read");
 
         // ── Stock Movements ──────────────────────────────────────────
-        var movements = app.MapGroup("/api/stock-movements");
+        var movements = app.MapGroup("/api/stock-movements").RequireFeature(FeatureKeys.Inventory);
 
         // Paging is optional: a plain GET returns the first page.
         movements.MapGet("/", async (Guid? productId, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
@@ -125,7 +126,7 @@ public class InventoryModule : ICarterModule
 
         // ── Stock of documents ───────────────────────────────────────
         // What another module's issued document did to stock; sourceType is Invoice or Despatch.
-        var documents = app.MapGroup("/api/stock-documents");
+        var documents = app.MapGroup("/api/stock-documents").RequireFeature(FeatureKeys.Inventory);
 
         documents.MapGet("/{sourceType}/{sourceId:guid}", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetStockDocumentQuery(sourceType, sourceId), ct)))
@@ -136,7 +137,7 @@ public class InventoryModule : ICarterModule
             .RequireAnyPermission("product.update", "finance.update");
 
         // ── Serial Inventory ─────────────────────────────────────────
-        var serials = app.MapGroup("/api/serial-inventory");
+        var serials = app.MapGroup("/api/serial-inventory").RequireFeature(FeatureKeys.InventorySerialTracking);
 
         serials.MapGet("/", async (Guid? productId, SerialStatus? status, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status), ct)))

@@ -29,14 +29,22 @@ public class TenantResolutionMiddleware
         if (Guid.TryParse(tenantIdClaim, out var tenantId))
         {
             var isSuperAdmin = context.User.HasClaim(EndpointAuthorizationExtensions.SuperAdminClaimType, "true");
-            if (!isSuperAdmin && !await directory.IsTenantActiveAsync(tenantId, context.RequestAborted))
+            if (!isSuperAdmin)
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                var problem = new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = TenantSuspended.Message };
-                problem.Extensions[TenantSuspended.CodeKey] = TenantSuspended.Code;
-                await context.Response.WriteAsJsonAsync(problem,
-                    typeof(ProblemDetails), options: null, "application/problem+json", context.RequestAborted);
-                return;
+                var access = await directory.GetLicenseAccessAsync(tenantId, context.RequestAborted);
+                if (access is null || !access.IsAllowed)
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    var problem = new ProblemDetails
+                    {
+                        Status = StatusCodes.Status403Forbidden,
+                        Title = access?.DenialMessage ?? TenantSuspended.Message
+                    };
+                    problem.Extensions[TenantSuspended.CodeKey] = access?.DenialCode ?? TenantSuspended.Code;
+                    await context.Response.WriteAsJsonAsync(problem,
+                        typeof(ProblemDetails), options: null, "application/problem+json", context.RequestAborted);
+                    return;
+                }
             }
 
             tenantContext.SetTenant(tenantId);

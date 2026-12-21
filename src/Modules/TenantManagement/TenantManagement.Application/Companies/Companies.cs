@@ -192,7 +192,20 @@ public class CreateCompanyHandler : IRequestHandler<CreateCompanyCommand, Compan
             throw new ForbiddenAccessException();
         }
 
-        var company = new Company(Guid.NewGuid(), _context.RequireTenant(), request.Name);
+        var tenantId = _context.RequireTenant();
+        var tenant = await _db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+        if (tenant?.CompanyLimit is { } companyLimit)
+        {
+            var activeCompanies = await _db.Companies.AsNoTracking()
+                .CountAsync(c => c.TenantId == tenantId && c.Status == CompanyStatus.Active, cancellationToken);
+            if (activeCompanies >= companyLimit)
+            {
+                throw new ValidationException([new ValidationFailure(nameof(request.Name),
+                    $"Planınızın izin verdiği en fazla aktif firma sayısına ({companyLimit}) ulaşıldı. Yeni firma eklemek için planınızı yükseltin veya yöneticiyle iletişime geçin.")]);
+            }
+        }
+
+        var company = new Company(Guid.NewGuid(), tenantId, request.Name);
         company.Apply(request);
 
         _db.Companies.Add(company);

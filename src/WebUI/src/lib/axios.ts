@@ -28,21 +28,26 @@ api.interceptors.response.use(
         if (error.response?.status === 401) {
             auth.logout();
             router.push({ name: 'login' });
-        } else if (error.response?.status === 403 && auth.tenantToken && isTenantSuspended(error.response.data)) {
-            // The tenant was suspended while this session was open: its token no longer works.
-            const suspendedId = auth.currentTenantId;
+        } else if (error.response?.status === 403 && auth.tenantToken && isTenantAccessBlocked(error.response.data)) {
+            // The tenant was suspended or its license expired while this session was open.
+            const blockedId = auth.currentTenantId;
+            const expired = error.response.data?.code === 'tenant_license_expired';
             auth.leaveTenant();
-            auth.tenantMemberships = auth.tenantMemberships.map((m) => (m.tenantId === suspendedId ? { ...m, isActive: false } : m));
+            auth.tenantMemberships = auth.tenantMemberships.map((m) => (m.tenantId === blockedId ? { ...m, isActive: false } : m));
             localStorage.setItem('tenantMemberships', JSON.stringify(auth.tenantMemberships));
-            router.push({ name: 'select-tenant', query: { suspended: '1' } });
+            router.push({ name: 'select-tenant', query: expired ? { expired: '1' } : { suspended: '1' } });
         }
         return Promise.reject(error);
     }
 );
 
-/** The server marks the refusal of a suspended tenant with this code. */
+/** The server marks the refusal of a suspended or expired tenant with these codes. */
 export function isTenantSuspended(data: any): boolean {
     return data?.code === 'tenant_suspended';
+}
+
+export function isTenantAccessBlocked(data: any): boolean {
+    return data?.code === 'tenant_suspended' || data?.code === 'tenant_license_expired';
 }
 
 export default api;

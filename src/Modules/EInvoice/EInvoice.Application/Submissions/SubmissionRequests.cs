@@ -27,9 +27,10 @@ public class SendInvoiceHandler : IRequestHandler<SendInvoiceCommand, Submission
     private readonly IntegratorRegistry _integrators;
     private readonly ITenantContext _tenant;
     private readonly TimeProvider _time;
+    private readonly ITenantDirectory? _directory;
 
     public SendInvoiceHandler(IEInvoiceDbContext db, IInvoiceDocumentReader documents, IEInvoiceCredentialStore credentials,
-        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time)
+        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time, ITenantDirectory? directory = null)
     {
         _db = db;
         _documents = documents;
@@ -37,6 +38,7 @@ public class SendInvoiceHandler : IRequestHandler<SendInvoiceCommand, Submission
         _integrators = integrators;
         _tenant = tenant;
         _time = time;
+        _directory = directory;
     }
 
     public async Task<SubmissionDto> Handle(SendInvoiceCommand request, CancellationToken cancellationToken)
@@ -58,9 +60,25 @@ public class SendInvoiceHandler : IRequestHandler<SendInvoiceCommand, Submission
             throw Invalid($"'{account.ProviderKey}' entegratörü henüz desteklenmiyor.");
         }
 
+        var now = _time.GetUtcNow().UtcDateTime;
+        if (_directory is not null)
+        {
+            var monthlyLimit = await _directory.GetMonthlyEInvoiceLimitAsync(_tenant.TenantId!.Value, cancellationToken);
+            if (monthlyLimit.HasValue)
+            {
+                var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var sentThisMonth = await _db.Submissions.AsNoTracking()
+                    .CountAsync(s => s.QueuedAt >= monthStart, cancellationToken);
+                if (sentThisMonth >= monthlyLimit.Value)
+                {
+                    throw Invalid($"Bu ay için e-belge gönderim kotanız ({monthlyLimit.Value} belge) dolmuştur.");
+                }
+            }
+        }
+
         var awaitsAnswer = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Commercial };
         var submission = EInvoiceSubmission.Create(document.InvoiceId, account.ProviderKey, document.Ettn,
-            document.DocumentNumber, (int)document.DocumentKind, awaitsAnswer, _time.GetUtcNow().UtcDateTime);
+            document.DocumentNumber, (int)document.DocumentKind, awaitsAnswer, now);
 
         _db.Submissions.Add(submission);
         await _db.SaveChangesAsync(cancellationToken);
@@ -82,9 +100,10 @@ public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, Submissi
     private readonly IntegratorRegistry _integrators;
     private readonly ITenantContext _tenant;
     private readonly TimeProvider _time;
+    private readonly ITenantDirectory? _directory;
 
     public SendDespatchHandler(IEInvoiceDbContext db, IDespatchDocumentReader despatches, IEInvoiceCredentialStore credentials,
-        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time)
+        IntegratorRegistry integrators, ITenantContext tenant, TimeProvider time, ITenantDirectory? directory = null)
     {
         _db = db;
         _despatches = despatches;
@@ -92,6 +111,7 @@ public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, Submissi
         _integrators = integrators;
         _tenant = tenant;
         _time = time;
+        _directory = directory;
     }
 
     public async Task<SubmissionDto> Handle(SendDespatchCommand request, CancellationToken cancellationToken)
@@ -113,9 +133,25 @@ public class SendDespatchHandler : IRequestHandler<SendDespatchCommand, Submissi
             throw Invalid($"'{account.ProviderKey}' entegratörü henüz desteklenmiyor.");
         }
 
+        var now = _time.GetUtcNow().UtcDateTime;
+        if (_directory is not null)
+        {
+            var monthlyLimit = await _directory.GetMonthlyEInvoiceLimitAsync(_tenant.TenantId!.Value, cancellationToken);
+            if (monthlyLimit.HasValue)
+            {
+                var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var sentThisMonth = await _db.Submissions.AsNoTracking()
+                    .CountAsync(s => s.QueuedAt >= monthStart, cancellationToken);
+                if (sentThisMonth >= monthlyLimit.Value)
+                {
+                    throw Invalid($"Bu ay için e-belge gönderim kotanız ({monthlyLimit.Value} belge) dolmuştur.");
+                }
+            }
+        }
+
         // The receiver may answer with a receipt advice, but nothing waits on it.
         var submission = EInvoiceSubmission.Create(document.DespatchId, account.ProviderKey, document.Ettn,
-            document.DocumentNumber, (int)EDocumentKind.EDespatch, false, _time.GetUtcNow().UtcDateTime);
+            document.DocumentNumber, (int)EDocumentKind.EDespatch, false, now);
 
         _db.Submissions.Add(submission);
         await _db.SaveChangesAsync(cancellationToken);
