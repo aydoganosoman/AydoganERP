@@ -18,7 +18,7 @@ public class FinanceModule : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/invoices");
+        var group = app.MapGroup("/api/finance/invoices").RequireFeature(FeatureKeys.Finance);
 
         // Filters: invoiceType (or type), from/to (invoice days, both included), q (number, party, tax number),
         // status, eDocumentStatus, documentType, scenario, kind, currency, minTotal/maxTotal, categoryId, folderId and
@@ -77,7 +77,7 @@ public class FinanceModule : ICarterModule
         }).RequirePermission("finance.update");
 
         // Despatch advices (e-irsaliye): drafts are edited, issued ones are sent by the e-document module.
-        var despatches = app.MapGroup("/api/finance/despatches");
+        var despatches = app.MapGroup("/api/finance/despatches").RequireFeature(FeatureKeys.Finance);
 
         // tagIds is comma-separated; a despatch with any of them matches.
         despatches.MapGet("/", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 20,
@@ -134,7 +134,7 @@ public class FinanceModule : ICarterModule
         }).RequirePermission("finance.update");
 
         // The company's saved drivers and vehicles, offered on despatches.
-        var drivers = app.MapGroup("/api/finance/drivers");
+        var drivers = app.MapGroup("/api/finance/drivers").RequireFeature(FeatureKeys.Finance);
 
         drivers.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false) =>
             Results.Ok(await sender.Send(new ListDriversQuery(activeOnly), ct)))
@@ -156,7 +156,7 @@ public class FinanceModule : ICarterModule
             return Results.NoContent();
         }).RequirePermission("finance.update");
 
-        var vehicles = app.MapGroup("/api/finance/vehicles");
+        var vehicles = app.MapGroup("/api/finance/vehicles").RequireFeature(FeatureKeys.Finance);
 
         vehicles.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false, VehicleKind? kind = null) =>
             Results.Ok(await sender.Send(new ListVehiclesQuery(activeOnly, kind), ct)))

@@ -1,6 +1,8 @@
+using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Common.Storage;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Outbox;
+using FluentValidation.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minio;
@@ -16,19 +18,22 @@ public sealed class MinioFileStorageService : IFileStorageService
     private readonly MinioOptions _options;
     private readonly ILogger<MinioFileStorageService> _logger;
     private readonly IDefaultOutboxDbContext? _outboxDb;
+    private readonly ITenantStorageQuotaProvider? _quotaProvider;
 
     public MinioFileStorageService(
         IMinioClient client,
         ITenantContext tenantContext,
         IOptions<MinioOptions> options,
         ILogger<MinioFileStorageService> logger,
-        IDefaultOutboxDbContext? outboxDb = null)
+        IDefaultOutboxDbContext? outboxDb = null,
+        ITenantStorageQuotaProvider? quotaProvider = null)
     {
         _client = client;
         _tenantContext = tenantContext;
         _options = options.Value;
         _logger = logger;
         _outboxDb = outboxDb;
+        _quotaProvider = quotaProvider;
     }
 
     public async Task<StoredFileResult> UploadAsync(FileUploadRequest request, CancellationToken cancellationToken = default)
@@ -51,6 +56,21 @@ public sealed class MinioFileStorageService : IFileStorageService
         var companyId = StoragePathBuilder.IsCompanyScoped(request.Area)
             ? RequireCompanyId()
             : _tenantContext.CompanyId;
+
+        if (_quotaProvider is not null)
+        {
+            var quotaMb = await _quotaProvider.GetStorageQuotaMbAsync(tenantId, cancellationToken);
+            if (quotaMb.HasValue)
+            {
+                var limitBytes = quotaMb.Value * 1024L * 1024L;
+                var usedBytes = await GetTenantUsageBytesAsync(tenantId, cancellationToken);
+                if (usedBytes + request.Length > limitBytes)
+                {
+                    throw new ValidationException([new ValidationFailure("File",
+                        $"Kiracının depolama kotası ({quotaMb.Value} MB) aşıldı. Yeni dosya yüklemek için alan açın veya kotayı artırın.")]);
+                }
+            }
+        }
 
         var extension = Path.GetExtension(request.FileName);
         var objectKey = StoragePathBuilder.BuildObjectKey(
@@ -214,6 +234,34 @@ public sealed class MinioFileStorageService : IFileStorageService
             tenantId,
             companyId,
             _options.BucketName);
+    }
+
+    public async Task<long> GetTenantUsageBytesAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var prefix = $"tenants/{tenantId:D}/";
+        long totalBytes = 0;
+
+        try
+        {
+            var args = new ListObjectsArgs()
+                .WithBucket(_options.BucketName)
+                .WithPrefix(prefix)
+                .WithRecursive(true);
+
+            await foreach (var item in _client.ListObjectsEnumAsync(args, cancellationToken))
+            {
+                if (!item.IsDir)
+                {
+                    totalBytes += (long)item.Size;
+                }
+            }
+        }
+        catch (BucketNotFoundException)
+        {
+            return 0;
+        }
+
+        return totalBytes;
     }
 
     private void EnsureCurrentTenantOwnership(string objectKey)

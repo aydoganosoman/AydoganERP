@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<SubmissionProcessor>();
         services.AddScoped<DespatchAnswerService>();
         services.AddScoped<IEDocumentStates, EDocumentStates>();
+        services.AddScoped<TenantManagement.Contracts.ITenantEInvoiceUsageReader, TenantEInvoiceUsageReader>();
 
         services.Configure<SubmissionDispatcherOptions>(configuration.GetSection("EInvoice:Dispatcher"));
         services.AddHostedService<SubmissionDispatcher>();

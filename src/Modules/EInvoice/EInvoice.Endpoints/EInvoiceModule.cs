@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Finance.Contracts;
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
@@ -18,7 +19,7 @@ public class EInvoiceModule : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var invoices = app.MapGroup("/api/einvoice/invoices/{invoiceId:guid}");
+        var invoices = app.MapGroup("/api/einvoice/invoices/{invoiceId:guid}").RequireFeature(FeatureKeys.EInvoice);
 
         // Sending runs in the background; the answer is the queued submission.
         invoices.MapPost("/send", async (Guid invoiceId, ISender sender, CancellationToken ct) =>
@@ -50,7 +51,7 @@ public class EInvoiceModule : ICarterModule
         }).RequirePermission("einvoice.read");
 
         // E-despatch advices (e-irsaliye) go through the same queue; their submission is keyed by the despatch's id.
-        var despatches = app.MapGroup("/api/einvoice/despatches/{despatchId:guid}");
+        var despatches = app.MapGroup("/api/einvoice/despatches/{despatchId:guid}").RequireFeature(FeatureKeys.EInvoice);
 
         despatches.MapPost("/send", async (Guid despatchId, ISender sender, CancellationToken ct) =>
         {
@@ -110,7 +111,7 @@ public class EInvoiceModule : ICarterModule
             await sender.Send(new FindTaxpayerQuery(taxNumber), ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NoContent())
             .RequirePermission("einvoice.read");
     
-        var inbox = app.MapGroup("/api/einvoice/inbox");
+        var inbox = app.MapGroup("/api/einvoice/inbox").RequireFeature(FeatureKeys.EInvoice);
 
         // from/to are days of arrival in Turkey's calendar, both included; receivedFrom/receivedTo are instants.
         inbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingInvoiceStatus? status = null, string? search = null,
@@ -172,7 +173,7 @@ public class EInvoiceModule : ICarterModule
             .RequirePermission("einvoice.answer");
 
         // Received e-despatches; the inbox sync reads them with the invoices.
-        var despatchInbox = app.MapGroup("/api/einvoice/despatch-inbox");
+        var despatchInbox = app.MapGroup("/api/einvoice/despatch-inbox").RequireFeature(FeatureKeys.EInvoice);
 
         despatchInbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingDespatchStatus? status = null,
                 string? search = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null) =>

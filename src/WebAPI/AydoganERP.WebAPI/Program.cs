@@ -150,6 +150,9 @@ builder.Services.AddMassTransit(x =>
 // Integration events leave through the outbox only, so they commit with the data that raised them.
 builder.Services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
 builder.Services.AddScoped<ITenantDirectory, TenantDirectory>();
+builder.Services.AddScoped<BuildingBlocks.Application.Common.Storage.ITenantStorageQuotaProvider, TenantDirectory>();
+builder.Services.AddScoped<BuildingBlocks.Application.Common.Interfaces.ITenantFeatureChecker, TenantDirectory>();
+builder.Services.AddHostedService<TenantLicenseLifecycleWorker>();
 builder.Services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();
 builder.Services.AddScoped<MinioExistingTenantBackfill>();
 builder.Services.AddScoped<ITenantManagementDbContext>(provider => provider.GetRequiredService<MasterDbContext>());
