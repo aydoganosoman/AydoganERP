@@ -1,6 +1,6 @@
-using EInvoice.Application;
-using EInvoice.Application.Inbox;
-using EInvoice.Application.Submissions;
+using EInvoice.Application.Abstractions;
+using EInvoice.Application.Features.InvoiceInbox.Services;
+using EInvoice.Application.Features.Submissions.Services;
 using EInvoice.Infrastructure.Data;
 using EInvoice.Infrastructure.Services;
 using Finance.Contracts;
@@ -13,8 +13,8 @@ namespace EInvoice.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers the module. Integrators register themselves separately.</summary>
-    public static IServiceCollection AddEInvoiceModule(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>Registers EInvoice infrastructure services. Integrators register themselves separately.</summary>
+    public static IServiceCollection AddEInvoiceInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<EInvoiceDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("AppDb")));

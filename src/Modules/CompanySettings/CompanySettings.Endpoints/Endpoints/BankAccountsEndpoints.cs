@@ -1,0 +1,40 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using CompanySettings.Application.Features.BankAccounts.Commands.CreateBankAccount;
+using CompanySettings.Application.Features.BankAccounts.Commands.DeleteBankAccount;
+using CompanySettings.Application.Features.BankAccounts.Commands.UpdateBankAccount;
+using CompanySettings.Application.Features.BankAccounts.Queries.ListBankAccounts;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace CompanySettings.Endpoints.Endpoints;
+
+public class BankAccountsEndpoints : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        var accounts = app.MapGroup("/api/company-settings/bank-accounts");
+
+        accounts.MapGet("/", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListBankAccountsQuery(), ct)))
+            .RequirePermission("company.read");
+
+        accounts.MapPost("/", async (CreateBankAccountCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var account = await sender.Send(command, ct);
+            return Results.Created($"/api/company-settings/bank-accounts/{account.Id}", account);
+        }).RequirePermission("company.update");
+
+        accounts.MapPut("/{id:guid}", async (Guid id, UpdateBankAccountCommand command, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            .RequirePermission("company.update");
+
+        accounts.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteBankAccountCommand(id), ct);
+            return Results.NoContent();
+        }).RequirePermission("company.update");
+    }
+}

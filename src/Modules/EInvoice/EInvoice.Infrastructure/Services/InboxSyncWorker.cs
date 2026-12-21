@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain.Interfaces;
-using EInvoice.Application.Inbox;
+using EInvoice.Application.Features.InvoiceInbox.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

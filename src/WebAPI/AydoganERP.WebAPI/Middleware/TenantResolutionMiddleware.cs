@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Security;
-using Identity.Endpoints.Endpoints;
+using Identity.Application.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TenantManagement.Contracts;

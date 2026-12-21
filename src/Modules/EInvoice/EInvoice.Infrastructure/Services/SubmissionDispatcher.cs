@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain.Interfaces;
-using EInvoice.Application.Submissions;
+using EInvoice.Application.Features.Submissions.Services;
 using EInvoice.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
