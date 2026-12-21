@@ -5,6 +5,14 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const accountColumns: AppTableColumn[] = [
+    { key: 'bankName', defaultLabel: 'Banka', locked: true, filterValue: (r) => `${r.bankName ?? ''} ${r.branchName ?? ''}` },
+    { key: 'iban', defaultLabel: 'IBAN', field: 'iban' },
+    { key: 'currency', defaultLabel: 'Döviz', format: (r) => String(currencyLabel(r.currency)) },
+    { key: 'isActive', defaultLabel: 'Durum', filterValue: (r) => (r.isActive ? 'Aktif' : 'Pasif') }
+];
 
 interface BankAccount {
     id: string;
@@ -141,32 +149,25 @@ function currencyLabel(value: number) {
             <Button v-if="canEdit" label="Yeni Hesap" icon="pi pi-plus" @click="openNew" />
         </div>
 
-        <DataTable :value="accounts" :loading="loading" dataKey="id" rowHover>
+        <AppDataTable table-key="settings.bank-accounts" :columns="accountColumns" :value="accounts" :loading="loading" dataKey="id" rowHover>
             <template #empty><div class="text-center text-muted-color py-6">Henüz banka hesabı yok.</div></template>
-            <Column header="Banka">
-                <template #body="{ data }">
-                    <div class="font-medium">{{ data.bankName }}</div>
-                    <div v-if="data.branchName" class="text-sm text-muted-color">{{ data.branchName }}</div>
-                </template>
-            </Column>
-            <Column header="IBAN">
-                <template #body="{ data }"><span class="font-mono text-sm">{{ formatIban(data.iban) }}</span></template>
-            </Column>
-            <Column header="Döviz">
-                <template #body="{ data }">{{ currencyLabel(data.currency) }}</template>
-            </Column>
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
-                </template>
-            </Column>
-            <Column v-if="canEdit" style="width: 7rem" bodyClass="text-right">
-                <template #body="{ data }">
-                    <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
-                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove(data)" />
-                </template>
-            </Column>
-        </DataTable>
+            <template #cell-bankName="{ data }">
+                <div class="font-medium">{{ data.bankName }}</div>
+                <div v-if="data.branchName" class="text-sm text-muted-color">{{ data.branchName }}</div>
+            </template>
+            <template #cell-iban="{ data }"><span class="font-mono text-sm">{{ formatIban(data.iban) }}</span></template>
+            <template #cell-isActive="{ data }">
+                <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+            </template>
+            <template #trailing-columns>
+                <Column v-if="canEdit" style="width: 7rem" bodyClass="text-right" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
+                        <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove(data)" />
+                    </template>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <Dialog v-model:visible="dialogVisible" :header="editingId ? 'Banka Hesabını Düzenle' : 'Yeni Banka Hesabı'" modal :style="{ width: '36rem' }"
             :breakpoints="{ '640px': '95vw' }">

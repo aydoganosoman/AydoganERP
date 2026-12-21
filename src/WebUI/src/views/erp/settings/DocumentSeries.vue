@@ -5,6 +5,14 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { apiErrorMessage } from '@/lib/errors';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const seriesColumns: AppTableColumn[] = [
+    { key: 'prefix', defaultLabel: 'Önek', locked: true, field: 'prefix' },
+    { key: 'next', defaultLabel: `Sıradaki numara (${new Date().getFullYear()})` },
+    { key: 'isActive', defaultLabel: 'Durum' },
+    { key: 'isUsed', defaultLabel: 'Kullanım', format: (r) => (r.isUsed ? 'Numara verdi' : 'Henüz kullanılmadı') }
+];
 
 interface Series {
     id: string;
@@ -182,37 +190,30 @@ function remove(s: Series) {
                     <h3 class="text-lg font-semibold m-0">{{ group.label }}</h3>
                     <Button v-if="canEdit" label="Seri ekle" icon="pi pi-plus" text size="small" @click="openNew(group.value)" />
                 </div>
-                <DataTable :value="group.items" dataKey="id" size="small">
+                <AppDataTable table-key="settings.document-series" :columns="seriesColumns" :value="group.items" dataKey="id" default-density="small" :enable-quick-filter="false">
                     <template #empty><div class="text-muted-color py-2">Bu tür için seri yok.</div></template>
-                    <Column header="Önek">
-                        <template #body="{ data }">
-                            <span class="font-mono font-medium">{{ data.prefix }}</span>
-                            <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
-                        </template>
-                    </Column>
-                    <Column :header="`Sıradaki numara (${thisYear})`">
-                        <template #body="{ data }">
-                            <span class="font-mono">{{ numberOf(data.prefix, thisYear, nextOf(data, thisYear)) }}</span>
-                        </template>
-                    </Column>
-                    <Column header="Durum">
-                        <template #body="{ data }">
-                            <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
-                        </template>
-                    </Column>
-                    <Column header="Kullanım">
-                        <template #body="{ data }">{{ data.isUsed ? 'Numara verdi' : 'Henüz kullanılmadı' }}</template>
-                    </Column>
-                    <Column v-if="canEdit" style="width: 10rem" bodyClass="text-right">
-                        <template #body="{ data }">
-                            <Button v-tooltip.left="'Sıradaki numarayı ayarla'" icon="pi pi-hashtag" text rounded aria-label="Sıradaki numarayı ayarla"
-                                @click="openNumber(data)" />
-                            <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
-                            <Button v-tooltip.left="data.isUsed ? 'Numara vermiş seri silinemez; pasif yapabilirsiniz.' : undefined" icon="pi pi-trash" text rounded
-                                severity="danger" aria-label="Sil" :disabled="data.isUsed" @click="remove(data)" />
-                        </template>
-                    </Column>
-                </DataTable>
+                    <template #cell-prefix="{ data }">
+                        <span class="font-mono font-medium">{{ data.prefix }}</span>
+                        <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
+                    </template>
+                    <template #cell-next="{ data }">
+                        <span class="font-mono">{{ numberOf(data.prefix, thisYear, nextOf(data, thisYear)) }}</span>
+                    </template>
+                    <template #cell-isActive="{ data }">
+                        <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+                    </template>
+                    <template #trailing-columns>
+                        <Column v-if="canEdit" style="width: 10rem" bodyClass="text-right" :reorderableColumn="false">
+                            <template #body="{ data }">
+                                <Button v-tooltip.left="'Sıradaki numarayı ayarla'" icon="pi pi-hashtag" text rounded aria-label="Sıradaki numarayı ayarla"
+                                    @click="openNumber(data)" />
+                                <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
+                                <Button v-tooltip.left="data.isUsed ? 'Numara vermiş seri silinemez; pasif yapabilirsiniz.' : undefined" icon="pi pi-trash" text rounded
+                                    severity="danger" aria-label="Sil" :disabled="data.isUsed" @click="remove(data)" />
+                            </template>
+                        </Column>
+                    </template>
+                </AppDataTable>
             </section>
         </div>
 

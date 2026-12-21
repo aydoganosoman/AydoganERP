@@ -41,6 +41,39 @@ import {
     type TenantLicenseEvent
 } from '@/lib/tenants';
 import { useTenantActions } from '@/lib/useTenantActions';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const tenantUserColumns: AppTableColumn[] = [
+    { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => String(memberStatusLabel(r.status)) },
+    { key: 'roles', defaultLabel: 'Roller', filterValue: (r) => (r.roles ?? []).map((x: any) => x.roleName).join(' ') }
+];
+
+const tenantInvitationColumns: AppTableColumn[] = [
+    { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
+    { key: 'roleNames', defaultLabel: 'Rol', format: (r) => (r.roleNames ?? []).join(', ') || '-' },
+    { key: 'expiresAt', defaultLabel: 'Son geçerlilik', format: (r) => String(formatDate(r.expiresAt)) }
+];
+
+const tenantCompanyColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Firma', locked: true, field: 'name' },
+    { key: 'taxNumber', defaultLabel: 'Vergi No', format: (r) => r.taxNumber || '-' },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => String(companyStatusLabel(r.status)) }
+];
+
+const billingRecordColumns: AppTableColumn[] = [
+    { key: 'period', defaultLabel: 'Dönem', locked: true, format: (r) => `${formatDate(r.periodStart)} – ${formatDate(r.periodEnd)}` },
+    { key: 'totalAmount', defaultLabel: 'Tutar', align: 'right', filterValue: (r) => String(r.totalAmount ?? '') },
+    { key: 'paymentStatus', defaultLabel: 'Durum', filterValue: (r) => String(paymentStatusLabel(r.paymentStatus)) },
+    { key: 'paymentMethod', defaultLabel: 'Yöntem', format: (r) => String(paymentMethodLabel(r.paymentMethod)) },
+    { key: 'invoiceNumber', defaultLabel: 'Fatura / Not', filterValue: (r) => `${r.invoiceNumber ?? ''} ${r.notes ?? ''}` }
+];
+
+const licenseEventColumns: AppTableColumn[] = [
+    { key: 'createdAt', defaultLabel: 'Tarih', width: '11rem', format: (r) => String(formatDateTime(r.createdAt)) },
+    { key: 'eventType', defaultLabel: 'Tür', width: '10rem', filterValue: (r) => String(licenseEventTypeLabel(r.eventType)) },
+    { key: 'summary', defaultLabel: 'Açıklama', locked: true, filterValue: (r) => `${r.summary ?? ''} ${r.oldValue ?? ''} ${r.newValue ?? ''} ${r.note ?? ''}` }
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -492,64 +525,47 @@ function roleText(role: { roleName: string; companyId: string | null }) {
                     <h3 class="text-lg font-semibold m-0">Kullanıcılar</h3>
                     <Button label="Yönetici ekle" icon="pi pi-user-plus" size="small" outlined @click="openGrant()" />
                 </div>
-                <DataTable :value="tenant.users" dataKey="userId" size="small">
+                <AppDataTable table-key="admin.tenant-users" :columns="tenantUserColumns" :value="tenant.users" dataKey="userId" default-density="small" :enable-quick-filter="false">
                     <template #empty><div class="text-muted-color py-3">Bu kiracının henüz kullanıcısı yok.</div></template>
-                    <Column field="email" header="E-posta" />
-                    <Column header="Durum">
-                        <template #body="{ data }">
-                            <Tag :value="memberStatusLabel(data.status)" :severity="data.status === 'Active' ? 'success' : 'secondary'" />
-                        </template>
-                    </Column>
-                    <Column header="Roller">
-                        <template #body="{ data }">
-                            <div class="flex flex-wrap gap-1">
-                                <Chip v-for="role in data.roles" :key="role.roleName + (role.companyId ?? '')" :label="roleText(role)" class="text-sm" />
-                                <span v-if="data.roles.length === 0" class="text-muted-color">Rol yok</span>
-                            </div>
-                        </template>
-                    </Column>
-                </DataTable>
+                    <template #cell-status="{ data }">
+                        <Tag :value="memberStatusLabel(data.status)" :severity="data.status === 'Active' ? 'success' : 'secondary'" />
+                    </template>
+                    <template #cell-roles="{ data }">
+                        <div class="flex flex-wrap gap-1">
+                            <Chip v-for="role in data.roles" :key="role.roleName + (role.companyId ?? '')" :label="roleText(role)" class="text-sm" />
+                            <span v-if="data.roles.length === 0" class="text-muted-color">Rol yok</span>
+                        </div>
+                    </template>
+                </AppDataTable>
             </div>
 
             <div v-if="tenant.pendingInvitations.length" class="card">
                 <h3 class="text-lg font-semibold mt-0 mb-1">Bekleyen davetler</h3>
                 <p class="text-muted-color mt-0 mb-3 text-sm">Kabul edilmemiş davetler. Bağlantı kaybolduysa yenisini oluşturun; eskisi geçersiz olur.</p>
-                <DataTable :value="tenant.pendingInvitations" dataKey="id" size="small">
-                    <Column field="email" header="E-posta" />
-                    <Column header="Rol">
-                        <template #body="{ data }">{{ data.roleNames.join(', ') || '-' }}</template>
-                    </Column>
-                    <Column header="Son geçerlilik">
-                        <template #body="{ data }">{{ formatDate(data.expiresAt) }}</template>
-                    </Column>
-                    <Column style="width: 12rem" bodyClass="text-right">
-                        <template #body="{ data }">
-                            <Button v-if="data.roleNames.includes('TenantAdmin')" label="Yeni bağlantı" icon="pi pi-link" size="small" text
-                                @click="openGrant(data.email)" />
-                        </template>
-                    </Column>
-                </DataTable>
+                <AppDataTable table-key="admin.tenant-invitations" :columns="tenantInvitationColumns" :value="tenant.pendingInvitations" dataKey="id" default-density="small" :enable-quick-filter="false">
+                    <template #trailing-columns>
+                        <Column style="width: 12rem" bodyClass="text-right" :reorderableColumn="false">
+                            <template #body="{ data }">
+                                <Button v-if="data.roleNames.includes('TenantAdmin')" label="Yeni bağlantı" icon="pi pi-link" size="small" text
+                                    @click="openGrant(data.email)" />
+                            </template>
+                        </Column>
+                    </template>
+                </AppDataTable>
             </div>
 
             <div class="card">
                 <h3 class="text-lg font-semibold mt-0 mb-3">Firmalar</h3>
-                <DataTable :value="tenant.companies" dataKey="id" size="small">
+                <AppDataTable table-key="admin.tenant-companies" :columns="tenantCompanyColumns" :value="tenant.companies" dataKey="id" default-density="small" :enable-quick-filter="false">
                     <template #empty><div class="text-center text-muted-color py-6">Bu kiracının henüz firması yok.</div></template>
-                    <Column header="Firma">
-                        <template #body="{ data }">
-                            {{ data.name }}
-                            <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
-                        </template>
-                    </Column>
-                    <Column header="Vergi No">
-                        <template #body="{ data }">{{ data.taxNumber || '-' }}</template>
-                    </Column>
-                    <Column header="Durum">
-                        <template #body="{ data }">
-                            <Tag :value="companyStatusLabel(data.status)" :severity="data.status === 0 ? 'success' : 'secondary'" />
-                        </template>
-                    </Column>
-                </DataTable>
+                    <template #cell-name="{ data }">
+                        {{ data.name }}
+                        <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
+                    </template>
+                    <template #cell-status="{ data }">
+                        <Tag :value="companyStatusLabel(data.status)" :severity="data.status === 0 ? 'success' : 'secondary'" />
+                    </template>
+                </AppDataTable>
             </div>
 
             <div class="card">
@@ -560,69 +576,52 @@ function roleText(role: { roleName: string; companyId: string | null }) {
                     </div>
                     <Button label="Ödeme / Yenileme Kaydı" icon="pi pi-plus" size="small" outlined @click="addingBillingRecord = true" />
                 </div>
-                <DataTable :value="billingRecords" dataKey="id" size="small">
+                <AppDataTable table-key="admin.tenant-billing" :columns="billingRecordColumns" :value="billingRecords" dataKey="id" default-density="small" :enable-quick-filter="false">
                     <template #empty><div class="text-muted-color py-3">Henüz ödeme/fatura kaydı yok.</div></template>
-                    <Column header="Dönem">
-                        <template #body="{ data }">{{ formatDate(data.periodStart) }} – {{ formatDate(data.periodEnd) }}</template>
-                    </Column>
-                    <Column header="Tutar" class="text-right">
-                        <template #body="{ data }">
-                            <div class="font-medium">{{ formatMoney(data.totalAmount, data.currency) }}</div>
-                            <div class="text-xs text-muted-color">KDV Hariç: {{ formatMoney(data.amount, data.currency) }} (%{{ data.vatRate }})</div>
-                        </template>
-                    </Column>
-                    <Column header="Durum">
-                        <template #body="{ data }">
-                            <Tag :value="paymentStatusLabel(data.paymentStatus)" :severity="paymentStatusSeverity(data.paymentStatus)" />
-                            <div v-if="data.paidAt" class="text-xs text-muted-color mt-0.5">{{ formatDate(data.paidAt) }}</div>
-                        </template>
-                    </Column>
-                    <Column header="Yöntem">
-                        <template #body="{ data }">{{ paymentMethodLabel(data.paymentMethod) }}</template>
-                    </Column>
-                    <Column header="Fatura / Not">
-                        <template #body="{ data }">
-                            <div v-if="data.invoiceNumber" class="font-medium">{{ data.invoiceNumber }}</div>
-                            <div v-if="data.notes" class="text-xs text-muted-color">{{ data.notes }}</div>
-                            <span v-if="!data.invoiceNumber && !data.notes" class="text-muted-color">-</span>
-                        </template>
-                    </Column>
-                    <Column style="width: 7rem">
-                        <template #body="{ data }">
-                            <div class="flex justify-end gap-1">
-                                <Button v-if="data.paymentStatus !== 1 && data.paymentStatus !== 3" v-tooltip.top="'Ödendi işaretle'"
-                                    icon="pi pi-check" text rounded size="small" severity="success" @click="markBillingRecordPaid(data)" />
-                                <Button v-tooltip.top="'Sil'" icon="pi pi-trash" text rounded size="small" severity="danger"
-                                    @click="deleteBillingRecord(data)" />
-                            </div>
-                        </template>
-                    </Column>
-                </DataTable>
+                    <template #cell-totalAmount="{ data }">
+                        <div class="font-medium">{{ formatMoney(data.totalAmount, data.currency) }}</div>
+                        <div class="text-xs text-muted-color">KDV Hariç: {{ formatMoney(data.amount, data.currency) }} (%{{ data.vatRate }})</div>
+                    </template>
+                    <template #cell-paymentStatus="{ data }">
+                        <Tag :value="paymentStatusLabel(data.paymentStatus)" :severity="paymentStatusSeverity(data.paymentStatus)" />
+                        <div v-if="data.paidAt" class="text-xs text-muted-color mt-0.5">{{ formatDate(data.paidAt) }}</div>
+                    </template>
+                    <template #cell-invoiceNumber="{ data }">
+                        <div v-if="data.invoiceNumber" class="font-medium">{{ data.invoiceNumber }}</div>
+                        <div v-if="data.notes" class="text-xs text-muted-color">{{ data.notes }}</div>
+                        <span v-if="!data.invoiceNumber && !data.notes" class="text-muted-color">-</span>
+                    </template>
+                    <template #trailing-columns>
+                        <Column style="width: 7rem" :reorderableColumn="false">
+                            <template #body="{ data }">
+                                <div class="flex justify-end gap-1">
+                                    <Button v-if="data.paymentStatus !== 1 && data.paymentStatus !== 3" v-tooltip.top="'Ödendi işaretle'"
+                                        icon="pi pi-check" text rounded size="small" severity="success" @click="markBillingRecordPaid(data)" />
+                                    <Button v-tooltip.top="'Sil'" icon="pi pi-trash" text rounded size="small" severity="danger"
+                                        @click="deleteBillingRecord(data)" />
+                                </div>
+                            </template>
+                        </Column>
+                    </template>
+                </AppDataTable>
             </div>
 
             <div class="card">
                 <h3 class="text-lg font-semibold mt-0 mb-3">Lisans & Değişiklik Geçmişi</h3>
-                <DataTable :value="licenseEvents" dataKey="id" size="small" :paginator="licenseEvents.length > 10" :rows="10">
+                <AppDataTable table-key="admin.tenant-license-events" :columns="licenseEventColumns" :value="licenseEvents" dataKey="id" default-density="small" :paginator="licenseEvents.length > 10" :rows="10">
                     <template #empty><div class="text-muted-color py-3">Henüz lisans değişiklik kaydı yok.</div></template>
-                    <Column header="Tarih" style="width: 11rem">
-                        <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
-                    </Column>
-                    <Column header="Tür" style="width: 10rem">
-                        <template #body="{ data }">
-                            <Tag :value="licenseEventTypeLabel(data.eventType)" :severity="licenseEventTypeSeverity(data.eventType)" />
-                        </template>
-                    </Column>
-                    <Column header="Açıklama">
-                        <template #body="{ data }">
-                            <div>{{ data.summary }}</div>
-                            <div v-if="data.oldValue || data.newValue" class="text-xs text-muted-color mt-0.5">
-                                <span v-if="data.oldValue">{{ data.oldValue }} → </span>
-                                <span v-if="data.newValue" class="font-medium text-color">{{ data.newValue }}</span>
-                            </div>
-                            <div v-if="data.note" class="text-xs text-muted-color mt-0.5">Not: {{ data.note }}</div>
-                        </template>
-                    </Column>
-                </DataTable>
+                    <template #cell-eventType="{ data }">
+                        <Tag :value="licenseEventTypeLabel(data.eventType)" :severity="licenseEventTypeSeverity(data.eventType)" />
+                    </template>
+                    <template #cell-summary="{ data }">
+                        <div>{{ data.summary }}</div>
+                        <div v-if="data.oldValue || data.newValue" class="text-xs text-muted-color mt-0.5">
+                            <span v-if="data.oldValue">{{ data.oldValue }} → </span>
+                            <span v-if="data.newValue" class="font-medium text-color">{{ data.newValue }}</span>
+                        </div>
+                        <div v-if="data.note" class="text-xs text-muted-color mt-0.5">Not: {{ data.note }}</div>
+                    </template>
+                </AppDataTable>
             </div>
 
             <EditTenantProfileDialog v-model:visible="editingProfile" :tenant="tenant" @saved="load" />

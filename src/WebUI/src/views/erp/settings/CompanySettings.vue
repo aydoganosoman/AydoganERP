@@ -9,6 +9,13 @@ import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import { defaultScenarioOptions, rememberCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
 import { useUnitCodes } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const companyColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Firma', locked: true, field: 'name' },
+    { key: 'taxNumber', defaultLabel: 'Vergi No', format: (r) => r.taxNumber || '-' },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => (r.status === 0 ? 'Aktif' : 'Askıda') }
+];
 
 interface Company {
     id: string;
@@ -240,31 +247,26 @@ async function saveDefaults() {
                 </div>
                 <Button v-if="canCreate" label="Yeni Firma" icon="pi pi-plus" @click="startNew" />
             </div>
-            <DataTable :value="companies" :loading="loading" dataKey="id" size="small" rowHover class="cursor-pointer"
+            <AppDataTable table-key="settings.companies" :columns="companyColumns" :value="companies" :loading="loading" dataKey="id" default-density="small" rowHover class="cursor-pointer"
                 :rowClass="(row: Company) => (row.id === selectedId ? 'bg-emphasis' : '')" @row-click="(e) => select(e.data)">
                 <template #empty><div class="text-center text-muted-color py-6">Henüz firma yok.</div></template>
-                <Column header="Firma">
-                    <template #body="{ data }">
-                        <span class="font-medium">{{ data.name }}</span>
-                        <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
-                        <Tag v-if="data.id === auth.currentCompanyId" value="Çalıştığınız firma" severity="secondary" class="ml-2" />
-                    </template>
-                </Column>
-                <Column header="Vergi No">
-                    <template #body="{ data }">{{ data.taxNumber || '-' }}</template>
-                </Column>
-                <Column header="Durum">
-                    <template #body="{ data }">
-                        <Tag :value="data.status === 0 ? 'Aktif' : 'Askıda'" :severity="data.status === 0 ? 'success' : 'danger'" />
-                    </template>
-                </Column>
-                <Column v-if="auth.hasPermission('company.update')" style="width: 11rem" bodyClass="text-right">
-                    <template #body="{ data }">
-                        <Button v-if="!data.isDefault" :label="data.status === 0 ? 'Askıya al' : 'Etkinleştir'" size="small" text
-                            :severity="data.status === 0 ? 'danger' : 'success'" @click.stop="toggleStatus(data)" />
-                    </template>
-                </Column>
-            </DataTable>
+                <template #cell-name="{ data }">
+                    <span class="font-medium">{{ data.name }}</span>
+                    <Tag v-if="data.isDefault" value="Varsayılan" severity="info" class="ml-2" />
+                    <Tag v-if="data.id === auth.currentCompanyId" value="Çalıştığınız firma" severity="secondary" class="ml-2" />
+                </template>
+                <template #cell-status="{ data }">
+                    <Tag :value="data.status === 0 ? 'Aktif' : 'Askıda'" :severity="data.status === 0 ? 'success' : 'danger'" />
+                </template>
+                <template #trailing-columns>
+                    <Column v-if="auth.hasPermission('company.update')" style="width: 11rem" bodyClass="text-right" :reorderableColumn="false">
+                        <template #body="{ data }">
+                            <Button v-if="!data.isDefault" :label="data.status === 0 ? 'Askıya al' : 'Etkinleştir'" size="small" text
+                                :severity="data.status === 0 ? 'danger' : 'success'" @click.stop="toggleStatus(data)" />
+                        </template>
+                    </Column>
+                </template>
+            </AppDataTable>
         </div>
 
         <form v-if="isNew || selected" class="card" @submit.prevent="save">

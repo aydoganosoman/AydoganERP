@@ -4,6 +4,14 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { apiErrorMessage } from '@/lib/errors';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const serialColumns: AppTableColumn[] = [
+    { key: 'productId', defaultLabel: 'Ürün', locked: true, format: (r) => String(productName(r.productId)) },
+    { key: 'serialNumber', defaultLabel: 'Seri No', field: 'serialNumber', sortable: true },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => String(statusLabel(r.status)) },
+    { key: 'updatedAt', defaultLabel: 'Güncelleme', format: (r) => new Date(r.updatedAt).toLocaleString('tr-TR') }
+];
 
 const toast = useToast();
 const auth = useAuthStore();
@@ -105,23 +113,14 @@ function productName(id: string) {
             </ul>
         </Message>
 
-        <DataTable :value="serials" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
+        <AppDataTable table-key="inventory.serials" :columns="serialColumns" :value="serials" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 50rem">
             <template #empty><div class="text-center text-muted-color py-6">Henüz seri numarası kaydı yok.</div></template>
-            <Column header="Ürün">
-                <template #body="{ data }">{{ productName(data.productId) }}</template>
-            </Column>
-            <Column field="serialNumber" header="Seri No" sortable />
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Select v-if="auth.hasPermission('product.update')" :modelValue="data.status" @update:modelValue="changeStatus(data, $event)"
-                        :options="statusOptions" optionLabel="label" optionValue="value" size="small" :aria-label="`${data.serialNumber} durumu`" />
-                    <Tag v-else :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
-                </template>
-            </Column>
-            <Column header="Güncelleme">
-                <template #body="{ data }">{{ new Date(data.updatedAt).toLocaleString('tr-TR') }}</template>
-            </Column>
-        </DataTable>
+            <template #cell-status="{ data }">
+                <Select v-if="auth.hasPermission('product.update')" :modelValue="data.status" @update:modelValue="changeStatus(data, $event)"
+                    :options="statusOptions" optionLabel="label" optionValue="value" size="small" :aria-label="`${data.serialNumber} durumu`" />
+                <Tag v-else :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
+            </template>
+        </AppDataTable>
     </div>
 
     <Dialog v-model:visible="dialogVisible" header="Seri No Kaydet" modal style="width: 28rem">

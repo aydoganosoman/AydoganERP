@@ -16,6 +16,19 @@ import {
 import { apiErrorMessage } from '@/lib/errors';
 import { formatDate, invitationLink, isEmail } from '@/lib/tenants';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const userColumns: AppTableColumn[] = [
+    { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
+    { key: 'assignments', defaultLabel: 'Roller', filterValue: (r) => (r.assignments ?? []).map((a: any) => a.roleName).join(' ') },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => String(userStatusLabel(r.status)) }
+];
+
+const invitationColumns: AppTableColumn[] = [
+    { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
+    { key: 'assignments', defaultLabel: 'Roller' },
+    { key: 'expiresAt', defaultLabel: 'Geçerlilik', format: (r) => String(formatDate(r.expiresAt)) }
+];
 
 const toast = useToast();
 const confirm = useConfirm();
@@ -178,63 +191,55 @@ function revoke(inv: Invitation) {
                 </div>
                 <Button v-if="canInvite" label="Kullanıcı Davet Et" icon="pi pi-user-plus" :disabled="!roles.length" @click="openInvite" />
             </div>
-            <DataTable :value="users" :loading="loading" dataKey="userId" rowHover>
+            <AppDataTable table-key="access.users" :columns="userColumns" :value="users" :loading="loading" dataKey="userId" rowHover>
                 <template #empty><div class="text-center text-muted-color py-6">Kullanıcı yok.</div></template>
-                <Column field="email" header="E-posta">
-                    <template #body="{ data }">
-                        {{ data.email }}
-                        <Tag v-if="data.userId === auth.user?.userId" value="Siz" severity="secondary" class="ml-2" />
-                    </template>
-                </Column>
-                <Column header="Roller">
-                    <template #body="{ data }">
-                        <div class="flex flex-wrap gap-1">
-                            <Tag v-for="a in data.assignments" :key="a.roleId + (a.companyId ?? '')" severity="info"
-                                :value="`${a.roleName} · ${companyName(a.companyId)}`" />
-                            <span v-if="!data.assignments.length" class="text-muted-color">Rol yok</span>
-                        </div>
-                    </template>
-                </Column>
-                <Column header="Durum">
-                    <template #body="{ data }">
-                        <Tag :value="userStatusLabel(data.status)" :severity="data.status === 'Active' ? 'success' : 'danger'" />
-                    </template>
-                </Column>
-                <Column v-if="canManage" style="width: 13rem; min-width: 13rem" bodyClass="text-right">
-                    <template #body="{ data }">
-                        <div class="flex justify-end flex-nowrap">
-                            <Button label="Roller" icon="pi pi-key" text size="small" :disabled="!canReadRoles" @click="openRoles(data)" />
-                            <Button :label="data.status === 'Active' ? 'Askıya al' : 'Etkinleştir'" text size="small"
-                                :severity="data.status === 'Active' ? 'danger' : 'success'" @click="toggleStatus(data)" />
-                        </div>
-                    </template>
-                </Column>
-            </DataTable>
+                <template #cell-email="{ data }">
+                    {{ data.email }}
+                    <Tag v-if="data.userId === auth.user?.userId" value="Siz" severity="secondary" class="ml-2" />
+                </template>
+                <template #cell-assignments="{ data }">
+                    <div class="flex flex-wrap gap-1">
+                        <Tag v-for="a in data.assignments" :key="a.roleId + (a.companyId ?? '')" severity="info"
+                            :value="`${a.roleName} · ${companyName(a.companyId)}`" />
+                        <span v-if="!data.assignments.length" class="text-muted-color">Rol yok</span>
+                    </div>
+                </template>
+                <template #cell-status="{ data }">
+                    <Tag :value="userStatusLabel(data.status)" :severity="data.status === 'Active' ? 'success' : 'danger'" />
+                </template>
+                <template #trailing-columns>
+                    <Column v-if="canManage" style="width: 13rem; min-width: 13rem" bodyClass="text-right" :reorderableColumn="false">
+                        <template #body="{ data }">
+                            <div class="flex justify-end flex-nowrap">
+                                <Button label="Roller" icon="pi pi-key" text size="small" :disabled="!canReadRoles" @click="openRoles(data)" />
+                                <Button :label="data.status === 'Active' ? 'Askıya al' : 'Etkinleştir'" text size="small"
+                                    :severity="data.status === 'Active' ? 'danger' : 'success'" @click="toggleStatus(data)" />
+                            </div>
+                        </template>
+                    </Column>
+                </template>
+            </AppDataTable>
         </div>
 
         <div class="card">
             <h3 class="text-xl font-semibold mt-0 mb-1">Bekleyen davetler</h3>
             <p class="text-muted-color mt-0 mb-4">Henüz kabul edilmemiş davetler. Bağlantıyı kaybettiyseniz daveti iptal edip yeniden davet edin.</p>
-            <DataTable :value="invitations" :loading="loading" dataKey="id" size="small">
+            <AppDataTable table-key="access.invitations" :columns="invitationColumns" :value="invitations" :loading="loading" dataKey="id" default-density="small">
                 <template #empty><div class="text-muted-color py-2">Bekleyen davet yok.</div></template>
-                <Column field="email" header="E-posta" />
-                <Column header="Roller">
-                    <template #body="{ data }">
-                        <div class="flex flex-wrap gap-1">
-                            <Tag v-for="a in data.assignments" :key="a.roleId + (a.companyId ?? '')" severity="secondary"
-                                :value="`${roleName(a.roleId)} · ${companyName(a.companyId)}`" />
-                        </div>
-                    </template>
-                </Column>
-                <Column header="Geçerlilik">
-                    <template #body="{ data }">{{ formatDate(data.expiresAt) }}</template>
-                </Column>
-                <Column v-if="canInvite" style="width: 8rem" bodyClass="text-right">
-                    <template #body="{ data }">
-                        <Button label="İptal et" text size="small" severity="danger" @click="revoke(data)" />
-                    </template>
-                </Column>
-            </DataTable>
+                <template #cell-assignments="{ data }">
+                    <div class="flex flex-wrap gap-1">
+                        <Tag v-for="a in data.assignments" :key="a.roleId + (a.companyId ?? '')" severity="secondary"
+                            :value="`${roleName(a.roleId)} · ${companyName(a.companyId)}`" />
+                    </div>
+                </template>
+                <template #trailing-columns>
+                    <Column v-if="canInvite" style="width: 8rem" bodyClass="text-right" :reorderableColumn="false">
+                        <template #body="{ data }">
+                            <Button label="İptal et" text size="small" severity="danger" @click="revoke(data)" />
+                        </template>
+                    </Column>
+                </template>
+            </AppDataTable>
         </div>
 
         <Dialog :visible="!!editing" :header="`Roller: ${editing?.email ?? ''}`" modal :style="{ width: '40rem' }" :breakpoints="{ '640px': '95vw' }"

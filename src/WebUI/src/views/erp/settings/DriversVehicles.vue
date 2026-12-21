@@ -6,6 +6,20 @@ import api from '@/lib/axios';
 import { apiErrorMessage } from '@/lib/errors';
 import { useAuthStore } from '@/stores/auth';
 import { isValidTckn, listDrivers, listVehicles, normalizePlate, vehicleKinds, type Driver, type Vehicle, type VehicleKind } from '@/lib/transport';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const driverColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Ad Soyad', locked: true, format: (r) => `${r.firstName} ${r.lastName}` },
+    { key: 'idNumber', defaultLabel: 'T.C. Kimlik No', field: 'idNumber' },
+    { key: 'phone', defaultLabel: 'Telefon', field: 'phone' },
+    { key: 'isActive', defaultLabel: 'Durum', width: '8rem', filterValue: (r) => (r.isActive ? 'Aktif' : 'Pasif') }
+];
+
+const vehicleColumns: AppTableColumn[] = [
+    { key: 'plateNumber', defaultLabel: 'Plaka', locked: true, field: 'plateNumber' },
+    { key: 'kind', defaultLabel: 'Tür', format: (r) => String(kindLabel(r.kind)) },
+    { key: 'isActive', defaultLabel: 'Durum', width: '8rem', filterValue: (r) => (r.isActive ? 'Aktif' : 'Pasif') }
+];
 
 // The company's saved drivers and vehicles; a despatch picks from them to fill its transport fields.
 const toast = useToast();
@@ -141,41 +155,32 @@ const kindLabel = (kind: number) => vehicleKinds.find((k) => k.value === kind)?.
             </TabList>
             <TabPanels>
                 <TabPanel value="drivers">
-                    <DataTable :value="drivers" :loading="loading" dataKey="id" size="small">
+                    <AppDataTable table-key="settings.drivers" :columns="driverColumns" :value="drivers" :loading="loading" dataKey="id" default-density="small">
                         <template #empty><div class="text-center text-muted-color py-6">Kayıtlı şoför yok.</div></template>
-                        <Column header="Ad Soyad">
-                            <template #body="{ data }">{{ data.firstName }} {{ data.lastName }}</template>
-                        </Column>
-                        <Column field="idNumber" header="T.C. Kimlik No" />
-                        <Column field="phone" header="Telefon" />
-                        <Column header="Durum" style="width: 8rem">
-                            <template #body="{ data }"><Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" /></template>
-                        </Column>
-                        <Column v-if="canEdit" style="width: 7rem">
-                            <template #body="{ data }">
-                                <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openDriver(data)" />
-                                <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove('drivers', data.id, `${data.firstName} ${data.lastName}`)" />
-                            </template>
-                        </Column>
-                    </DataTable>
+                        <template #cell-isActive="{ data }"><Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" /></template>
+                        <template #trailing-columns>
+                            <Column v-if="canEdit" style="width: 7rem" :reorderableColumn="false">
+                                <template #body="{ data }">
+                                    <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openDriver(data)" />
+                                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove('drivers', data.id, `${data.firstName} ${data.lastName}`)" />
+                                </template>
+                            </Column>
+                        </template>
+                    </AppDataTable>
                 </TabPanel>
                 <TabPanel value="vehicles">
-                    <DataTable :value="vehicles" :loading="loading" dataKey="id" size="small">
+                    <AppDataTable table-key="settings.vehicles" :columns="vehicleColumns" :value="vehicles" :loading="loading" dataKey="id" default-density="small">
                         <template #empty><div class="text-center text-muted-color py-6">Kayıtlı araç yok.</div></template>
-                        <Column field="plateNumber" header="Plaka" />
-                        <Column header="Tür">
-                            <template #body="{ data }">{{ kindLabel(data.kind) }}</template>
-                        </Column>
-                        <Column header="Durum" style="width: 8rem">
-                            <template #body="{ data }"><Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" /></template>
-                        </Column>
-                        <Column v-if="canEdit" style="width: 7rem">
-                            <template #body="{ data }">
-                                <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openVehicle(data)" />
-                                <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove('vehicles', data.id, data.plateNumber)" />
-                            </template>
-                        </Column>
-                    </DataTable>
+                        <template #cell-isActive="{ data }"><Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" /></template>
+                        <template #trailing-columns>
+                            <Column v-if="canEdit" style="width: 7rem" :reorderableColumn="false">
+                                <template #body="{ data }">
+                                    <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openVehicle(data)" />
+                                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove('vehicles', data.id, data.plateNumber)" />
+                                </template>
+                            </Column>
+                        </template>
+                    </AppDataTable>
                 </TabPanel>
             </TabPanels>
         </Tabs>

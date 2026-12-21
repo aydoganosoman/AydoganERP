@@ -4,7 +4,26 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
 import ListToolbar from '@/components/list/ListToolbar.vue';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
+
+const incomingDespatchColumns: AppTableColumn[] = [
+    { key: 'documentNumber', defaultLabel: 'Belge No', locked: true, field: 'documentNumber' },
+    { key: 'senderName', defaultLabel: 'Gönderen', filterValue: (r) => `${r.senderName ?? ''} ${r.senderTaxNumber ?? ''}` },
+    { key: 'issueDate', defaultLabel: 'İrsaliye Tarihi', format: (r) => formatDate(r.issueDate) },
+    { key: 'receivedAt', defaultLabel: 'Alındı', format: (r) => formatDateTime(r.receivedAt) },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => statusWord(incomingDespatchStatuses, r.status).label }
+];
+
+const answerLineColumns: AppTableColumn[] = [
+    { key: 'lineId', defaultLabel: '#', width: '3rem', field: 'lineId' },
+    { key: 'itemName', defaultLabel: 'Kalem', locked: true, field: 'itemName' },
+    { key: 'receivedQuantity', defaultLabel: 'Teslim alınan', width: '8rem' },
+    { key: 'rejectedQuantity', defaultLabel: 'Reddedilen', width: '8rem' },
+    { key: 'shortQuantity', defaultLabel: 'Eksik', width: '8rem' },
+    { key: 'oversupplyQuantity', defaultLabel: 'Fazla', width: '8rem' },
+    { key: 'rejectReason', defaultLabel: 'Red gerekçesi', width: '12rem' }
+];
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
 import { defaultPeriod, type Period } from '@/lib/period';
 import {
@@ -162,47 +181,54 @@ async function sendAnswer() {
             </template>
         </ListToolbar>
 
-        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
-            dataKey="id" rowHover @page="list.onPage">
+        <AppDataTable
+            table-key="einvoice.incoming-despatches"
+            :columns="incomingDespatchColumns"
+            v-model:selection="selection"
+            :value="rows"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :first="first"
+            :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions"
+            :paginatorTemplate="paginatorTemplate"
+            :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id"
+            rowHover
+            @page="list.onPage"
+        >
             <template #empty>
                 <div class="text-center text-muted-color py-6">Bu ölçütlere uyan gelen irsaliye yok.</div>
             </template>
-            <Column selectionMode="multiple" headerStyle="width: 3rem" />
-            <Column header="Belge No">
-                <template #body="{ data }">
-                    <div class="font-medium">{{ data.documentNumber }}</div>
-                    <div class="text-xs text-muted-color">{{ data.ettn }}</div>
-                </template>
-            </Column>
-            <Column header="Gönderen">
-                <template #body="{ data }">
-                    <div>{{ data.senderName }}</div>
-                    <div class="text-xs text-muted-color">{{ data.senderTaxNumber }}</div>
-                </template>
-            </Column>
-            <Column header="İrsaliye Tarihi">
-                <template #body="{ data }">{{ formatDate(data.issueDate) }}</template>
-            </Column>
-            <Column header="Alındı">
-                <template #body="{ data }">{{ formatDateTime(data.receivedAt) }}</template>
-            </Column>
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Tag :value="statusWord(incomingDespatchStatuses, data.status).label" :severity="statusWord(incomingDespatchStatuses, data.status).severity" />
-                    <div v-if="data.answeredAt" class="text-xs text-muted-color mt-1">{{ formatDateTime(data.answeredAt) }}</div>
-                </template>
-            </Column>
-            <Column style="width: 13rem">
-                <template #body="{ data }">
-                    <div class="flex gap-1 justify-end">
-                        <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir" :loading="busy === `${data.id}:pdf`" @click="download(data, 'pdf')" />
-                        <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded aria-label="XML indir" :loading="busy === `${data.id}:xml`" @click="download(data, 'xml')" />
-                        <Button v-if="data.canAnswer && canAnswer" label="Yanıtla" icon="pi pi-reply" size="small" :loading="busy === `${data.id}:answer`" @click="openAnswer(data)" />
-                    </div>
-                </template>
-            </Column>
-        </DataTable>
+            <template #leading-columns>
+                <Column selectionMode="multiple" headerStyle="width: 3rem" :reorderableColumn="false" />
+            </template>
+            <template #cell-documentNumber="{ data }">
+                <div class="font-medium">{{ data.documentNumber }}</div>
+                <div class="text-xs text-muted-color">{{ data.ettn }}</div>
+            </template>
+            <template #cell-senderName="{ data }">
+                <div>{{ data.senderName }}</div>
+                <div class="text-xs text-muted-color">{{ data.senderTaxNumber }}</div>
+            </template>
+            <template #cell-status="{ data }">
+                <Tag :value="statusWord(incomingDespatchStatuses, data.status).label" :severity="statusWord(incomingDespatchStatuses, data.status).severity" />
+                <div v-if="data.answeredAt" class="text-xs text-muted-color mt-1">{{ formatDateTime(data.answeredAt) }}</div>
+            </template>
+            <template #trailing-columns>
+                <Column style="width: 13rem" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <div class="flex gap-1 justify-end">
+                            <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir" :loading="busy === `${data.id}:pdf`" @click="download(data, 'pdf')" />
+                            <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded aria-label="XML indir" :loading="busy === `${data.id}:xml`" @click="download(data, 'xml')" />
+                            <Button v-if="data.canAnswer && canAnswer" label="Yanıtla" icon="pi pi-reply" size="small" :loading="busy === `${data.id}:answer`" @click="openAnswer(data)" />
+                        </div>
+                    </template>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <Dialog :visible="!!answering" modal :header="`İrsaliye yanıtı: ${answering?.documentNumber ?? ''}`" :style="{ width: '64rem' }" @update:visible="(v: boolean) => { if (!v) answering = null; }">
             <p class="mb-3 text-sm">
@@ -218,32 +244,19 @@ async function sendAnswer() {
                     <InputText id="receipt-note" v-model="note" maxlength="500" />
                 </div>
             </div>
-            <DataTable :value="answerLines" dataKey="lineId" size="small">
-                <Column field="lineId" header="#" style="width: 3rem" />
-                <Column header="Kalem">
-                    <template #body="{ data }">
-                        {{ data.itemName }}
-                        <div class="text-xs text-muted-color">{{ data.quantity }} {{ data.unitCode }} gönderildi</div>
-                    </template>
-                </Column>
-                <Column header="Teslim alınan" style="width: 8rem">
-                    <template #body="{ data }"><InputNumber v-model="data.receivedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
-                </Column>
-                <Column header="Reddedilen" style="width: 8rem">
-                    <template #body="{ data }"><InputNumber v-model="data.rejectedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
-                </Column>
-                <Column header="Eksik" style="width: 8rem">
-                    <template #body="{ data }"><InputNumber v-model="data.shortQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
-                </Column>
-                <Column header="Fazla" style="width: 8rem">
-                    <template #body="{ data }"><InputNumber v-model="data.oversupplyQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
-                </Column>
-                <Column header="Red gerekçesi" style="width: 12rem">
-                    <template #body="{ data }">
-                        <InputText v-model="data.rejectReason" :disabled="!data.rejectedQuantity" :invalid="data.rejectedQuantity > 0 && !data.rejectReason.trim()" class="w-full" />
-                    </template>
-                </Column>
-            </DataTable>
+            <AppDataTable table-key="einvoice.despatch-answer-lines" :columns="answerLineColumns" :value="answerLines" dataKey="lineId" default-density="small" :enable-quick-filter="false">
+                <template #cell-itemName="{ data }">
+                    {{ data.itemName }}
+                    <div class="text-xs text-muted-color">{{ data.quantity }} {{ data.unitCode }} gönderildi</div>
+                </template>
+                <template #cell-receivedQuantity="{ data }"><InputNumber v-model="data.receivedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                <template #cell-rejectedQuantity="{ data }"><InputNumber v-model="data.rejectedQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                <template #cell-shortQuantity="{ data }"><InputNumber v-model="data.shortQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                <template #cell-oversupplyQuantity="{ data }"><InputNumber v-model="data.oversupplyQuantity" :min="0" :maxFractionDigits="4" inputClass="w-full" /></template>
+                <template #cell-rejectReason="{ data }">
+                    <InputText v-model="data.rejectReason" :disabled="!data.rejectedQuantity" :invalid="data.rejectedQuantity > 0 && !data.rejectReason.trim()" class="w-full" />
+                </template>
+            </AppDataTable>
             <template #footer>
                 <Button label="Vazgeç" severity="secondary" outlined @click="answering = null" />
                 <Button label="Yanıtı gönder" icon="pi pi-send" :loading="sending" :disabled="missingReason || !deliveredAt" @click="sendAnswer" />

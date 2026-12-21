@@ -5,6 +5,14 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { apiErrorMessage } from '@/lib/errors';
 import { todayInTurkey } from '@/lib/turkeyTime';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const documentColumns: AppTableColumn[] = [
+    { key: 'documentType', defaultLabel: 'Tür', width: '10rem', filterValue: (r) => typeMeta(r.documentType).label },
+    { key: 'title', defaultLabel: 'Başlık / Dosya', locked: true, filterValue: (r) => `${r.title ?? ''} ${r.originalFileName ?? ''} ${r.description ?? ''}` },
+    { key: 'validUntil', defaultLabel: 'Geçerlilik', width: '11rem', field: 'validUntil' },
+    { key: 'createdAt', defaultLabel: 'Yüklenme', width: '8rem', format: (r) => formatDate(r.createdAt) }
+];
 
 interface CustomerDocumentItem {
     id: string;
@@ -238,36 +246,29 @@ watch([() => props.customerId, selectedTypeFilter], loadDocuments, { immediate: 
             Bu cariye ait belge bulunmuyor. Fiyat listesi, teklif, sözleşme veya resmi evrak yükleyebilirsiniz.
         </p>
 
-        <DataTable v-else :value="documents" size="small" stripedRows>
-            <Column header="Tür" style="width: 10rem">
-                <template #body="{ data }">
-                    <Tag :value="typeMeta(data.documentType).label" :severity="typeMeta(data.documentType).severity" />
+        <AppDataTable v-else table-key="customers.documents" :columns="documentColumns" :value="documents" default-density="small" stripedRows>
+            <template #cell-documentType="{ data }">
+                <Tag :value="typeMeta(data.documentType).label" :severity="typeMeta(data.documentType).severity" />
+            </template>
+            <template #cell-title="{ data }">
+                <div class="font-medium">{{ data.title }}</div>
+                <div class="text-xs text-muted-color">{{ data.originalFileName }} · {{ formatSize(data.sizeBytes) }}</div>
+                <div v-if="data.description" class="text-xs text-muted-color mt-1">{{ data.description }}</div>
+            </template>
+            <template #cell-validUntil="{ data }">
+                <template v-if="data.validUntil">
+                    <div class="flex items-center gap-2">
+                        <span>{{ data.validUntil }}</span>
+                        <Tag v-if="isExpired(data.validUntil)" value="Süresi doldu" severity="danger" />
+                    </div>
                 </template>
-            </Column>
-            <Column header="Başlık / Dosya">
-                <template #body="{ data }">
-                    <div class="font-medium">{{ data.title }}</div>
-                    <div class="text-xs text-muted-color">{{ data.originalFileName }} · {{ formatSize(data.sizeBytes) }}</div>
-                    <div v-if="data.description" class="text-xs text-muted-color mt-1">{{ data.description }}</div>
-                </template>
-            </Column>
-            <Column header="Geçerlilik" style="width: 11rem">
-                <template #body="{ data }">
-                    <template v-if="data.validUntil">
-                        <div class="flex items-center gap-2">
-                            <span>{{ data.validUntil }}</span>
-                            <Tag v-if="isExpired(data.validUntil)" value="Süresi doldu" severity="danger" />
-                        </div>
-                    </template>
-                    <span v-else class="text-muted-color">—</span>
-                </template>
-            </Column>
-            <Column header="Yüklenme" style="width: 8rem">
-                <template #body="{ data }">
-                    <span class="text-sm text-muted-color">{{ formatDate(data.createdAt) }}</span>
-                </template>
-            </Column>
-            <Column style="width: 9rem">
+                <span v-else class="text-muted-color">—</span>
+            </template>
+            <template #cell-createdAt="{ data }">
+                <span class="text-sm text-muted-color">{{ formatDate(data.createdAt) }}</span>
+            </template>
+            <template #trailing-columns>
+            <Column style="width: 9rem" :reorderableColumn="false">
                 <template #body="{ data }">
                     <div class="flex items-center justify-end gap-1">
                         <Button
@@ -309,7 +310,8 @@ watch([() => props.customerId, selectedTypeFilter], loadDocuments, { immediate: 
                     </div>
                 </template>
             </Column>
-        </DataTable>
+            </template>
+        </AppDataTable>
 
         <Dialog v-model:visible="uploadVisible" modal header="Cari Belgesi Yükle" :style="{ width: '32rem' }">
             <div class="flex flex-col gap-3">

@@ -22,6 +22,17 @@ import {
 } from '@/lib/tenants';
 import { useTenantActions } from '@/lib/useTenantActions';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const tenantColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Kiracı / Müşteri', locked: true, filterValue: (r) => `${r.name ?? ''} ${r.subdomain ?? ''} ${r.billingLegalTitle ?? ''} ${r.billingTaxNumber ?? ''}` },
+    { key: 'plan', defaultLabel: 'Plan', format: (r) => String(planLabel(r.plan)) },
+    { key: 'licenseStatus', defaultLabel: 'Lisans Durumu', filterValue: (r) => String(licenseStatusLabel(r.licenseStatus)) },
+    { key: 'expiry', defaultLabel: 'Bitiş / Kalan', filterValue: (r) => expiryDisplay(r).text },
+    { key: 'billing', defaultLabel: 'Fatura', width: '5rem', align: 'center', filterValue: (r) => (r.billingProfileComplete ? 'Tam' : 'Eksik') },
+    { key: 'users', defaultLabel: 'Kullanıcı', align: 'right', filterable: false },
+    { key: 'companies', defaultLabel: 'Firma', align: 'right', filterable: false }
+];
 
 const router = useRouter();
 const toast = useToast();
@@ -244,7 +255,9 @@ function expiryDisplay(t: TenantSummary): { text: string; severity: 'success' | 
                 <Button v-if="hasActiveFilters" label="Temizle" icon="pi pi-filter-slash" text size="small" @click="clearFilters" />
             </div>
 
-            <DataTable
+            <AppDataTable
+                table-key="admin.tenants"
+                :columns="tenantColumns"
                 :value="tenants"
                 :loading="loading"
                 lazy
@@ -264,66 +277,53 @@ function expiryDisplay(t: TenantSummary): { text: string; severity: 'success' | 
                 <template #empty>
                     <div class="text-center text-muted-color py-6">{{ hasActiveFilters ? 'Filtrelere uyan kiracı yok.' : 'Henüz kiracı yok.' }}</div>
                 </template>
-                <Column header="Kiracı / Müşteri">
-                    <template #body="{ data }">
-                        <div class="font-medium">{{ data.name }}</div>
-                        <div class="text-xs text-muted-color">
-                            {{ data.subdomain }}<span v-if="data.customDomain"> · {{ data.customDomain }}</span>
-                        </div>
-                        <div v-if="data.billingLegalTitle || data.billingTaxNumber" class="text-xs text-muted-color mt-0.5">
-                            <span v-if="data.billingLegalTitle">{{ data.billingLegalTitle }}</span>
-                            <span v-if="data.billingTaxNumber"> · VKN/TCKN: {{ data.billingTaxNumber }}</span>
-                        </div>
-                    </template>
-                </Column>
-                <Column header="Plan">
-                    <template #body="{ data }">{{ planLabel(data.plan) }}</template>
-                </Column>
-                <Column header="Lisans Durumu">
-                    <template #body="{ data }">
-                        <Tag :value="licenseStatusLabel(data.licenseStatus)" :severity="licenseStatusSeverity(data.licenseStatus)" />
-                    </template>
-                </Column>
-                <Column header="Bitiş / Kalan">
-                    <template #body="{ data }">
-                        <Tag :value="expiryDisplay(data).text" :severity="expiryDisplay(data).severity" />
-                    </template>
-                </Column>
-                <Column header="Fatura" class="text-center" style="width: 5rem">
-                    <template #body="{ data }">
-                        <i v-if="data.billingProfileComplete" v-tooltip.top="'Fatura bilgileri tam'" class="pi pi-check-circle text-green-600 text-lg" />
-                        <i v-else v-tooltip.top="'Fatura bilgileri eksik'" class="pi pi-exclamation-circle text-orange-500 text-lg" />
-                    </template>
-                </Column>
-                <Column header="Kullanıcı" class="text-right">
-                    <template #body="{ data }">
-                        <span :class="{ 'text-red-600 font-semibold': data.userLimit !== null && data.userCount >= data.userLimit }">
-                            {{ data.userCount }} / {{ userLimitLabel(data.userLimit) }}
-                        </span>
-                    </template>
-                </Column>
-                <Column header="Firma" class="text-right">
-                    <template #body="{ data }">
-                        <span :class="{ 'text-red-600 font-semibold': data.companyLimit !== null && data.companyCount >= data.companyLimit }">
-                            {{ data.companyCount }} / {{ userLimitLabel(data.companyLimit) }}
-                        </span>
-                    </template>
-                </Column>
-                <Column style="width: 9rem; min-width: 9rem">
-                    <template #body="{ data }">
-                        <div class="flex justify-end gap-1 flex-nowrap" @click.stop>
-                            <Button v-tooltip.top="'Kiracıya gir'" icon="pi pi-sign-in" text rounded aria-label="Kiracıya gir"
-                                :loading="busy === data.id" :class="{ 'p-button-outlined': auth.currentTenantId === data.id }" @click="enter(data)" />
-                            <Button v-tooltip.top="'Planı değiştir'" icon="pi pi-sliders-h" text rounded severity="secondary" aria-label="Planı değiştir"
-                                @click="openPlan(data)" />
-                            <Button v-if="data.isActive" v-tooltip.top="'Askıya al'" icon="pi pi-ban" text rounded severity="danger" aria-label="Askıya al"
-                                :disabled="busy === data.id" @click="openSuspend(data)" />
-                            <Button v-else v-tooltip.top="'Yeniden etkinleştir'" icon="pi pi-replay" text rounded severity="success" aria-label="Yeniden etkinleştir"
-                                :disabled="busy === data.id" @click="toggleActive(data)" />
-                        </div>
-                    </template>
-                </Column>
-            </DataTable>
+                <template #cell-name="{ data }">
+                    <div class="font-medium">{{ data.name }}</div>
+                    <div class="text-xs text-muted-color">
+                        {{ data.subdomain }}<span v-if="data.customDomain"> · {{ data.customDomain }}</span>
+                    </div>
+                    <div v-if="data.billingLegalTitle || data.billingTaxNumber" class="text-xs text-muted-color mt-0.5">
+                        <span v-if="data.billingLegalTitle">{{ data.billingLegalTitle }}</span>
+                        <span v-if="data.billingTaxNumber"> · VKN/TCKN: {{ data.billingTaxNumber }}</span>
+                    </div>
+                </template>
+                <template #cell-licenseStatus="{ data }">
+                    <Tag :value="licenseStatusLabel(data.licenseStatus)" :severity="licenseStatusSeverity(data.licenseStatus)" />
+                </template>
+                <template #cell-expiry="{ data }">
+                    <Tag :value="expiryDisplay(data).text" :severity="expiryDisplay(data).severity" />
+                </template>
+                <template #cell-billing="{ data }">
+                    <i v-if="data.billingProfileComplete" v-tooltip.top="'Fatura bilgileri tam'" class="pi pi-check-circle text-green-600 text-lg" />
+                    <i v-else v-tooltip.top="'Fatura bilgileri eksik'" class="pi pi-exclamation-circle text-orange-500 text-lg" />
+                </template>
+                <template #cell-users="{ data }">
+                    <span :class="{ 'text-red-600 font-semibold': data.userLimit !== null && data.userCount >= data.userLimit }">
+                        {{ data.userCount }} / {{ userLimitLabel(data.userLimit) }}
+                    </span>
+                </template>
+                <template #cell-companies="{ data }">
+                    <span :class="{ 'text-red-600 font-semibold': data.companyLimit !== null && data.companyCount >= data.companyLimit }">
+                        {{ data.companyCount }} / {{ userLimitLabel(data.companyLimit) }}
+                    </span>
+                </template>
+                <template #trailing-columns>
+                    <Column style="width: 9rem; min-width: 9rem" :reorderableColumn="false">
+                        <template #body="{ data }">
+                            <div class="flex justify-end gap-1 flex-nowrap" @click.stop>
+                                <Button v-tooltip.top="'Kiracıya gir'" icon="pi pi-sign-in" text rounded aria-label="Kiracıya gir"
+                                    :loading="busy === data.id" :class="{ 'p-button-outlined': auth.currentTenantId === data.id }" @click="enter(data)" />
+                                <Button v-tooltip.top="'Planı değiştir'" icon="pi pi-sliders-h" text rounded severity="secondary" aria-label="Planı değiştir"
+                                    @click="openPlan(data)" />
+                                <Button v-if="data.isActive" v-tooltip.top="'Askıya al'" icon="pi pi-ban" text rounded severity="danger" aria-label="Askıya al"
+                                    :disabled="busy === data.id" @click="openSuspend(data)" />
+                                <Button v-else v-tooltip.top="'Yeniden etkinleştir'" icon="pi pi-replay" text rounded severity="success" aria-label="Yeniden etkinleştir"
+                                    :disabled="busy === data.id" @click="toggleActive(data)" />
+                            </div>
+                        </template>
+                    </Column>
+                </template>
+            </AppDataTable>
 
             <CreateTenantDialog v-model:visible="creating" :plans="plans" @created="(id) => openDetail(id)" />
             <ChangePlanDialog

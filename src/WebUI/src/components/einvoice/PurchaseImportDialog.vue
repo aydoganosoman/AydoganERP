@@ -7,6 +7,13 @@ import { useAuthStore } from '@/stores/auth';
 import { lookupCustomers, type CustomerLookup } from '@/lib/customers';
 import { lookupProduct, type ProductLookup } from '@/lib/products';
 import { errorMessage, formatMoney, type IncomingInvoice, type PurchasePreview, type PurchaseRecordResult } from '@/lib/einvoice';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const purchaseImportColumns: AppTableColumn[] = [
+    { key: 'description', defaultLabel: 'Faturadaki kalem', locked: true, field: 'description' },
+    { key: 'product', defaultLabel: 'Bizdeki ürün', width: '22rem' },
+    { key: 'noProduct', defaultLabel: 'Ürünsüz (hizmet/gider)', width: '9rem' }
+];
 
 // Records a received invoice as a purchase invoice: the supplier's card and each line's product are settled here
 // first. A line left unmatched keeps the purchase invoice a draft.
@@ -167,39 +174,33 @@ async function save() {
                 </div>
             </Message>
 
-            <DataTable :value="lines" dataKey="lineNumber" size="small">
-                <Column header="Faturadaki kalem">
-                    <template #body="{ data }">
-                        <div>{{ data.description }}</div>
-                        <div class="text-xs text-muted-color">
-                            <template v-if="data.productCode">Satıcı kodu {{ data.productCode }} · </template>
-                            {{ data.quantity }} {{ data.unitCode }} × {{ formatMoney(data.unitPrice, invoice?.currency ?? 'TRY') }}
-                        </div>
-                    </template>
-                </Column>
-                <Column header="Bizdeki ürün" style="width: 22rem">
-                    <template #body="{ data }">
-                        <AutoComplete :modelValue="data.product" @update:modelValue="setProduct(data, $event)" :suggestions="suggestions" optionLabel="name"
-                            :delay="250" :disabled="data.noProduct" dropdown forceSelection fluid placeholder="Ürün arayın" :aria-label="`${data.description} için ürün`"
-                            @complete="searchProducts">
-                            <template #option="{ option }">
-                                <div class="flex justify-between gap-3 w-full">
-                                    <span>{{ option.name }}</span>
-                                    <span class="text-sm text-muted-color">{{ option.sku }}</span>
-                                </div>
-                            </template>
-                        </AutoComplete>
-                        <small v-if="unitMissing(data)" class="text-orange-500">
-                            Ürün kartında {{ data.unitCode }} birimi yok; stok hareketi oluşmaz. Birimi ürün kartına ekleyin.
-                        </small>
-                    </template>
-                </Column>
-                <Column header="Ürünsüz (hizmet/gider)" style="width: 9rem">
-                    <template #body="{ data }">
-                        <Checkbox :modelValue="data.noProduct" binary :aria-label="`${data.description} ürünsüz`" @update:modelValue="setNoProduct(data, $event)" />
-                    </template>
-                </Column>
-            </DataTable>
+            <AppDataTable table-key="einvoice.purchase-import-lines" :columns="purchaseImportColumns" :value="lines" dataKey="lineNumber" default-density="small" :enable-quick-filter="false">
+                <template #cell-description="{ data }">
+                    <div>{{ data.description }}</div>
+                    <div class="text-xs text-muted-color">
+                        <template v-if="data.productCode">Satıcı kodu {{ data.productCode }} · </template>
+                        {{ data.quantity }} {{ data.unitCode }} × {{ formatMoney(data.unitPrice, invoice?.currency ?? 'TRY') }}
+                    </div>
+                </template>
+                <template #cell-product="{ data }">
+                    <AutoComplete :modelValue="data.product" @update:modelValue="setProduct(data, $event)" :suggestions="suggestions" optionLabel="name"
+                        :delay="250" :disabled="data.noProduct" dropdown forceSelection fluid placeholder="Ürün arayın" :aria-label="`${data.description} için ürün`"
+                        @complete="searchProducts">
+                        <template #option="{ option }">
+                            <div class="flex justify-between gap-3 w-full">
+                                <span>{{ option.name }}</span>
+                                <span class="text-sm text-muted-color">{{ option.sku }}</span>
+                            </div>
+                        </template>
+                    </AutoComplete>
+                    <small v-if="unitMissing(data)" class="text-orange-500">
+                        Ürün kartında {{ data.unitCode }} birimi yok; stok hareketi oluşmaz. Birimi ürün kartına ekleyin.
+                    </small>
+                </template>
+                <template #cell-noProduct="{ data }">
+                    <Checkbox :modelValue="data.noProduct" binary :aria-label="`${data.description} ürünsüz`" @update:modelValue="setNoProduct(data, $event)" />
+                </template>
+            </AppDataTable>
 
             <div class="text-sm text-muted-color mt-3">
                 Ürün sistemde yoksa önce
