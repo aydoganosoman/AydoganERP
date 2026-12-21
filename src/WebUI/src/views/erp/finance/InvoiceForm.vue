@@ -189,11 +189,18 @@ async function load() {
         lines: (data.lines ?? []).map((l: any) => ({
             productId: l.productId ?? null,
             productCode: l.productCode ?? '',
+            barcode: l.barcode ?? '',
             description: l.description,
             unitCode: l.unitCode,
             quantity: l.quantity,
             unitPrice: l.unitPrice,
-            discountRate: l.discountRate,
+            discountRate: l.discountRate ?? 0,
+            discounts:
+                Array.isArray(l.discounts) && l.discounts.length > 0
+                    ? l.discounts.map((d: any) => ({ type: d.type, value: d.value }))
+                    : l.discountRate > 0
+                      ? [{ type: 0 as const, value: l.discountRate }]
+                      : [],
             vatRate: l.vatRate,
             vatExemptionCode: l.vatExemptionCode ?? '',
             vatExemptionReason: l.vatExemptionReason ?? '',
@@ -268,7 +275,20 @@ function payload() {
         documentSeriesId: isOutgoing.value && f.documentType !== 0 ? f.documentSeriesId : null,
         despatchReferences: f.despatchReferences.filter((r) => r.number || r.date).map((r) => ({ number: r.number, date: r.date || null })),
         party: blankToNull(f.party),
-        lines: f.lines.map((l) => blankToNull({ ...l, withholdingRate: l.withholdingCode ? l.withholdingRate : null }))
+        lines: f.lines.map((l) => {
+            const discounts = l.discounts?.length
+                ? l.discounts.filter((d) => d.value > 0).map((d) => ({ type: d.type, value: d.value }))
+                : l.discountRate > 0
+                  ? [{ type: 0, value: l.discountRate }]
+                  : [];
+            return blankToNull({
+                ...l,
+                barcode: l.barcode || null,
+                discounts,
+                discountRate: l.discountRate,
+                withholdingRate: l.withholdingCode ? l.withholdingRate : null
+            });
+        })
     };
 }
 

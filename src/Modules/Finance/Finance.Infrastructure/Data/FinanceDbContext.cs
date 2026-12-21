@@ -203,6 +203,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
             entity.Property(e => e.ProductCode).HasMaxLength(100);
+            entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
             entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
@@ -238,18 +239,21 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
             entity.Property(e => e.ProductCode).HasMaxLength(100);
+            entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.VatExemptionCode).HasMaxLength(10);
             entity.Property(e => e.VatExemptionReason).HasMaxLength(250);
             entity.Property(e => e.WithholdingCode).HasMaxLength(10);
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.CustomsCode).HasMaxLength(12);
+            entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
             entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
             entity.Property(e => e.VatRate).HasColumnType("numeric(5,2)");
             entity.Property(e => e.DiscountRate).HasColumnType("numeric(5,2)");
             entity.Property(e => e.WithholdingRate).HasColumnType("numeric(5,2)");
             entity.Ignore(e => e.DiscountedAmount);
+            entity.OwnsMany(e => e.Discounts, d => d.ToJson("Discounts"));
             foreach (var amount in new[] { nameof(InvoiceLine.GrossAmount), nameof(InvoiceLine.DiscountAmount), nameof(InvoiceLine.NetAmount),
                          nameof(InvoiceLine.VatAmount), nameof(InvoiceLine.WithholdingAmount), nameof(InvoiceLine.LineTotal),
                          nameof(InvoiceLine.InvoiceDiscountShare) })

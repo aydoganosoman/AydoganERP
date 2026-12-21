@@ -50,7 +50,7 @@ public class DespatchDocumentReader : IDespatchDocumentReader
             d.Notes,
             d.Lines.OrderBy(l => l.LineNumber)
                 .Select(l => new DespatchDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
-                    l.UnitPrice, l.Amount))
+                    l.UnitPrice, l.Amount, l.Barcode))
                 .ToList(),
             d.DeliveryPostalCode);
     }

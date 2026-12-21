@@ -96,6 +96,7 @@ async function load() {
             ...emptyLine(),
             productId: l.productId,
             productCode: l.productCode ?? '',
+            barcode: l.barcode ?? '',
             description: l.description,
             unitCode: l.unitCode,
             quantity: l.quantity,
@@ -213,6 +214,7 @@ function payload() {
             blankToNull({
                 productId: l.productId ?? null,
                 productCode: l.productCode,
+                barcode: l.barcode || null,
                 description: l.description,
                 unitCode: l.unitCode,
                 quantity: l.quantity,

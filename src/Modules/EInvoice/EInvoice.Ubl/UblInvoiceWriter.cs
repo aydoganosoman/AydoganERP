@@ -334,7 +334,10 @@ public static class UblInvoiceWriter
                 Basic("Name", line.Description),
                 string.IsNullOrWhiteSpace(line.ProductCode)
                     ? null
-                    : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim()))),
+                    : new XElement(Cac + "SellersItemIdentification", Basic("ID", line.ProductCode.Trim())),
+                string.IsNullOrWhiteSpace(line.Barcode)
+                    ? null
+                    : new XElement(Cac + "StandardItemIdentification", Basic("ID", line.Barcode.Trim()))),
             new XElement(Cac + "Price",
                 new XElement(Cbc + "PriceAmount", new XAttribute("currencyID", currency), Number(line.UnitPrice))));
 
@@ -349,7 +352,9 @@ public static class UblInvoiceWriter
         return amount > 0
             ? new XElement(Cac + "AllowanceCharge",
                 Basic("ChargeIndicator", "false"),
-                line.InvoiceDiscountShare == 0 ? Basic("MultiplierFactorNumeric", Number(line.DiscountRate / 100)) : null,
+                line.InvoiceDiscountShare == 0 && line.GrossAmount > 0
+                    ? Basic("MultiplierFactorNumeric", Number(line.DiscountRate / 100))
+                    : null,
                 Amount("Amount", amount, currency),
                 Amount("BaseAmount", line.GrossAmount, currency))
             : null;

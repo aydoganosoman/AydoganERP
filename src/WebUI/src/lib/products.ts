@@ -86,6 +86,13 @@ export interface ProductUnitLookup {
     purchasePrice: number;
 }
 
+/** One barcode of a product in lookup results, resolved to its unit code. */
+export interface ProductBarcodeLookup {
+    value: string;
+    unitCode: string;
+    isPrimary: boolean;
+}
+
 export interface ProductLookup {
     id: string;
     sku: string;
@@ -100,7 +107,45 @@ export interface ProductLookup {
     vatExemptionCode: string | null;
     withholdingCode: string | null;
     currency: number;
+    stockQuantity: number;
     units: ProductUnitLookup[];
+    barcodes: ProductBarcodeLookup[];
+}
+
+/** Converts a full Product (from GET /products or POST /products) into a ProductLookup. */
+export function productToLookup(p: Product): ProductLookup {
+    const extraUnits = p.units ?? [];
+    const unitCodeById = new Map(extraUnits.map((u) => [u.id, u.unitCode]));
+    return {
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        barcode: p.barcode,
+        unitCode: p.unitCode,
+        salesPrice: p.salesPrice,
+        priceIncludesVat: p.priceIncludesVat,
+        salesVatRate: p.salesVatRate,
+        purchasePrice: p.purchasePrice,
+        purchaseVatRate: p.purchaseVatRate,
+        vatExemptionCode: p.vatExemptionCode,
+        withholdingCode: p.withholdingCode,
+        currency: p.currency,
+        stockQuantity: p.stockQuantity,
+        units: [
+            { unitCode: p.unitCode, multiplier: 1, salesPrice: p.salesPrice, purchasePrice: p.purchasePrice },
+            ...extraUnits.map((u) => ({
+                unitCode: u.unitCode,
+                multiplier: u.multiplier,
+                salesPrice: u.salesPrice,
+                purchasePrice: u.purchasePrice
+            }))
+        ],
+        barcodes: (p.barcodes ?? []).map((b) => ({
+            value: b.value,
+            unitCode: b.unitId === null ? p.unitCode : (unitCodeById.get(b.unitId) ?? p.unitCode),
+            isPrimary: b.isPrimary
+        }))
+    };
 }
 
 export const productTypes = [

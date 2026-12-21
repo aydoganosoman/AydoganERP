@@ -15,6 +15,7 @@ public interface IIdentityDbContext
     DbSet<RolePermission> RolePermissions { get; }
     DbSet<UserRole> UserRoles { get; }
     DbSet<Invitation> Invitations { get; }
+    DbSet<UserPreference> UserPreferences { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
 

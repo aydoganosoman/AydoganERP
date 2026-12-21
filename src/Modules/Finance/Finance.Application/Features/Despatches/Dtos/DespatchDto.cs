@@ -39,7 +39,7 @@ public record DespatchDto(
             d.Notes,
             d.Lines.OrderBy(l => l.LineNumber)
                 .Select(l => new DespatchLineDto(l.Id, l.LineNumber, l.ProductId, l.ProductCode, l.Description, l.UnitCode,
-                    l.Quantity, l.UnitPrice, l.Amount))
+                    l.Quantity, l.UnitPrice, l.Amount, l.Barcode))
                 .ToList(),
             d.Status == DespatchStatus.Draft ? d.GetIssueProblems() : [],
             d.DeliveryPostalCode,

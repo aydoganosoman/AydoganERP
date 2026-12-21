@@ -7,15 +7,24 @@
 
 import { DEFAULT_UNIT_CODE } from '@/lib/useUnitCodes';
 
+export const DiscountType = { Percentage: 0, Amount: 1 } as const;
+export type DiscountTypeValue = (typeof DiscountType)[keyof typeof DiscountType];
+export interface LineDiscount {
+    type: DiscountTypeValue;
+    value: number;
+}
+
 /** One editable invoice line, as the Finance line input takes it. */
 export interface EditableLine {
     productId: string | null;
     productCode: string;
+    barcode: string;
     description: string;
     unitCode: string;
     quantity: number;
     unitPrice: number;
     discountRate: number;
+    discounts: LineDiscount[];
     vatRate: number;
     vatExemptionCode: string;
     vatExemptionReason: string;
@@ -30,11 +39,13 @@ export function newLine(): EditableLine {
     return {
         productId: null,
         productCode: '',
+        barcode: '',
         description: '',
         unitCode: DEFAULT_UNIT_CODE,
         quantity: 1,
         unitPrice: 0,
         discountRate: 0,
+        discounts: [],
         vatRate: 20,
         vatExemptionCode: '',
         vatExemptionReason: '',
@@ -49,6 +60,7 @@ export interface TotalsLine {
     quantity: number | null;
     unitPrice: number | null;
     discountRate?: number | null;
+    discounts?: LineDiscount[] | null;
     vatRate: number | null;
     withholdingCode?: string | null;
     withholdingRate?: number | null;
@@ -100,8 +112,65 @@ export function round2(value: number): number {
 
 function lineBase(line: TotalsLine) {
     const gross = round2((line.quantity ?? 0) * (line.unitPrice ?? 0));
-    const discount = round2((gross * (line.discountRate ?? 0)) / 100);
+    const steps: LineDiscount[] =
+        line.discounts && line.discounts.length > 0
+            ? line.discounts
+            : line.discountRate && line.discountRate > 0
+              ? [{ type: DiscountType.Percentage, value: line.discountRate }]
+              : [];
+
+    let remaining = gross;
+    let totalDiscount = 0;
+    for (const step of steps) {
+        const stepAmt = step.type === DiscountType.Percentage ? round2((remaining * step.value) / 100) : round2(step.value);
+        totalDiscount = round2(totalDiscount + stepAmt);
+        remaining = round2(remaining - stepAmt);
+    }
+
+    const discount = Math.max(0, Math.min(totalDiscount, gross));
     return { gross, discount, discounted: round2(gross - discount) };
+}
+
+export function formatDiscounts(discounts: LineDiscount[] | undefined, fallbackRate?: number): string {
+    const steps =
+        discounts && discounts.length > 0
+            ? discounts.filter((d) => d.value > 0)
+            : fallbackRate && fallbackRate > 0
+              ? [{ type: DiscountType.Percentage, value: fallbackRate }]
+              : [];
+    if (steps.length === 0) return '';
+    const hasAmount = steps.some((s) => s.type === DiscountType.Amount);
+    return steps.map((s) => (s.type === DiscountType.Amount ? `${s.value}₺` : hasAmount ? `${s.value}%` : `${s.value}`)).join('+');
+}
+
+export function parseDiscountsExpression(input: string): LineDiscount[] {
+    if (!input) return [];
+    const result: LineDiscount[] = [];
+    for (const raw of input.split('+')) {
+        const token = raw.trim().replace(/,/g, '.');
+        if (!token) continue;
+
+        const isAmount = /(?:₺|tl)$/i.test(token);
+        const numPart = (isAmount ? token.replace(/(?:₺|tl)$/i, '') : token.replace(/%$/, '')).trim();
+        if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(numPart)) continue;
+
+        const num = Number(numPart);
+        if (!Number.isFinite(num) || num <= 0) continue;
+
+        if (isAmount) {
+            result.push({ type: DiscountType.Amount, value: num });
+        } else {
+            result.push({ type: DiscountType.Percentage, value: Math.min(100, num) });
+        }
+    }
+    return result;
+}
+
+export function effectiveDiscountRate(gross: number, discount: number, discounts?: LineDiscount[]): number {
+    if (discounts && discounts.length === 1 && discounts[0].type === DiscountType.Percentage) {
+        return discounts[0].value;
+    }
+    return gross > 0 ? round2((discount / gross) * 100) : 0;
 }
 
 function lineAmounts(line: TotalsLine, share: number): LineAmounts {

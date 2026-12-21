@@ -253,7 +253,8 @@ public sealed record DespatchLineData(
     decimal Quantity,
     string? UnitCode = null,
     string? ProductCode = null,
-    decimal? UnitPrice = null);
+    decimal? UnitPrice = null,
+    string? Barcode = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its despatch.</summary>
 public class DespatchLine : ICompanyEntity
@@ -265,6 +266,7 @@ public class DespatchLine : ICompanyEntity
     public int LineNumber { get; private set; }
     public Guid? ProductId { get; private set; }
     public string? ProductCode { get; private set; }
+    public string? Barcode { get; private set; }
     public string Description { get; private set; } = null!;
     public string UnitCode { get; private set; } = InvoiceLine.DefaultUnitCode;
     public decimal Quantity { get; private set; }
@@ -286,6 +288,7 @@ public class DespatchLine : ICompanyEntity
         LineNumber = lineNumber;
         ProductId = data.ProductId;
         ProductCode = string.IsNullOrWhiteSpace(data.ProductCode) ? null : data.ProductCode.Trim();
+        Barcode = string.IsNullOrWhiteSpace(data.Barcode) ? null : data.Barcode.Trim();
         Description = data.Description.Trim();
         UnitCode = string.IsNullOrWhiteSpace(data.UnitCode) ? InvoiceLine.DefaultUnitCode : data.UnitCode.Trim().ToUpperInvariant();
         Quantity = data.Quantity;

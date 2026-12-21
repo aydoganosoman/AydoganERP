@@ -92,7 +92,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             .Select(l => new InvoiceDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                 l.UnitPrice, l.DiscountRate, l.GrossAmount, l.DiscountAmount, l.NetAmount, l.VatRate, l.VatAmount,
                 l.VatExemptionCode, l.VatExemptionReason, l.WithholdingCode, l.WithholdingRate, l.WithholdingAmount,
-                l.LineTotal, l.InvoiceDiscountShare, l.Note, l.CustomsCode))
+                l.LineTotal, l.InvoiceDiscountShare, l.Note, l.CustomsCode, l.Barcode))
             .ToList();
 
         var export = invoice.IsExport

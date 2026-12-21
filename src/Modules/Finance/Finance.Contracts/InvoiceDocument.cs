@@ -62,7 +62,8 @@ public record InvoiceDocumentLine(
     decimal LineTotal,
     decimal InvoiceDiscountShare = 0,
     string? Note = null,
-    string? CustomsCode = null);
+    string? CustomsCode = null,
+    string? Barcode = null);
 
 /// <summary>
 /// What an export (IHRACAT) invoice adds. The document is addressed to the customs administration, which is its

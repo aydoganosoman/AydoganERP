@@ -19,7 +19,8 @@ public record DespatchDocumentLine(
     string UnitCode,
     decimal Quantity,
     decimal? UnitPrice,
-    decimal? Amount);
+    decimal? Amount,
+    string? Barcode = null);
 
 /// <summary>
 /// An issued e-despatch advice (e-irsaliye) as the integrators need it. Times are UTC; GİB prints them in
