@@ -4,11 +4,10 @@ import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import ListToolbar from '@/components/list/ListToolbar.vue';
-import ColumnSettingsButton from '@/components/list/ColumnSettingsButton.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
-import { useTableColumns, type TableColumnDef } from '@/composables/useTableColumns';
 import { defaultPeriod, type Period } from '@/lib/period';
 import { useClassificationOptions } from '@/lib/classification';
 import ClassificationFilters from '@/components/classification/ClassificationFilters.vue';
@@ -84,20 +83,48 @@ const canClassify = computed(() => auth.hasPermission('finance.update'));
 const { options: classificationOptions } = useClassificationOptions();
 const classifyVisible = ref(false);
 
-const defaultColumns: TableColumnDef[] = [
-    { key: 'documentType', defaultLabel: 'Belge Tipi' },
-    { key: 'documentNumber', defaultLabel: 'Belge No', locked: true },
-    { key: 'invoiceDate', defaultLabel: 'Tarih' },
-    { key: 'kind', defaultLabel: 'Fatura Tipi' },
-    { key: 'scenario', defaultLabel: 'Senaryo' },
-    { key: 'customerName', defaultLabel: 'Unvan' },
-    { key: 'taxNumber', defaultLabel: 'VKN/TCKN' },
-    { key: 'payableTotal', defaultLabel: 'Tutar' },
-    { key: 'currency', defaultLabel: 'Para Birimi' },
-    { key: 'status', defaultLabel: 'Durum' },
-    { key: 'ettn', defaultLabel: 'ETTN' }
+const columns: AppTableColumn<InvoiceSummary>[] = [
+    { key: 'documentType', defaultLabel: 'Belge Tipi', format: (row) => labelOf(documentTypeOptions, row.documentType) },
+    {
+        key: 'documentNumber',
+        defaultLabel: 'Belge No',
+        locked: true,
+        field: 'documentNumber',
+        filterValue: (row) =>
+            [
+                row.documentNumber || 'Taslak',
+                row.classification?.category,
+                row.classification?.folder,
+                ...(row.classification?.tags?.map((t) => t.name) ?? [])
+            ]
+                .filter(Boolean)
+                .join(' ')
+    },
+    { key: 'invoiceDate', defaultLabel: 'Tarih', format: (row) => formatDate(row.invoiceDate) },
+    { key: 'kind', defaultLabel: 'Fatura Tipi', format: (row) => labelOf(kindOptions, row.kind) },
+    { key: 'scenario', defaultLabel: 'Senaryo', format: (row) => (row.scenario ? labelOf(scenarioOptions, row.scenario) : '-') },
+    { key: 'customerName', defaultLabel: 'Unvan', minWidth: '14rem', field: 'customerName', format: (row) => row.customerName || '-' },
+    { key: 'taxNumber', defaultLabel: 'VKN/TCKN', field: 'taxNumber', format: (row) => row.taxNumber || '-' },
+    {
+        key: 'payableTotal',
+        defaultLabel: 'Tutar',
+        align: 'right',
+        format: (row) => formatMoney(row.payableTotal, currencyCodes[row.currency] ?? 'TRY')
+    },
+    { key: 'currency', defaultLabel: 'Para Birimi', format: (row) => currencyCodes[row.currency] ?? '-' },
+    {
+        key: 'status',
+        defaultLabel: 'Durum',
+        filterValue: (row) =>
+            [
+                statusWord(invoiceStatuses, row.status).label,
+                row.eDocument ? (eDocumentWords[row.eDocument.status]?.label ?? String(row.eDocument.status)) : isSendable(row) ? 'Gönderilmedi' : ''
+            ]
+                .filter(Boolean)
+                .join(' ')
+    },
+    { key: 'ettn', defaultLabel: 'ETTN', field: 'ettn', format: (row) => row.ettn || '-' }
 ];
-const { columns, visibleColumns, saving: savingColumns, hasCustomizations, saveColumns, resetColumns } = useTableColumns('finance.invoices', defaultColumns);
 
 onMounted(list.load);
 
@@ -255,7 +282,6 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                         showClear class="w-40" aria-label="Durum" @change="list.apply" />
                 </template>
                 <template #actions>
-                    <ColumnSettingsButton :columns="columns" :saving="savingColumns" :hasCustomizations="hasCustomizations" @save="saveColumns" @reset="resetColumns" />
                     <Button label="Excel’e aktar" icon="pi pi-file-excel" outlined severity="secondary" :loading="busy === 'export'" @click="exportCsv" />
                 </template>
                 <template #detail>
@@ -299,68 +325,73 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
             </ListToolbar>
         </div>
 
-        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
-            dataKey="id" rowHover class="cursor-pointer" size="small" scrollable @page="list.onPage" @row-click="goToDetail">
+        <AppDataTable
+            v-model:selection="selection"
+            table-key="finance.invoices"
+            :columns="columns"
+            :value="rows"
+            default-density="small"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :first="first"
+            :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions"
+            :paginatorTemplate="paginatorTemplate"
+            :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id"
+            rowHover
+            class="cursor-pointer"
+            scrollable
+            @page="list.onPage"
+            @row-click="goToDetail"
+        >
             <template #empty>
                 <div class="text-center text-muted-color py-6">Bu ölçütlere uyan fatura yok.</div>
             </template>
-            <Column selectionMode="multiple" headerStyle="width: 3rem" />
-            <Column
-                v-for="col in visibleColumns"
-                :key="col.key"
-                :header="col.label"
-                :style="col.key === 'customerName' ? 'min-width: 14rem' : undefined"
-                :class="col.key === 'payableTotal' ? 'text-right' : undefined"
-                :headerClass="col.key === 'payableTotal' ? 'justify-end' : undefined"
-            >
-                <template #body="{ data }">
-                    <template v-if="col.key === 'documentType'">{{ labelOf(documentTypeOptions, data.documentType) }}</template>
-                    <template v-else-if="col.key === 'documentNumber'">
-                        <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
-                        <span v-else class="text-muted-color">Taslak</span>
-                        <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
-                            <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
-                                {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
-                            </span>
-                            <TagChips :tags="data.classification.tags" />
+            <template #leading-columns>
+                <Column selectionMode="multiple" headerStyle="width: 3rem" :reorderableColumn="false" />
+            </template>
+            <template #cell-documentNumber="{ data }">
+                <span v-if="data.documentNumber" class="font-medium">{{ data.documentNumber }}</span>
+                <span v-else class="text-muted-color">Taslak</span>
+                <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
+                    <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
+                        {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
+                    </span>
+                    <TagChips :tags="data.classification.tags" />
+                </div>
+            </template>
+            <template #cell-payableTotal="{ data }">
+                <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
+            </template>
+            <template #cell-status="{ data }">
+                <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />
+                <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
+                    v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
+                    {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
+                </div>
+                <div v-else-if="isSendable(data)" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
+            </template>
+            <template #cell-ettn="{ data }">
+                <a v-if="data.ettn" class="font-mono text-xs cursor-copy text-primary" v-tooltip.left="`${data.ettn} — kopyalamak için tıklayın`"
+                    @click.stop="copyEttn(data.ettn)">{{ shortEttn(data.ettn) }}</a>
+                <span v-else class="text-muted-color">-</span>
+            </template>
+            <template #trailing-columns>
+                <Column v-if="isOutgoing" style="width: 6rem" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <div class="flex justify-end">
+                            <Button v-if="hasPdf(data) && canReadEDocuments" v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir"
+                                :loading="busy === `${data.id}:pdf`" @click.stop="downloadPdf(data)" />
+                            <Button v-if="canSendRow(data)" v-tooltip.left="'E-belge gönder'" icon="pi pi-send" text rounded aria-label="E-belge gönder"
+                                :loading="busy === `${data.id}:send`" @click.stop="sendEDocument(data)" />
                         </div>
                     </template>
-                    <template v-else-if="col.key === 'invoiceDate'">{{ formatDate(data.invoiceDate) }}</template>
-                    <template v-else-if="col.key === 'kind'">{{ labelOf(kindOptions, data.kind) }}</template>
-                    <template v-else-if="col.key === 'scenario'">{{ data.scenario ? labelOf(scenarioOptions, data.scenario) : '-' }}</template>
-                    <template v-else-if="col.key === 'customerName'">{{ data.customerName || '-' }}</template>
-                    <template v-else-if="col.key === 'taxNumber'">{{ data.taxNumber || '-' }}</template>
-                    <template v-else-if="col.key === 'payableTotal'">
-                        <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
-                    </template>
-                    <template v-else-if="col.key === 'currency'">{{ currencyCodes[data.currency] ?? '-' }}</template>
-                    <template v-else-if="col.key === 'status'">
-                        <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />
-                        <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
-                            v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
-                            {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
-                        </div>
-                        <div v-else-if="isSendable(data)" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
-                    </template>
-                    <template v-else-if="col.key === 'ettn'">
-                        <a v-if="data.ettn" class="font-mono text-xs cursor-copy text-primary" v-tooltip.left="`${data.ettn} — kopyalamak için tıklayın`"
-                            @click.stop="copyEttn(data.ettn)">{{ shortEttn(data.ettn) }}</a>
-                        <span v-else class="text-muted-color">-</span>
-                    </template>
-                </template>
-            </Column>
-            <Column v-if="isOutgoing" style="width: 6rem">
-                <template #body="{ data }">
-                    <div class="flex justify-end">
-                        <Button v-if="hasPdf(data) && canReadEDocuments" v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded aria-label="PDF indir"
-                            :loading="busy === `${data.id}:pdf`" @click.stop="downloadPdf(data)" />
-                        <Button v-if="canSendRow(data)" v-tooltip.left="'E-belge gönder'" icon="pi pi-send" text rounded aria-label="E-belge gönder"
-                            :loading="busy === `${data.id}:send`" @click.stop="sendEDocument(data)" />
-                    </div>
-                </template>
-            </Column>
-        </DataTable>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <ClassifyDialog v-model:visible="classifyVisible" :ids="selection.map((r) => r.id)" :options="classificationOptions" url="/finance/invoices/classify"
             noun="fatura" @done="list.load" />

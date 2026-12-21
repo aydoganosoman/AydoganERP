@@ -3,6 +3,11 @@ import { useToast } from 'primevue/usetoast';
 import { useUserPreference } from '@/composables/useUserPreference';
 import { apiErrorMessage } from '@/lib/errors';
 
+export type TableDensity = 'small' | 'normal';
+
+const MIN_COLUMN_WIDTH = 60;
+const MAX_COLUMN_WIDTH = 800;
+
 export interface TableColumnDef {
     key: string;
     defaultLabel: string;
@@ -17,6 +22,7 @@ export interface ResolvedTableColumn {
     visible: boolean;
     locked: boolean;
     order: number;
+    width?: number;
 }
 
 export interface TableColumnPreferenceItem {
@@ -24,14 +30,17 @@ export interface TableColumnPreferenceItem {
     visible: boolean;
     label?: string;
     order: number;
+    width?: number;
 }
 
 export interface TableColumnsPreference {
     columns: TableColumnPreferenceItem[];
+    density?: TableDensity;
 }
 
 export interface TableColumnsOptions {
     isGlobal?: boolean;
+    defaultDensity?: TableDensity;
     onError?: (error: unknown) => void;
 }
 
@@ -43,6 +52,15 @@ function tryUseToast() {
     }
 }
 
+function clampWidth(width: number): number {
+    return Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round(width)));
+}
+
+function normalizeWidth(width: unknown): number | undefined {
+    if (typeof width !== 'number' || !Number.isFinite(width)) return undefined;
+    return clampWidth(width);
+}
+
 function extractStoredItems(raw: unknown): TableColumnPreferenceItem[] {
     if (Array.isArray(raw)) return raw as TableColumnPreferenceItem[];
     if (raw && typeof raw === 'object' && Array.isArray((raw as TableColumnsPreference).columns)) {
@@ -51,11 +69,22 @@ function extractStoredItems(raw: unknown): TableColumnPreferenceItem[] {
     return [];
 }
 
+function extractStoredDensity(raw: unknown, fallback: TableDensity): TableDensity {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const d = (raw as TableColumnsPreference).density;
+        if (d === 'small' || d === 'normal') return d;
+    }
+    return fallback;
+}
+
 export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGetter<TableColumnDef[]>, options?: TableColumnsOptions) {
     const toast = tryUseToast();
+    const defaultDensity: TableDensity = options?.defaultDensity ?? 'normal';
     const pref = useUserPreference<TableColumnsPreference>(`table.${tableKey}`, { columns: [] }, { isGlobal: options?.isGlobal });
 
     const defs = computed(() => toValue(defaultColumns));
+
+    const density = computed<TableDensity>(() => extractStoredDensity(pref.value.value, defaultDensity));
 
     const columns = computed<ResolvedTableColumn[]>(() => {
         const currentDefs = defs.value;
@@ -85,6 +114,7 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
             const locked = def.locked ?? false;
             const customLabel = typeof stored?.label === 'string' ? stored.label.trim() : '';
             const visible = locked ? true : typeof stored?.visible === 'boolean' ? stored.visible : (def.defaultVisible ?? true);
+            const width = normalizeWidth(stored?.width);
 
             return {
                 key: def.key,
@@ -92,7 +122,8 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
                 defaultLabel: def.defaultLabel,
                 visible,
                 locked,
-                order
+                order,
+                ...(width !== undefined ? { width } : {})
             };
         });
     });
@@ -114,6 +145,7 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
     }
 
     const hasCustomizations = computed(() => {
+        if (density.value !== defaultDensity) return true;
         const currentDefs = defs.value;
         if (columns.value.length !== currentDefs.length) return true;
         return columns.value.some((col, index) => {
@@ -121,6 +153,7 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
             if (!def || col.key !== def.key) return true;
             if (col.visible !== (def.defaultVisible ?? true)) return true;
             if (col.label !== def.defaultLabel) return true;
+            if (col.width !== undefined) return true;
             return false;
         });
     });
@@ -133,9 +166,9 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
         toast?.add({ severity: 'error', summary, detail: apiErrorMessage(error), life: 5000 });
     }
 
-    async function saveColumns(next: ResolvedTableColumn[]): Promise<boolean> {
+    async function persistState(nextCols: ResolvedTableColumn[], nextDensity: TableDensity, preserveExistingWidths: boolean): Promise<boolean> {
         const defByKey = new Map(defs.value.map((d) => [d.key, d]));
-        const ordered = [...next]
+        const ordered = [...nextCols]
             .filter((c) => defByKey.has(c.key))
             .sort((a, b) => a.order - b.order);
 
@@ -149,7 +182,8 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
                     defaultLabel: def.defaultLabel,
                     visible: def.locked ? true : (def.defaultVisible ?? true),
                     locked: def.locked ?? false,
-                    order: ordered.length
+                    order: ordered.length,
+                    width: columnMap.value.get(def.key)?.width
                 });
             }
         }
@@ -157,6 +191,10 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
         const minimal: TableColumnPreferenceItem[] = ordered.map((col, index) => {
             const def = defByKey.get(col.key)!;
             const trimmedLabel = col.label.trim();
+            const resolvedWidth = preserveExistingWidths
+                ? normalizeWidth(col.width ?? columnMap.value.get(col.key)?.width)
+                : normalizeWidth(col.width);
+
             const item: TableColumnPreferenceItem = {
                 key: col.key,
                 visible: def.locked ? true : col.visible,
@@ -165,16 +203,116 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
             if (trimmedLabel && trimmedLabel !== def.defaultLabel) {
                 item.label = trimmedLabel;
             }
+            if (resolvedWidth !== undefined) {
+                item.width = resolvedWidth;
+            }
             return item;
         });
 
+        const payload: TableColumnsPreference = { columns: minimal };
+        if (nextDensity !== defaultDensity) {
+            payload.density = nextDensity;
+        }
+
         try {
-            await pref.save({ columns: minimal });
+            await pref.save(payload);
             return true;
         } catch (error) {
             handleError('Sütun ayarları kaydedilemedi', error);
             return false;
         }
+    }
+
+    async function saveColumns(next: ResolvedTableColumn[]): Promise<boolean> {
+        return persistState(next, density.value, true);
+    }
+
+    async function setDensity(next: TableDensity): Promise<boolean> {
+        if (next === density.value) return true;
+        return persistState(columns.value, next, false);
+    }
+
+    async function renameColumn(key: string, nextLabel: string): Promise<boolean> {
+        const target = columnMap.value.get(key);
+        if (!target) return false;
+        const resolved = nextLabel.trim() || target.defaultLabel;
+        if (resolved === target.label) return true;
+        const next = columns.value.map((col) => (col.key === key ? { ...col, label: resolved } : col));
+        return persistState(next, density.value, false);
+    }
+
+    async function hideColumn(key: string): Promise<boolean> {
+        const target = columnMap.value.get(key);
+        if (!target || target.locked || !target.visible || visibleColumns.value.length <= 1) return false;
+        const next = columns.value.map((col) => (col.key === key ? { ...col, visible: false } : col));
+        return persistState(next, density.value, false);
+    }
+
+    async function moveColumn(key: string, direction: -1 | 1): Promise<boolean> {
+        const vis = visibleColumns.value;
+        const visIdx = vis.findIndex((c) => c.key === key);
+        if (visIdx === -1) return false;
+        const targetVisIdx = visIdx + direction;
+        if (targetVisIdx < 0 || targetVisIdx >= vis.length) return false;
+
+        const targetKey = vis[targetVisIdx].key;
+        const next = [...columns.value];
+        const idxA = next.findIndex((c) => c.key === key);
+        const idxB = next.findIndex((c) => c.key === targetKey);
+        if (idxA === -1 || idxB === -1) return false;
+
+        [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
+        const reindexed = next.map((col, order) => ({ ...col, order }));
+        return persistState(reindexed, density.value, false);
+    }
+
+    async function reorderVisibleByKeys(visibleKeysInOrder: string[]): Promise<boolean> {
+        const currentVis = visibleColumns.value;
+        const visByKey = new Map(currentVis.map((c) => [c.key, c]));
+        const reorderedVisible: ResolvedTableColumn[] = [];
+        const seen = new Set<string>();
+
+        for (const key of visibleKeysInOrder) {
+            const col = visByKey.get(key);
+            if (col && !seen.has(key)) {
+                reorderedVisible.push(col);
+                seen.add(key);
+            }
+        }
+        for (const col of currentVis) {
+            if (!seen.has(col.key)) {
+                reorderedVisible.push(col);
+                seen.add(col.key);
+            }
+        }
+
+        const unchanged = reorderedVisible.every((col, idx) => currentVis[idx]?.key === col.key);
+        if (unchanged) return true;
+
+        let visCursor = 0;
+        const next = columns.value.map((col, order) => {
+            if (!col.visible) return { ...col, order };
+            const replacement = reorderedVisible[visCursor++];
+            return { ...replacement, order };
+        });
+
+        return persistState(next, density.value, false);
+    }
+
+    async function setColumnWidth(key: string, widthPx: number | undefined): Promise<boolean> {
+        const target = columnMap.value.get(key);
+        if (!target) return false;
+        const nextWidth = widthPx === undefined ? undefined : normalizeWidth(widthPx);
+        if (target.width === nextWidth) return true;
+        const next = columns.value.map((col) => {
+            if (col.key !== key) return col;
+            if (nextWidth === undefined) {
+                const { width: _removed, ...rest } = col;
+                return rest;
+            }
+            return { ...col, width: nextWidth };
+        });
+        return persistState(next, density.value, false);
     }
 
     async function resetColumns(): Promise<boolean> {
@@ -190,6 +328,7 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
     return {
         columns,
         visibleColumns,
+        density,
         isVisible,
         labelOf,
         orderOf,
@@ -198,6 +337,12 @@ export function useTableColumns(tableKey: string, defaultColumns: MaybeRefOrGett
         saving: pref.saving,
         loaded: pref.loaded,
         saveColumns,
-        resetColumns
+        resetColumns,
+        setDensity,
+        renameColumn,
+        hideColumn,
+        moveColumn,
+        reorderVisibleByKeys,
+        setColumnWidth
     };
 }

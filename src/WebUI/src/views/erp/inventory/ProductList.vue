@@ -4,9 +4,8 @@ import { useRouter } from 'vue-router';
 import type { DataTablePageEvent } from 'primevue/datatable';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
-import ColumnSettingsButton from '@/components/list/ColumnSettingsButton.vue';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import LabelDialog from '@/components/inventory/LabelDialog.vue';
-import { useTableColumns, type TableColumnDef } from '@/composables/useTableColumns';
 import { priceWithVat, type LabelItem } from '@/lib/labels';
 import { apiErrorMessage, currencyOptions } from '@/lib/errors';
 import type { Product } from '@/lib/products';
@@ -17,21 +16,6 @@ const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
 const { unitName } = useUnitCodes();
-
-const defaultColumns = computed<TableColumnDef[]>(() => [
-    { key: 'sku', defaultLabel: 'Stok Kodu' },
-    { key: 'name', defaultLabel: 'Stok Adı', locked: true },
-    ...(auth.hasPermission('shared.categories.read') ? [{ key: 'category', defaultLabel: 'Kategori' }] : []),
-    { key: 'unit', defaultLabel: 'Birim' },
-    { key: 'stockQuantity', defaultLabel: 'Mevcut Stok' },
-    { key: 'purchasePrice', defaultLabel: 'Alış Fiyatı' },
-    { key: 'salesPrice', defaultLabel: 'Satış Fiyatı' },
-    { key: 'salesVatRate', defaultLabel: 'Satış KDV %' },
-    { key: 'barcode', defaultLabel: 'Barkod' },
-    { key: 'isActive', defaultLabel: 'Durum' }
-]);
-const { columns, visibleColumns, saving: savingColumns, hasCustomizations, saveColumns, resetColumns } = useTableColumns('inventory.products', defaultColumns);
-const rightAlignedKeys = new Set(['stockQuantity', 'purchasePrice', 'salesPrice', 'salesVatRate']);
 
 const statusOptions = [
     { value: true, label: 'Aktif' },
@@ -58,6 +42,47 @@ const labelItems = ref<LabelItem[]>([]);
 function allBarcodes(p: Product) {
     return p.barcodes.map((b) => `${p.units.find((u) => u.id === b.unitId)?.unitCode ?? p.unitCode}: ${b.value}`).join('\n');
 }
+
+function quantity(value: number) {
+    return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(value);
+}
+
+function money(value: number, currency: number) {
+    const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
+    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
+}
+
+const columns = computed<AppTableColumn<Product>[]>(() => [
+    { key: 'sku', defaultLabel: 'Stok Kodu', width: '10rem', field: 'sku' },
+    {
+        key: 'name',
+        defaultLabel: 'Stok Adı',
+        locked: true,
+        minWidth: '14rem',
+        field: 'name',
+        filterValue: (row) => `${row.name} ${row.name2 ?? ''}`
+    },
+    ...(auth.hasPermission('shared.categories.read')
+        ? [{ key: 'category', defaultLabel: 'Kategori', format: (row: Product) => (row.categoryId && categoryNameMap.value.get(row.categoryId)) || '-' }]
+        : []),
+    { key: 'unit', defaultLabel: 'Birim', format: (row) => unitName(row.unitCode) },
+    {
+        key: 'stockQuantity',
+        defaultLabel: 'Mevcut Stok',
+        align: 'right',
+        format: (row) => (row.productType === 1 ? '—' : quantity(row.stockQuantity))
+    },
+    { key: 'purchasePrice', defaultLabel: 'Alış Fiyatı', align: 'right', format: (row) => money(row.purchasePrice, row.currency) },
+    { key: 'salesPrice', defaultLabel: 'Satış Fiyatı', align: 'right', format: (row) => money(row.salesPrice, row.currency) },
+    { key: 'salesVatRate', defaultLabel: 'Satış KDV %', align: 'right', format: (row) => `%${row.salesVatRate}` },
+    {
+        key: 'barcode',
+        defaultLabel: 'Barkod',
+        field: 'barcode',
+        filterValue: (row) => `${row.barcode ?? ''} ${allBarcodes(row)}`
+    },
+    { key: 'isActive', defaultLabel: 'Durum', format: (row) => (row.isActive ? 'Aktif' : 'Pasif') }
+]);
 
 function openLabels() {
     labelItems.value = selected.value.map((p) => {
@@ -137,15 +162,6 @@ function onPage(event: DataTablePageEvent) {
     pageSize.value = event.rows;
     load();
 }
-
-function quantity(value: number) {
-    return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(value);
-}
-
-function money(value: number, currency: number) {
-    const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
-}
 </script>
 
 <template>
@@ -177,11 +193,12 @@ function money(value: number, currency: number) {
                 @change="reloadFromFirstPage"
             />
             <SelectButton v-model="isActive" :options="statusOptions" optionLabel="label" optionValue="value" :allowEmpty="false" aria-label="Durum" @change="reloadFromFirstPage" />
-            <ColumnSettingsButton :columns="columns" :saving="savingColumns" :hasCustomizations="hasCustomizations" @save="saveColumns" @reset="resetColumns" />
         </div>
 
-        <DataTable
+        <AppDataTable
             v-model:selection="selected"
+            table-key="inventory.products"
+            :columns="columns"
             :value="products"
             :loading="loading"
             lazy
@@ -200,39 +217,25 @@ function money(value: number, currency: number) {
             @row-click="(e) => router.push({ name: 'product-detail', params: { id: e.data.id } })"
         >
             <template #empty><div class="text-center text-muted-color py-6">Ürün bulunamadı.</div></template>
-            <Column selectionMode="multiple" style="width: 3rem" />
-            <Column
-                v-for="col in visibleColumns"
-                :key="col.key"
-                :header="col.label"
-                :style="col.key === 'sku' ? 'width: 10rem' : undefined"
-                :class="rightAlignedKeys.has(col.key) ? 'text-right' : undefined"
-            >
-                <template #body="{ data }">
-                    <template v-if="col.key === 'sku'">{{ data.sku }}</template>
-                    <template v-else-if="col.key === 'name'">
-                        <div class="font-medium">{{ data.name }}</div>
-                        <div v-if="data.name2" class="text-sm text-muted-color">{{ data.name2 }}</div>
-                    </template>
-                    <template v-else-if="col.key === 'category'">{{ (data.categoryId && categoryNameMap.get(data.categoryId)) || '-' }}</template>
-                    <template v-else-if="col.key === 'unit'">{{ unitName(data.unitCode) }}</template>
-                    <template v-else-if="col.key === 'stockQuantity'">
-                        <span v-if="data.productType === 1" class="text-muted-color">—</span>
-                        <span v-else :class="{ 'text-red-500 font-medium': data.stockQuantity < 0 }">{{ quantity(data.stockQuantity) }}</span>
-                    </template>
-                    <template v-else-if="col.key === 'purchasePrice'">{{ money(data.purchasePrice, data.currency) }}</template>
-                    <template v-else-if="col.key === 'salesPrice'">{{ money(data.salesPrice, data.currency) }}</template>
-                    <template v-else-if="col.key === 'salesVatRate'">%{{ data.salesVatRate }}</template>
-                    <template v-else-if="col.key === 'barcode'">
-                        {{ data.barcode || '-' }}
-                        <Tag v-if="data.barcodes.length > 1" v-tooltip.left="allBarcodes(data)" :value="`+${data.barcodes.length - 1}`" severity="secondary" class="ml-1" tabindex="0" :aria-label="allBarcodes(data)" />
-                    </template>
-                    <template v-else-if="col.key === 'isActive'">
-                        <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
-                    </template>
-                </template>
-            </Column>
-        </DataTable>
+            <template #leading-columns>
+                <Column selectionMode="multiple" style="width: 3rem" :reorderableColumn="false" />
+            </template>
+            <template #cell-name="{ data }">
+                <div class="font-medium">{{ data.name }}</div>
+                <div v-if="data.name2" class="text-sm text-muted-color">{{ data.name2 }}</div>
+            </template>
+            <template #cell-stockQuantity="{ data }">
+                <span v-if="data.productType === 1" class="text-muted-color">—</span>
+                <span v-else :class="{ 'text-red-500 font-medium': data.stockQuantity < 0 }">{{ quantity(data.stockQuantity) }}</span>
+            </template>
+            <template #cell-barcode="{ data }">
+                {{ data.barcode || '-' }}
+                <Tag v-if="data.barcodes.length > 1" v-tooltip.left="allBarcodes(data)" :value="`+${data.barcodes.length - 1}`" severity="secondary" class="ml-1" tabindex="0" :aria-label="allBarcodes(data)" />
+            </template>
+            <template #cell-isActive="{ data }">
+                <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+            </template>
+        </AppDataTable>
 
         <LabelDialog v-model:visible="labelsVisible" :items="labelItems" />
     </div>
