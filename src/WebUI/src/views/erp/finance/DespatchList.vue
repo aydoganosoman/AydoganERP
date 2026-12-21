@@ -3,11 +3,10 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import ListToolbar from '@/components/list/ListToolbar.vue';
-import ColumnSettingsButton from '@/components/list/ColumnSettingsButton.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
-import { useTableColumns, type TableColumnDef } from '@/composables/useTableColumns';
 import { defaultPeriod, type Period } from '@/lib/period';
 import { downloadPost, errorMessage, formatDate } from '@/lib/einvoice';
 import { eDocumentWords } from '@/lib/invoices';
@@ -57,16 +56,43 @@ const canClassify = computed(() => auth.hasPermission('finance.update'));
 const { options: classificationOptions } = useClassificationOptions();
 const classifyVisible = ref(false);
 
-const defaultColumns: TableColumnDef[] = [
-    { key: 'documentNumber', defaultLabel: 'Belge No', locked: true },
-    { key: 'customerName', defaultLabel: 'Alıcı' },
-    { key: 'despatchDate', defaultLabel: 'İrsaliye Tarihi' },
-    { key: 'shipmentDate', defaultLabel: 'Sevk Tarihi' },
-    { key: 'taxNumber', defaultLabel: 'VKN / TCKN' },
-    { key: 'status', defaultLabel: 'Durum' },
-    { key: 'invoiced', defaultLabel: 'Faturalandırıldı' }
+const columns: AppTableColumn[] = [
+    {
+        key: 'documentNumber',
+        defaultLabel: 'Belge No',
+        locked: true,
+        field: 'documentNumber',
+        filterValue: (row) =>
+            [
+                row.documentNumber ?? 'Taslak',
+                row.classification?.category,
+                row.classification?.folder,
+                ...(row.classification?.tags?.map((t: { name: string }) => t.name) ?? [])
+            ]
+                .filter(Boolean)
+                .join(' ')
+    },
+    { key: 'customerName', defaultLabel: 'Alıcı', minWidth: '14rem', field: 'customerName' },
+    { key: 'despatchDate', defaultLabel: 'İrsaliye Tarihi', format: (row) => formatDate(row.despatchDate) },
+    { key: 'shipmentDate', defaultLabel: 'Sevk Tarihi', format: (row) => formatDate(row.shipmentDate) },
+    { key: 'taxNumber', defaultLabel: 'VKN / TCKN', field: 'taxNumber' },
+    {
+        key: 'status',
+        defaultLabel: 'Durum',
+        filterValue: (row) =>
+            [
+                row.status === 1 ? 'Kesildi' : 'Taslak',
+                row.eDocument ? (eDocumentWords[row.eDocument.status]?.label ?? String(row.eDocument.status)) : row.status === 1 ? 'Gönderilmedi' : ''
+            ]
+                .filter(Boolean)
+                .join(' ')
+    },
+    {
+        key: 'invoiced',
+        defaultLabel: 'Faturalandırıldı',
+        filterValue: (row) => (row.invoiceId ? (row.invoiceNumber ?? 'Taslak fatura') : '–')
+    }
 ];
-const { columns, visibleColumns, saving: savingColumns, hasCustomizations, saveColumns, resetColumns } = useTableColumns('finance.despatches', defaultColumns);
 
 onMounted(list.load);
 
@@ -150,9 +176,6 @@ function showAnswers(row: any) {
                 <Select v-model="filters.invoiced" :options="invoicedOptions" optionLabel="label" optionValue="value" placeholder="Fatura: tümü" showClear
                     class="w-52" aria-label="Faturalandırma" @change="list.apply" />
             </template>
-            <template #actions>
-                <ColumnSettingsButton :columns="columns" :saving="savingColumns" :hasCustomizations="hasCustomizations" @save="saveColumns" @reset="resetColumns" />
-            </template>
             <template #detail>
                 <ClassificationFilters v-model:categoryId="filters.categoryId" v-model:folderId="filters.folderId" v-model:tagIds="filters.tagIds"
                     :options="classificationOptions" />
@@ -164,51 +187,64 @@ function showAnswers(row: any) {
             </template>
         </ListToolbar>
 
-        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
-            dataKey="id" rowHover class="cursor-pointer" @page="list.onPage" @row-click="goToDetail">
+        <AppDataTable
+            v-model:selection="selection"
+            table-key="finance.despatches"
+            :columns="columns"
+            :value="rows"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :first="first"
+            :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions"
+            :paginatorTemplate="paginatorTemplate"
+            :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id"
+            rowHover
+            class="cursor-pointer"
+            @page="list.onPage"
+            @row-click="goToDetail"
+        >
             <template #empty>
                 <div class="text-center text-muted-color py-6">Bu ölçütlere uyan irsaliye yok.</div>
             </template>
-            <Column selectionMode="multiple" headerStyle="width: 3rem" />
-            <Column v-for="col in visibleColumns" :key="col.key" :header="col.label">
-                <template #body="{ data }">
-                    <template v-if="col.key === 'documentNumber'">
-                        <span :class="data.documentNumber ? 'font-medium' : 'text-muted-color'">{{ data.documentNumber ?? 'Taslak' }}</span>
-                        <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
-                            <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
-                                {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
-                            </span>
-                            <TagChips :tags="data.classification.tags" />
-                        </div>
+            <template #leading-columns>
+                <Column selectionMode="multiple" headerStyle="width: 3rem" :reorderableColumn="false" />
+            </template>
+            <template #cell-documentNumber="{ data }">
+                <span :class="data.documentNumber ? 'font-medium' : 'text-muted-color'">{{ data.documentNumber ?? 'Taslak' }}</span>
+                <div v-if="data.classification" class="mt-1 flex flex-col gap-1">
+                    <span v-if="data.classification.category || data.classification.folder" class="text-xs text-muted-color">
+                        {{ [data.classification.category, data.classification.folder].filter(Boolean).join(' · ') }}
+                    </span>
+                    <TagChips :tags="data.classification.tags" />
+                </div>
+            </template>
+            <template #cell-status="{ data }">
+                <Tag :value="data.status === 1 ? 'Kesildi' : 'Taslak'" :severity="data.status === 1 ? 'success' : 'warn'" />
+                <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
+                    v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
+                    {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
+                </div>
+                <div v-else-if="data.status === 1" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
+            </template>
+            <template #cell-invoiced="{ data }">
+                <router-link v-if="data.invoiceId" :to="{ name: 'invoice-detail', params: { id: data.invoiceId } }" class="text-primary font-semibold">
+                    {{ data.invoiceNumber ?? 'Taslak fatura' }}
+                </router-link>
+                <span v-else class="text-muted-color">–</span>
+            </template>
+            <template #trailing-columns>
+                <Column v-if="canReadEDocuments" style="width: 4rem" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <Button v-if="data.eDocument?.sentAt" v-tooltip.left="'Yanıtı görüntüle'" icon="pi pi-inbox" text rounded aria-label="Yanıtı görüntüle"
+                            @click.stop="showAnswers(data)" />
                     </template>
-                    <template v-else-if="col.key === 'customerName'">{{ data.customerName }}</template>
-                    <template v-else-if="col.key === 'despatchDate'">{{ formatDate(data.despatchDate) }}</template>
-                    <template v-else-if="col.key === 'shipmentDate'">{{ formatDate(data.shipmentDate) }}</template>
-                    <template v-else-if="col.key === 'taxNumber'">{{ data.taxNumber }}</template>
-                    <template v-else-if="col.key === 'status'">
-                        <Tag :value="data.status === 1 ? 'Kesildi' : 'Taslak'" :severity="data.status === 1 ? 'success' : 'warn'" />
-                        <div v-if="data.eDocument" class="text-xs mt-1" :class="eDocumentWords[data.eDocument.status]?.color"
-                            v-tooltip.bottom="data.eDocument.detail || data.eDocument.providerStatus || undefined">
-                            {{ eDocumentWords[data.eDocument.status]?.label ?? data.eDocument.status }}
-                        </div>
-                        <div v-else-if="data.status === 1" class="text-xs mt-1 text-muted-color">Gönderilmedi</div>
-                    </template>
-                    <template v-else-if="col.key === 'invoiced'">
-                        <router-link v-if="data.invoiceId" :to="{ name: 'invoice-detail', params: { id: data.invoiceId } }" class="text-primary font-semibold">
-                            {{ data.invoiceNumber ?? 'Taslak fatura' }}
-                        </router-link>
-                        <span v-else class="text-muted-color">–</span>
-                    </template>
-                </template>
-            </Column>
-            <Column v-if="canReadEDocuments" style="width: 4rem">
-                <template #body="{ data }">
-                    <Button v-if="data.eDocument?.sentAt" v-tooltip.left="'Yanıtı görüntüle'" icon="pi pi-inbox" text rounded aria-label="Yanıtı görüntüle"
-                        @click.stop="showAnswers(data)" />
-                </template>
-            </Column>
-        </DataTable>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <ClassifyDialog v-model:visible="classifyVisible" :ids="selection.map((r) => r.id)" :options="classificationOptions"
             url="/finance/despatches/classify" noun="irsaliye" @done="list.load" />
