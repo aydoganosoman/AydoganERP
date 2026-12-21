@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useToast } from 'primevue/usetoast';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const outboxColumns: AppTableColumn[] = [
+    { key: 'source', defaultLabel: 'Kaynak', width: '7rem', field: 'source' },
+    { key: 'eventType', defaultLabel: 'Event', locked: true, filterValue: (r) => `${shortEventName(r.eventType)} ${r.eventType ?? ''} ${r.id ?? ''}` },
+    { key: 'error', defaultLabel: 'Hata', field: 'error' },
+    { key: 'retryCount', defaultLabel: 'Deneme', width: '6rem', align: 'center', field: 'retryCount' },
+    { key: 'failedOn', defaultLabel: 'Başarısızlık Zamanı', width: '11rem', format: (r) => String(formatDateTime(r.failedOn)) }
+];
 import {
     formatDateTime,
     formatJsonPayload,
@@ -162,7 +171,9 @@ async function requeue(item: DeadLetterOutboxItem) {
                 />
             </div>
 
-            <DataTable
+            <AppDataTable
+                table-key="admin.outbox"
+                :columns="outboxColumns"
                 :value="deadLetters"
                 :loading="loading"
                 dataKey="id"
@@ -177,56 +188,47 @@ async function requeue(item: DeadLetterOutboxItem) {
                         Dead-letter kuyruğunda bekleyen başarısız mesaj yok.
                     </div>
                 </template>
-                <Column header="Kaynak" style="width: 7rem">
-                    <template #body="{ data }">
-                        <Tag :value="data.source" severity="secondary" class="uppercase" />
-                    </template>
-                </Column>
-                <Column header="Event">
-                    <template #body="{ data }">
-                        <div class="font-medium" v-tooltip.top="data.eventType">{{ shortEventName(data.eventType) }}</div>
-                        <div class="text-xs text-muted-color font-mono">{{ data.id }}</div>
-                    </template>
-                </Column>
-                <Column header="Hata">
-                    <template #body="{ data }">
-                        <div class="text-sm text-red-600 line-clamp-2 max-w-md">{{ data.error || '—' }}</div>
-                    </template>
-                </Column>
-                <Column header="Deneme" style="width: 6rem" class="text-center">
-                    <template #body="{ data }">
-                        <Tag :value="String(data.retryCount)" severity="danger" />
-                    </template>
-                </Column>
-                <Column header="Başarısızlık Zamanı" style="width: 11rem">
-                    <template #body="{ data }">{{ formatDateTime(data.failedOn) }}</template>
-                </Column>
-                <Column style="width: 8rem">
-                    <template #body="{ data }">
-                        <div class="flex justify-end gap-1 flex-nowrap">
-                            <Button
-                                v-tooltip.top="'Detay / Payload'"
-                                icon="pi pi-eye"
-                                text
-                                rounded
-                                severity="secondary"
-                                aria-label="Detay"
-                                @click="inspectItem(data)"
-                            />
-                            <Button
-                                v-tooltip.top="'Yeniden kuyruğa al'"
-                                icon="pi pi-replay"
-                                text
-                                rounded
-                                severity="warn"
-                                aria-label="Yeniden kuyruğa al"
-                                :loading="requeuingId === data.id"
-                                @click="requeue(data)"
-                            />
-                        </div>
-                    </template>
-                </Column>
-            </DataTable>
+                <template #cell-source="{ data }">
+                    <Tag :value="data.source" severity="secondary" class="uppercase" />
+                </template>
+                <template #cell-eventType="{ data }">
+                    <div class="font-medium" v-tooltip.top="data.eventType">{{ shortEventName(data.eventType) }}</div>
+                    <div class="text-xs text-muted-color font-mono">{{ data.id }}</div>
+                </template>
+                <template #cell-error="{ data }">
+                    <div class="text-sm text-red-600 line-clamp-2 max-w-md">{{ data.error || '—' }}</div>
+                </template>
+                <template #cell-retryCount="{ data }">
+                    <Tag :value="String(data.retryCount)" severity="danger" />
+                </template>
+                <template #trailing-columns>
+                    <Column style="width: 8rem" :reorderableColumn="false">
+                        <template #body="{ data }">
+                            <div class="flex justify-end gap-1 flex-nowrap">
+                                <Button
+                                    v-tooltip.top="'Detay / Payload'"
+                                    icon="pi pi-eye"
+                                    text
+                                    rounded
+                                    severity="secondary"
+                                    aria-label="Detay"
+                                    @click="inspectItem(data)"
+                                />
+                                <Button
+                                    v-tooltip.top="'Yeniden kuyruğa al'"
+                                    icon="pi pi-replay"
+                                    text
+                                    rounded
+                                    severity="warn"
+                                    aria-label="Yeniden kuyruğa al"
+                                    :loading="requeuingId === data.id"
+                                    @click="requeue(data)"
+                                />
+                            </div>
+                        </template>
+                    </Column>
+                </template>
+            </AppDataTable>
         </div>
 
         <Dialog v-model:visible="detailVisible" modal header="Dead-Letter Mesaj Detayı" :style="{ width: '48rem', maxWidth: '95vw' }">

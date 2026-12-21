@@ -18,8 +18,7 @@ import {
     type LineAmounts,
     type LineDiscount
 } from '@/lib/invoiceTotals';
-import ColumnSettingsButton from '@/components/list/ColumnSettingsButton.vue';
-import { useTableColumns, type TableColumnDef } from '@/composables/useTableColumns';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import ProductPickerDialog from './ProductPickerDialog.vue';
 
 const lines = defineModel<EditableLine[]>({ required: true });
@@ -77,57 +76,31 @@ function removeLine(index: number) {
     lines.value.splice(index, 1);
 }
 
-const defaultColumns = computed<TableColumnDef[]>(() => {
-    const cols: TableColumnDef[] = [
-        { key: 'productCode', defaultLabel: 'Stok Kodu', defaultVisible: true },
-        { key: 'barcode', defaultLabel: 'Barkod', defaultVisible: true },
-        { key: 'description', defaultLabel: 'Mal / Hizmet', defaultVisible: true, locked: true },
-        { key: 'quantity', defaultLabel: 'Miktar', defaultVisible: true, locked: true },
-        { key: 'unitCode', defaultLabel: 'Birim', defaultVisible: true }
+const tableColumns = computed<AppTableColumn<EditableLine>[]>(() => {
+    const cols: AppTableColumn<EditableLine>[] = [
+        { key: 'productCode', defaultLabel: 'Stok Kodu', width: '9rem', minWidth: '8rem', field: 'productCode' },
+        { key: 'barcode', defaultLabel: 'Barkod', width: '11rem', minWidth: '10rem', field: 'barcode' },
+        { key: 'description', defaultLabel: 'Mal / Hizmet', minWidth: '16rem', locked: true, field: 'description' },
+        { key: 'quantity', defaultLabel: 'Miktar', minWidth: '6rem', locked: true, field: 'quantity' },
+        { key: 'unitCode', defaultLabel: 'Birim', minWidth: '10rem', field: 'unitCode' }
     ];
     if (!props.priced && props.optionalPrice) {
-        cols.push({ key: 'optionalPrice', defaultLabel: 'Birim Fiyat', defaultVisible: true });
+        cols.push({ key: 'optionalPrice', defaultLabel: 'Birim Fiyat', minWidth: '11rem', field: 'unitPrice' });
     }
     if (props.exported) {
-        cols.push({ key: 'customsCode', defaultLabel: 'GTİP No', defaultVisible: true, locked: true });
+        cols.push({ key: 'customsCode', defaultLabel: 'GTİP No', minWidth: '10rem', locked: true, field: 'customsCode' });
     }
     if (props.priced) {
         cols.push(
-            { key: 'unitPrice', defaultLabel: 'Birim Fiyat', defaultVisible: true },
-            { key: 'discount', defaultLabel: 'İskonto', defaultVisible: true },
-            { key: 'vatRate', defaultLabel: 'KDV %', defaultVisible: true },
-            { key: 'vatAmount', defaultLabel: 'KDV Tutarı', defaultVisible: true },
-            { key: 'lineTotal', defaultLabel: 'Satır Toplamı', defaultVisible: true }
+            { key: 'unitPrice', defaultLabel: 'Birim Fiyat', minWidth: '9rem', field: 'unitPrice' },
+            { key: 'discount', defaultLabel: 'İskonto', minWidth: '9.5rem' },
+            { key: 'vatRate', defaultLabel: 'KDV %', minWidth: '5.5rem', field: 'vatRate' },
+            { key: 'vatAmount', defaultLabel: 'KDV Tutarı', width: '8rem', align: 'right' },
+            { key: 'lineTotal', defaultLabel: 'Satır Toplamı', width: '9rem', align: 'right', bodyClass: 'font-semibold' }
         );
     }
     return cols;
 });
-
-const { columns, visibleColumns, isVisible, saving: savingColumns, hasCustomizations, saveColumns, resetColumns } = useTableColumns(
-    props.priced ? 'finance.invoice-lines' : 'finance.despatch-lines',
-    defaultColumns
-);
-
-const columnStyleMap: Record<string, string> = {
-    productCode: 'min-width: 8rem; width: 9rem',
-    barcode: 'min-width: 10rem; width: 11rem',
-    description: 'min-width: 16rem',
-    quantity: 'min-width: 6rem',
-    unitCode: 'min-width: 10rem',
-    optionalPrice: 'min-width: 11rem',
-    customsCode: 'min-width: 10rem',
-    unitPrice: 'min-width: 9rem',
-    discount: 'min-width: 9.5rem',
-    vatRate: 'min-width: 5.5rem',
-    vatAmount: 'width: 8rem',
-    lineTotal: 'width: 9rem'
-};
-
-function columnBodyClass(key: string): string | undefined {
-    if (key === 'vatAmount') return 'text-right';
-    if (key === 'lineTotal') return 'text-right font-semibold';
-    return undefined;
-}
 
 const shown = computed<LineAmounts[]>(() => props.amounts ?? computeInvoiceTotals(lines.value).lines);
 const money = (v: number | undefined) => (v ?? 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -456,8 +429,15 @@ defineExpose({ addLine });
 
 <template>
     <div class="flex flex-col gap-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
+        <AppDataTable
+            :table-key="priced ? 'finance.invoice-lines' : 'finance.despatch-lines'"
+            :columns="tableColumns"
+            :value="lines"
+            default-density="small"
+            :enable-quick-filter="false"
+            class="document-lines"
+        >
+            <template #header-left>
                 <Button
                     v-if="!disabled && !linkOnly"
                     label="Stok Listesinden Ekle"
@@ -466,159 +446,141 @@ defineExpose({ addLine });
                     outlined
                     @click="pickerOpen = true"
                 />
-            </div>
-            <ColumnSettingsButton
-                :columns="columns"
-                :saving="savingColumns"
-                :hasCustomizations="hasCustomizations"
-                @save="saveColumns"
-                @reset="resetColumns"
-            />
-        </div>
-
-        <DataTable :value="lines" size="small" class="document-lines">
+            </template>
             <template #empty><span class="text-muted-color">Kalem yok.</span></template>
-            <Column header="Sıra" style="width: 3rem">
-                <template #body="{ index }">{{ index + 1 }}</template>
-            </Column>
-            <Column style="width: 7.5rem">
-                <template #body="{ index, data }">
-                    <div class="flex">
-                        <Button icon="pi pi-pencil" text rounded size="small" :severity="hasDetails(data) ? 'info' : 'secondary'"
-                            v-tooltip.top="'Kalem ayrıntıları'" @click="openDetail(index)" />
-                        <Button v-if="!disabled" icon="pi pi-copy" text rounded size="small" severity="secondary" v-tooltip.top="'Kopyala'"
-                            @click="copyLine(index)" />
-                        <Button v-if="!disabled" icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip.top="'Sil'"
-                            @click="removeLine(index)" />
-                    </div>
-                </template>
-            </Column>
-            <Column
-                v-for="col in visibleColumns"
-                :key="col.key"
-                :header="col.label"
-                :style="columnStyleMap[col.key]"
-                :bodyClass="columnBodyClass(col.key)"
-            >
-                <template #body="{ index, data }">
-                    <template v-if="col.key === 'productCode'">
-                        <InputText v-model="data.productCode" :disabled="disabled || linkOnly" maxlength="50" fluid />
-                    </template>
-
-                    <template v-else-if="col.key === 'barcode'">
-                        <Select
-                            v-if="!disabled && !linkOnly && data.productId && (lookups[data.productId]?.barcodes?.length ?? 0) > 1"
-                            :modelValue="data.barcode"
-                            :options="barcodeOptionsOf(data)"
-                            optionLabel="label"
-                            optionValue="value"
-                            editable
-                            showClear
-                            fluid
-                            @update:modelValue="changeBarcode(data, $event)"
-                        />
-                        <InputText v-else v-model="data.barcode" :disabled="disabled || linkOnly" maxlength="100" fluid />
-                    </template>
-
-                    <template v-else-if="col.key === 'description'">
-                        <template v-if="linkOnly">
-                            <div>{{ data.description }}</div>
-                            <small v-if="data.productCode" class="text-muted-color block mb-1">Satıcı kodu {{ data.productCode }}</small>
-                            <AutoComplete :modelValue="data.productId ? lookups[data.productId] : typed.get(data)" @update:modelValue="linkProduct(data, $event)"
-                                :suggestions="suggestions" optionLabel="name" :delay="250" dropdown forceSelection :disabled="disabled" fluid
-                                placeholder="Bizdeki ürünü seçin" :aria-label="`${data.description} için ürün`" @complete="searchProducts">
-                                <template #option="{ option }">
-                                    <div class="flex justify-between gap-3 w-full">
-                                        <span>{{ option.name }}</span>
-                                        <span class="text-sm text-muted-color">{{ option.sku }}</span>
-                                    </div>
-                                </template>
-                            </AutoComplete>
-                        </template>
-                        <template v-else>
-                            <AutoComplete :modelValue="data.description" @update:modelValue="setDescription(data, $event)" :suggestions="suggestions" optionLabel="name" :delay="250"
-                                :disabled="disabled" placeholder="Ürün arayın ya da yazın" fluid :class="!data.description ? 'field-required' : ''"
-                                @complete="searchProducts" @option-select="pickProduct(data, $event)">
-                                <template #option="{ option }">
-                                    <div class="flex justify-between gap-3 w-full">
-                                        <span>{{ option.name }}</span>
-                                        <span class="text-sm text-muted-color">{{ option.sku }}<template v-if="priced"> · {{ money(incoming ? option.purchasePrice : option.salesPrice) }}</template></span>
-                                    </div>
-                                </template>
-                            </AutoComplete>
-                            <small v-if="data.productCode && !isVisible('productCode')" class="text-muted-color">{{ data.productCode }}</small>
-                        </template>
-                    </template>
-
-                    <template v-else-if="col.key === 'quantity'">
-                        <InputNumber v-model="data.quantity" :minFractionDigits="0" :maxFractionDigits="4" :disabled="disabled" fluid
-                            class="field-required" locale="tr-TR" />
-                    </template>
-
-                    <template v-else-if="col.key === 'unitCode'">
-                        <Select :modelValue="data.unitCode" @update:modelValue="(v: string) => { const prev = data.unitCode; data.unitCode = v; changeUnit(data, prev); }"
-                            :options="unitOptionsOf(data)" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
-                    </template>
-
-                    <template v-else-if="col.key === 'optionalPrice'">
-                        <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
-                    </template>
-
-                    <template v-else-if="col.key === 'customsCode'">
-                        <InputText v-model="data.customsCode" :disabled="disabled" maxlength="20" placeholder="12 hane" fluid
-                            :class="!data.customsCode ? 'field-required' : ''" />
-                    </template>
-
-                    <template v-else-if="col.key === 'unitPrice'">
-                        <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
-                    </template>
-
-                    <template v-else-if="col.key === 'discount'">
-                        <div class="flex flex-col gap-0.5">
-                            <InputGroup v-if="!disabled">
-                                <InputText
-                                    :modelValue="editingDiscountLine === data ? editingDiscountText : formatDiscounts(data.discounts, data.discountRate)"
-                                    placeholder="Örn. 5+3 veya 50₺"
-                                    fluid
-                                    @focus="startDiscountEdit(data)"
-                                    @update:modelValue="onDiscountTextInput(data, $event)"
-                                    @blur="commitDiscountEdit(data)"
-                                    @keydown.enter.prevent="($event.target as HTMLInputElement)?.blur()"
-                                />
-                                <Button
-                                    icon="pi pi-sliders-h"
-                                    severity="secondary"
-                                    outlined
-                                    v-tooltip.top="'İskonto adımları (% / Tutar)'"
-                                    aria-label="İskonto adımları"
-                                    @click="openDiscountPopover($event, data)"
-                                />
-                            </InputGroup>
-                            <InputText
-                                v-else
-                                :modelValue="formatDiscounts(data.discounts, data.discountRate)"
-                                disabled
-                                fluid
-                            />
-                            <small v-if="(shown[index]?.discount ?? 0) > 0" class="text-muted-color">-{{ money(shown[index].discount) }}</small>
+            <template #leading-columns>
+                <Column header="Sıra" style="width: 3rem" :reorderableColumn="false">
+                    <template #body="{ index }">{{ index + 1 }}</template>
+                </Column>
+                <Column style="width: 7.5rem" :reorderableColumn="false">
+                    <template #body="{ index, data }">
+                        <div class="flex">
+                            <Button icon="pi pi-pencil" text rounded size="small" :severity="hasDetails(data) ? 'info' : 'secondary'"
+                                v-tooltip.top="'Kalem ayrıntıları'" @click="openDetail(index)" />
+                            <Button v-if="!disabled" icon="pi pi-copy" text rounded size="small" severity="secondary" v-tooltip.top="'Kopyala'"
+                                @click="copyLine(index)" />
+                            <Button v-if="!disabled" icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip.top="'Sil'"
+                                @click="removeLine(index)" />
                         </div>
                     </template>
+                </Column>
+            </template>
 
-                    <template v-else-if="col.key === 'vatRate'">
-                        <InputNumber v-model="data.vatRate" :min="0" :max="100" :maxFractionDigits="2" :disabled="disabled" fluid locale="tr-TR"
-                            :class="data.vatRate === 0 && !data.vatExemptionCode ? 'field-required' : ''" />
-                    </template>
+            <template #cell-productCode="{ data }">
+                <InputText v-model="data.productCode" :disabled="disabled || linkOnly" maxlength="50" fluid />
+            </template>
 
-                    <template v-else-if="col.key === 'vatAmount'">
-                        {{ money(shown[index]?.vat) }}
-                    </template>
+            <template #cell-barcode="{ data }">
+                <Select
+                    v-if="!disabled && !linkOnly && data.productId && (lookups[data.productId]?.barcodes?.length ?? 0) > 1"
+                    :modelValue="data.barcode"
+                    :options="barcodeOptionsOf(data)"
+                    optionLabel="label"
+                    optionValue="value"
+                    editable
+                    showClear
+                    fluid
+                    @update:modelValue="changeBarcode(data, $event)"
+                />
+                <InputText v-else v-model="data.barcode" :disabled="disabled || linkOnly" maxlength="100" fluid />
+            </template>
 
-                    <template v-else-if="col.key === 'lineTotal'">
-                        {{ money((shown[index]?.gross ?? 0) - (shown[index]?.discount ?? 0)) }}
-                    </template>
+            <template #cell-description="{ data }">
+                <template v-if="linkOnly">
+                    <div>{{ data.description }}</div>
+                    <small v-if="data.productCode" class="text-muted-color block mb-1">Satıcı kodu {{ data.productCode }}</small>
+                    <AutoComplete :modelValue="data.productId ? lookups[data.productId] : typed.get(data)" @update:modelValue="linkProduct(data, $event)"
+                        :suggestions="suggestions" optionLabel="name" :delay="250" dropdown forceSelection :disabled="disabled" fluid
+                        placeholder="Bizdeki ürünü seçin" :aria-label="`${data.description} için ürün`" @complete="searchProducts">
+                        <template #option="{ option }">
+                            <div class="flex justify-between gap-3 w-full">
+                                <span>{{ option.name }}</span>
+                                <span class="text-sm text-muted-color">{{ option.sku }}</span>
+                            </div>
+                        </template>
+                    </AutoComplete>
                 </template>
-            </Column>
-        </DataTable>
+                <template v-else>
+                    <AutoComplete :modelValue="data.description" @update:modelValue="setDescription(data, $event)" :suggestions="suggestions" optionLabel="name" :delay="250"
+                        :disabled="disabled" placeholder="Ürün arayın ya da yazın" fluid :class="!data.description ? 'field-required' : ''"
+                        @complete="searchProducts" @option-select="pickProduct(data, $event)">
+                        <template #option="{ option }">
+                            <div class="flex justify-between gap-3 w-full">
+                                <span>{{ option.name }}</span>
+                                <span class="text-sm text-muted-color">{{ option.sku }}<template v-if="priced"> · {{ money(incoming ? option.purchasePrice : option.salesPrice) }}</template></span>
+                            </div>
+                        </template>
+                    </AutoComplete>
+                </template>
+            </template>
+
+            <template #cell-quantity="{ data }">
+                <InputNumber v-model="data.quantity" :minFractionDigits="0" :maxFractionDigits="4" :disabled="disabled" fluid
+                    class="field-required" locale="tr-TR" />
+            </template>
+
+            <template #cell-unitCode="{ data }">
+                <Select :modelValue="data.unitCode" @update:modelValue="(v: string) => { const prev = data.unitCode; data.unitCode = v; changeUnit(data, prev); }"
+                    :options="unitOptionsOf(data)" optionLabel="label" optionValue="value" filter :disabled="disabled" fluid />
+            </template>
+
+            <template #cell-optionalPrice="{ data }">
+                <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
+            </template>
+
+            <template #cell-customsCode="{ data }">
+                <InputText v-model="data.customsCode" :disabled="disabled" maxlength="20" placeholder="12 hane" fluid
+                    :class="!data.customsCode ? 'field-required' : ''" />
+            </template>
+
+            <template #cell-unitPrice="{ data }">
+                <InputNumber v-model="data.unitPrice" :minFractionDigits="2" :maxFractionDigits="4" :disabled="disabled" fluid locale="tr-TR" />
+            </template>
+
+            <template #cell-discount="{ index, data }">
+                <div class="flex flex-col gap-0.5">
+                    <InputGroup v-if="!disabled">
+                        <InputText
+                            :modelValue="editingDiscountLine === data ? editingDiscountText : formatDiscounts(data.discounts, data.discountRate)"
+                            placeholder="Örn. 5+3 veya 50₺"
+                            fluid
+                            @focus="startDiscountEdit(data)"
+                            @update:modelValue="onDiscountTextInput(data, $event)"
+                            @blur="commitDiscountEdit(data)"
+                            @keydown.enter.prevent="($event.target as HTMLInputElement)?.blur()"
+                        />
+                        <Button
+                            icon="pi pi-sliders-h"
+                            severity="secondary"
+                            outlined
+                            v-tooltip.top="'İskonto adımları (% / Tutar)'"
+                            aria-label="İskonto adımları"
+                            @click="openDiscountPopover($event, data)"
+                        />
+                    </InputGroup>
+                    <InputText
+                        v-else
+                        :modelValue="formatDiscounts(data.discounts, data.discountRate)"
+                        disabled
+                        fluid
+                    />
+                    <small v-if="(shown[index]?.discount ?? 0) > 0" class="text-muted-color">-{{ money(shown[index].discount) }}</small>
+                </div>
+            </template>
+
+            <template #cell-vatRate="{ data }">
+                <InputNumber v-model="data.vatRate" :min="0" :max="100" :maxFractionDigits="2" :disabled="disabled" fluid locale="tr-TR"
+                    :class="data.vatRate === 0 && !data.vatExemptionCode ? 'field-required' : ''" />
+            </template>
+
+            <template #cell-vatAmount="{ index }">
+                {{ money(shown[index]?.vat) }}
+            </template>
+
+            <template #cell-lineTotal="{ index }">
+                {{ money((shown[index]?.gross ?? 0) - (shown[index]?.discount ?? 0)) }}
+            </template>
+        </AppDataTable>
         <div v-if="!disabled" class="flex flex-wrap items-center gap-3">
             <Button label="Kalem Ekle" icon="pi pi-plus" size="small" outlined @click="addLine" />
             <InputGroup class="w-80">

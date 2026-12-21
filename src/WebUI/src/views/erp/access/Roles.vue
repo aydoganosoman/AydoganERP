@@ -5,6 +5,12 @@ import { useToast } from 'primevue/usetoast';
 import { accessApi, groupPermissions, permissionLabel, TENANT_ADMIN, type Permission, type Role } from '@/lib/access';
 import { apiErrorMessage } from '@/lib/errors';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const roleColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Rol', locked: true, field: 'name' },
+    { key: 'permissions', defaultLabel: 'İzinler', filterable: false }
+];
 
 const toast = useToast();
 const confirm = useConfirm();
@@ -114,23 +120,21 @@ function remove(role: Role) {
             <Button v-if="canManage" label="Yeni Rol" icon="pi pi-plus" @click="openNew" />
         </div>
 
-        <DataTable :value="roles" :loading="loading" dataKey="id" rowHover class="cursor-pointer" @row-click="(e) => openEdit(e.data)">
+        <AppDataTable table-key="access.roles" :columns="roleColumns" :value="roles" :loading="loading" dataKey="id" rowHover class="cursor-pointer" @row-click="(e) => openEdit(e.data)">
             <template #empty><div class="text-center text-muted-color py-6">Rol yok.</div></template>
-            <Column header="Rol">
-                <template #body="{ data }">
-                    <span class="font-medium">{{ data.name }}</span>
-                    <Tag v-if="isLocked(data)" value="Sistem" severity="secondary" class="ml-2" />
-                </template>
-            </Column>
-            <Column header="İzinler">
-                <template #body="{ data }">{{ data.permissions.length }} / {{ permissions.length }}</template>
-            </Column>
-            <Column v-if="canManage" style="width: 7rem" bodyClass="text-right">
-                <template #body="{ data }">
-                    <Button v-if="!isLocked(data)" icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click.stop="remove(data)" />
-                </template>
-            </Column>
-        </DataTable>
+            <template #cell-name="{ data }">
+                <span class="font-medium">{{ data.name }}</span>
+                <Tag v-if="isLocked(data)" value="Sistem" severity="secondary" class="ml-2" />
+            </template>
+            <template #cell-permissions="{ data }">{{ data.permissions.length }} / {{ permissions.length }}</template>
+            <template #trailing-columns>
+                <Column v-if="canManage" style="width: 7rem" bodyClass="text-right" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <Button v-if="!isLocked(data)" icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click.stop="remove(data)" />
+                    </template>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <Dialog v-model:visible="visible" :header="editing ? editing.name : 'Yeni Rol'" modal :style="{ width: '48rem' }" :breakpoints="{ '768px': '95vw' }">
             <form class="flex flex-col gap-4" @submit.prevent="save">

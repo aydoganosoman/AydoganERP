@@ -2,6 +2,18 @@
 import { computed, ref, watch } from 'vue';
 import api from '@/lib/axios';
 import { errorMessage, formatDateTime, statusWord, submissionStatuses, type DespatchAnswers } from '@/lib/einvoice';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const answerColumns: AppTableColumn[] = [
+    { key: 'lineId', defaultLabel: 'Sıra', width: '4rem', field: 'lineId' },
+    { key: 'itemName', defaultLabel: 'Mal / Hizmet', locked: true, field: 'itemName' },
+    { key: 'unitCode', defaultLabel: 'Birim', width: '5rem', field: 'unitCode' },
+    { key: 'receivedQuantity', defaultLabel: 'Kabul', width: '6rem', align: 'right' },
+    { key: 'rejectedQuantity', defaultLabel: 'Red', width: '6rem', align: 'right' },
+    { key: 'shortQuantity', defaultLabel: 'Eksik', width: '6rem', align: 'right' },
+    { key: 'oversupplyQuantity', defaultLabel: 'Fazla', width: '6rem', align: 'right' },
+    { key: 'rejectReason', defaultLabel: 'Red Nedeni', field: 'rejectReason' }
+];
 
 // The receiver's answer (irsaliye yanıtı) to an outgoing e-despatch: what it received, rejected, missed or got too
 // much of, line by line. What is kept is shown first; the integrator is asked when nothing is kept yet or on request.
@@ -73,24 +85,12 @@ const qty = (v: number) => (v ? v.toLocaleString('tr-TR', { maximumFractionDigit
                     <span><span class="text-muted-color">Teslim Alma:</span> {{ formatDateTime(answer.deliveredAt) }}</span>
                 </div>
                 <div v-if="answer.note" class="text-sm"><span class="text-muted-color">Not:</span> {{ answer.note }}</div>
-                <DataTable :value="answer.lines" size="small">
-                    <Column field="lineId" header="Sıra" style="width: 4rem" />
-                    <Column field="itemName" header="Mal / Hizmet" />
-                    <Column field="unitCode" header="Birim" style="width: 5rem" />
-                    <Column header="Kabul" bodyClass="text-right" style="width: 6rem">
-                        <template #body="{ data: line }"><span class="text-green-600 dark:text-green-400">{{ qty(line.receivedQuantity) }}</span></template>
-                    </Column>
-                    <Column header="Red" bodyClass="text-right" style="width: 6rem">
-                        <template #body="{ data: line }"><span :class="line.rejectedQuantity ? 'text-red-600 dark:text-red-400 font-semibold' : ''">{{ qty(line.rejectedQuantity) }}</span></template>
-                    </Column>
-                    <Column header="Eksik" bodyClass="text-right" style="width: 6rem">
-                        <template #body="{ data: line }"><span :class="line.shortQuantity ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''">{{ qty(line.shortQuantity) }}</span></template>
-                    </Column>
-                    <Column header="Fazla" bodyClass="text-right" style="width: 6rem">
-                        <template #body="{ data: line }"><span :class="line.oversupplyQuantity ? 'text-sky-600 dark:text-sky-400 font-semibold' : ''">{{ qty(line.oversupplyQuantity) }}</span></template>
-                    </Column>
-                    <Column field="rejectReason" header="Red Nedeni" />
-                </DataTable>
+                <AppDataTable table-key="einvoice.despatch-answers-lines" :columns="answerColumns" :value="answer.lines" default-density="small" :enable-quick-filter="false">
+                    <template #cell-receivedQuantity="{ data: line }"><span class="text-green-600 dark:text-green-400">{{ qty(line.receivedQuantity) }}</span></template>
+                    <template #cell-rejectedQuantity="{ data: line }"><span :class="line.rejectedQuantity ? 'text-red-600 dark:text-red-400 font-semibold' : ''">{{ qty(line.rejectedQuantity) }}</span></template>
+                    <template #cell-shortQuantity="{ data: line }"><span :class="line.shortQuantity ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''">{{ qty(line.shortQuantity) }}</span></template>
+                    <template #cell-oversupplyQuantity="{ data: line }"><span :class="line.oversupplyQuantity ? 'text-sky-600 dark:text-sky-400 font-semibold' : ''">{{ qty(line.oversupplyQuantity) }}</span></template>
+                </AppDataTable>
                 <small class="text-muted-color">Entegratörden alındı: {{ formatDateTime(answer.fetchedAt) }}</small>
             </div>
         </div>

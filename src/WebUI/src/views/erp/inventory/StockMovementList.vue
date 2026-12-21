@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import api from '@/lib/axios';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const movementColumns: AppTableColumn[] = [
+    { key: 'productId', defaultLabel: 'Ürün', locked: true, format: (r) => String(productName(r.productId)) },
+    { key: 'movementType', defaultLabel: 'Hareket Türü', format: (r) => String(movementTypeLabel(r.movementType)) },
+    { key: 'quantity', defaultLabel: 'Miktar', field: 'quantity', sortable: true },
+    { key: 'referenceDocument', defaultLabel: 'Referans Belge', field: 'referenceDocument' },
+    { key: 'movedAt', defaultLabel: 'Tarih', format: (r) => formatDate(r.movedAt) }
+];
 
 const movements = ref<any[]>([]);
 const loading = ref(true);
@@ -108,26 +117,14 @@ function productName(id: string) {
             <Button label="Yeni Hareket" icon="pi pi-plus" @click="openNew" />
         </div>
 
-        <DataTable :value="movements" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 60rem">
+        <AppDataTable table-key="inventory.stock-movements" :columns="movementColumns" :value="movements" :loading="loading" paginator :rows="20" dataKey="id" tableStyle="min-width: 60rem">
             <template #empty><div class="text-center text-muted-color py-6">Henüz stok hareketi yok.</div></template>
-            <Column header="Ürün">
-                <template #body="{ data }">{{ productName(data.productId) }}</template>
-            </Column>
-            <Column header="Hareket Türü">
-                <template #body="{ data }">{{ movementTypeLabel(data.movementType) }}</template>
-            </Column>
-            <Column field="quantity" header="Miktar" sortable>
-                <template #body="{ data }">
-                    <span :class="data.quantity > 0 ? 'text-green-600 font-bold' : 'text-red-600 font-bold'">
-                        {{ data.quantity > 0 ? '+' : '' }}{{ data.quantity }}<span v-if="data.unitCode" class="font-normal text-muted-color"> ({{ data.unitQuantity }} {{ data.unitCode }})</span>
-                    </span>
-                </template>
-            </Column>
-            <Column field="referenceDocument" header="Referans Belge" />
-            <Column header="Tarih">
-                <template #body="{ data }">{{ formatDate(data.movedAt) }}</template>
-            </Column>
-        </DataTable>
+            <template #cell-quantity="{ data }">
+                <span :class="data.quantity > 0 ? 'text-green-600 font-bold' : 'text-red-600 font-bold'">
+                    {{ data.quantity > 0 ? '+' : '' }}{{ data.quantity }}<span v-if="data.unitCode" class="font-normal text-muted-color"> ({{ data.unitQuantity }} {{ data.unitCode }})</span>
+                </span>
+            </template>
+        </AppDataTable>
     </div>
 
     <Dialog v-model:visible="dialogVisible" header="Yeni Stok Hareketi" modal style="width: 32rem">

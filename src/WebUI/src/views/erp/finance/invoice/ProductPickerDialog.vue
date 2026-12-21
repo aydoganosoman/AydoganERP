@@ -8,6 +8,7 @@ import { productToLookup, type Product, type ProductLookup } from '@/lib/product
 import { loadCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 
 const visible = defineModel<boolean>('visible', { default: false });
 
@@ -34,6 +35,32 @@ const statusOptions: { value: boolean | undefined; label: string }[] = [
     { value: undefined, label: 'Tümü' },
     { value: false, label: 'Pasif' }
 ];
+
+const pickerColumns = computed<AppTableColumn<Product>[]>(() => {
+    const cols: AppTableColumn<Product>[] = [
+        { key: 'sku', defaultLabel: 'Stok Kodu', width: '9rem', field: 'sku' },
+        { key: 'name', defaultLabel: 'Stok Adı', locked: true, field: 'name' },
+        { key: 'barcode', defaultLabel: 'Barkod', width: '11rem', filterValue: (p) => allBarcodes(p) },
+        { key: 'stockQuantity', defaultLabel: 'Miktar', width: '7rem', align: 'right', field: 'stockQuantity' },
+        { key: 'unitCode', defaultLabel: 'Birim', width: '7rem', format: (p) => unitName(p.unitCode) }
+    ];
+    if (props.priced) {
+        cols.push({
+            key: 'price',
+            defaultLabel: props.incoming ? 'Alış Fiyatı' : 'Satış Fiyatı',
+            width: '9rem',
+            align: 'right',
+            filterValue: (p) => String(props.incoming ? p.purchasePrice : p.salesPrice)
+        });
+    }
+    cols.push({
+        key: 'isActive',
+        defaultLabel: 'Durum',
+        width: '6rem',
+        filterValue: (p) => (p.isActive ? 'Aktif' : 'Pasif')
+    });
+    return cols;
+});
 
 const items = ref<Product[]>([]);
 const selected = ref<Product[]>([]);
@@ -332,11 +359,13 @@ function confirmSelection() {
             </form>
 
             <!-- Product DataTable -->
-            <DataTable
+            <AppDataTable
+                table-key="finance.product-picker"
+                :columns="pickerColumns"
                 v-model:selection="selected"
                 :value="items"
                 dataKey="id"
-                size="small"
+                default-density="small"
                 :loading="loading"
                 lazy
                 paginator
@@ -354,51 +383,38 @@ function confirmSelection() {
                 <template #empty>
                     <div class="text-center text-muted-color py-6">Kriterlere uygun stok bulunamadı.</div>
                 </template>
-                <Column selectionMode="multiple" headerStyle="width: 3rem" />
-                <Column field="sku" header="Stok Kodu" style="width: 9rem">
-                    <template #body="{ data }">
-                        <span class="font-mono text-sm">{{ data.sku }}</span>
-                    </template>
-                </Column>
-                <Column field="name" header="Stok Adı">
-                    <template #body="{ data }">
-                        <div class="font-medium">{{ data.name }}</div>
-                        <div v-if="data.name2" class="text-xs text-muted-color">{{ data.name2 }}</div>
-                    </template>
-                </Column>
-                <Column header="Barkod" style="width: 11rem">
-                    <template #body="{ data }">
-                        <span v-if="primaryBarcode(data)" class="font-mono text-xs">{{ primaryBarcode(data) }}</span>
-                        <span v-else class="text-muted-color">-</span>
-                        <Tag
-                            v-if="(data.barcodes?.length ?? 0) > 1"
-                            v-tooltip.top="allBarcodes(data)"
-                            :value="`+${data.barcodes.length - 1}`"
-                            severity="secondary"
-                            class="ml-1 text-xs"
-                        />
-                    </template>
-                </Column>
-                <Column header="Miktar" class="text-right" style="width: 7rem">
-                    <template #body="{ data }">
-                        <span v-if="data.productType === 1" class="text-muted-color">—</span>
-                        <span v-else :class="{ 'text-red-500 font-medium': data.stockQuantity < 0 }">{{ formatQuantity(data.stockQuantity) }}</span>
-                    </template>
-                </Column>
-                <Column header="Birim" style="width: 7rem">
-                    <template #body="{ data }">{{ unitName(data.unitCode) }}</template>
-                </Column>
-                <Column v-if="priced" :header="incoming ? 'Alış Fiyatı' : 'Satış Fiyatı'" class="text-right" style="width: 9rem">
-                    <template #body="{ data }">
-                        <span class="font-medium">{{ formatMoney(incoming ? data.purchasePrice : data.salesPrice, data.currency) }}</span>
-                    </template>
-                </Column>
-                <Column header="Durum" style="width: 6rem">
-                    <template #body="{ data }">
-                        <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
-                    </template>
-                </Column>
-            </DataTable>
+                <template #leading-columns>
+                    <Column selectionMode="multiple" headerStyle="width: 3rem" :reorderableColumn="false" />
+                </template>
+                <template #cell-sku="{ data }">
+                    <span class="font-mono text-sm">{{ data.sku }}</span>
+                </template>
+                <template #cell-name="{ data }">
+                    <div class="font-medium">{{ data.name }}</div>
+                    <div v-if="data.name2" class="text-xs text-muted-color">{{ data.name2 }}</div>
+                </template>
+                <template #cell-barcode="{ data }">
+                    <span v-if="primaryBarcode(data)" class="font-mono text-xs">{{ primaryBarcode(data) }}</span>
+                    <span v-else class="text-muted-color">-</span>
+                    <Tag
+                        v-if="(data.barcodes?.length ?? 0) > 1"
+                        v-tooltip.top="allBarcodes(data)"
+                        :value="`+${data.barcodes.length - 1}`"
+                        severity="secondary"
+                        class="ml-1 text-xs"
+                    />
+                </template>
+                <template #cell-stockQuantity="{ data }">
+                    <span v-if="data.productType === 1" class="text-muted-color">—</span>
+                    <span v-else :class="{ 'text-red-500 font-medium': data.stockQuantity < 0 }">{{ formatQuantity(data.stockQuantity) }}</span>
+                </template>
+                <template #cell-price="{ data }">
+                    <span class="font-medium">{{ formatMoney(incoming ? data.purchasePrice : data.salesPrice, data.currency) }}</span>
+                </template>
+                <template #cell-isActive="{ data }">
+                    <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+                </template>
+            </AppDataTable>
         </div>
 
         <template #footer>

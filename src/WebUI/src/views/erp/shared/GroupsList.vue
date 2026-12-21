@@ -4,6 +4,14 @@ import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
 import { errorMessage } from '@/lib/einvoice';
 import { activeFilterOptions, fromUsageFlags, toUsageFlags, usageAreaOptions, usageLabel } from '@/lib/classification';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const groupColumns: AppTableColumn[] = [
+    { key: 'name', defaultLabel: 'Ad', locked: true, field: 'name', sortable: true },
+    { key: 'description', defaultLabel: 'Açıklama', field: 'description' },
+    { key: 'usageArea', defaultLabel: 'Kullanım Yeri', filterValue: (r) => usageLabel(r.usageArea) },
+    { key: 'isActive', defaultLabel: 'Durum', filterValue: (r) => (r.isActive ? 'Aktif' : 'Pasif') }
+];
 
 // Groups decide where their categories are offered (kullanım yeri); an unmarked group is offered everywhere.
 const toast = useToast();
@@ -81,27 +89,23 @@ async function remove(id: string) {
             </div>
         </div>
 
-        <DataTable :value="shown" :loading="loading" paginator :rows="20" dataKey="id">
+        <AppDataTable table-key="shared.groups" :columns="groupColumns" :value="shown" :loading="loading" paginator :rows="20" dataKey="id">
             <template #empty><div class="text-center text-muted-color py-6">Grup yok.</div></template>
-            <Column field="name" header="Ad" sortable />
-            <Column field="description" header="Açıklama" />
-            <Column header="Kullanım Yeri">
-                <template #body="{ data }">
-                    <span :class="{ 'text-muted-color': !data.usageArea }">{{ usageLabel(data.usageArea) }}</span>
-                </template>
-            </Column>
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
-                </template>
-            </Column>
-            <Column style="width: 8rem">
-                <template #body="{ data }">
-                    <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
-                    <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove(data.id)" />
-                </template>
-            </Column>
-        </DataTable>
+            <template #cell-usageArea="{ data }">
+                <span :class="{ 'text-muted-color': !data.usageArea }">{{ usageLabel(data.usageArea) }}</span>
+            </template>
+            <template #cell-isActive="{ data }">
+                <Tag :value="data.isActive ? 'Aktif' : 'Pasif'" :severity="data.isActive ? 'success' : 'secondary'" />
+            </template>
+            <template #trailing-columns>
+                <Column style="width: 8rem" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <Button icon="pi pi-pencil" text rounded aria-label="Düzenle" @click="openEdit(data)" />
+                        <Button icon="pi pi-trash" text rounded severity="danger" aria-label="Sil" @click="remove(data.id)" />
+                    </template>
+                </Column>
+            </template>
+        </AppDataTable>
     </div>
 
     <Dialog v-model:visible="dialogVisible" :header="editing ? 'Grubu Düzenle' : 'Yeni Grup'" modal style="width: 28rem">

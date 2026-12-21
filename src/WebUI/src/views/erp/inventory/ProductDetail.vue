@@ -13,6 +13,21 @@ import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
 import { useAuthStore } from '@/stores/auth';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
+
+const unitColumns: AppTableColumn[] = [
+    { key: 'unitCode', defaultLabel: 'Birim', locked: true, minWidth: '14rem' },
+    { key: 'multiplier', defaultLabel: 'Çarpan', minWidth: '9rem' },
+    { key: 'salesPrice', defaultLabel: 'Satış fiyatı', minWidth: '10rem' },
+    { key: 'purchasePrice', defaultLabel: 'Alış fiyatı', minWidth: '10rem' }
+];
+
+const barcodeColumns: AppTableColumn[] = [
+    { key: 'unitId', defaultLabel: 'Birim', minWidth: '12rem' },
+    { key: 'value', defaultLabel: 'Barkod', locked: true, minWidth: '14rem' },
+    { key: 'symbology', defaultLabel: 'Tür', minWidth: '11rem' },
+    { key: 'isPrimary', defaultLabel: 'Asıl', width: '5rem' }
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -500,33 +515,27 @@ async function save() {
                                         Temel birim <b>{{ form.unitCode }}</b> (Genel sekmesi). Koli gibi ek birimlerde çarpan, bir birimin kaç temel birim içerdiğidir; stok temel birimde tutulur.
                                     </p>
                                 </div>
-                                <DataTable v-if="unitRows.length" :value="unitRows" dataKey="id" size="small">
-                                    <Column header="Birim" style="min-width: 14rem">
-                                        <template #body="{ data }">
-                                            <Select v-model="data.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" placeholder="Birim seçin" fluid />
-                                        </template>
-                                    </Column>
-                                    <Column header="Çarpan" style="min-width: 9rem">
-                                        <template #body="{ data }">
-                                            <InputNumber :modelValue="data.multiplier" @update:modelValue="(v: number | null) => setMultiplier(data, v)" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
-                                        </template>
-                                    </Column>
-                                    <Column header="Satış fiyatı" style="min-width: 10rem">
-                                        <template #body="{ data }">
-                                            <InputNumber v-model="data.salesPrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
-                                        </template>
-                                    </Column>
-                                    <Column header="Alış fiyatı" style="min-width: 10rem">
-                                        <template #body="{ data }">
-                                            <InputNumber v-model="data.purchasePrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
-                                        </template>
-                                    </Column>
-                                    <Column style="width: 4rem">
-                                        <template #body="{ data }">
-                                            <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Birimi sil" @click="removeUnit(data)" />
-                                        </template>
-                                    </Column>
-                                </DataTable>
+                                <AppDataTable v-if="unitRows.length" table-key="inventory.product-units" :columns="unitColumns" :value="unitRows" dataKey="id" default-density="small" :enable-quick-filter="false">
+                                    <template #cell-unitCode="{ data }">
+                                        <Select v-model="data.unitCode" :options="unitOptions" optionLabel="label" optionValue="value" filter :loading="unitsLoading" placeholder="Birim seçin" fluid />
+                                    </template>
+                                    <template #cell-multiplier="{ data }">
+                                        <InputNumber :modelValue="data.multiplier" @update:modelValue="(v: number | null) => setMultiplier(data, v)" :min="0" :minFractionDigits="0" :maxFractionDigits="6" locale="tr-TR" fluid />
+                                    </template>
+                                    <template #cell-salesPrice="{ data }">
+                                        <InputNumber v-model="data.salesPrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
+                                    </template>
+                                    <template #cell-purchasePrice="{ data }">
+                                        <InputNumber v-model="data.purchasePrice" :min="0" :minFractionDigits="2" :maxFractionDigits="2" locale="tr-TR" fluid />
+                                    </template>
+                                    <template #trailing-columns>
+                                        <Column style="width: 4rem" :reorderableColumn="false">
+                                            <template #body="{ data }">
+                                                <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Birimi sil" @click="removeUnit(data)" />
+                                            </template>
+                                        </Column>
+                                    </template>
+                                </AppDataTable>
                                 <small v-if="!unitRowsValid" class="text-red-500">Her birimin kodu ve sıfırdan büyük çarpanı olmalı; aynı birim iki kez (temel birim dahil) kullanılamaz.</small>
                                 <div><Button label="Birim ekle" icon="pi pi-plus" size="small" severity="secondary" @click="addUnit" /></div>
                             </section>
@@ -536,41 +545,35 @@ async function save() {
                                     <h3 class="text-lg font-semibold m-0">Barkodlar</h3>
                                     <p class="text-sm text-muted-color m-0">Her birimin bir veya daha fazla barkodu olabilir; barkod şirket içinde tek ürüne ait olmalı. Her birimde bir barkod asıldır.</p>
                                 </div>
-                                <DataTable v-if="barcodeRows.length" :value="barcodeRows" size="small">
-                                    <Column header="Birim" style="min-width: 12rem">
-                                        <template #body="{ data }">
-                                            <Select :modelValue="data.unitId ?? BASE_UNIT" :options="barcodeUnitOptions" optionLabel="label" optionValue="id" fluid @update:modelValue="(v: string) => (data.unitId = v === BASE_UNIT ? null : v)" />
+                                <AppDataTable v-if="barcodeRows.length" table-key="inventory.product-barcodes" :columns="barcodeColumns" :value="barcodeRows" default-density="small" :enable-quick-filter="false">
+                                    <template #cell-unitId="{ data }">
+                                        <Select :modelValue="data.unitId ?? BASE_UNIT" :options="barcodeUnitOptions" optionLabel="label" optionValue="id" fluid @update:modelValue="(v: string) => (data.unitId = v === BASE_UNIT ? null : v)" />
+                                    </template>
+                                    <template #cell-value="{ data }">
+                                        <InputText v-model="data.value" maxlength="100" fluid />
+                                        <template v-if="data.symbology === 0 && gs1Hint(data.value)">
+                                            <div v-if="gs1Hint(data.value)!.valid" class="mt-1">
+                                                <Button :label="`Geçerli ${gs1Hint(data.value)!.label}: türü ayarla`" link size="small" class="p-0" @click="data.symbology = gs1Hint(data.value)!.symbology" />
+                                            </div>
+                                            <small v-else class="block mt-1 text-orange-500">{{ gs1Hint(data.value)!.label }} ise kontrol hanesi tutmuyor.</small>
                                         </template>
-                                    </Column>
-                                    <Column header="Barkod" style="min-width: 14rem">
-                                        <template #body="{ data }">
-                                            <InputText v-model="data.value" maxlength="100" fluid />
-                                            <template v-if="data.symbology === 0 && gs1Hint(data.value)">
-                                                <div v-if="gs1Hint(data.value)!.valid" class="mt-1">
-                                                    <Button :label="`Geçerli ${gs1Hint(data.value)!.label}: türü ayarla`" link size="small" class="p-0" @click="data.symbology = gs1Hint(data.value)!.symbology" />
-                                                </div>
-                                                <small v-else class="block mt-1 text-orange-500">{{ gs1Hint(data.value)!.label }} ise kontrol hanesi tutmuyor.</small>
+                                    </template>
+                                    <template #cell-symbology="{ data }">
+                                        <Select v-model="data.symbology" :options="barcodeSymbologies" optionLabel="label" optionValue="value" fluid />
+                                    </template>
+                                    <template #cell-isPrimary="{ data }">
+                                        <Checkbox :modelValue="data.isPrimary" binary @update:modelValue="data.isPrimary ? (data.isPrimary = false) : makePrimary(data)" />
+                                    </template>
+                                    <template #trailing-columns>
+                                        <Column style="width: 9rem" :reorderableColumn="false">
+                                            <template #body="{ data }">
+                                                <Button icon="pi pi-bolt" text rounded v-tooltip.top="'Türe göre barkod üret'" aria-label="Barkod üret" :loading="generating === data" @click="generateBarcode(data)" />
+                                                <Button icon="pi pi-eye" text rounded v-tooltip.top="'Önizle / etiket'" aria-label="Önizle" :disabled="!data.value.trim()" @click="showLabel(data)" />
+                                                <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Barkodu sil" @click="removeBarcode(data)" />
                                             </template>
-                                        </template>
-                                    </Column>
-                                    <Column header="Tür" style="min-width: 11rem">
-                                        <template #body="{ data }">
-                                            <Select v-model="data.symbology" :options="barcodeSymbologies" optionLabel="label" optionValue="value" fluid />
-                                        </template>
-                                    </Column>
-                                    <Column header="Asıl" style="width: 5rem">
-                                        <template #body="{ data }">
-                                            <Checkbox :modelValue="data.isPrimary" binary @update:modelValue="data.isPrimary ? (data.isPrimary = false) : makePrimary(data)" />
-                                        </template>
-                                    </Column>
-                                    <Column style="width: 9rem">
-                                        <template #body="{ data }">
-                                            <Button icon="pi pi-bolt" text rounded v-tooltip.top="'Türe göre barkod üret'" aria-label="Barkod üret" :loading="generating === data" @click="generateBarcode(data)" />
-                                            <Button icon="pi pi-eye" text rounded v-tooltip.top="'Önizle / etiket'" aria-label="Önizle" :disabled="!data.value.trim()" @click="showLabel(data)" />
-                                            <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Barkodu sil" @click="removeBarcode(data)" />
-                                        </template>
-                                    </Column>
-                                </DataTable>
+                                        </Column>
+                                    </template>
+                                </AppDataTable>
                                 <div><Button label="Barkod ekle" icon="pi pi-plus" size="small" severity="secondary" @click="addBarcode" /></div>
                             </section>
                         </fieldset>

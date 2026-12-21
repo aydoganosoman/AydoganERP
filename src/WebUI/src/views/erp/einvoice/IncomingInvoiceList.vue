@@ -7,7 +7,16 @@ import api from '@/lib/axios';
 import { useAuthStore } from '@/stores/auth';
 import PurchaseImportDialog from '@/components/einvoice/PurchaseImportDialog.vue';
 import ListToolbar from '@/components/list/ListToolbar.vue';
+import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import PeriodFilter from '@/components/list/PeriodFilter.vue';
+
+const incomingInvoiceColumns: AppTableColumn[] = [
+    { key: 'documentNumber', defaultLabel: 'Belge No', locked: true, field: 'documentNumber' },
+    { key: 'senderName', defaultLabel: 'Satıcı', filterValue: (r) => `${r.senderName ?? ''} ${r.senderTaxNumber ?? ''}` },
+    { key: 'issueDate', defaultLabel: 'Fatura / Geliş', filterValue: (r) => `${formatDate(r.issueDate)} ${formatDateTime(r.receivedAt)}` },
+    { key: 'payableAmount', defaultLabel: 'Tutar', align: 'right', filterValue: (r) => String(r.payableAmount ?? '') },
+    { key: 'status', defaultLabel: 'Durum', filterValue: (r) => statusWord(incomingStatuses, r.status).label }
+];
 import { currentPageReportTemplate, paginatorTemplate, rowsPerPageOptions, useServerList } from '@/composables/useServerList';
 import { defaultPeriod, type Period } from '@/lib/period';
 import {
@@ -240,69 +249,78 @@ function bulkAccept() {
             </template>
         </ListToolbar>
 
-        <DataTable v-model:selection="selection" :value="rows" :loading="loading" lazy paginator :rows="pageSize" :first="first" :totalRecords="total"
-            :rowsPerPageOptions="rowsPerPageOptions" :paginatorTemplate="paginatorTemplate" :currentPageReportTemplate="currentPageReportTemplate"
-            dataKey="id" rowHover @page="list.onPage">
+        <AppDataTable
+            table-key="einvoice.incoming-invoices"
+            :columns="incomingInvoiceColumns"
+            v-model:selection="selection"
+            :value="rows"
+            :loading="loading"
+            lazy
+            paginator
+            :rows="pageSize"
+            :first="first"
+            :totalRecords="total"
+            :rowsPerPageOptions="rowsPerPageOptions"
+            :paginatorTemplate="paginatorTemplate"
+            :currentPageReportTemplate="currentPageReportTemplate"
+            dataKey="id"
+            rowHover
+            @page="list.onPage"
+        >
             <template #empty>
                 <div class="text-center text-muted-color py-6">Bu ölçütlere uyan gelen fatura yok.</div>
             </template>
-            <Column selectionMode="multiple" headerStyle="width: 3rem" />
-            <Column header="Belge No">
-                <template #body="{ data }">
-                    <div class="font-medium">{{ data.documentNumber }}</div>
-                    <div class="text-xs text-muted-color">{{ profileLabels[data.profile] ?? data.profile }}<template v-if="data.invoiceTypeCode"> · {{ data.invoiceTypeCode }}</template></div>
-                </template>
-            </Column>
-            <Column header="Satıcı">
-                <template #body="{ data }">
-                    <div>{{ data.senderName }}</div>
-                    <div class="text-xs text-muted-color">{{ data.senderTaxNumber }}</div>
-                </template>
-            </Column>
-            <Column header="Fatura / Geliş">
-                <template #body="{ data }">
-                    <div>{{ formatDate(data.issueDate) }}</div>
-                    <div class="text-xs text-muted-color">{{ formatDateTime(data.receivedAt) }}</div>
-                </template>
-            </Column>
-            <Column header="Tutar" class="text-right">
-                <template #body="{ data }">
-                    <div class="font-medium">{{ formatMoney(data.payableAmount, data.currency) }}</div>
-                    <div class="text-xs text-muted-color">KDV {{ formatMoney(data.taxTotal, data.currency) }}</div>
-                </template>
-            </Column>
-            <Column header="Durum">
-                <template #body="{ data }">
-                    <Tag :value="statusWord(incomingStatuses, data.status).label" :severity="statusWord(incomingStatuses, data.status).severity" />
-                    <div v-if="daysLeft(data)" class="text-xs text-orange-500 mt-1">{{ daysLeft(data) }}</div>
-                    <div v-if="data.answerReason" class="text-xs text-muted-color mt-1">{{ data.answerReason }}</div>
-                    <div v-else-if="data.detail" class="text-xs text-muted-color mt-1">{{ data.detail }}</div>
-                </template>
-            </Column>
-            <Column style="width: 16rem">
-                <template #body="{ data }">
-                    <div class="flex justify-end">
-                        <template v-if="data.canAnswer && canAnswer">
-                            <Button v-tooltip.left="'Kabul et'" icon="pi pi-check" text rounded severity="success"
-                                :loading="busy === `${data.id}:accept`" aria-label="Kabul et" @click="accept(data)" />
-                            <Button v-tooltip.left="'Reddet'" icon="pi pi-times" text rounded severity="danger"
-                                :loading="busy === `${data.id}:reject`" aria-label="Reddet" @click="openReject(data)" />
-                        </template>
-                        <Button v-tooltip.left="'Durumu yenile'" icon="pi pi-refresh" text rounded
-                            :loading="busy === `${data.id}:refresh`" aria-label="Durumu yenile" @click="act(data, 'refresh', 'Durum yenilenemedi')" />
-                        <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded
-                            :loading="busy === `${data.id}:pdf`" aria-label="PDF indir" @click="act(data, 'pdf', 'PDF indirilemedi')" />
-                        <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded
-                            :loading="busy === `${data.id}:xml`" aria-label="XML indir" @click="act(data, 'xml', 'XML indirilemedi')" />
-                        <Button v-if="data.purchaseInvoiceId" v-tooltip.left="'Alış faturasını aç'" icon="pi pi-external-link" text rounded
-                            severity="success" aria-label="Alış faturasını aç" @click="recordPurchase(data)" />
-                        <Button v-else-if="canRecordPurchase && data.status !== 4 && data.status !== 5" v-tooltip.left="'Alış faturası olarak kaydet'"
-                            icon="pi pi-file-import" text rounded
-                            aria-label="Alış faturası olarak kaydet" @click="recordPurchase(data)" />
-                    </div>
-                </template>
-            </Column>
-        </DataTable>
+            <template #leading-columns>
+                <Column selectionMode="multiple" headerStyle="width: 3rem" :reorderableColumn="false" />
+            </template>
+            <template #cell-documentNumber="{ data }">
+                <div class="font-medium">{{ data.documentNumber }}</div>
+                <div class="text-xs text-muted-color">{{ profileLabels[data.profile] ?? data.profile }}<template v-if="data.invoiceTypeCode"> · {{ data.invoiceTypeCode }}</template></div>
+            </template>
+            <template #cell-senderName="{ data }">
+                <div>{{ data.senderName }}</div>
+                <div class="text-xs text-muted-color">{{ data.senderTaxNumber }}</div>
+            </template>
+            <template #cell-issueDate="{ data }">
+                <div>{{ formatDate(data.issueDate) }}</div>
+                <div class="text-xs text-muted-color">{{ formatDateTime(data.receivedAt) }}</div>
+            </template>
+            <template #cell-payableAmount="{ data }">
+                <div class="font-medium">{{ formatMoney(data.payableAmount, data.currency) }}</div>
+                <div class="text-xs text-muted-color">KDV {{ formatMoney(data.taxTotal, data.currency) }}</div>
+            </template>
+            <template #cell-status="{ data }">
+                <Tag :value="statusWord(incomingStatuses, data.status).label" :severity="statusWord(incomingStatuses, data.status).severity" />
+                <div v-if="daysLeft(data)" class="text-xs text-orange-500 mt-1">{{ daysLeft(data) }}</div>
+                <div v-if="data.answerReason" class="text-xs text-muted-color mt-1">{{ data.answerReason }}</div>
+                <div v-else-if="data.detail" class="text-xs text-muted-color mt-1">{{ data.detail }}</div>
+            </template>
+            <template #trailing-columns>
+                <Column style="width: 16rem" :reorderableColumn="false">
+                    <template #body="{ data }">
+                        <div class="flex justify-end">
+                            <template v-if="data.canAnswer && canAnswer">
+                                <Button v-tooltip.left="'Kabul et'" icon="pi pi-check" text rounded severity="success"
+                                    :loading="busy === `${data.id}:accept`" aria-label="Kabul et" @click="accept(data)" />
+                                <Button v-tooltip.left="'Reddet'" icon="pi pi-times" text rounded severity="danger"
+                                    :loading="busy === `${data.id}:reject`" aria-label="Reddet" @click="openReject(data)" />
+                            </template>
+                            <Button v-tooltip.left="'Durumu yenile'" icon="pi pi-refresh" text rounded
+                                :loading="busy === `${data.id}:refresh`" aria-label="Durumu yenile" @click="act(data, 'refresh', 'Durum yenilenemedi')" />
+                            <Button v-tooltip.left="'PDF'" icon="pi pi-file-pdf" text rounded
+                                :loading="busy === `${data.id}:pdf`" aria-label="PDF indir" @click="act(data, 'pdf', 'PDF indirilemedi')" />
+                            <Button v-tooltip.left="'XML'" icon="pi pi-code" text rounded
+                                :loading="busy === `${data.id}:xml`" aria-label="XML indir" @click="act(data, 'xml', 'XML indirilemedi')" />
+                            <Button v-if="data.purchaseInvoiceId" v-tooltip.left="'Alış faturasını aç'" icon="pi pi-external-link" text rounded
+                                severity="success" aria-label="Alış faturasını aç" @click="recordPurchase(data)" />
+                            <Button v-else-if="canRecordPurchase && data.status !== 4 && data.status !== 5" v-tooltip.left="'Alış faturası olarak kaydet'"
+                                icon="pi pi-file-import" text rounded
+                                aria-label="Alış faturası olarak kaydet" @click="recordPurchase(data)" />
+                        </div>
+                    </template>
+                </Column>
+            </template>
+        </AppDataTable>
 
         <PurchaseImportDialog :invoice="importing" @close="importing = null" @recorded="recorded" />
 
