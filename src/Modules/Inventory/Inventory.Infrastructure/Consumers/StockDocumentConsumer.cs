@@ -20,12 +20,14 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     public Task Consume(ConsumeContext<InvoiceIssuedIntegrationEvent> context)
     {
         var m = context.Message;
+        // In Turkish e-Fatura, an outgoing IADE is issued by us to return goods to a supplier (Alıştan İade -> stock out),
+        // and an incoming IADE is received from a customer returning goods to us (Satıştan İade -> stock in).
         var type = (m.Incoming, m.IsReturn) switch
         {
             (false, false) => StockMovementType.Sale,
-            (false, true) => StockMovementType.ReturnFromCustomer,
+            (false, true) => StockMovementType.ReturnToSupplier,
             (true, false) => StockMovementType.Purchase,
-            (true, true) => StockMovementType.ReturnToSupplier
+            (true, true) => StockMovementType.ReturnFromCustomer
         };
 
         Enter(m.TenantId, m.CompanyId);

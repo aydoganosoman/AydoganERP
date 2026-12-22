@@ -23,4 +23,5 @@ public record InvoiceListFilter(
     decimal? MaxTotal = null,
     Guid? CategoryId = null,
     Guid? FolderId = null,
-    IReadOnlyList<Guid>? TagIds = null);
+    IReadOnlyList<Guid>? TagIds = null,
+    bool? IsReturn = null);

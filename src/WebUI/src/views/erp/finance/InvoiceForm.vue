@@ -30,9 +30,12 @@ const issuing = ref(false);
 const supplierDocumentNumber = ref('');
 const activeTab = ref('info');
 
-const invoiceTypeOptions = [
-    { label: 'Satış Faturası', value: 0 },
-    { label: 'Alış Faturası', value: 1 }
+type InvoiceMode = 'sale' | 'purchase' | 'purchase-return' | 'sales-return';
+const invoiceModeOptions: { label: string; value: InvoiceMode }[] = [
+    { label: 'Satış Faturası', value: 'sale' },
+    { label: 'Alış Faturası', value: 'purchase' },
+    { label: 'Alıştan İade Faturası (Giden İade)', value: 'purchase-return' },
+    { label: 'Satıştan İade Faturası (Gelen İade)', value: 'sales-return' }
 ];
 const documentTypeOptions = [
     { label: 'Kağıt / Elektronik Değil', value: 0 },
@@ -79,15 +82,17 @@ const today = () => todayInTurkey();
 const nowTime = () => timeInTurkey();
 
 function emptyForm() {
+    const initialType = Number(route.query.invoiceType) === 1 ? 1 : 0;
+    const initialKind = Number(route.query.kind) === 2 ? 2 : 1;
     return {
-        // Opened from the Purchase tab of the list, a new invoice is a purchase one.
-        invoiceType: Number(route.query.invoiceType) === 1 ? 1 : 0,
+        // Opened from the Purchase or Return tabs of the list, a new invoice starts in that mode.
+        invoiceType: initialType,
         invoiceDate: today(),
         issueTime: nowTime(),
         dueDate: '',
         documentType: 1,
         scenario: 1 as number | null,
-        kind: 1,
+        kind: initialKind,
         currency: 0,
         exchangeRate: 1,
         returnInvoiceNumber: '',
@@ -130,19 +135,86 @@ const lineDefaults = computed<Partial<EditableLine>>(() => ({
         : {})
 }));
 
-onMounted(async () => {
+async function initForm() {
     if (!isNew.value) {
         await load();
         return;
     }
+    invoice.value = null;
+    supplierDocumentNumber.value = '';
     const d = await companyDefaultsReady;
     if (!isNew.value) return;
+
+    const returnOf = typeof route.query.returnOf === 'string' ? route.query.returnOf : null;
+    if (returnOf) {
+        await prefillReturnOf(returnOf);
+        return;
+    }
+
+    form.value = emptyForm();
     form.value.currency = d.defaultCurrency;
-    form.value.scenario = d.defaultInvoiceScenario;
+    // GİB requires Temel Fatura (Basic = 1) for outgoing return e-invoices.
+    form.value.scenario = form.value.invoiceType === 0 && form.value.kind === 2 ? 1 : d.defaultInvoiceScenario;
     for (const line of form.value.lines) {
         if (!line.description && !line.productId) Object.assign(line, lineDefaults.value);
     }
-});
+}
+
+onMounted(initForm);
+watch(
+    () => [route.params.id, route.query.returnOf] as const,
+    () => {
+        void initForm();
+    }
+);
+
+async function prefillReturnOf(sourceId: string) {
+    try {
+        const { data } = await api.get(`/finance/invoices/${sourceId}`);
+        // Returning a sale (Outgoing -> 0) creates a Sales Return (Incoming -> 1, Return -> 2);
+        // returning a purchase (Incoming -> 1) creates a Purchase Return (Outgoing -> 0, Return -> 2).
+        const targetType = data.invoiceType === 0 ? 1 : 0;
+        form.value = {
+            ...emptyForm(),
+            invoiceType: targetType,
+            documentType: data.documentType,
+            scenario: targetType === 0 && data.documentType === 1 ? 1 : data.scenario,
+            kind: 2,
+            currency: data.currency,
+            exchangeRate: data.exchangeRate,
+            returnInvoiceNumber: data.documentNumber ?? '',
+            returnInvoiceDate: dateOf(data.invoiceDate),
+            customerId: data.customerId ?? null,
+            party: { ...emptyParty(), ...Object.fromEntries(Object.entries(data.party ?? {}).map(([k, v]) => [k, v ?? ''])) } as DocumentParty,
+            notes: data.documentNumber ? `${data.documentNumber} numaralı faturanın iadesi` : '',
+            lines: (data.lines ?? []).map((l: any) => ({
+                productId: l.productId ?? null,
+                productCode: l.productCode ?? '',
+                barcode: l.barcode ?? '',
+                description: l.description,
+                unitCode: l.unitCode,
+                quantity: l.quantity,
+                unitPrice: l.unitPrice,
+                discountRate: l.discountRate ?? 0,
+                discounts:
+                    Array.isArray(l.discounts) && l.discounts.length > 0
+                        ? l.discounts.map((d: any) => ({ type: d.type, value: d.value }))
+                        : l.discountRate > 0
+                          ? [{ type: 0 as const, value: l.discountRate }]
+                          : [],
+                vatRate: l.vatRate,
+                vatExemptionCode: l.vatExemptionCode ?? '',
+                vatExemptionReason: l.vatExemptionReason ?? '',
+                withholdingCode: l.withholdingCode ?? '',
+                withholdingRate: l.withholdingRate ?? null,
+                note: l.note ?? '',
+                customsCode: l.customsCode ?? ''
+            }))
+        };
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Kaynak fatura okunamadı', detail: errorMessage(error), life: 5000 });
+    }
+}
 
 const dateOf = (value: string | null | undefined) => value?.split('T')[0] ?? '';
 
@@ -214,18 +286,73 @@ async function load() {
 
 const isDraft = computed(() => !invoice.value || invoice.value.status === 0);
 const isOutgoing = computed(() => form.value.invoiceType === 0);
-
-// Lines already picked from product cards keep the prices of the direction they were picked in.
-const directionWarning = ref(false);
-watch(
-    () => form.value.invoiceType,
-    () => {
-        directionWarning.value = isNew.value && form.value.lines.some((l) => l.productId);
-    }
-);
 const isEInvoice = computed(() => form.value.documentType === 1);
 const isReturn = computed(() => form.value.kind === 2);
 const isWithholding = computed(() => form.value.kind === 3);
+
+// Counterparty and pricing direction:
+// - Sale (Outgoing) & Sales Return (Incoming + Return) deal with Customers at sales price.
+// - Purchase (Incoming) & Purchase Return (Outgoing + Return) deal with Suppliers at purchase price.
+const isPurchaseSide = computed(() => (form.value.invoiceType === 1 && !isReturn.value) || (form.value.invoiceType === 0 && isReturn.value));
+
+const invoiceMode = computed<InvoiceMode>({
+    get() {
+        if (isReturn.value) return isOutgoing.value ? 'purchase-return' : 'sales-return';
+        return isOutgoing.value ? 'sale' : 'purchase';
+    },
+    set(mode) {
+        if (mode === 'sale') {
+            form.value.invoiceType = 0;
+            if (form.value.kind === 2) form.value.kind = 1;
+        } else if (mode === 'purchase') {
+            form.value.invoiceType = 1;
+            if (form.value.kind === 2) form.value.kind = 1;
+        } else if (mode === 'purchase-return') {
+            form.value.invoiceType = 0;
+            form.value.kind = 2;
+            if (form.value.documentType === 1) form.value.scenario = 1;
+        } else {
+            form.value.invoiceType = 1;
+            form.value.kind = 2;
+        }
+    }
+});
+
+const invoiceCategoryLabel = computed(() => {
+    switch (invoiceMode.value) {
+        case 'purchase-return':
+            return 'Alıştan İade Faturası';
+        case 'sales-return':
+            return 'Satıştan İade Faturası';
+        case 'purchase':
+            return 'Alış Faturası';
+        default:
+            return 'Satış Faturası';
+    }
+});
+
+const canCreateReturn = computed(
+    () => !isNew.value && invoice.value?.status === 1 && !isReturn.value && auth.hasPermission('finance.create')
+);
+
+function createReturnInvoice() {
+    if (!invoice.value?.id) return;
+    router.push({ name: 'invoice-new', query: { returnOf: invoice.value.id } });
+}
+
+// Lines already picked from product cards keep the prices of the direction they were picked in.
+const directionWarning = ref(false);
+watch(isPurchaseSide, () => {
+    directionWarning.value = isNew.value && form.value.lines.some((l) => l.productId);
+});
+watch(
+    () => [form.value.invoiceType, form.value.documentType, form.value.kind] as const,
+    ([type, docType, kind]) => {
+        if (isDraft.value && type === 0 && docType === 1 && kind === 2) {
+            form.value.scenario = 1;
+        }
+    }
+);
 // An export: the customer abroad is the buyer here; the e-document itself goes to the customs administration.
 const isExport = computed(() => isOutgoing.value && isEInvoice.value && form.value.scenario === 4);
 // Choosing the export scenario turns the draft into what GİB accepts for one: an exemption invoice without VAT.
@@ -562,7 +689,9 @@ function cancelInvoice() {
     <div class="card">
         <div class="flex justify-between items-center mb-4">
             <div>
-                <h2 class="text-2xl font-bold">{{ isNew ? 'Yeni Fatura' : `Fatura: ${invoice?.documentNumber ?? 'Taslak'}` }}</h2>
+                <h2 class="text-2xl font-bold">
+                    {{ isNew ? `Yeni ${invoiceCategoryLabel}` : `${invoiceCategoryLabel}: ${invoice?.documentNumber ?? 'Taslak'}` }}
+                </h2>
                 <span v-if="invoice" class="text-sm text-gray-500">
                     {{ statusLabel }}<template v-if="invoice.ettn"> · ETTN: {{ invoice.ettn }}</template>
                 </span>
@@ -572,10 +701,11 @@ function cancelInvoice() {
             </div>
             <div class="flex gap-2 items-center">
                 <Button label="Geri" icon="pi pi-arrow-left" text @click="router.push({ name: 'invoices' })" />
+                <Button v-if="canCreateReturn" label="İade Faturası Oluştur" icon="pi pi-replay" outlined @click="createReturnInvoice" />
                 <Button v-if="canCompleteStock" label="Stok hareketini tamamla" icon="pi pi-box" outlined :loading="completingStock" @click="completeStock(String(route.params.id))" />
                 <Button v-if="canCancel" label="İptal Et" icon="pi pi-ban" severity="danger" outlined :loading="cancelling" @click="cancelInvoice" />
                 <Button v-if="isDraft" label="Kaydet" icon="pi pi-save" :loading="saving" @click="save" />
-                <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" placeholder="Tedarikçi belge no" />
+                <InputText v-if="!isNew && isDraft && form.invoiceType === 1" v-model="supplierDocumentNumber" :placeholder="isReturn ? 'Müşteri iade belge no' : 'Tedarikçi belge no'" />
                 <Button v-if="!isNew && isDraft" :label="form.invoiceType === 1 ? 'Faturayı İşle' : 'Fatura Kes'" icon="pi pi-send" severity="success" :loading="issuing" :disabled="invoice?.issueProblems?.length > 0" @click="issueInvoice" />
             </div>
         </div>
@@ -603,8 +733,8 @@ function cancelInvoice() {
                         <!-- Buyer (seller on a purchase) -->
                         <div>
                             <Message v-if="taxpayerNote && isDraft" :severity="taxpayerNote.severity" class="mb-3">{{ taxpayerNote.text }}</Message>
-                            <PartyPicker v-model:party="form.party" v-model:customerId="form.customerId" :customerType="form.invoiceType === 0 ? 0 : 1"
-                                :title="isOutgoing ? 'Alıcı' : 'Satıcı'" :showAlias="isEInvoice && isOutgoing && !isExport" :foreign="isExport" :aliasKind="1"
+                            <PartyPicker v-model:party="form.party" v-model:customerId="form.customerId" :customerType="isPurchaseSide ? 1 : 0"
+                                :title="isPurchaseSide ? 'Tedarikçi' : 'Müşteri'" :showAlias="isEInvoice && isOutgoing && !isExport" :foreign="isExport" :aliasKind="1"
                                 :extraAliases="taxpayer?.aliases ?? []" :lookingUp="lookingUp" :disabled="!isDraft" :required="isOutgoing"
                                 @selected="onCustomerSelected" @taxNumberEntered="lookUpTaxpayer" />
                         </div>
@@ -612,8 +742,8 @@ function cancelInvoice() {
                         <!-- Date, time, scenario and type -->
                         <div class="grid grid-cols-2 gap-3 content-start">
                             <div v-if="isNew" class="flex flex-col gap-1 col-span-2">
-                                <label class="font-semibold text-sm">Fatura Yönü</label>
-                                <Select v-model="form.invoiceType" :options="invoiceTypeOptions" optionLabel="label" optionValue="value" />
+                                <label class="font-semibold text-sm">Fatura Türü</label>
+                                <Select v-model="invoiceMode" :options="invoiceModeOptions" optionLabel="label" optionValue="value" />
                             </div>
                             <div class="flex flex-col gap-1">
                                 <label class="font-semibold text-sm">Fatura Tarihi</label>
@@ -701,7 +831,7 @@ function cancelInvoice() {
                     <Message v-if="directionWarning && isDraft" severity="warn" closable class="mb-3" @close="directionWarning = false">
                         Fatura yönü değişti, mevcut satırların fiyat ve KDV'si önceki yöne göre dolduruldu ve değişmedi. Satırları kontrol edip gerekirse düzeltin.
                     </Message>
-                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="!isOutgoing" :linkOnly="!isOutgoing && !!invoice?.ettn" :withholding="isWithholding" :exported="isExport" :lineDefaults="lineDefaults" />
+                    <DocumentLinesGrid v-model="form.lines" :disabled="!isDraft" :amounts="totals.lines" :incoming="isPurchaseSide" :linkOnly="!isOutgoing && !!invoice?.ettn" :withholding="isWithholding" :exported="isExport" :lineDefaults="lineDefaults" />
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                         <div class="flex flex-col gap-3">
