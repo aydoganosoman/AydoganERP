@@ -41,6 +41,7 @@ const list = useServerList<InvoiceSummary, InvoiceFilters>({
     url: '/finance/invoices',
     filters: () => ({
         invoiceType: 0,
+        isReturn: false,
         period: defaultPeriod(),
         q: '',
         status: null,
@@ -59,6 +60,7 @@ const list = useServerList<InvoiceSummary, InvoiceFilters>({
 });
 type InvoiceFilters = {
     invoiceType: number;
+    isReturn: boolean;
     period: Period;
     q: string;
     status: number | null;
@@ -77,6 +79,33 @@ type InvoiceFilters = {
 const { rows, total, loading, first, pageSize, filters, selection } = list;
 const detailCount = computed(() => list.countChanged(['eDocumentStatus', 'documentType', 'scenario', 'kind', 'currency', 'minTotal', 'maxTotal', 'categoryId', 'folderId', 'tagIds']));
 const isOutgoing = computed(() => filters.invoiceType === 0);
+
+type InvoiceTabKey = 'sales' | 'purchase' | 'sales-return' | 'purchase-return';
+const activeTab = computed<InvoiceTabKey>(() => {
+    if (filters.isReturn) return filters.invoiceType === 0 ? 'purchase-return' : 'sales-return';
+    return filters.invoiceType === 0 ? 'sales' : 'purchase';
+});
+
+const newInvoiceLabel = computed(() => {
+    switch (activeTab.value) {
+        case 'purchase-return':
+            return 'Yeni Alıştan İade';
+        case 'sales-return':
+            return 'Yeni Satıştan İade';
+        default:
+            return 'Yeni Fatura';
+    }
+});
+
+function openNewInvoice() {
+    router.push({
+        name: 'invoice-new',
+        query: {
+            invoiceType: String(filters.invoiceType),
+            ...(filters.isReturn ? { kind: '2' } : {})
+        }
+    });
+}
 
 const busy = ref<string | null>(null);
 const canClassify = computed(() => auth.hasPermission('finance.update'));
@@ -129,7 +158,10 @@ const columns: AppTableColumn<InvoiceSummary>[] = [
 onMounted(list.load);
 
 function onTab(value: string | number) {
-    filters.invoiceType = Number(value);
+    const tab = String(value) as InvoiceTabKey;
+    filters.invoiceType = tab === 'sales' || tab === 'purchase-return' ? 0 : 1;
+    filters.isReturn = tab === 'sales-return' || tab === 'purchase-return';
+    filters.kind = null;
     list.apply();
 }
 
@@ -259,13 +291,15 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
     <div class="card">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-2xl font-bold">Faturalar</h2>
-            <Button label="Yeni Fatura" icon="pi pi-plus" @click="router.push({ name: 'invoice-new', query: { invoiceType: filters.invoiceType } })" />
+            <Button :label="newInvoiceLabel" icon="pi pi-plus" @click="openNewInvoice" />
         </div>
 
-        <Tabs :value="filters.invoiceType" @update:value="onTab">
+        <Tabs :value="activeTab" @update:value="onTab">
             <TabList>
-                <Tab :value="0">Satış Faturaları</Tab>
-                <Tab :value="1">Alış Faturaları</Tab>
+                <Tab value="sales">Satış Faturaları</Tab>
+                <Tab value="purchase">Alış Faturaları</Tab>
+                <Tab value="sales-return">Satıştan İade</Tab>
+                <Tab value="purchase-return">Alıştan İade</Tab>
             </TabList>
         </Tabs>
 

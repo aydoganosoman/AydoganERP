@@ -28,6 +28,10 @@ public static class InvoiceList
             query = query.Where(i => i.Scenario == filter.Scenario.Value);
         if (filter.Kind.HasValue)
             query = query.Where(i => i.Kind == filter.Kind.Value);
+        if (filter.IsReturn.HasValue)
+            query = filter.IsReturn.Value
+                ? query.Where(i => i.Kind == InvoiceKind.Return)
+                : query.Where(i => i.Kind != InvoiceKind.Return);
         if (filter.Currency.HasValue)
             query = query.Where(i => i.Currency == filter.Currency.Value);
         if (filter.MinTotal.HasValue)
@@ -158,7 +162,13 @@ public static class InvoiceList
 
     public static readonly IReadOnlyList<CsvColumn<InvoiceSummaryDto>> CsvColumns =
     [
-        new("Fatura Yönü", i => i.InvoiceType == InvoiceType.Outgoing ? "Satış" : "Alış"),
+        new("Fatura Yönü", i => (i.InvoiceType, i.Kind == InvoiceKind.Return) switch
+        {
+            (InvoiceType.Outgoing, true) => "Alıştan İade",
+            (InvoiceType.Incoming, true) => "Satıştan İade",
+            (InvoiceType.Outgoing, false) => "Satış",
+            _ => "Alış"
+        }),
         new("Belge Tipi", i => DocumentTypes.GetValueOrDefault(i.DocumentType)),
         new("Fatura No", i => i.DocumentNumber),
         new("Fatura Tarihi", i => CsvExport.Date(TurkeyTime.FromUtc(i.InvoiceDate)), false),
