@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AydoganERP API Kılavuzu</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --header-bg: #0f172a;
+      --header-text: #f8fafc;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --get: #0284c7;
+      --get-bg: #e0f2fe;
+      --post: #059669;
+      --post-bg: #d1fae5;
+      --put: #d97706;
+      --put-bg: #fef3c7;
+      --patch: #7c3aed;
+      --patch-bg: #ede9fe;
+      --delete: #dc2626;
+      --delete-bg: #fee2e2;
+      --ok: #16a34a;
+      --ok-bg: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --err: #dc2626;
+      --err-bg: #fee2e2;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre, textarea.mono { font-family: var(--font-mono); }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--header-text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-sm);
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .version-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .health-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .health-badge:hover { background: rgba(255, 255, 255, 0.14); }
+    .health-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .health-badge.ok .health-dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .health-badge.err .health-dot { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); }
+
+    .spec-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-decoration: none;
+    }
+    .spec-link:hover { background: rgba(255, 255, 255, 0.16); text-decoration: none; }
+
+    /* Auth bar */
+    .authbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .auth-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .auth-input-wrap {
+      display: flex;
+      align-items: center;
+      flex: 1 1 320px;
+      min-width: 220px;
+      max-width: 560px;
+      position: relative;
+    }
+
+    .auth-input {
+      width: 100%;
+      padding: 7px 66px 7px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .auth-input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .toggle-vis-btn {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 4px;
+    }
+    .toggle-vis-btn:hover { background: var(--surface-muted); color: var(--text); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-muted); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+    .token-claims {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .claim-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+    .claim-pill.ok { background: var(--ok-bg); color: #166534; border-color: #bbf7d0; }
+    .claim-pill.warn { background: var(--warn-bg); color: #92400e; border-color: #fde68a; }
+    .claim-pill.err { background: var(--err-bg); color: #991b1b; border-color: #fecaca; }
+
+    /* Workspace layout */
+    .workspace {
+      display: flex;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .sidebar {
+      width: 340px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 108px);
+      position: sticky;
+      top: 59px;
+      transition: width 0.18s ease, margin-left 0.18s ease;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      overflow: hidden;
+      border-right: none;
+    }
+
+    .sidebar-controls {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 32px 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .search-input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .search-kbd {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: var(--font-mono);
+    }
+
+    .method-filters {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .filter-pill:hover { border-color: var(--border-strong); }
+    .filter-pill.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+
+    .nav-scroll {
+      overflow-y: auto;
+      padding: 8px;
+      flex: 1 1 auto;
+    }
+
+    .overview-nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .overview-nav-btn:hover { background: var(--surface-muted); }
+    .overview-nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .group {
+      margin-bottom: 6px;
+    }
+
+    .group-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border: none;
+      background: var(--surface-muted);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: left;
+    }
+    .group-header:hover { background: #e2e8f0; }
+
+    .group-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .group-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .group-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .group-items {
+      margin-top: 3px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 4px;
+    }
+    .group.collapsed .group-items { display: none; }
+
+    .ep-item {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ep-item:hover { background: var(--surface-muted); }
+    .ep-item.active {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+    }
+
+    .ep-item-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .ep-item-path {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ep-item-summary {
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding-left: 2px;
+    }
+
+    /* Method badges */
+    .method-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+      min-width: 48px;
+      letter-spacing: 0.02em;
+    }
+    .method-badge.lg { font-size: 12px; padding: 4px 10px; min-width: 64px; }
+    .m-GET { color: var(--get); background: var(--get-bg); }
+    .m-POST { color: var(--post); background: var(--post-bg); }
+    .m-PUT { color: var(--put); background: var(--put-bg); }
+    .m-PATCH { color: var(--patch); background: var(--patch-bg); }
+    .m-DELETE { color: var(--delete); background: var(--delete-bg); }
+
+    /* Main content */
+    .main {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 22px 26px 48px;
+      max-width: 1160px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #fafbfd;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-body { padding: 16px 18px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 24px; font-weight: 800; color: var(--text); margin-top: 2px; }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .guide-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      background: var(--bg);
+    }
+    .guide-box h3 { margin: 0 0 6px; font-size: 13.5px; }
+    .guide-box p, .guide-box ol { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+    .guide-box ol { padding-left: 18px; }
+
+    /* Endpoint header */
+    .ep-hero {
+      padding: 18px 20px;
+    }
+    .ep-path-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ep-path-text {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      word-break: break-all;
+    }
+    .auth-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-left: auto;
+    }
+    .auth-pill.anon { background: var(--ok-bg); color: #166534; }
+    .auth-pill.secured { background: var(--warn-bg); color: #92400e; }
+
+    .ep-summary {
+      margin: 10px 0 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .ep-desc {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+    .ep-tags {
+      margin-top: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tag-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    /* Tables */
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .param-table th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .param-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .param-table tr:last-child td { border-bottom: none; }
+
+    .req-star { color: var(--err); font-weight: 700; margin-left: 2px; }
+    .in-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .field-input, .field-select {
+      width: 100%;
+      min-width: 140px;
+      padding: 6px 9px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .field-input.mono { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+    .tab-btn {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .json-editor {
+      width: 100%;
+      min-height: 190px;
+      padding: 12px 14px;
+      border: 1px solid #334155;
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .code-block {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 440px;
+    }
+
+    /* Try-it-out bar */
+    .try-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+    }
+    .resolved-url {
+      flex: 1 1 260px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .response-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .status-2xx { background: var(--ok-bg); color: #166534; }
+    .status-4xx { background: var(--warn-bg); color: #92400e; }
+    .status-5xx { background: var(--err-bg); color: #991b1b; }
+
+    .schema-prop-name { font-family: var(--font-mono); font-weight: 600; color: var(--text); }
+    .schema-type { font-family: var(--font-mono); font-size: 11.5px; color: var(--primary); }
+    .schema-meta { font-size: 11px; color: var(--text-muted); }
+
+    .alert {
+      padding: 12px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .alert-err { background: var(--err-bg); border-color: #fecaca; color: #991b1b; }
+    .alert-info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e40af; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h2 { margin: 0; font-size: 15px; }
+    .modal-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .form-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        top: 59px;
+        bottom: 0;
+        left: 0;
+        max-height: none;
+        z-index: 25;
+        box-shadow: 4px 0 20px rgba(15, 23, 42, 0.16);
+      }
+      .main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <button id="toggleSidebarBtn" class="icon-btn" type="button" title="Kenar çubuğunu aç/kapat" aria-label="Kenar çubuğunu aç/kapat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="logo-mark">AE</div>
+      <div>
+        <div class="brand-title">
+          <h1 id="apiTitle">AydoganERP API</h1>
+          <span id="apiVersion" class="version-pill">v1</span>
+        </div>
+        <div class="brand-sub">OpenAPI Etkileşimli Geliştirici Kılavuzu</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="healthBadge" class="health-badge" type="button" title="/health durumunu yenile">
+        <span class="health-dot"></span>
+        <span id="healthText">Sağlık kontrol ediliyor...</span>
+      </button>
+      <a class="spec-link" href="/openapi/v1.json" target="_blank" rel="noopener">
+        <span>/openapi/v1.json</span>
+        <span aria-hidden="true">&#8599;</span>
+      </a>
+    </div>
+  </header>
+
+  <section class="authbar" aria-label="Kimlik doğrulama çubuğu">
+    <span class="auth-label">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      JWT Bearer Token
+    </span>
+    <div class="auth-input-wrap">
+      <input id="tokenInput" class="auth-input" type="password" placeholder="Bearer token yapıştırın veya Giriş Yap ile alın..." autocomplete="off" />
+      <button id="toggleTokenVisBtn" class="toggle-vis-btn" type="button">Göster</button>
+    </div>
+    <button id="openLoginBtn" class="btn btn-primary" type="button">Giriş Yap (Login)</button>
+    <button id="clearTokenBtn" class="btn" type="button">Temizle</button>
+    <div id="tokenClaims" class="token-claims"></div>
+  </section>
+
+  <div class="workspace">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-controls">
+        <div class="search-box">
+          <input id="searchInput" class="search-input" type="search" placeholder="Uç nokta ara (yol, özet, modül)..." />
+          <span class="search-kbd">/</span>
+        </div>
+        <div id="methodFilters" class="method-filters" role="group" aria-label="HTTP Metot Filtresi">
+          <button class="filter-pill active" data-method="ALL" type="button">ALL</button>
+          <button class="filter-pill" data-method="GET" type="button">GET</button>
+          <button class="filter-pill" data-method="POST" type="button">POST</button>
+          <button class="filter-pill" data-method="PUT" type="button">PUT</button>
+          <button class="filter-pill" data-method="PATCH" type="button">PATCH</button>
+          <button class="filter-pill" data-method="DELETE" type="button">DELETE</button>
+        </div>
+      </div>
+      <div id="navList" class="nav-scroll">
+        <div style="padding: 16px; color: var(--text-muted); font-size: 13px;">OpenAPI şeması yükleniyor...</div>
+      </div>
+    </aside>
+
+    <main id="mainContent" class="main">
+      <div class="card">
+        <div class="card-body">OpenAPI belgesi (<code>/openapi/v1.json</code>) yükleniyor...</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Quick Login Modal -->
+<div id="loginModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="loginModalTitle">Hızlı Giriş &amp; Kiracı Token Değişimi</h2>
+      <button id="closeLoginModalBtn" class="btn btn-sm" type="button">Kapat</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info" style="margin-bottom:0; font-size:12px;">
+        <strong>1.</strong> <code>POST /api/identity/login</code> ile kullanıcı token'ı alınır.<br/>
+        <strong>2.</strong> <code>POST /api/identity/token</code> ile kiracı/şirket kapsamlı erişim token'ı üretilir.
+      </div>
+      <div id="loginErrorBox" class="alert alert-err hidden" style="margin-bottom:0;"></div>
+
+      <form id="loginForm" class="form-field" style="gap:10px;">
+        <div class="form-field">
+          <label for="loginEmail">E-posta</label>
+          <input id="loginEmail" class="field-input" type="email" required placeholder="kullanici@firma.com" />
+        </div>
+        <div class="form-field">
+          <label for="loginPassword">Parola</label>
+          <input id="loginPassword" class="field-input" type="password" required placeholder="••••••••" />
+        </div>
+        <button id="loginSubmitBtn" class="btn btn-primary" type="submit">1. Giriş Yap (/api/identity/login)</button>
+      </form>
+
+      <div id="tenantExchangeSection" class="hidden" style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:10px;">
+        <div class="form-field">
+          <label for="tenantSelect">Kiracı (Tenant) Seçin</label>
+          <select id="tenantSelect" class="field-select"></select>
+        </div>
+        <div id="companySelectWrap" class="form-field hidden">
+          <label for="companySelect">Şirket (Opsiyonel)</label>
+          <select id="companySelect" class="field-select"></select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="exchangeTokenBtn" class="btn btn-primary" type="button">2. Kiracı Token'ı Al (/api/identity/token)</button>
+          <button id="useUserTokenBtn" class="btn hidden" type="button">Kullanıcı Token'ını Kullan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TOKEN_STORAGE_KEY = 'aydoganerp_api_guide_token';
+  const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+
+  const state = {
+    spec: null,
+    endpoints: [],
+    groups: [],
+    collapsedGroups: new Set(),
+    activeMethod: 'ALL',
+    searchQuery: '',
+    selectedId: null,
+    token: sessionStorage.getItem(TOKEN_STORAGE_KEY) || '',
+    loginResult: null,
+    lastResponse: null
+  };
+
+  const els = {
+    apiTitle: document.getElementById('apiTitle'),
+    apiVersion: document.getElementById('apiVersion'),
+    healthBadge: document.getElementById('healthBadge'),
+    healthText: document.getElementById('healthText'),
+    tokenInput: document.getElementById('tokenInput'),
+    toggleTokenVisBtn: document.getElementById('toggleTokenVisBtn'),
+    clearTokenBtn: document.getElementById('clearTokenBtn'),
+    tokenClaims: document.getElementById('tokenClaims'),
+    openLoginBtn: document.getElementById('openLoginBtn'),
+    loginModalBackdrop: document.getElementById('loginModalBackdrop'),
+    closeLoginModalBtn: document.getElementById('closeLoginModalBtn'),
+    loginForm: document.getElementById('loginForm'),
+    loginEmail: document.getElementById('loginEmail'),
+    loginPassword: document.getElementById('loginPassword'),
+    loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+    loginErrorBox: document.getElementById('loginErrorBox'),
+    tenantExchangeSection: document.getElementById('tenantExchangeSection'),
+    tenantSelect: document.getElementById('tenantSelect'),
+    companySelectWrap: document.getElementById('companySelectWrap'),
+    companySelect: document.getElementById('companySelect'),
+    exchangeTokenBtn: document.getElementById('exchangeTokenBtn'),
+    useUserTokenBtn: document.getElementById('useUserTokenBtn'),
+    toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+    sidebar: document.getElementById('sidebar'),
+    searchInput: document.getElementById('searchInput'),
+    methodFilters: document.getElementById('methodFilters'),
+    navList: document.getElementById('navList'),
+    mainContent: document.getElementById('mainContent')
+  };
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDescription(text) {
+    if (!text) return '';
+    return escapeHtml(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\n/g, '<br/>');
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      const parts = token.trim().split('.');
+      if (parts.length !== 3) return null;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const json = decodeURIComponent(Array.from(atob(padded), c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
+  }
+
+  function setToken(value) {
+    const clean = (value || '').replace(/^Bearer\s+/i, '').trim();
+    state.token = clean;
+    if (clean) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, clean);
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+    if (els.tokenInput.value !== clean) {
+      els.tokenInput.value = clean;
+    }
+    renderTokenClaims();
+  }
+
+  function renderTokenClaims() {
+    if (!state.token) {
+      els.tokenClaims.innerHTML = '<span class="claim-pill">Token Yok (Anonim)</span>';
+      return;
+    }
+    const payload = decodeJwtPayload(state.token);
+    if (!payload) {
+      els.tokenClaims.innerHTML = '<span class="claim-pill warn">Özel Token (JWT Çözümlenemedi)</span>';
+      return;
+    }
+    const pills = [];
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.exp) {
+      const remainingMin = Math.round((payload.exp - nowSec) / 60);
+      if (remainingMin <= 0) {
+        pills.push('<span class="claim-pill err">Süresi Dolmuş</span>');
+      } else {
+        pills.push(`<span class="claim-pill ok">Aktif • ${remainingMin} dk</span>`);
+      }
+    } else {
+      pills.push('<span class="claim-pill ok">Aktif Token</span>');
+    }
+    const email = payload.email || payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'];
+    if (email) pills.push(`<span class="claim-pill">${escapeHtml(email)}</span>`);
+    if (payload.tenant_id) pills.push(`<span class="claim-pill">tenant:${escapeHtml(String(payload.tenant_id).slice(0, 8))}…</span>`);
+    if (payload.company_id) pills.push(`<span class="claim-pill">company:${escapeHtml(String(payload.company_id).slice(0, 8))}…</span>`);
+    if (payload.is_global_super_admin === 'true' || payload.is_global_super_admin === true) {
+      pills.push('<span class="claim-pill ok">SuperAdmin</span>');
+    }
+    els.tokenClaims.innerHTML = pills.join('');
+  }
+
+  async function checkHealth() {
+    els.healthBadge.classList.remove('ok', 'err');
+    els.healthText.textContent = 'Kontrol ediliyor...';
+    const start = performance.now();
+    try {
+      const res = await fetch('/health', { cache: 'no-store' });
+      const ms = Math.round(performance.now() - start);
+      if (res.ok) {
+        els.healthBadge.classList.add('ok');
+        els.healthText.textContent = `Sağlıklı • ${ms} ms`;
+      } else {
+        els.healthBadge.classList.add('err');
+        els.healthText.textContent = `Hata (${res.status})`;
+      }
+    } catch {
+      els.healthBadge.classList.add('err');
+      els.healthText.textContent = 'Erişilemiyor';
+    }
+  }
+
+  function resolveRef(ref) {
+    if (!ref || typeof ref !== 'string' || !ref.startsWith('#/')) return null;
+    const parts = ref.slice(2).split('/').map(p => p.replace(/~1/g, '/').replace(/~0/g, '~'));
+    let cur = state.spec;
+    for (const part of parts) {
+      if (!cur || typeof cur !== 'object') return null;
+      cur = cur[part];
+    }
+    return cur || null;
+  }
+
+  function resolveSchema(schema, visited = new Set()) {
+    if (!schema || typeof schema !== 'object') return {};
+    if (schema.$ref) {
+      if (visited.has(schema.$ref)) return { type: 'object', description: `Döngüsel referans (${schema.$ref.split('/').pop()})` };
+      const nextVisited = new Set(visited);
+      nextVisited.add(schema.$ref);
+      const target = resolveRef(schema.$ref);
+      if (!target) return {};
+      const resolved = resolveSchema(target, nextVisited);
+      return { ...resolved, _refName: schema.$ref.split('/').pop() };
+    }
+    if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
+      const merged = { type: 'object', properties: {}, required: [] };
+      for (const part of schema.allOf) {
+        const r = resolveSchema(part, visited);
+        if (r.properties) Object.assign(merged.properties, r.properties);
+        if (Array.isArray(r.required)) merged.required.push(...r.required);
+        if (r.enum) merged.enum = r.enum;
+        if (r.type && !r.properties) merged.type = r.type;
+        if (r.format) merged.format = r.format;
+        if (r.description && !merged.description) merged.description = r.description;
+      }
+      return merged;
+    }
+    if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
+      const nonNull = schema.oneOf.filter(s => s && s.type !== 'null');
+      return resolveSchema(nonNull[0] || schema.oneOf[0], visited);
+    }
+    if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
+      const nonNull = schema.anyOf.filter(s => s && s.type !== 'null');
+      return resolveSchema(nonNull[0] || schema.anyOf[0], visited);
+    }
+    return schema;
+  }
+
+  function formatType(rawSchema, visited = new Set()) {
+    const s = resolveSchema(rawSchema, visited);
+    if (s._refName && !s.type) return s._refName;
+    if (s.type === 'array') {
+      return `${formatType(s.items || {}, visited)}[]`;
+    }
+    const base = s._refName || s.type || 'object';
+    const parts = [base];
+    if (s.format) parts.push(`(${s.format})`);
+    if (s.nullable) parts.push('?');
+    return parts.join(' ');
+  }
+
+  function generateExample(rawSchema, visited = new Set(), depth = 0) {
+    if (depth > 5 || !rawSchema) return null;
+    if (rawSchema.$ref) {
+      if (visited.has(rawSchema.$ref)) return {};
+      const nextVisited = new Set(visited);
+      nextVisited.add(rawSchema.$ref);
+      return generateExample(resolveRef(rawSchema.$ref), nextVisited, depth + 1);
+    }
+    const s = resolveSchema(rawSchema, visited);
+    if (s.example !== undefined) return s.example;
+    if (s.default !== undefined) return s.default;
+    if (Array.isArray(s.enum) && s.enum.length > 0) return s.enum[0];
+
+    if (s.type === 'array') {
+      return s.items ? [generateExample(s.items, visited, depth + 1)] : [];
+    }
+    if (s.type === 'object' || s.properties) {
+      const obj = {};
+      const props = s.properties || {};
+      for (const [key, propSchema] of Object.entries(props)) {
+        obj[key] = generateExample(propSchema, visited, depth + 1);
+      }
+      return obj;
+    }
+    if (s.type === 'boolean') return false;
+    if (s.type === 'integer') return 0;
+    if (s.type === 'number') return 0;
+    if (s.type === 'string') {
+      switch (s.format) {
+        case 'uuid': return '00000000-0000-0000-0000-000000000000';
+        case 'date-time': return new Date().toISOString();
+        case 'date': return new Date().toISOString().slice(0, 10);
+        case 'email': return 'ornek@firma.com';
+        case 'uri': return 'https://example.com';
+        default: return 'string';
+      }
+    }
+    return null;
+  }
+
+  function deriveGroupName(path, operation) {
+    if (Array.isArray(operation.tags) && operation.tags.length > 0) {
+      return operation.tags[0].replace(/Endpoints$/, '');
+    }
+    const segments = path.split('/').filter(Boolean);
+    if (segments[0] === 'api' && segments.length > 1) {
+      return segments[1].charAt(0).toUpperCase() + segments[1].slice(1);
+    }
+    return 'Genel';
+  }
+
+  function isEndpointAnonymous(operation) {
+    if (operation['x-anonymous'] === true) return true;
+    if (Array.isArray(operation.security)) {
+      return operation.security.length === 0;
+    }
+    return false;
+  }
+
+  function parseSpec(spec) {
+    state.spec = spec;
+    els.apiTitle.textContent = spec.info?.title || 'AydoganERP API';
+    els.apiVersion.textContent = spec.info?.version || 'v1';
+
+    const endpoints = [];
+    const paths = spec.paths || {};
+    for (const [path, pathItem] of Object.entries(paths)) {
+      const pathParams = Array.isArray(pathItem.parameters) ? pathItem.parameters : [];
+      for (const method of HTTP_METHODS) {
+        const op = pathItem[method];
+        if (!op) continue;
+        const opParams = Array.isArray(op.parameters) ? op.parameters : [];
+        const mergedParams = [...pathParams, ...opParams].map(p => p.$ref ? resolveRef(p.$ref) || p : p);
+        const group = deriveGroupName(path, op);
+        endpoints.push({
+          id: `${method.toUpperCase()} ${path}`,
+          method: method.toUpperCase(),
+          path,
+          group,
+          tags: Array.isArray(op.tags) ? op.tags : [group],
+          summary: op.summary || '',
+          description: op.description || '',
+          parameters: mergedParams,
+          requestBody: op.requestBody ? (op.requestBody.$ref ? resolveRef(op.requestBody.$ref) : op.requestBody) : null,
+          responses: op.responses || {},
+          isAnonymous: isEndpointAnonymous(op),
+          operationId: op.operationId || ''
+        });
+      }
+    }
+
+    endpoints.sort((a, b) => a.group.localeCompare(b.group, 'tr') || a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    state.endpoints = endpoints;
+
+    const groupMap = new Map();
+    for (const ep of endpoints) {
+      if (!groupMap.has(ep.group)) groupMap.set(ep.group, []);
+      groupMap.get(ep.group).push(ep);
+    }
+    state.groups = Array.from(groupMap.entries()).map(([name, items]) => ({ name, items }));
+  }
+
+  function renderSidebar() {
+    const q = state.searchQuery.trim().toLowerCase();
+    const methodFilter = state.activeMethod;
+
+    let html = `<button class="overview-nav-btn ${state.selectedId === null ? 'active' : ''}" data-select="overview" type="button">
+      <span>Genel Bakış &amp; Hızlı Başlangıç</span>
+      <span class="group-count">${state.endpoints.length}</span>
+    </button>`;
+
+    let totalMatches = 0;
+    for (const group of state.groups) {
+      const filtered = group.items.filter(ep => {
+        if (methodFilter !== 'ALL' && ep.method !== methodFilter) return false;
+        if (!q) return true;
+        return (
+          ep.path.toLowerCase().includes(q) ||
+          ep.summary.toLowerCase().includes(q) ||
+          ep.description.toLowerCase().includes(q) ||
+          ep.group.toLowerCase().includes(q) ||
+          ep.operationId.toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) continue;
+      totalMatches += filtered.length;
+      const isCollapsed = !q && state.collapsedGroups.has(group.name);
+
+      html += `<div class="group ${isCollapsed ? 'collapsed' : ''}" data-group="${escapeHtml(group.name)}">
+        <button class="group-header" type="button">
+          <span class="group-left">
+            <span>${isCollapsed ? '&#9656;' : '&#9662;'}</span>
+            <span class="group-name">${escapeHtml(group.name)}</span>
+          </span>
+          <span class="group-count">${filtered.length}</span>
+        </button>
+        <div class="group-items">
+          ${filtered.map(ep => `
+            <button class="ep-item ${state.selectedId === ep.id ? 'active' : ''}" data-ep-id="${escapeHtml(ep.id)}" type="button">
+              <div class="ep-item-top">
+                <span class="method-badge m-${ep.method}">${ep.method}</span>
+                <span class="ep-item-path">${escapeHtml(ep.path)}</span>
+              </div>
+              ${ep.summary ? `<div class="ep-item-summary">${escapeHtml(ep.summary)}</div>` : ''}
+            </button>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (totalMatches === 0 && state.endpoints.length > 0) {
+      html += '<div style="padding:16px; color:var(--text-muted); font-size:12.5px;">Eşleşen uç nokta bulunamadı.</div>';
+    }
+
+    els.navList.innerHTML = html;
+  }
+
+  function renderOverview() {
+    const counts = { GET: 0, POST: 0, PUT: 0, PATCH: 0, DELETE: 0 };
+    for (const ep of state.endpoints) {
+      if (counts[ep.method] !== undefined) counts[ep.method]++;
+    }
+    const infoDesc = state.spec?.info?.description || '';
+
+    els.mainContent.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Toplam Uç Nokta</div>
+          <div class="stat-value">${state.endpoints.length}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Modül / Grup</div>
+          <div class="stat-value">${state.groups.length}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">GET / POST</div>
+          <div class="stat-value">${counts.GET} / ${counts.POST}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">PUT / PATCH / DELETE</div>
+          <div class="stat-value">${counts.PUT} / ${counts.PATCH} / ${counts.DELETE}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">${escapeHtml(state.spec?.info?.title || 'AydoganERP API')} (${escapeHtml(state.spec?.info?.version || 'v1')})</h2>
+          <a class="btn btn-sm" href="/openapi/v1.json" target="_blank" rel="noopener">Ham OpenAPI JSON</a>
+        </div>
+        <div class="card-body">
+          <p style="margin:0 0 16px; color:var(--text-secondary);">${formatDescription(infoDesc)}</p>
+          <div class="guide-grid">
+            <div class="guide-box">
+              <h3>1. Kimlik Doğrulama Akışı</h3>
+              <ol>
+                <li>Üst çubuktaki <strong>Giriş Yap (Login)</strong> butonunu kullanın veya <code>POST /api/identity/login</code> ile kullanıcı token'ı alın.</li>
+                <li><code>POST /api/identity/token</code> çağrısı ile kiracı ve şirket seçerek erişim token'ı üretin.</li>
+                <li>Token otomatik olarak <code>sessionStorage</code> içinde saklanır ve tüm isteklere eklenir.</li>
+              </ol>
+            </div>
+            <div class="guide-box">
+              <h3>2. Çok Kiracılı Mimari (RLS)</h3>
+              <p><code>TenantResolutionMiddleware</code> yalnızca imzalı JWT içindeki <code>tenant_id</code> ve <code>company_id</code> claim'lerini okur. İstemci tarafından gönderilen özel kiracı header'ları dikkate alınmaz.</p>
+            </div>
+            <div class="guide-box">
+              <h3>3. Etkileşimli Test (İstek Gönder)</h3>
+              <p>Sol menüden bir uç nokta seçin, yol/sorgu parametrelerini ve otomatik oluşturulan JSON gövdesini düzenleyin; <strong>İstek Gönder</strong> ile canlı yanıtı ve süreyi inceleyin.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSchemaProperties(rawSchema, level = 0, visited = new Set()) {
+    const s = resolveSchema(rawSchema, visited);
+    if (s.type === 'array' && s.items) {
+      return renderSchemaProperties(s.items, level, visited);
+    }
+    const props = s.properties || {};
+    const requiredSet = new Set(Array.isArray(s.required) ? s.required : []);
+    const entries = Object.entries(props);
+    if (entries.length === 0) {
+      if (Array.isArray(s.enum)) {
+        return `<tr><td colspan="3"><span class="schema-meta">Olası değerler: <code>${escapeHtml(s.enum.join(', '))}</code></span></td></tr>`;
+      }
+      return '';
+    }
+
+    let rows = '';
+    for (const [name, propRaw] of entries) {
+      const prop = resolveSchema(propRaw, visited);
+      const isReq = requiredSet.has(name);
+      const indent = level * 16;
+      const enumHtml = Array.isArray(prop.enum)
+        ? `<div class="schema-meta">Enum: <code>${escapeHtml(prop.enum.join(', '))}</code></div>`
+        : '';
+      const descHtml = prop.description
+        ? `<div class="schema-meta">${escapeHtml(prop.description)}</div>`
+        : '';
+      rows += `
+        <tr>
+          <td style="padding-left:${10 + indent}px;">
+            <span class="schema-prop-name">${escapeHtml(name)}</span>${isReq ? '<span class="req-star" title="Zorunlu">*</span>' : ''}
+          </td>
+          <td><span class="schema-type">${escapeHtml(formatType(propRaw, visited))}</span></td>
+          <td>${descHtml}${enumHtml}</td>
+        </tr>`;
+
+      if ((prop.properties && Object.keys(prop.properties).length > 0) || (prop.type === 'array' && prop.items)) {
+        if (level < 3) {
+          const nextRef = propRaw.$ref;
+          const nextVisited = nextRef ? new Set([...visited, nextRef]) : visited;
+          if (!nextRef || !visited.has(nextRef)) {
+            rows += renderSchemaProperties(propRaw, level + 1, nextVisited);
+          }
+        }
+      }
+    }
+    return rows;
+  }
+
+  function buildResolvedUrl(ep) {
+    let url = ep.path;
+    const queryParts = [];
+    for (const param of ep.parameters) {
+      const input = document.querySelector(`[data-param-in="${CSS.escape(param.in)}"][data-param-name="${CSS.escape(param.name)}"]`);
+      const val = input ? input.value.trim() : '';
+      if (param.in === 'path') {
+        url = url.replace(`{${param.name}}`, val ? encodeURIComponent(val) : `{${param.name}}`);
+      } else if (param.in === 'query' && val !== '') {
+        queryParts.push(`${encodeURIComponent(param.name)}=${encodeURIComponent(val)}`);
+      }
+    }
+    return queryParts.length > 0 ? `${url}?${queryParts.join('&')}` : url;
+  }
+
+  function renderParamControl(param) {
+    const schema = resolveSchema(param.schema || {});
+    const attrs = `data-param-in="${escapeHtml(param.in)}" data-param-name="${escapeHtml(param.name)}"`;
+    if (Array.isArray(schema.enum) && schema.enum.length > 0) {
+      return `<select class="field-select" ${attrs}>
+        ${param.required ? '' : '<option value="">(Seçiniz / Varsayılan)</option>'}
+        ${schema.enum.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('')}
+      </select>`;
+    }
+    if (schema.type === 'boolean') {
+      return `<select class="field-select" ${attrs}>
+        <option value="">(Varsayılan)</option>
+        <option value="true">true</option>
+        <option value="false">false</option>
+      </select>`;
+    }
+    const placeholder = schema.default !== undefined
+      ? `Varsayılan: ${schema.default}`
+      : (schema.format === 'uuid' ? '00000000-0000-0000-0000-000000000000' : (schema.type || 'değer'));
+    return `<input class="field-input mono" type="text" ${attrs} placeholder="${escapeHtml(placeholder)}" />`;
+  }
+
+  function renderEndpointDetail(ep) {
+    state.lastResponse = null;
+    const contentMap = ep.requestBody?.content || {};
+    const jsonContent = contentMap['application/json'] || contentMap['application/*+json'] || contentMap['text/json'];
+    const multipartContent = contentMap['multipart/form-data'];
+    const activeBodyType = jsonContent ? 'json' : (multipartContent ? 'multipart' : null);
+    const initialJson = jsonContent?.schema ? JSON.stringify(generateExample(jsonContent.schema), null, 2) : '';
+
+    const paramsHtml = ep.parameters.length > 0
+      ? `<div class="card">
+          <div class="card-header"><h2 class="card-title">Parametreler (${ep.parameters.length})</h2></div>
+          <div class="card-body" style="padding:0;">
+            <table class="param-table">
+              <thead>
+                <tr><th>Ad</th><th>Konum</th><th>Tür</th><th>Açıklama</th><th>Değer</th></tr>
+              </thead>
+              <tbody>
+                ${ep.parameters.map(p => `
+                  <tr>
+                    <td><code>${escapeHtml(p.name)}</code>${p.required ? '<span class="req-star">*</span>' : ''}</td>
+                    <td><span class="in-badge">${escapeHtml(p.in)}</span></td>
+                    <td><span class="schema-type">${escapeHtml(formatType(p.schema || {}))}</span></td>
+                    <td style="color:var(--text-secondary);">${escapeHtml(p.description || '')}</td>
+                    <td>${renderParamControl(p)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`
+      : '';
+
+    let bodyHtml = '';
+    if (activeBodyType === 'json') {
+      const schemaRows = renderSchemaProperties(jsonContent.schema);
+      bodyHtml = `
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">İstek Gövdesi (<code>application/json</code>)${ep.requestBody?.required ? '<span class="req-star">*</span>' : ''}</h2>
+            <div class="tabs">
+              <button class="tab-btn active" data-body-tab="editor" type="button">Örnek JSON &amp; Düzenle</button>
+              <button class="tab-btn" data-body-tab="schema" type="button">Şema</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="bodyEditorPane">
+              <div style="display:flex; gap:8px; margin-bottom:8px; justify-content:flex-end;">
+                <button id="formatJsonBtn" class="btn btn-sm" type="button">Biçimlendir</button>
+                <button id="resetJsonBtn" class="btn btn-sm" type="button">Örnek JSON'u Yenile</button>
+              </div>
+              <textarea id="requestJsonEditor" class="json-editor" spellcheck="false">${escapeHtml(initialJson)}</textarea>
+            </div>
+            <div id="bodySchemaPane" class="hidden">
+              ${schemaRows
+                ? `<table class="param-table"><thead><tr><th>Alan</th><th>Tür</th><th>Detay</th></tr></thead><tbody>${schemaRows}</tbody></table>`
+                : `<pre class="code-block">${escapeHtml(JSON.stringify(resolveSchema(jsonContent.schema), null, 2))}</pre>`}
+            </div>
+          </div>
+        </div>`;
+    } else if (activeBodyType === 'multipart') {
+      const mSchema = resolveSchema(multipartContent.schema || {});
+      const props = Object.entries(mSchema.properties || {});
+      const fieldsHtml = props.length > 0
+        ? props.map(([name, propRaw]) => {
+            const p = resolveSchema(propRaw);
+            const isFile = p.format === 'binary';
+            return `<div class="form-field">
+              <label>${escapeHtml(name)} <span class="schema-type">(${escapeHtml(formatType(propRaw))})</span></label>
+              <input class="field-input" data-multipart-field="${escapeHtml(name)}" type="${isFile ? 'file' : 'text'}" />
+            </div>`;
+          }).join('')
+        : `<div class="form-field">
+            <label>file <span class="schema-type">(binary)</span></label>
+            <input class="field-input" data-multipart-field="file" type="file" />
+          </div>`;
+
+      bodyHtml = `
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">İstek Gövdesi (<code>multipart/form-data</code>)</h2></div>
+          <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
+            ${fieldsHtml}
+          </div>
+        </div>`;
+    }
+
+    const responseEntries = Object.entries(ep.responses);
+    const responsesHtml = responseEntries.length > 0
+      ? `<div class="card">
+          <div class="card-header"><h2 class="card-title">Tanımlı Yanıtlar</h2></div>
+          <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+            ${responseEntries.map(([code, respRaw]) => {
+              const resp = respRaw.$ref ? (resolveRef(respRaw.$ref) || respRaw) : respRaw;
+              const rJson = resp.content?.['application/json'] || resp.content?.['application/problem+json'];
+              const sample = rJson?.schema ? JSON.stringify(generateExample(rJson.schema), null, 2) : null;
+              const statusClass = code.startsWith('2') ? 'status-2xx' : (code.startsWith('4') ? 'status-4xx' : 'status-5xx');
+              return `<div style="border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden;">
+                <div style="padding:8px 12px; background:var(--bg); display:flex; align-items:center; gap:10px; border-bottom:${sample ? '1px solid var(--border)' : 'none'};">
+                  <span class="status-badge ${statusClass}">${escapeHtml(code)}</span>
+                  <span style="font-size:12.5px; color:var(--text-secondary);">${escapeHtml(resp.description || '')}</span>
+                </div>
+                ${sample ? `<pre class="code-block" style="border-radius:0;">${escapeHtml(sample)}</pre>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`
+      : '';
+
+    els.mainContent.innerHTML = `
+      <div class="card">
+        <div class="ep-hero">
+          <div class="ep-path-row">
+            <span class="method-badge lg m-${ep.method}">${ep.method}</span>
+            <span class="ep-path-text">${escapeHtml(ep.path)}</span>
+            <button id="copyPathBtn" class="btn btn-sm" type="button">Yolu Kopyala</button>
+            <span class="auth-pill ${ep.isAnonymous ? 'anon' : 'secured'}">
+              ${ep.isAnonymous ? 'Anonim (Token Gerekmez)' : 'JWT Bearer Gerekli'}
+            </span>
+          </div>
+          ${ep.summary ? `<div class="ep-summary">${escapeHtml(ep.summary)}</div>` : ''}
+          ${ep.description ? `<div class="ep-desc">${formatDescription(ep.description)}</div>` : ''}
+          <div class="ep-tags">
+            ${ep.tags.map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </div>
+        <div class="try-bar">
+          <div id="resolvedUrlPreview" class="resolved-url">${escapeHtml(ep.path)}</div>
+          <button id="copyCurlBtn" class="btn" type="button">cURL Kopyala</button>
+          <button id="sendRequestBtn" class="btn btn-primary" type="button">İstek Gönder</button>
+        </div>
+      </div>
+
+      <div id="liveResponseCard" class="card hidden"></div>
+      ${paramsHtml}
+      ${bodyHtml}
+      ${responsesHtml}
+    `;
+
+    const updateUrlPreview = () => {
+      const preview = document.getElementById('resolvedUrlPreview');
+      if (preview) preview.textContent = buildResolvedUrl(ep);
+    };
+
+    els.mainContent.querySelectorAll('[data-param-in]').forEach(el => {
+      el.addEventListener('input', updateUrlPreview);
+      el.addEventListener('change', updateUrlPreview);
+    });
+
+    document.getElementById('copyPathBtn')?.addEventListener('click', () => navigator.clipboard?.writeText(ep.path));
+
+    document.querySelectorAll('[data-body-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-body-tab');
+        document.querySelectorAll('[data-body-tab]').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('bodyEditorPane')?.classList.toggle('hidden', target !== 'editor');
+        document.getElementById('bodySchemaPane')?.classList.toggle('hidden', target !== 'schema');
+      });
+    });
+
+    document.getElementById('formatJsonBtn')?.addEventListener('click', () => {
+      const editor = document.getElementById('requestJsonEditor');
+      if (!editor) return;
+      try {
+        editor.value = JSON.stringify(JSON.parse(editor.value), null, 2);
+      } catch (e) {
+        alert('Geçersiz JSON: ' + e.message);
+      }
+    });
+
+    document.getElementById('resetJsonBtn')?.addEventListener('click', () => {
+      const editor = document.getElementById('requestJsonEditor');
+      if (editor) editor.value = initialJson;
+    });
+
+    document.getElementById('copyCurlBtn')?.addEventListener('click', () => {
+      const url = `${window.location.origin}${buildResolvedUrl(ep)}`;
+      const parts = [`curl -X ${ep.method} "${url}"`];
+      if (state.token && !ep.isAnonymous) {
+        parts.push(`-H "Authorization: Bearer ${state.token}"`);
+      }
+      if (activeBodyType === 'json') {
+        const raw = document.getElementById('requestJsonEditor')?.value || '';
+        parts.push('-H "Content-Type: application/json"');
+        if (raw.trim()) parts.push(`-d '${raw.replace(/'/g, "'\\''")}'`);
+      }
+      navigator.clipboard?.writeText(parts.join(' \\\n  '));
+    });
+
+    document.getElementById('sendRequestBtn')?.addEventListener('click', () => executeRequest(ep, activeBodyType));
+  }
+
+  async function executeRequest(ep, bodyType) {
+    const sendBtn = document.getElementById('sendRequestBtn');
+    const respCard = document.getElementById('liveResponseCard');
+    const url = buildResolvedUrl(ep);
+
+    const headers = { Accept: 'application/json, text/plain, */*' };
+    if (state.token) {
+      headers['Authorization'] = `Bearer ${state.token}`;
+    }
+
+    for (const param of ep.parameters.filter(p => p.in === 'header')) {
+      const input = document.querySelector(`[data-param-in="header"][data-param-name="${CSS.escape(param.name)}"]`);
+      if (input && input.value.trim()) {
+        headers[param.name] = input.value.trim();
+      }
+    }
+
+    const fetchOptions = { method: ep.method, headers };
+
+    if (bodyType === 'json' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(ep.method)) {
+      const raw = document.getElementById('requestJsonEditor')?.value || '';
+      if (raw.trim()) {
+        try {
+          JSON.parse(raw);
+        } catch (err) {
+          respCard.classList.remove('hidden');
+          respCard.innerHTML = `<div class="card-body"><div class="alert alert-err" style="margin:0;">İstek gövdesindeki JSON geçersiz: ${escapeHtml(err.message)}</div></div>`;
+          return;
+        }
+        headers['Content-Type'] = 'application/json';
+        fetchOptions.body = raw;
+      }
+    } else if (bodyType === 'multipart') {
+      const formData = new FormData();
+      document.querySelectorAll('[data-multipart-field]').forEach(el => {
+        const name = el.getAttribute('data-multipart-field');
+        if (el.type === 'file') {
+          if (el.files && el.files[0]) formData.append(name, el.files[0]);
+        } else if (el.value !== '') {
+          formData.append(name, el.value);
+        }
+      });
+      fetchOptions.body = formData;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Gönderiliyor...';
+    const startedAt = performance.now();
+
+    try {
+      const res = await fetch(url, fetchOptions);
+      const durationMs = Math.round(performance.now() - startedAt);
+      const contentType = res.headers.get('content-type') || '';
+      const rawText = await res.text();
+
+      let formattedBody = rawText;
+      if (contentType.includes('json') && rawText.trim()) {
+        try {
+          formattedBody = JSON.stringify(JSON.parse(rawText), null, 2);
+        } catch { /* keep rawText */ }
+      } else if (!rawText) {
+        formattedBody = '(Boş yanıt gövdesi)';
+      }
+
+      const statusClass = res.status >= 200 && res.status < 300
+        ? 'status-2xx'
+        : (res.status >= 400 && res.status < 500 ? 'status-4xx' : 'status-5xx');
+
+      const headerEntries = Array.from(res.headers.entries());
+
+      respCard.classList.remove('hidden');
+      respCard.innerHTML = `
+        <div class="card-header">
+          <div class="response-meta">
+            <h2 class="card-title">Canlı Yanıt</h2>
+            <span class="status-badge ${statusClass}">${res.status} ${escapeHtml(res.statusText || '')}</span>
+            <span class="claim-pill">${durationMs} ms</span>
+          </div>
+          <button id="copyRespBtn" class="btn btn-sm" type="button">Yanıtı Kopyala</button>
+        </div>
+        <div class="card-body">
+          <pre class="code-block">${escapeHtml(formattedBody)}</pre>
+          <details style="margin-top:10px;">
+            <summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--text-secondary);">Yanıt Başlıkları (${headerEntries.length})</summary>
+            <table class="param-table" style="margin-top:6px;">
+              <tbody>
+                ${headerEntries.map(([k, v]) => `<tr><td><code>${escapeHtml(k)}</code></td><td><code>${escapeHtml(v)}</code></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </details>
+        </div>
+      `;
+      document.getElementById('copyRespBtn')?.addEventListener('click', () => navigator.clipboard?.writeText(formattedBody));
+    } catch (err) {
+      respCard.classList.remove('hidden');
+      respCard.innerHTML = `<div class="card-body"><div class="alert alert-err" style="margin:0;">İstek sırasında ağ hatası oluştu: ${escapeHtml(err.message)}</div></div>`;
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'İstek Gönder';
+    }
+  }
+
+  function selectEndpoint(id) {
+    state.selectedId = id;
+    renderSidebar();
+    if (!id) {
+      renderOverview();
+      return;
+    }
+    const ep = state.endpoints.find(x => x.id === id);
+    if (ep) {
+      renderEndpointDetail(ep);
+    } else {
+      renderOverview();
+    }
+    if (window.innerWidth <= 900) {
+      els.sidebar.classList.add('collapsed');
+    }
+  }
+
+  async function loadOpenApiSpec() {
+    try {
+      const res = await fetch('/openapi/v1.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const spec = await res.json();
+      parseSpec(spec);
+      renderSidebar();
+      renderOverview();
+    } catch (err) {
+      els.navList.innerHTML = '<div style="padding:16px; color:var(--err);">OpenAPI yüklenemedi.</div>';
+      els.mainContent.innerHTML = `
+        <div class="alert alert-err">
+          <strong>OpenAPI belgesi (/openapi/v1.json) yüklenemedi:</strong> ${escapeHtml(err.message)}
+          <div style="margin-top:10px;"><button id="retrySpecBtn" class="btn btn-sm" type="button">Tekrar Dene</button></div>
+        </div>`;
+      document.getElementById('retrySpecBtn')?.addEventListener('click', loadOpenApiSpec);
+    }
+  }
+
+  // Event wiring
+  els.tokenInput.value = state.token;
+  renderTokenClaims();
+
+  els.tokenInput.addEventListener('input', e => setToken(e.target.value));
+  els.toggleTokenVisBtn.addEventListener('click', () => {
+    const isHidden = els.tokenInput.type === 'password';
+    els.tokenInput.type = isHidden ? 'text' : 'password';
+    els.toggleTokenVisBtn.textContent = isHidden ? 'Gizle' : 'Göster';
+  });
+  els.clearTokenBtn.addEventListener('click', () => setToken(''));
+  els.healthBadge.addEventListener('click', checkHealth);
+
+  els.toggleSidebarBtn.addEventListener('click', () => els.sidebar.classList.toggle('collapsed'));
+
+  els.searchInput.addEventListener('input', e => {
+    state.searchQuery = e.target.value;
+    renderSidebar();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      els.searchInput.focus();
+    }
+  });
+
+  els.methodFilters.addEventListener('click', e => {
+    const btn = e.target.closest('.filter-pill');
+    if (!btn) return;
+    state.activeMethod = btn.dataset.method;
+    els.methodFilters.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p === btn));
+    renderSidebar();
+  });
+
+  els.navList.addEventListener('click', e => {
+    const overviewBtn = e.target.closest('[data-select="overview"]');
+    if (overviewBtn) {
+      selectEndpoint(null);
+      return;
+    }
+    const groupHeader = e.target.closest('.group-header');
+    if (groupHeader) {
+      const groupName = groupHeader.parentElement.dataset.group;
+      if (state.collapsedGroups.has(groupName)) state.collapsedGroups.delete(groupName);
+      else state.collapsedGroups.add(groupName);
+      renderSidebar();
+      return;
+    }
+    const epBtn = e.target.closest('[data-ep-id]');
+    if (epBtn) {
+      selectEndpoint(epBtn.dataset.epId);
+    }
+  });
+
+  // Login modal
+  function openLoginModal() {
+    els.loginErrorBox.classList.add('hidden');
+    els.loginModalBackdrop.classList.add('open');
+  }
+  function closeLoginModal() {
+    els.loginModalBackdrop.classList.remove('open');
+  }
+
+  els.openLoginBtn.addEventListener('click', openLoginModal);
+  els.closeLoginModalBtn.addEventListener('click', closeLoginModal);
+  els.loginModalBackdrop.addEventListener('click', e => {
+    if (e.target === els.loginModalBackdrop) closeLoginModal();
+  });
+
+  els.loginForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    els.loginErrorBox.classList.add('hidden');
+    els.loginSubmitBtn.disabled = true;
+    els.loginSubmitBtn.textContent = 'Giriş yapılıyor...';
+
+    try {
+      const res = await fetch('/api/identity/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: els.loginEmail.value.trim(),
+          password: els.loginPassword.value
+        })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(res.status === 401 ? 'E-posta veya parola hatalı.' : `HTTP ${res.status}: ${errText}`);
+      }
+
+      const data = await res.json();
+      state.loginResult = data;
+      setToken(data.userToken);
+
+      const memberships = data.tenantMemberships || [];
+      els.tenantSelect.innerHTML = memberships.length > 0
+        ? memberships.map(m => `<option value="${escapeHtml(m.tenantId)}">${escapeHtml(m.tenantName)} (${escapeHtml(m.subdomain)})</option>`).join('')
+        : '<option value="">Üye olunan kiracı yok</option>';
+
+      els.tenantExchangeSection.classList.remove('hidden');
+      els.companySelectWrap.classList.add('hidden');
+      els.useUserTokenBtn.classList.toggle('hidden', !data.isGlobalSuperAdmin);
+      els.exchangeTokenBtn.disabled = memberships.length === 0;
+    } catch (err) {
+      els.loginErrorBox.textContent = err.message;
+      els.loginErrorBox.classList.remove('hidden');
+    } finally {
+      els.loginSubmitBtn.disabled = false;
+      els.loginSubmitBtn.textContent = '1. Giriş Yap (/api/identity/login)';
+    }
+  });
+
+  els.useUserTokenBtn.addEventListener('click', () => {
+    if (state.loginResult?.userToken) {
+      setToken(state.loginResult.userToken);
+      closeLoginModal();
+    }
+  });
+
+  els.tenantSelect.addEventListener('change', () => {
+    els.companySelectWrap.classList.add('hidden');
+    els.companySelect.innerHTML = '';
+  });
+
+  els.exchangeTokenBtn.addEventListener('click', async () => {
+    if (!state.loginResult?.userToken) return;
+    const tenantId = els.tenantSelect.value;
+    if (!tenantId) return;
+
+    els.loginErrorBox.classList.add('hidden');
+    els.exchangeTokenBtn.disabled = true;
+    els.exchangeTokenBtn.textContent = 'Token alınıyor...';
+
+    try {
+      const hadCompanySelection = !els.companySelectWrap.classList.contains('hidden') && Boolean(els.companySelect.value);
+      const companyId = hadCompanySelection ? els.companySelect.value : null;
+
+      const res = await fetch('/api/identity/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.loginResult.userToken}`
+        },
+        body: JSON.stringify({ tenantId, companyId })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText}`);
+      }
+
+      const data = await res.json();
+      setToken(data.accessToken);
+
+      if (!hadCompanySelection && Array.isArray(data.companies) && data.companies.length > 1) {
+        els.companySelect.innerHTML = data.companies
+          .map(c => `<option value="${escapeHtml(c.id)}" ${c.id === data.companyId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`)
+          .join('');
+        els.companySelectWrap.classList.remove('hidden');
+      } else {
+        closeLoginModal();
+      }
+    } catch (err) {
+      els.loginErrorBox.textContent = err.message;
+      els.loginErrorBox.classList.remove('hidden');
+    } finally {
+      els.exchangeTokenBtn.disabled = false;
+      els.exchangeTokenBtn.textContent = "2. Kiracı Token'ı Al (/api/identity/token)";
+    }
+  });
+
+  checkHealth();
+  loadOpenApiSpec();
+})();
+</script>
+</body>
+</html>

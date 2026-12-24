@@ -52,7 +52,7 @@ Log.Logger = new LoggerConfiguration()
 
 builder.Host.UseSerilog();
 
-builder.Services.AddOpenApi();
+builder.Services.AddAydoganOpenApi();
 
 // Application pipeline. Order matters: logging wraps validation, which runs before any transaction.
 builder.Services.AddRequestPipeline(
@@ -160,10 +160,7 @@ var app = builder.Build();
 // Fail at startup, not at the first save, when the encryption keys are wrong.
 app.Services.GetRequiredService<ISecretProtector>();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi().AllowAnonymous();
-}
+app.MapAydoganOpenApi();
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
