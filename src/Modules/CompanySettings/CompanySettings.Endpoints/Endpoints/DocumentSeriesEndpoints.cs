@@ -19,27 +19,27 @@ public class DocumentSeriesEndpoints : ICarterModule
         var series = app.MapGroup("/api/company-settings/document-series").WithTags("CompanySettings - Document Series");
 
         series.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListDocumentSeriesQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListDocumentSeriesQuery(), ct)))
             .RequirePermission("company.read");
 
         series.MapPost("/", async (CreateDocumentSeriesCommand command, ISender sender, CancellationToken ct) =>
         {
             var created = await sender.Send(command, ct);
-            return Results.Created($"/api/company-settings/document-series/{created.Id}", created);
+            return TypedResults.Created($"/api/company-settings/document-series/{created.Id}", created);
         }).RequirePermission("company.update");
 
         series.MapPut("/{id:guid}", async (Guid id, UpdateDocumentSeriesCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("company.update");
 
         series.MapPut("/{id:guid}/next-number", async (Guid id, SetNextDocumentNumberCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("company.update");
 
         series.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteDocumentSeriesCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("company.update");
     }
 }

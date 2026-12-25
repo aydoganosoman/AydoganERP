@@ -6,9 +6,11 @@ using Customers.Application.Features.Documents.Commands.DeleteCustomerDocument;
 using Customers.Application.Features.Documents.Commands.UploadCustomerDocument;
 using Customers.Application.Features.Documents.Queries.DownloadCustomerDocument;
 using Customers.Application.Features.Documents.Queries.ListCustomerDocuments;
+using Customers.Application.Features.Documents.Dtos;
 using Customers.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Customers.Domain.Enums;
 
@@ -21,16 +23,17 @@ public class CustomerDocumentsEndpoints : ICarterModule
         var group = app.MapGroup("/api/customers/{customerId:guid}/documents").WithTags("Customers - Documents");
 
         group.MapGet("/", async (Guid customerId, CustomerDocumentType? documentType, ISender sender, CancellationToken cancellationToken) =>
-                Results.Ok(await sender.Send(new ListCustomerDocumentsQuery(customerId, documentType), cancellationToken)))
+                TypedResults.Ok(await sender.Send(new ListCustomerDocumentsQuery(customerId, documentType), cancellationToken)))
             .RequirePermission("customer.read");
 
-        group.MapPost("/", async (Guid customerId, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
+        group.MapPost("/", async Task<Results<Created<CustomerDocumentDto>, BadRequest<ErrorTitleResponse>>> (
+                Guid customerId, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
             {
                 var form = await httpRequest.ReadFormAsync(cancellationToken);
                 var file = form.Files.GetFile("file");
                 if (file is null)
                 {
-                    return Results.BadRequest(new { title = "Dosya seçilmedi." });
+                    return TypedResults.BadRequest(new ErrorTitleResponse("Dosya seçilmedi."));
                 }
 
                 var docTypeRaw = form["documentType"].FirstOrDefault();
@@ -58,9 +61,10 @@ public class CustomerDocumentsEndpoints : ICarterModule
                         file.Length),
                     cancellationToken);
 
-                return Results.Created($"/api/customers/{customerId}/documents/{created.Id}", created);
+                return TypedResults.Created($"/api/customers/{customerId}/documents/{created.Id}", created);
             })
             .RequirePermission("customer.update")
+            .Accepts<UploadCustomerDocumentFormRequest>("multipart/form-data")
             .DisableAntiforgery();
 
         group.MapGet("/{documentId:guid}", async (
@@ -81,13 +85,23 @@ public class CustomerDocumentsEndpoints : ICarterModule
                     result.Meta.OriginalFileName,
                     inline: canInline);
             })
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream");
 
         group.MapDelete("/{documentId:guid}", async (Guid customerId, Guid documentId, ISender sender, CancellationToken cancellationToken) =>
             {
                 await sender.Send(new DeleteCustomerDocumentCommand(customerId, documentId), cancellationToken);
-                return Results.NoContent();
+                return TypedResults.NoContent();
             })
             .RequirePermission("customer.update");
     }
 }
+
+public record ErrorTitleResponse(string Title);
+
+public record UploadCustomerDocumentFormRequest(
+    IFormFile File,
+    CustomerDocumentType? DocumentType,
+    string? Title,
+    string? Description,
+    DateOnly? ValidUntil);

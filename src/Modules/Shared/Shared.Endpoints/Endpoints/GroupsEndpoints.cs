@@ -21,27 +21,27 @@ public class GroupsEndpoints : ICarterModule
         var groups = app.MapGroup("/api/shared/groups").WithTags("Shared - Groups");
 
         groups.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
-            Results.Ok(await sender.Send(new ListGroupsQuery(active, usage), ct)))
+            TypedResults.Ok(await sender.Send(new ListGroupsQuery(active, usage), ct)))
             .RequirePermission("shared.groups.read");
 
         groups.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetGroupByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetGroupByIdQuery(id), ct)))
             .RequirePermission("shared.groups.read");
 
         groups.MapPost("/", async (CreateGroupCommand cmd, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(cmd, ct);
-            return Results.Created($"/api/shared/groups/{result.Id}", result);
+            return TypedResults.Created($"/api/shared/groups/{result.Id}", result);
         }).RequirePermission("shared.groups.write");
 
         groups.MapPut("/{id:guid}", async (Guid id, UpdateGroupCommand cmd, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(cmd with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(cmd with { Id = id }, ct)))
             .RequirePermission("shared.groups.write");
 
         groups.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteGroupCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("shared.groups.write");
     }
 }

@@ -18,23 +18,23 @@ public class InvitationsEndpoints : ICarterModule
         var invitations = app.MapGroup("/api/invitations").WithTags("Identity - Invitations");
 
         invitations.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListInvitationsQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListInvitationsQuery(), ct)))
             .RequirePermission("user.read");
 
         invitations.MapPost("/", async (InviteUserCommand command, ISender sender, CancellationToken ct) =>
         {
             var invitation = await sender.Send(command, ct);
-            return Results.Created($"/api/invitations/{invitation.Id}", invitation);
+            return TypedResults.Created($"/api/invitations/{invitation.Id}", invitation);
         }).RequirePermission("user.invite");
 
         invitations.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new RevokeInvitationCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("user.invite");
 
         invitations.MapPost("/accept", async (AcceptInvitationCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command, ct)))
+            TypedResults.Ok(await sender.Send(command, ct)))
             .AllowAnonymous();
     }
 }

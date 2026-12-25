@@ -34,7 +34,7 @@ public class InvoicesEndpoints : ICarterModule
         // tagIds (comma-separated; any of them).
         group.MapGet("/", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListInvoicesQuery(filter.ToFilter(), page, pageSize), ct)))
+            TypedResults.Ok(await sender.Send(new ListInvoicesQuery(filter.ToFilter(), page, pageSize), ct)))
             .RequirePermission("finance.read");
 
         // The same filters, every matching invoice, as CSV for Excel.
@@ -42,37 +42,38 @@ public class InvoicesEndpoints : ICarterModule
         {
             var file = await sender.Send(new ExportInvoicesQuery(filter.ToFilter()), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("finance.read");
+        }).RequirePermission("finance.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
             .RequirePermission("finance.read");
 
         // What an outgoing draft would be numbered if issued now; nothing is taken.
         group.MapGet("/next-number", async (ISender sender, CancellationToken ct, InvoiceType invoiceType = InvoiceType.Outgoing,
                 EDocumentType documentType = EDocumentType.EInvoice, Guid? seriesId = null, DateTime? invoiceDate = null) =>
-            Results.Ok(await sender.Send(new GetNextInvoiceNumberQuery(invoiceType, documentType, seriesId, invoiceDate), ct)))
+            TypedResults.Ok(await sender.Send(new GetNextInvoiceNumberQuery(invoiceType, documentType, seriesId, invoiceDate), ct)))
             .RequirePermission("finance.read");
 
         group.MapPost("/", async (CreateInvoiceCommand command, ISender sender, CancellationToken ct) =>
         {
             var invoice = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/invoices/{invoice.Id}", invoice);
+            return TypedResults.Created($"/api/finance/invoices/{invoice.Id}", invoice);
         }).RequirePermission("finance.create");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateInvoiceCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.update");
 
         // The body is optional: only incoming invoices carry the supplier's number.
         group.MapPost("/{id:guid}/issue", async (Guid id, [FromBody] IssueInvoiceRequest? body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
+            TypedResults.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
             .RequirePermission("finance.update");
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new CancelInvoiceCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("finance.update");
     }
 }

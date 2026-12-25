@@ -31,40 +31,40 @@ public class ProductsEndpoints : ICarterModule
 
         products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
-            Results.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize, categoryId), ct)))
+            TypedResults.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize, categoryId), ct)))
             .RequirePermission("product.read");
 
         // For invoice and despatch line pickers: active products only, at most 20.
         products.MapGet("/lookup", async (string? q, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new LookupProductsQuery(q), ct)))
+            TypedResults.Ok(await sender.Send(new LookupProductsQuery(q), ct)))
             .RequirePermission("product.read");
 
         // A scanned barcode: the product and the unit it belongs to, 404 when no active product has it.
         products.MapGet("/scan", async (string code, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ScanProductQuery(code), ct)))
+            TypedResults.Ok(await sender.Send(new ScanProductQuery(code), ct)))
             .RequirePermission("product.read");
 
         products.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
             .RequirePermission("product.read");
 
         products.MapGet("/{id:guid}/stocks", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetProductStocksByWarehouseQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetProductStocksByWarehouseQuery(id), ct)))
             .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.reports.read");
 
         products.MapPost("/", async (CreateProductCommand command, ISender sender, CancellationToken ct) =>
         {
             var product = await sender.Send(command, ct);
-            return Results.Created($"/api/products/{product.Id}", product);
+            return TypedResults.Created($"/api/products/{product.Id}", product);
         }).RequirePermission("product.create");
 
         products.MapPut("/{id:guid}", async (Guid id, UpdateProductCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("product.update");
 
         // ── Product Images ───────────────────────────────────────────
         products.MapGet("/{productId:guid}/images", async (Guid productId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListProductImagesQuery(productId), ct)))
+            TypedResults.Ok(await sender.Send(new ListProductImagesQuery(productId), ct)))
             .RequirePermission("product.read");
 
         products.MapPost("/{productId:guid}/images", async (Guid productId, IFormFile file, ISender sender, CancellationToken ct) =>
@@ -73,7 +73,7 @@ public class ProductsEndpoints : ICarterModule
             var image = await sender.Send(
                 new UploadProductImageCommand(productId, stream, file.FileName, file.ContentType, file.Length),
                 ct);
-            return Results.Created($"/api/products/{productId}/images/{image.Id}", image);
+            return TypedResults.Created($"/api/products/{productId}/images/{image.Id}", image);
         })
         .RequirePermission("product.update")
         .DisableAntiforgery();
@@ -83,18 +83,19 @@ public class ProductsEndpoints : ICarterModule
         {
             var result = await sender.Send(new DownloadProductImageQuery(productId, imageId), ct);
             return StoredFileHttpResults.FromDownload(httpContext, result.File, result.Meta.OriginalFileName, inline: true);
-        }).RequirePermission("product.read");
+        }).RequirePermission("product.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream");
 
         products.MapPatch("/{productId:guid}/images/{imageId:guid}/primary", async (
             Guid productId, Guid imageId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new SetPrimaryProductImageCommand(productId, imageId), ct)))
+            TypedResults.Ok(await sender.Send(new SetPrimaryProductImageCommand(productId, imageId), ct)))
             .RequirePermission("product.update");
 
         products.MapDelete("/{productId:guid}/images/{imageId:guid}", async (
             Guid productId, Guid imageId, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteProductImageCommand(productId, imageId), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("product.update");
     }
 }

@@ -3,6 +3,7 @@ using BuildingBlocks.Infrastructure.Security;
 using Carter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using TenantManagement.Application.Features.Tenants.Commands.ChangeTenantPlan;
 using TenantManagement.Application.Features.Tenants.Commands.ChangeTenantUserLimit;
@@ -17,6 +18,7 @@ using TenantManagement.Application.Features.Tenants.Commands.UpdateTenantQuotas;
 using TenantManagement.Application.Features.Tenants.Queries.GetTenant;
 using TenantManagement.Application.Features.Tenants.Queries.GetTenantsSummary;
 using TenantManagement.Application.Features.Tenants.Queries.ListTenants;
+using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
 using TenantManagement.Domain.Enums;
 
@@ -30,18 +32,19 @@ public class TenantsEndpoints : ICarterModule
             .RequireSuperAdmin()
             .WithTags("TenantManagement - Tenants");
 
-        tenants.MapPost("/", async (CreateTenantCommand command, ISender sender, CancellationToken cancellationToken) =>
+        tenants.MapPost("/", async Task<Results<Created<CreateTenantResponse>, Conflict<string>>> (
+            CreateTenantCommand command, ISender sender, CancellationToken cancellationToken) =>
         {
             var created = await sender.Send(command with { Subdomain = command.Subdomain?.Trim().ToLowerInvariant() ?? "" },
                 cancellationToken);
 
             return created is null
-                ? Results.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.")
-                : Results.Created($"/api/tenants/{created.TenantId}", new { Id = created.TenantId, created.Admin });
+                ? TypedResults.Conflict("Bu alt alan adı ya da özel alan adı zaten kullanılıyor.")
+                : TypedResults.Created($"/api/tenants/{created.TenantId}", new CreateTenantResponse(created.TenantId, created.Admin));
         });
 
         tenants.MapPost("/{id:guid}/admins", async (Guid id, GrantTenantAdminRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new GrantTenantAdminCommand(id, request.Email), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new GrantTenantAdminCommand(id, request.Email), cancellationToken)));
 
         tenants.MapGet("/", async (
             string? search,
@@ -56,56 +59,54 @@ public class TenantsEndpoints : ICarterModule
             int? pageSize,
             ISender sender,
             CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new ListTenantsQuery(
+            TypedResults.Ok(await sender.Send(new ListTenantsQuery(
                 search, isActive, plan, licenseStatus, expiringWithinDays, missingBillingInfo,
                 sortBy, sortDesc ?? true, page ?? 1, pageSize ?? 20), cancellationToken)));
 
         tenants.MapGet("/summary", async (ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new GetTenantsSummaryQuery(), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new GetTenantsSummaryQuery(), cancellationToken)));
 
-        tenants.MapGet("/plans", () => Results.Ok(TenantPlans.All));
+        tenants.MapGet("/plans", () => TypedResults.Ok(TenantPlans.All));
 
-        tenants.MapGet("/plans/catalog", () => Results.Ok(TenantPlans.Catalog));
+        tenants.MapGet("/plans/catalog", () => TypedResults.Ok(TenantPlans.Catalog));
 
-        tenants.MapGet("/features/catalog", () => Results.Ok(FeatureCatalog.All));
+        tenants.MapGet("/features/catalog", () => TypedResults.Ok(FeatureCatalog.All));
 
         tenants.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new GetTenantQuery(id), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new GetTenantQuery(id), cancellationToken)));
 
         tenants.MapPut("/{id:guid}", async (Guid id, UpdateTenantProfileRequest request, ISender sender, CancellationToken cancellationToken) =>
         {
             await sender.Send(new UpdateTenantProfileCommand(id, request.Name, request.CustomDomain), cancellationToken);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
 
         tenants.MapPut("/{id:guid}/license", async (Guid id, UpdateTenantLicenseRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(new
-            {
-                EffectiveLicenseStatus = await sender.Send(new UpdateTenantLicenseCommand(
+            TypedResults.Ok(new EffectiveLicenseStatusResponse(
+                await sender.Send(new UpdateTenantLicenseCommand(
                     id, request.LicenseStatus, request.LicenseStartsAt, request.LicenseEndsAt, request.TrialEndsAt, request.GracePeriodDays),
-                    cancellationToken)
-            }));
+                    cancellationToken))));
 
         tenants.MapPost("/{id:guid}/suspend", async (Guid id, SuspendTenantRequest? request, ISender sender, CancellationToken cancellationToken) =>
         {
             await sender.Send(new SetTenantActiveCommand(id, IsActive: false, request?.Reason), cancellationToken);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
 
         tenants.MapPost("/{id:guid}/reactivate", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
         {
             await sender.Send(new SetTenantActiveCommand(id, IsActive: true), cancellationToken);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
 
         tenants.MapPut("/{id:guid}/plan", async (Guid id, ChangeTenantPlanRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(new { Plan = await sender.Send(new ChangeTenantPlanCommand(id, request.Plan), cancellationToken) }));
+            TypedResults.Ok(new TenantPlanResponse(await sender.Send(new ChangeTenantPlanCommand(id, request.Plan), cancellationToken))));
 
         tenants.MapPut("/{id:guid}/user-limit", async (Guid id, ChangeTenantUserLimitRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(new { UserLimit = await sender.Send(new ChangeTenantUserLimitCommand(id, request.Limit), cancellationToken) }));
+            TypedResults.Ok(new TenantUserLimitResponse(await sender.Send(new ChangeTenantUserLimitCommand(id, request.Limit), cancellationToken))));
 
         tenants.MapPut("/{id:guid}/quotas", async (Guid id, UpdateTenantQuotasRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new UpdateTenantQuotasCommand(
+            TypedResults.Ok(await sender.Send(new UpdateTenantQuotasCommand(
                 id,
                 request.UserLimitOverride,
                 request.CompanyLimitOverride,
@@ -113,15 +114,20 @@ public class TenantsEndpoints : ICarterModule
                 request.MonthlyEInvoiceLimitOverride), cancellationToken)));
 
         tenants.MapPut("/{id:guid}/features/{featureKey}", async (Guid id, string featureKey, SetTenantFeatureRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new SetTenantFeatureCommand(id, featureKey, request.IsEnabled), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new SetTenantFeatureCommand(id, featureKey, request.IsEnabled), cancellationToken)));
 
         tenants.MapPost("/{id:guid}/features/reset", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
         {
             await sender.Send(new ResetTenantFeaturesCommand(id), cancellationToken);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
     }
 }
+
+public record CreateTenantResponse(Guid Id, TenantAdminGrant Admin);
+public record EffectiveLicenseStatusResponse(string EffectiveLicenseStatus);
+public record TenantPlanResponse(string Plan);
+public record TenantUserLimitResponse(int? UserLimit);
 
 public record GrantTenantAdminRequest(string Email);
 public record UpdateTenantProfileRequest(string Name, string? CustomDomain);

@@ -23,21 +23,21 @@ public class SerialInventoryEndpoints : ICarterModule
             .WithTags("Inventory - Serial Inventory");
 
         serials.MapGet("/", async (Guid? productId, SerialStatus? status, Guid? warehouseId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status, warehouseId), ct)))
+            TypedResults.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status, warehouseId), ct)))
             .RequirePermission("product.read");
 
         serials.MapGet("/stock", async (Guid? productId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListSerialStockQuery(productId), ct)))
+            TypedResults.Ok(await sender.Send(new ListSerialStockQuery(productId), ct)))
             .RequirePermission("product.read");
 
         serials.MapPost("/", async (RegisterSerialCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
-            return Results.Created($"/api/serial-inventory/{result.Id}", result);
+            return TypedResults.Created($"/api/serial-inventory/{result.Id}", result);
         }).RequirePermission("product.update");
 
         serials.MapPut("/{id:guid}/status", async (Guid id, UpdateSerialStatusCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("product.update");
     }
 }

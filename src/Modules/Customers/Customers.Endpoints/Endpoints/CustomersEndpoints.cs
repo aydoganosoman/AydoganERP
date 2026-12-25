@@ -31,7 +31,7 @@ public class CustomersEndpoints : ICarterModule
                 string? q = null,
                 CustomerType? type = null,
                 CustomerStatus? status = null) =>
-                Results.Ok(await sender.Send(new ListCustomersQuery(page, pageSize, q, type, status), cancellationToken)))
+                TypedResults.Ok(await sender.Send(new ListCustomersQuery(page, pageSize, q, type, status), cancellationToken)))
             .RequirePermission("customer.read");
 
         group.MapGet("/lookup", async (
@@ -40,7 +40,7 @@ public class CustomersEndpoints : ICarterModule
                 string? q = null,
                 Guid? id = null,
                 CustomerType? type = null) =>
-                Results.Ok(await sender.Send(new LookupCustomersQuery(q, id, type), cancellationToken)))
+                TypedResults.Ok(await sender.Send(new LookupCustomersQuery(q, id, type), cancellationToken)))
             .RequirePermission("customer.read");
 
         group.MapGet("/check-code", async (
@@ -48,38 +48,39 @@ public class CustomersEndpoints : ICarterModule
                 Guid? excludeCustomerId,
                 ISender sender,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await sender.Send(new CheckCustomerCodeQuery(code, excludeCustomerId), cancellationToken)))
+                TypedResults.Ok(await sender.Send(new CheckCustomerCodeQuery(code, excludeCustomerId), cancellationToken)))
             .RequirePermission("customer.read");
 
         group.MapGet("/next-code", async (
                 ISender sender,
                 CancellationToken cancellationToken,
                 string prefix = "CRI") =>
-                Results.Ok(new { Code = await sender.Send(new GetNextCustomerCodeQuery(prefix), cancellationToken) }))
+                TypedResults.Ok(new NextCustomerCodeResponse(await sender.Send(new GetNextCustomerCodeQuery(prefix), cancellationToken))))
             .RequirePermission("customer.read");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
-                Results.Ok(await sender.Send(new GetCustomerByIdQuery(id), cancellationToken)))
+                TypedResults.Ok(await sender.Send(new GetCustomerByIdQuery(id), cancellationToken)))
             .RequirePermission("customer.read");
 
         group.MapPost("/", async (CreateCustomerCommand command, ISender sender, CancellationToken cancellationToken) =>
             {
                 var customer = await sender.Send(command, cancellationToken);
-                return Results.Created($"/api/customers/{customer.Id}", customer);
+                return TypedResults.Created($"/api/customers/{customer.Id}", customer);
             })
             .RequirePermission("customer.create");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateCustomerCommand command, ISender sender, CancellationToken cancellationToken) =>
-                Results.Ok(await sender.Send(command with { Id = id }, cancellationToken)))
+                TypedResults.Ok(await sender.Send(command with { Id = id }, cancellationToken)))
             .RequirePermission("customer.update");
 
         group.MapPatch("/{id:guid}/status", async (Guid id, ChangeStatusRequest request, ISender sender, CancellationToken cancellationToken) =>
             {
                 await sender.Send(new ChangeCustomerStatusCommand(id, request.Status), cancellationToken);
-                return Results.NoContent();
+                return TypedResults.NoContent();
             })
             .RequirePermission("customer.update");
     }
 }
 
 public record ChangeStatusRequest(CustomerStatus Status);
+public record NextCustomerCodeResponse(string Code);

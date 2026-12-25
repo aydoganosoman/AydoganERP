@@ -28,23 +28,23 @@ public class TransportEndpoints : ICarterModule
             .WithTags("Finance - Transport");
 
         drivers.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false) =>
-            Results.Ok(await sender.Send(new ListDriversQuery(activeOnly), ct)))
+            TypedResults.Ok(await sender.Send(new ListDriversQuery(activeOnly), ct)))
             .RequirePermission("finance.read");
 
         drivers.MapPost("/", async (CreateDriverCommand command, ISender sender, CancellationToken ct) =>
         {
             var driver = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/drivers/{driver.Id}", driver);
+            return TypedResults.Created($"/api/finance/drivers/{driver.Id}", driver);
         }).RequirePermission("finance.create");
 
         drivers.MapPut("/{id:guid}", async (Guid id, UpdateDriverCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.update");
 
         drivers.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteDriverCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("finance.update");
 
         var vehicles = app.MapGroup("/api/finance/vehicles")
@@ -52,23 +52,23 @@ public class TransportEndpoints : ICarterModule
             .WithTags("Finance - Transport");
 
         vehicles.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false, VehicleKind? kind = null) =>
-            Results.Ok(await sender.Send(new ListVehiclesQuery(activeOnly, kind), ct)))
+            TypedResults.Ok(await sender.Send(new ListVehiclesQuery(activeOnly, kind), ct)))
             .RequirePermission("finance.read");
 
         vehicles.MapPost("/", async (CreateVehicleCommand command, ISender sender, CancellationToken ct) =>
         {
             var vehicle = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/vehicles/{vehicle.Id}", vehicle);
+            return TypedResults.Created($"/api/finance/vehicles/{vehicle.Id}", vehicle);
         }).RequirePermission("finance.create");
 
         vehicles.MapPut("/{id:guid}", async (Guid id, UpdateVehicleCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.update");
 
         vehicles.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteVehicleCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("finance.update");
     }
 }

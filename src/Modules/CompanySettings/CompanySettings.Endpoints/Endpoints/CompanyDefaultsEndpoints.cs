@@ -28,12 +28,12 @@ public class CompanyDefaultsEndpoints : ICarterModule
 
         defaults
             .MapGet("/", async (ISender sender, CancellationToken ct) =>
-                Results.Ok(await sender.Send(new GetCompanyDefaultsQuery(), ct)))
+                TypedResults.Ok(await sender.Send(new GetCompanyDefaultsQuery(), ct)))
             .RequireAnyPermission(Readers);
 
         defaults
             .MapPut("/", async (SaveCompanyDefaultsCommand command, ISender sender, CancellationToken ct) =>
-                Results.Ok(await sender.Send(command, ct)))
+                TypedResults.Ok(await sender.Send(command, ct)))
             .RequirePermission("company.update");
     }
 }

@@ -32,37 +32,39 @@ public class DespatchInboxEndpoints : ICarterModule
 
         despatchInbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingDespatchStatus? status = null,
                 string? search = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null) =>
-            Results.Ok(await sender.Send(new ListIncomingDespatchesQuery(status, search, page, pageSize,
+            TypedResults.Ok(await sender.Send(new ListIncomingDespatchesQuery(status, search, page, pageSize,
                 TurkeyDateRange.StartUtc(from), TurkeyDateRange.EndUtcExclusive(to)), ct)))
             .RequirePermission("einvoice.read");
 
         despatchInbox.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetIncomingDespatchQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetIncomingDespatchQuery(id), ct)))
             .RequirePermission("einvoice.read");
 
         despatchInbox.MapGet("/{id:guid}/lines", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetIncomingDespatchLinesQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetIncomingDespatchLinesQuery(id), ct)))
             .RequirePermission("einvoice.read");
 
         despatchInbox.MapGet("/{id:guid}/pdf", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             var file = await sender.Send(new GetIncomingDespatchPdfQuery(id), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("einvoice.read");
+        }).RequirePermission("einvoice.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/pdf");
 
         despatchInbox.MapGet("/{id:guid}/xml", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             var file = await sender.Send(new GetIncomingDespatchUblQuery(id), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("einvoice.read");
+        }).RequirePermission("einvoice.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/xml");
 
         despatchInbox.MapPost("/{id:guid}/receipt", async (Guid id, ReceiptAdviceRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new SendReceiptAdviceCommand(id, body.DeliveredAt, body.Note, body.Lines), ct)))
+            TypedResults.Ok(await sender.Send(new SendReceiptAdviceCommand(id, body.DeliveredAt, body.Note, body.Lines), ct)))
             .RequirePermission("einvoice.answer");
 
         despatchInbox.MapPost("/{id:guid}/receive-stock", async (
             Guid id, ReceiveDespatchIntoStockRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ReceiveDespatchIntoStockCommand(id, body.WarehouseId, body.ReceiptDate, body.Lines, body.AutoPost, body.Notes), ct)))
             .RequirePermission("einvoice.read")
             .RequireAnyPermission("product.update", "inventory.movements.create")

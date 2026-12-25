@@ -29,36 +29,36 @@ public class StockCountsEndpoints : ICarterModule
         counts.MapGet("/", async (
             Guid? warehouseId, StockCountStatus? status, DateTime? from, DateTime? to, string? q,
             int? page, int? pageSize, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListStockCountsQuery(warehouseId, status, from, to, q,
                     page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50), ct)))
             .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read");
 
         counts.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetStockCountByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetStockCountByIdQuery(id), ct)))
             .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read");
 
         counts.MapPost("/", async (CreateStockCountCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
-            return Results.Created($"/api/stock-counts/{result.Id}", result);
+            return TypedResults.Created($"/api/stock-counts/{result.Id}", result);
         })
         .RequireAnyPermission("product.update", "inventory.counts.manage")
         .RequireIdempotencyKey();
 
         counts.MapPut("/{id:guid}/lines", async (
             Guid id, RecordStockCountLinesRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new RecordStockCountLinesCommand(id, body.Lines), ct)))
+            TypedResults.Ok(await sender.Send(new RecordStockCountLinesCommand(id, body.Lines), ct)))
             .RequireAnyPermission("product.update", "inventory.counts.manage");
 
         counts.MapPost("/{id:guid}/post", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new PostStockCountCommand(id), ct)))
+            TypedResults.Ok(await sender.Send(new PostStockCountCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.counts.manage")
             .RequireIdempotencyKey();
 
         counts.MapPost("/{id:guid}/cancel", async (
             Guid id, [FromBody] CancelStockCountRequest? body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new CancelStockCountCommand(id, body?.Reason), ct)))
+            TypedResults.Ok(await sender.Send(new CancelStockCountCommand(id, body?.Reason), ct)))
             .RequireAnyPermission("product.update", "inventory.counts.manage")
             .RequireIdempotencyKey();
     }

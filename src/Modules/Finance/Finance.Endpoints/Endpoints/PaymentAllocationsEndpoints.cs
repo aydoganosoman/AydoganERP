@@ -29,18 +29,18 @@ public sealed class PaymentAllocationsEndpoints : ICarterModule
                 InvoiceType? invoiceType = null,
                 string? currency = null,
                 DateOnly? asOf = null) =>
-            Results.Ok(await sender.Send(new ListOpenInvoicesQuery(customerId, invoiceType, currency, asOf), ct)))
+            TypedResults.Ok(await sender.Send(new ListOpenInvoicesQuery(customerId, invoiceType, currency, asOf), ct)))
             .RequirePermission("finance.read");
 
         group.MapPost("/", async (AllocatePaymentCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command, ct)))
+            TypedResults.Ok(await sender.Send(command, ct)))
             .RequirePermission("finance.allocations.manage")
             .RequireIdempotencyKey();
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new RemoveAllocationCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         })
             .RequirePermission("finance.allocations.manage");
     }

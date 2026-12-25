@@ -99,11 +99,11 @@ public static class ObservabilityExtensions
 
     public static IEndpointRouteBuilder MapAydoganHealthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" }))
+        app.MapGet("/health", () => TypedResults.Ok(new HealthStatusResponse("Healthy")))
             .AllowAnonymous()
             .WithTags("System - Health");
 
-        app.MapGet("/health/live", () => Results.Ok(new { Status = "Healthy", TimestampUtc = DateTime.UtcNow }))
+        app.MapGet("/health/live", () => TypedResults.Ok(new HealthLiveResponse("Healthy", DateTime.UtcNow)))
             .AllowAnonymous()
             .WithTags("System - Health");
 
@@ -113,30 +113,33 @@ public static class ObservabilityExtensions
                 registration => registration.Tags.Contains("ready"),
                 ct);
 
-            var payload = new
-            {
-                Status = report.Status.ToString(),
-                TotalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
-                Checks = report.Entries
+            var payload = new HealthReadyResponse(
+                report.Status.ToString(),
+                Math.Round(report.TotalDuration.TotalMilliseconds, 2),
+                report.Entries
                     .OrderBy(e => e.Key)
-                    .Select(e => new
-                    {
-                        Name = e.Key,
-                        Status = e.Value.Status.ToString(),
-                        DurationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2)
-                    })
-                    .ToList()
-            };
+                    .Select(e => new HealthCheckItemResponse(
+                        e.Key,
+                        e.Value.Status.ToString(),
+                        Math.Round(e.Value.Duration.TotalMilliseconds, 2)))
+                    .ToList());
 
             return report.Status == HealthStatus.Unhealthy
                 ? Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable)
-                : Results.Ok(payload);
+                : TypedResults.Ok(payload);
         })
             .AllowAnonymous()
+            .Produces<HealthReadyResponse>(StatusCodes.Status200OK)
+            .Produces<HealthReadyResponse>(StatusCodes.Status503ServiceUnavailable)
             .WithTags("System - Health");
 
         return app;
     }
+
+    public sealed record HealthStatusResponse(string Status);
+    public sealed record HealthLiveResponse(string Status, DateTime TimestampUtc);
+    public sealed record HealthReadyResponse(string Status, double TotalDurationMs, IReadOnlyList<HealthCheckItemResponse> Checks);
+    public sealed record HealthCheckItemResponse(string Name, string Status, double DurationMs);
 
     private static IHealthChecksBuilder AddCheck(
         this IHealthChecksBuilder builder,

@@ -25,7 +25,7 @@ public class TenantBillingEndpoints : ICarterModule
             .WithTags("TenantManagement - Tenant Billing");
 
         tenants.MapPut("/{id:guid}/billing", async (Guid id, UpsertTenantBillingProfileRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new UpsertTenantBillingProfileCommand(
+            TypedResults.Ok(await sender.Send(new UpsertTenantBillingProfileCommand(
                 id, request.CustomerType, request.LegalTitle, request.TaxNumber, request.TaxOffice, request.MersisNo,
                 request.TradeRegisterNo, request.IsEInvoiceTaxpayer, request.EInvoiceAlias, request.Country,
                 request.CityId, request.DistrictId, request.PostalCode, request.AddressLine, request.ContactName,
@@ -33,28 +33,28 @@ public class TenantBillingEndpoints : ICarterModule
                 request.ContractNo, request.AdminNotes), cancellationToken)));
 
         tenants.MapPost("/{id:guid}/billing/copy-from-company/{companyId:guid}", async (Guid id, Guid companyId, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new CopyBillingFromCompanyCommand(id, companyId), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new CopyBillingFromCompanyCommand(id, companyId), cancellationToken)));
 
         tenants.MapGet("/{id:guid}/license-events", async (Guid id, int? take, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new ListTenantLicenseEventsQuery(id, take ?? 50), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new ListTenantLicenseEventsQuery(id, take ?? 50), cancellationToken)));
 
         tenants.MapGet("/{id:guid}/billing-records", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new ListTenantBillingRecordsQuery(id), cancellationToken)));
+            TypedResults.Ok(await sender.Send(new ListTenantBillingRecordsQuery(id), cancellationToken)));
 
         tenants.MapPost("/{id:guid}/billing-records", async (Guid id, CreateTenantBillingRecordRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new CreateTenantBillingRecordCommand(
+            TypedResults.Ok(await sender.Send(new CreateTenantBillingRecordCommand(
                 id, request.PeriodStart, request.PeriodEnd, request.Amount, request.VatRate, request.Currency,
                 request.PaymentStatus, request.PaymentMethod, request.PaidAt, request.InvoiceNumber, request.Ettn,
                 request.Notes, request.ExtendLicenseToPeriodEnd), cancellationToken)));
 
         tenants.MapPatch("/{id:guid}/billing-records/{recordId:guid}", async (Guid id, Guid recordId, UpdateTenantBillingRecordRequest request, ISender sender, CancellationToken cancellationToken) =>
-            Results.Ok(await sender.Send(new UpdateTenantBillingRecordCommand(
+            TypedResults.Ok(await sender.Send(new UpdateTenantBillingRecordCommand(
                 id, recordId, request.PaymentStatus, request.PaidAt, request.InvoiceNumber, request.Ettn, request.Notes), cancellationToken)));
 
         tenants.MapDelete("/{id:guid}/billing-records/{recordId:guid}", async (Guid id, Guid recordId, ISender sender, CancellationToken cancellationToken) =>
         {
             await sender.Send(new DeleteTenantBillingRecordCommand(id, recordId), cancellationToken);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
     }
 }

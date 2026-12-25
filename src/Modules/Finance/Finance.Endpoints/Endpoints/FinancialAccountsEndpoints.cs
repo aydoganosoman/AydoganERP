@@ -28,35 +28,35 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
 
         group.MapGet("/", async (FinancialAccountType? accountType, string? currency, bool? isActive, string? q,
                 ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q), ct)))
+            TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q), ct)))
             .RequirePermission("finance.accounts.read");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetAccountByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetAccountByIdQuery(id), ct)))
             .RequirePermission("finance.accounts.read");
 
         group.MapPost("/", async (CreateAccountCommand command, ISender sender, CancellationToken ct) =>
         {
             var account = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/accounts/{account.Id}", account);
+            return TypedResults.Created($"/api/finance/accounts/{account.Id}", account);
         })
             .RequirePermission("finance.accounts.manage")
             .RequireIdempotencyKey();
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateAccountCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.accounts.manage");
 
         group.MapPatch("/{id:guid}/active", async (Guid id, SetAccountActiveRequest body, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new SetAccountActiveCommand(id, body.IsActive), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         })
             .RequirePermission("finance.accounts.manage");
 
         group.MapGet("/{id:guid}/statement", async (Guid id, ISender sender, CancellationToken ct,
                 DateOnly? from = null, DateOnly? to = null) =>
-            Results.Ok(await sender.Send(new GetAccountStatementQuery(id, from, to), ct)))
+            TypedResults.Ok(await sender.Send(new GetAccountStatementQuery(id, from, to), ct)))
             .RequirePermission("finance.transactions.read");
 
         group.MapGet("/{id:guid}/statement/export", async (Guid id, ISender sender, CancellationToken ct,
@@ -64,7 +64,8 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
         {
             var file = await sender.Send(new ExportAccountStatementQuery(id, from, to), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("finance.transactions.read");
+        }).RequirePermission("finance.transactions.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
     }
 }
 

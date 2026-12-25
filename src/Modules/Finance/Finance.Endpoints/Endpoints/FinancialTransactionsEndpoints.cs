@@ -40,19 +40,19 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
                 string? q = null,
                 int page = 1,
                 int pageSize = 20) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListTransactionsQuery(transactionType, accountId, customerId, currency, from, to, includeReversed, q, page, pageSize),
                 ct)))
             .RequirePermission("finance.transactions.read");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetTransactionByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetTransactionByIdQuery(id), ct)))
             .RequirePermission("finance.transactions.read");
 
         group.MapPost("/collections", async (CreateCollectionCommand command, ISender sender, CancellationToken ct) =>
         {
             var tx = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/transactions/{tx.Id}", tx);
+            return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
             .RequireIdempotencyKey();
@@ -60,7 +60,7 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
         group.MapPost("/payments", async (CreatePaymentCommand command, ISender sender, CancellationToken ct) =>
         {
             var tx = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/transactions/{tx.Id}", tx);
+            return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
             .RequireIdempotencyKey();
@@ -68,7 +68,7 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
         group.MapPost("/transfers", async (CreateTransferCommand command, ISender sender, CancellationToken ct) =>
         {
             var tx = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/transactions/{tx.Id}", tx);
+            return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
             .RequireIdempotencyKey();
@@ -76,7 +76,7 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
         group.MapPost("/income-expense", async (CreateIncomeExpenseCommand command, ISender sender, CancellationToken ct) =>
         {
             var tx = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/transactions/{tx.Id}", tx);
+            return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
             .RequireIdempotencyKey();
@@ -86,7 +86,7 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
                 [FromBody] ReverseTransactionRequest? body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ReverseTransactionCommand(id, body?.ReversalDate, body?.Reason), ct)))
+            TypedResults.Ok(await sender.Send(new ReverseTransactionCommand(id, body?.ReversalDate, body?.Reason), ct)))
             .RequirePermission("finance.transactions.reverse")
             .RequireIdempotencyKey();
     }

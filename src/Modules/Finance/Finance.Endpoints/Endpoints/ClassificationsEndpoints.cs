@@ -23,12 +23,12 @@ public class ClassificationsEndpoints : ICarterModule
 
         // Category, folder and tags: internal, so they change on an issued or cancelled invoice too.
         invoices.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new SetInvoiceClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
+            TypedResults.Ok(await sender.Send(new SetInvoiceClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
             .RequirePermission("finance.update");
 
         // Classifies up to 200 selected invoices at once.
         invoices.MapPost("/classify", async (BulkClassificationRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Invoice), ct)))
+            TypedResults.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Invoice), ct)))
             .RequirePermission("finance.update");
 
         var despatches = app.MapGroup("/api/finance/despatches")
@@ -37,17 +37,17 @@ public class ClassificationsEndpoints : ICarterModule
 
         despatches.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new SetDespatchClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
+            TypedResults.Ok(await sender.Send(new SetDespatchClassificationCommand(id, body.CategoryId, body.FolderId, body.TagIds), ct)))
             .RequirePermission("finance.update");
 
         despatches.MapPost("/classify", async (BulkClassificationRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Despatch), ct)))
+            TypedResults.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Despatch), ct)))
             .RequirePermission("finance.update");
 
         // The categories (of groups for documents), folders and tags (of tag groups for documents) offered on invoices and
         // despatches, with their paths, passive ones included.
         app.MapGet("/api/finance/classification-options", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetDocumentClassificationOptionsQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new GetDocumentClassificationOptionsQuery(), ct)))
             .RequirePermission("finance.read")
             .WithTags("Finance - Classifications");
     }

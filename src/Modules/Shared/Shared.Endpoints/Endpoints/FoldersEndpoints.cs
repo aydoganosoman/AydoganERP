@@ -19,27 +19,27 @@ public class FoldersEndpoints : ICarterModule
         var folders = app.MapGroup("/api/shared/folders").WithTags("Shared - Folders");
 
         folders.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null) =>
-            Results.Ok(await sender.Send(new ListFoldersQuery(active), ct)))
+            TypedResults.Ok(await sender.Send(new ListFoldersQuery(active), ct)))
             .RequirePermission("shared.folders.read");
 
         folders.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetFolderByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetFolderByIdQuery(id), ct)))
             .RequirePermission("shared.folders.read");
 
         folders.MapPost("/", async (CreateFolderCommand cmd, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(cmd, ct);
-            return Results.Created($"/api/shared/folders/{result.Id}", result);
+            return TypedResults.Created($"/api/shared/folders/{result.Id}", result);
         }).RequirePermission("shared.folders.write");
 
         folders.MapPut("/{id:guid}", async (Guid id, UpdateFolderCommand cmd, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(cmd with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(cmd with { Id = id }, ct)))
             .RequirePermission("shared.folders.write");
 
         folders.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteFolderCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("shared.folders.write");
     }
 }

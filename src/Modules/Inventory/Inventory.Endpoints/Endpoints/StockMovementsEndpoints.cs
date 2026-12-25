@@ -25,7 +25,7 @@ public class StockMovementsEndpoints : ICarterModule
             Guid? productId, int? page, int? pageSize,
             Guid? warehouseId, StockMovementType? movementType, DateTime? from, DateTime? to, Guid? voucherId,
             ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListStockMovementsQuery(productId, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50,
                     warehouseId, movementType, from, to, voucherId), ct)))
             .RequireAnyPermission("product.read", "inventory.movements.read");
@@ -33,7 +33,7 @@ public class StockMovementsEndpoints : ICarterModule
         movements.MapPost("/", async (CreateStockMovementCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
-            return Results.Created($"/api/stock-movements/{result.Id}", result);
+            return TypedResults.Created($"/api/stock-movements/{result.Id}", result);
         }).RequireAnyPermission("product.update", "inventory.movements.create");
     }
 }
