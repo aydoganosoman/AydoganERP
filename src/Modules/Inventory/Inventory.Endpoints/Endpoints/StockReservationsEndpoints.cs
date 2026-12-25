@@ -21,7 +21,9 @@ public class StockReservationsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var reservations = app.MapGroup("/api/stock-reservations").RequireFeature(FeatureKeys.Inventory);
+        var reservations = app.MapGroup("/api/stock-reservations")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Stock Reservations");
 
         reservations.MapGet("/", async (
             Guid? warehouseId, Guid? productId, StockReservationStatus? status,

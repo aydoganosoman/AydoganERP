@@ -14,7 +14,9 @@ public class PreferencesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var preferences = app.MapGroup("/api/preferences").RequireAuthorization();
+        var preferences = app.MapGroup("/api/preferences")
+            .RequireAuthorization()
+            .WithTags("Identity - Preferences");
 
         preferences.MapGet("/", async (ISender sender, CancellationToken ct, string? prefix = null, bool globalOnly = false) =>
             Results.Ok(await sender.Send(new ListUserPreferencesQuery(prefix, globalOnly), ct)));

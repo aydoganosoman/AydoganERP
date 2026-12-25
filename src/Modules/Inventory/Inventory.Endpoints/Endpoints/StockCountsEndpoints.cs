@@ -22,7 +22,9 @@ public class StockCountsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var counts = app.MapGroup("/api/stock-counts").RequireFeature(FeatureKeys.Inventory);
+        var counts = app.MapGroup("/api/stock-counts")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Stock Counts");
 
         counts.MapGet("/", async (
             Guid? warehouseId, StockCountStatus? status, DateTime? from, DateTime? to, string? q,

@@ -18,7 +18,9 @@ public class WarehouseLocationsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var locations = app.MapGroup("/api/warehouses/{warehouseId:guid}/locations").RequireFeature(FeatureKeys.Inventory);
+        var locations = app.MapGroup("/api/warehouses/{warehouseId:guid}/locations")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Warehouse Locations");
 
         locations.MapGet("/", async (Guid warehouseId, bool? isActive, string? q, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListWarehouseLocationsQuery(warehouseId, isActive, q), ct)))

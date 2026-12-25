@@ -17,7 +17,7 @@ public class AuthEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/identity");
+        var group = app.MapGroup("/api/identity").WithTags("Identity - Auth");
 
         group.MapPost("/register", async (RegisterUserCommand command, ISender sender, CancellationToken ct) =>
         {

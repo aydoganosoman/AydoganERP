@@ -16,7 +16,7 @@ public class FoldersEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var folders = app.MapGroup("/api/shared/folders");
+        var folders = app.MapGroup("/api/shared/folders").WithTags("Shared - Folders");
 
         folders.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null) =>
             Results.Ok(await sender.Send(new ListFoldersQuery(active), ct)))

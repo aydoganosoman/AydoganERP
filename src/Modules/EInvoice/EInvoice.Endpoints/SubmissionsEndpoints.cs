@@ -25,7 +25,9 @@ public class SubmissionsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var invoices = app.MapGroup("/api/einvoice/invoices/{invoiceId:guid}").RequireFeature(FeatureKeys.EInvoice);
+        var invoices = app.MapGroup("/api/einvoice/invoices/{invoiceId:guid}")
+            .RequireFeature(FeatureKeys.EInvoice)
+            .WithTags("EInvoice - Submissions");
 
         // Sending runs in the background; the answer is the queued submission.
         invoices.MapPost("/send", async (Guid invoiceId, ISender sender, CancellationToken ct) =>
@@ -57,7 +59,9 @@ public class SubmissionsEndpoints : ICarterModule
         }).RequirePermission("einvoice.read");
 
         // E-despatch advices (e-irsaliye) go through the same queue; their submission is keyed by the despatch's id.
-        var despatches = app.MapGroup("/api/einvoice/despatches/{despatchId:guid}").RequireFeature(FeatureKeys.EInvoice);
+        var despatches = app.MapGroup("/api/einvoice/despatches/{despatchId:guid}")
+            .RequireFeature(FeatureKeys.EInvoice)
+            .WithTags("EInvoice - Submissions");
 
         despatches.MapPost("/send", async (Guid despatchId, ISender sender, CancellationToken ct) =>
         {
@@ -95,14 +99,16 @@ public class SubmissionsEndpoints : ICarterModule
         // Selected invoices at once; each is queued or skipped on its own, with the reason.
         app.MapPost("/api/einvoice/invoices/bulk-send", async (BulkDocumentsRequest body, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new BulkSendInvoicesCommand(body.Ids ?? []), ct)))
-            .RequirePermission("einvoice.send");
+            .RequirePermission("einvoice.send")
+            .WithTags("EInvoice - Submissions");
 
         // The PDFs of the selected sent documents (invoices or despatches) in one zip.
         app.MapPost("/api/einvoice/documents/bulk-pdf", async (BulkDocumentsRequest body, ISender sender, CancellationToken ct) =>
         {
             var file = await sender.Send(new BulkDocumentPdfQuery(body.Ids ?? []), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("einvoice.read");
+        }).RequirePermission("einvoice.read")
+            .WithTags("EInvoice - Submissions");
 
         // from/to are queue days in Turkey's calendar, both included; search matches the number or the receiver;
         // status is one status or several separated by commas (e.g. 6,5 for failed or rejected).
@@ -111,11 +117,13 @@ public class SubmissionsEndpoints : ICarterModule
                 string? search = null) =>
             Results.Ok(await sender.Send(new ListSubmissionsQuery(ListSubmissionsQuery.ParseStatuses(status), page, pageSize, from,
                 to, search), ct)))
-            .RequirePermission("einvoice.read");
+            .RequirePermission("einvoice.read")
+            .WithTags("EInvoice - Submissions");
 
         app.MapGet("/api/einvoice/taxpayers/{taxNumber}", async (string taxNumber, ISender sender, CancellationToken ct) =>
             await sender.Send(new FindTaxpayerQuery(taxNumber), ct) is { } taxpayer ? Results.Ok(taxpayer) : Results.NoContent())
-            .RequirePermission("einvoice.read");
+            .RequirePermission("einvoice.read")
+            .WithTags("EInvoice - Submissions");
     }
 }
 

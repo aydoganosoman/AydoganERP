@@ -23,7 +23,9 @@ public class DespatchesEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // Despatch advices (e-irsaliye): drafts are edited, issued ones are sent by the e-document module.
-        var despatches = app.MapGroup("/api/finance/despatches").RequireFeature(FeatureKeys.Finance);
+        var despatches = app.MapGroup("/api/finance/despatches")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Despatches");
 
         // tagIds is comma-separated; a despatch with any of them matches.
         despatches.MapGet("/", async (ISender sender, CancellationToken ct, int page = 1, int pageSize = 20,

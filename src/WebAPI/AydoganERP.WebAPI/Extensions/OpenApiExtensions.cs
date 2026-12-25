@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using AydoganERP.WebAPI.OpenApi;
 using BuildingBlocks.Infrastructure.Idempotency;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
@@ -16,6 +20,7 @@ public static class OpenApiExtensions
         services.AddOpenApi("v1", options =>
         {
             options.AddDocumentTransformer<AydoganOpenApiDocumentTransformer>();
+            options.AddOperationTransformer<AydoganTagOperationTransformer>();
             options.AddOperationTransformer<AydoganSecurityOperationTransformer>();
             options.AddOperationTransformer<AydoganIdempotencyOperationTransformer>();
         });
@@ -71,6 +76,67 @@ public static class OpenApiExtensions
         {
             document.SecurityRequirements.Add(bearerRequirement);
         }
+
+        PopulateTagsAndTagGroups(document);
+    }
+
+    private static void PopulateTagsAndTagGroups(OpenApiDocument document)
+    {
+        if (document.Paths is null || document.Paths.Count == 0)
+        {
+            return;
+        }
+
+        var distinctTags = document.Paths.Values
+            .SelectMany(p => p.Operations.Values)
+            .SelectMany(op => op.Tags)
+            .Select(t => t.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (distinctTags.Count == 0)
+        {
+            return;
+        }
+
+        var orderedGroups = distinctTags
+            .GroupBy(tag =>
+            {
+                var parts = tag.Split(" - ", 2, StringSplitOptions.None);
+                return parts[0].Trim();
+            }, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key.Equals("System", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                Name = g.Key,
+                Tags = g.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList()
+            })
+            .ToList();
+
+        document.Tags = orderedGroups
+            .SelectMany(g => g.Tags)
+            .Select(t => new OpenApiTag { Name = t })
+            .ToList();
+
+        var tagGroupsArray = new OpenApiArray();
+        foreach (var group in orderedGroups)
+        {
+            var tagsArray = new OpenApiArray();
+            foreach (var tag in group.Tags)
+            {
+                tagsArray.Add(new OpenApiString(tag));
+            }
+
+            tagGroupsArray.Add(new OpenApiObject
+            {
+                ["name"] = new OpenApiString(group.Name),
+                ["tags"] = tagsArray
+            });
+        }
+
+        document.Extensions["x-tagGroups"] = tagGroupsArray;
     }
 
     internal static OpenApiSecurityRequirement CreateBearerRequirement() => new()
@@ -95,6 +161,84 @@ internal sealed class AydoganOpenApiDocumentTransformer : IOpenApiDocumentTransf
     {
         OpenApiExtensions.ConfigureDocument(document);
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class AydoganTagOperationTransformer : IOpenApiOperationTransformer
+{
+    public Task TransformAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        var hasExplicitTags = context.Description.ActionDescriptor.EndpointMetadata
+            .OfType<ITagsMetadata>()
+            .Any(m => m.Tags.Count > 0);
+
+        if (hasExplicitTags)
+        {
+            return Task.CompletedTask;
+        }
+
+        var derivedTag = DeriveFallbackTag(context);
+        operation.Tags = [new OpenApiTag { Name = derivedTag }];
+        return Task.CompletedTask;
+    }
+
+    private static string DeriveFallbackTag(OpenApiOperationTransformerContext context)
+    {
+        var methodInfo = context.Description.ActionDescriptor.EndpointMetadata
+            .OfType<MethodInfo>()
+            .FirstOrDefault();
+
+        var assemblyName = methodInfo?.DeclaringType?.Assembly.GetName().Name;
+        if (!string.IsNullOrWhiteSpace(assemblyName)
+            && assemblyName.EndsWith(".Endpoints", StringComparison.Ordinal))
+        {
+            var module = assemblyName[..^".Endpoints".Length];
+            var type = methodInfo!.DeclaringType;
+            while (type?.DeclaringType is not null)
+            {
+                type = type.DeclaringType;
+            }
+
+            var typeName = type?.Name ?? module;
+            if (typeName.EndsWith("Endpoints", StringComparison.Ordinal))
+            {
+                typeName = typeName[..^"Endpoints".Length];
+            }
+            else if (typeName.EndsWith("Module", StringComparison.Ordinal))
+            {
+                typeName = typeName[..^"Module".Length];
+            }
+
+            var resource = SplitPascalCase(typeName);
+            return string.IsNullOrWhiteSpace(resource) ? module : $"{module} - {resource}";
+        }
+
+        var relativePath = context.Description.RelativePath ?? string.Empty;
+        var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var startIndex = segments.Length > 0 && segments[0].Equals("api", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        if (startIndex < segments.Length)
+        {
+            var segment = segments[startIndex].Replace('-', ' ').Replace('_', ' ');
+            var title = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(segment.ToLowerInvariant());
+            return $"General - {title}";
+        }
+
+        return "General";
+    }
+
+    private static string SplitPascalCase(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var spaced = Regex.Replace(value, "([a-z0-9])([A-Z])", "$1 $2");
+        spaced = Regex.Replace(spaced, "([A-Z]+)([A-Z][a-z])", "$1 $2");
+        return spaced.Trim();
     }
 }
 

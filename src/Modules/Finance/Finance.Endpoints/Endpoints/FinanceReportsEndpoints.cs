@@ -16,7 +16,9 @@ public sealed class FinanceReportsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/reports").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/reports")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Reports");
 
         group.MapGet("/aging", async (
                 ISender sender,

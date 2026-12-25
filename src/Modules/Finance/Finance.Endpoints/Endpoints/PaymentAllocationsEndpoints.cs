@@ -18,7 +18,9 @@ public sealed class PaymentAllocationsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/allocations").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/allocations")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Payment Allocations");
 
         group.MapGet("/open-invoices", async (
                 ISender sender,

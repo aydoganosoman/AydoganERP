@@ -16,7 +16,7 @@ public class DocumentSeriesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var series = app.MapGroup("/api/company-settings/document-series");
+        var series = app.MapGroup("/api/company-settings/document-series").WithTags("CompanySettings - Document Series");
 
         series.MapGet("/", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListDocumentSeriesQuery(), ct)))

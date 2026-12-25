@@ -26,7 +26,9 @@ public class DespatchInboxEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // Received e-despatches; the inbox sync reads them with the invoices.
-        var despatchInbox = app.MapGroup("/api/einvoice/despatch-inbox").RequireFeature(FeatureKeys.EInvoice);
+        var despatchInbox = app.MapGroup("/api/einvoice/despatch-inbox")
+            .RequireFeature(FeatureKeys.EInvoice)
+            .WithTags("EInvoice - Despatch Inbox");
 
         despatchInbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingDespatchStatus? status = null,
                 string? search = null, int page = 1, int pageSize = 20, DateOnly? from = null, DateOnly? to = null) =>

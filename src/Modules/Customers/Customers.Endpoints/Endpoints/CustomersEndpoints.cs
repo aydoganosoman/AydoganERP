@@ -21,7 +21,7 @@ public class CustomersEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/customers");
+        var group = app.MapGroup("/api/customers").WithTags("Customers - Customers");
 
         group.MapGet("/", async (
                 ISender sender,

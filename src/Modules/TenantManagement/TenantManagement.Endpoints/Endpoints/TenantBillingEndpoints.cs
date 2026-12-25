@@ -20,7 +20,9 @@ public class TenantBillingEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var tenants = app.MapGroup("/api/tenants").RequireSuperAdmin();
+        var tenants = app.MapGroup("/api/tenants")
+            .RequireSuperAdmin()
+            .WithTags("TenantManagement - Tenant Billing");
 
         tenants.MapPut("/{id:guid}/billing", async (Guid id, UpsertTenantBillingProfileRequest request, ISender sender, CancellationToken cancellationToken) =>
             Results.Ok(await sender.Send(new UpsertTenantBillingProfileCommand(

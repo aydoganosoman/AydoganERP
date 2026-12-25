@@ -25,7 +25,9 @@ public class StockVouchersEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var vouchers = app.MapGroup("/api/stock-vouchers").RequireFeature(FeatureKeys.Inventory);
+        var vouchers = app.MapGroup("/api/stock-vouchers")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Stock Vouchers");
 
         vouchers.MapGet("/", async (
             StockVoucherType? voucherType, StockVoucherStatus? status, Guid? warehouseId,

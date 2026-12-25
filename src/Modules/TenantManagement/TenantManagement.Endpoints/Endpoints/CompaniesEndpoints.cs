@@ -21,7 +21,7 @@ public class CompaniesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var companies = app.MapGroup("/api/companies");
+        var companies = app.MapGroup("/api/companies").WithTags("TenantManagement - Companies");
 
         companies.MapGet("/", async (ISender sender, CancellationToken cancellationToken) =>
             Results.Ok(await sender.Send(new ListCompaniesQuery(), cancellationToken)))
@@ -47,7 +47,7 @@ public class CompaniesEndpoints : ICarterModule
             return Results.NoContent();
         }).RequirePermission("company.update");
 
-        var einvoice = app.MapGroup("/api/company-settings/einvoice");
+        var einvoice = app.MapGroup("/api/company-settings/einvoice").WithTags("TenantManagement - E-Invoice Settings");
 
         einvoice.MapGet("/", async (ISender sender, CancellationToken cancellationToken) =>
             await sender.Send(new GetEInvoiceSettingsQuery(), cancellationToken) is { } settings ? Results.Ok(settings) : Results.NoContent())

@@ -25,7 +25,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/checks").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/checks")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Checks & Notes");
 
         group.MapGet("/", async (
                 ISender sender,

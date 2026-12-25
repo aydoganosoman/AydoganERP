@@ -18,7 +18,7 @@ public class CategoriesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var categories = app.MapGroup("/api/shared/categories");
+        var categories = app.MapGroup("/api/shared/categories").WithTags("Shared - Categories");
 
         categories.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
             Results.Ok(await sender.Send(new ListCategoriesQuery(active, usage), ct)))

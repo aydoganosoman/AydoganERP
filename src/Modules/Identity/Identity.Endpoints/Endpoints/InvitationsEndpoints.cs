@@ -15,7 +15,7 @@ public class InvitationsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var invitations = app.MapGroup("/api/invitations");
+        var invitations = app.MapGroup("/api/invitations").WithTags("Identity - Invitations");
 
         invitations.MapGet("/", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListInvitationsQuery(), ct)))

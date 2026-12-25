@@ -19,7 +19,9 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/customers/{customerId:guid}").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/customers/{customerId:guid}")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Customer Ledger");
 
         group.MapGet("/balances", async (Guid customerId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetCustomerBalancesQuery(customerId), ct)))

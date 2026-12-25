@@ -25,7 +25,9 @@ public class InvoicesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/invoices").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/invoices")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Invoices");
 
         // Filters: invoiceType (or type), from/to (invoice days, both included), q (number, party, tax number),
         // status, eDocumentStatus, documentType, scenario, kind, currency, minTotal/maxTotal, categoryId, folderId and

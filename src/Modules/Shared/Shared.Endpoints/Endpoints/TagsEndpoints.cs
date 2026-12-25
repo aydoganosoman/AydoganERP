@@ -22,7 +22,7 @@ public class TagsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var tagGroups = app.MapGroup("/api/shared/tag-groups");
+        var tagGroups = app.MapGroup("/api/shared/tag-groups").WithTags("Shared - Tags");
 
         tagGroups.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
             Results.Ok(await sender.Send(new ListTagGroupsQuery(active, usage), ct)))
@@ -48,7 +48,7 @@ public class TagsEndpoints : ICarterModule
             return Results.NoContent();
         }).RequirePermission("shared.tags.write");
 
-        var tags = app.MapGroup("/api/shared/tags");
+        var tags = app.MapGroup("/api/shared/tags").WithTags("Shared - Tags");
 
         tags.MapGet("/", async (Guid? tagGroupId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListTagsQuery(tagGroupId), ct)))

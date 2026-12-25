@@ -17,6 +17,7 @@ public class DashboardEndpoints : ICarterModule
                 "/api/dashboard/summary",
                 async (ISender sender, CancellationToken ct) => Results.Ok(await sender.Send(new GetDashboardSummaryQuery(), ct))
             )
-            .RequireAnyPermission("finance.read", "einvoice.read");
+            .RequireAnyPermission("finance.read", "einvoice.read")
+            .WithTags("EInvoice - Dashboard");
     }
 }

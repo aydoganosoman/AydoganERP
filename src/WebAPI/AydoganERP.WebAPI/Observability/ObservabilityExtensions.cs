@@ -101,11 +101,11 @@ public static class ObservabilityExtensions
     {
         app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" }))
             .AllowAnonymous()
-            .WithTags("Health");
+            .WithTags("System - Health");
 
         app.MapGet("/health/live", () => Results.Ok(new { Status = "Healthy", TimestampUtc = DateTime.UtcNow }))
             .AllowAnonymous()
-            .WithTags("Health");
+            .WithTags("System - Health");
 
         app.MapGet("/health/ready", async (HealthCheckService healthChecks, CancellationToken ct) =>
         {
@@ -133,7 +133,7 @@ public static class ObservabilityExtensions
                 : Results.Ok(payload);
         })
             .AllowAnonymous()
-            .WithTags("Health");
+            .WithTags("System - Health");
 
         return app;
     }

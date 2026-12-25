@@ -18,7 +18,7 @@ public class CustomerDocumentsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/customers/{customerId:guid}/documents");
+        var group = app.MapGroup("/api/customers/{customerId:guid}/documents").WithTags("Customers - Documents");
 
         group.MapGet("/", async (Guid customerId, CustomerDocumentType? documentType, ISender sender, CancellationToken cancellationToken) =>
                 Results.Ok(await sender.Send(new ListCustomerDocumentsQuery(customerId, documentType), cancellationToken)))

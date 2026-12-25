@@ -24,7 +24,7 @@ public class CompanyDefaultsEndpoints : ICarterModule
 
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var defaults = app.MapGroup("/api/company-settings/defaults");
+        var defaults = app.MapGroup("/api/company-settings/defaults").WithTags("CompanySettings - Defaults");
 
         defaults
             .MapGet("/", async (ISender sender, CancellationToken ct) =>
