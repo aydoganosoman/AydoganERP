@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Application.Abstractions;
 using Shared.Application.Features.Groups.Dtos;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Application.Features.Groups.Queries.ListGroups;
 

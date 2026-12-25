@@ -1,6 +1,7 @@
 using Finance.Application.Features.Despatches.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Despatches.Dtos;
 
@@ -24,7 +25,8 @@ public record DespatchDto(
     string? InvoiceNumber,
     Guid? CategoryId,
     Guid? FolderId,
-    IReadOnlyList<Guid> TagIds)
+    IReadOnlyList<Guid> TagIds,
+    Guid? WarehouseId = null)
 {
     public static DespatchDto From(Despatch d, string? invoiceNumber = null)
     {
@@ -39,7 +41,7 @@ public record DespatchDto(
             d.Notes,
             d.Lines.OrderBy(l => l.LineNumber)
                 .Select(l => new DespatchLineDto(l.Id, l.LineNumber, l.ProductId, l.ProductCode, l.Description, l.UnitCode,
-                    l.Quantity, l.UnitPrice, l.Amount, l.Barcode))
+                    l.Quantity, l.UnitPrice, l.Amount, l.Barcode, l.WarehouseId))
                 .ToList(),
             d.Status == DespatchStatus.Draft ? d.GetIssueProblems() : [],
             d.DeliveryPostalCode,
@@ -48,6 +50,7 @@ public record DespatchDto(
             invoiceNumber,
             d.CategoryId,
             d.FolderId,
-            d.TagIds.ToList());
+            d.TagIds.ToList(),
+            d.WarehouseId);
     }
 }

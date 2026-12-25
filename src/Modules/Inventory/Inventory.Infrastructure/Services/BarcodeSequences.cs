@@ -2,6 +2,7 @@ using System.Data.Common;
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
 using Npgsql;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Infrastructure.Services;
 

@@ -1,4 +1,5 @@
 using Customers.Domain.Entities;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Documents.Dtos;
 

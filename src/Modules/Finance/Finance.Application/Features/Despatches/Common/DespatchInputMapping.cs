@@ -13,7 +13,8 @@ internal static class DespatchInputMapping
                 : null,
             input.Notes,
             input.DeliveryPostalCode,
-            input.DeliveryBranchId);
+            input.DeliveryBranchId,
+            input.WarehouseId);
 
     public static IEnumerable<DespatchLineData> ToLines(this IDespatchInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());

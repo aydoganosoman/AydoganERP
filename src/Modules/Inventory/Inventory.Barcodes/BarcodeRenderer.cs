@@ -5,6 +5,7 @@ using ZXing;
 using ZXing.Common;
 using ZXing.QrCode;
 using ZXing.Rendering;
+using Inventory.Barcodes.Enums;
 
 namespace Inventory.Barcodes;
 

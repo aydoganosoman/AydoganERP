@@ -3,6 +3,7 @@ using BuildingBlocks.Domain.Common;
 using TenantManagement.Application.Features.Companies.Common;
 using TenantManagement.Application.Features.Companies.Dtos;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Companies.Commands.UpdateCompany;
 

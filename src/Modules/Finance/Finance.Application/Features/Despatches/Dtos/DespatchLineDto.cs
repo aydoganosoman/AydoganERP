@@ -10,4 +10,5 @@ public record DespatchLineDto(
     decimal Quantity,
     decimal? UnitPrice,
     decimal? Amount,
-    string? Barcode = null);
+    string? Barcode = null,
+    Guid? WarehouseId = null);

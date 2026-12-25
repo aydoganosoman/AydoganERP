@@ -1,11 +1,15 @@
 using System.Globalization;
 using BuildingBlocks.Domain.Common;
+using Finance.Application.Common.Helpers;
+using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
+using Inventory.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Services;
 
@@ -17,8 +21,13 @@ namespace Finance.Infrastructure.Services;
 public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 {
     private readonly FinanceDbContext _db;
+    private readonly IWarehouseDirectory? _warehouses;
 
-    public PurchaseInvoiceImporter(FinanceDbContext db) => _db = db;
+    public PurchaseInvoiceImporter(FinanceDbContext db, IEnumerable<IWarehouseDirectory>? warehouses = null)
+    {
+        _db = db;
+        _warehouses = warehouses?.FirstOrDefault();
+    }
 
     public Task<IReadOnlyList<PurchaseLineChoice>> MatchAsync(PurchaseInvoiceDraft draft,
         CancellationToken cancellationToken = default) =>
@@ -34,10 +43,11 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         }, cancellationToken);
 
     public Task<PurchaseInvoiceImportResult> ImportAsync(PurchaseInvoiceDraft draft, Guid? customerId = null,
-        IReadOnlyList<PurchaseLineChoice>? choices = null, CancellationToken cancellationToken = default) =>
+        IReadOnlyList<PurchaseLineChoice>? choices = null, CancellationToken cancellationToken = default,
+        Guid? warehouseId = null) =>
         // Recorded before (the e-invoice side may have failed to note it): hand back the same invoice.
         InTransactionAsync(async () => await ExistingAsync(draft.Ettn, cancellationToken)
-            ?? await AddAsync(draft, customerId, choices ?? [], cancellationToken), cancellationToken);
+            ?? await AddAsync(draft, customerId, choices ?? [], warehouseId, cancellationToken), cancellationToken);
 
     private async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
     {
@@ -76,9 +86,10 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
     }
 
     private async Task<PurchaseInvoiceImportResult> AddAsync(PurchaseInvoiceDraft draft, Guid? customerId,
-        IReadOnlyList<PurchaseLineChoice> choices, CancellationToken cancellationToken)
+        IReadOnlyList<PurchaseLineChoice> choices, Guid? warehouseId, CancellationToken cancellationToken)
     {
-        var invoice = Invoice.Create(InvoiceType.Incoming, Header(draft) with { CustomerId = customerId });
+        await DocumentWarehouses.EnsureKnownActiveAsync(_warehouses, warehouseId, [], cancellationToken);
+        var invoice = Invoice.Create(InvoiceType.Incoming, Header(draft) with { CustomerId = customerId, WarehouseId = warehouseId });
         invoice.RecordReceivedEttn(draft.Ettn);
         var seller = invoice.Party.TaxNumber;
         var known = await SupplierProducts.LoadAsync(_db, seller, cancellationToken);
@@ -141,6 +152,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
         if (problems.Count == 0)
         {
             invoice.Issue(number);
+            await CustomerLedgerPoster.PostInvoiceIssuedAsync(_db, invoice, cancellationToken);
         }
 
         _db.Invoices.Add(invoice);

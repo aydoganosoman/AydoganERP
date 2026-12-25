@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Inventory.Barcodes;
 using ZXing;
 using ZXing.Common;
+using Inventory.Barcodes.Enums;
 
 namespace AydoganERP.Tests.Barcodes;
 

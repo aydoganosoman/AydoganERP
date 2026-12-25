@@ -32,7 +32,8 @@ public class SaveCompanyDefaultsCommandHandler : ICommandHandler<SaveCompanyDefa
             request.DefaultInvoiceScenario,
             request.DefaultSalesDueDays,
             request.StockFollowsDocuments,
-            request.Ean13Prefix
+            request.Ean13Prefix,
+            request.NegativeStockPolicy
         );
         await _db.SaveChangesAsync(cancellationToken);
         return CompanyDefaultsDto.From(defaults);

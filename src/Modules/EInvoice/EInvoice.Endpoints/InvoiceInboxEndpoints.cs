@@ -20,6 +20,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using EInvoice.Abstractions.Enums;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Endpoints;
 
@@ -76,7 +78,7 @@ public class InvoiceInboxEndpoints : ICarterModule
 
         // The body is optional: without it only what was remembered for the supplier is linked.
         inbox.MapPost("/{id:guid}/purchase", async (Guid id, [FromBody] RecordPurchaseRequest? body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new RecordPurchaseInvoiceCommand(id, body?.CustomerId, body?.Lines), ct)))
+            Results.Ok(await sender.Send(new RecordPurchaseInvoiceCommand(id, body?.CustomerId, body?.Lines, body?.WarehouseId), ct)))
             .RequirePermission("einvoice.read")
             .RequirePermission("finance.create");
 
@@ -90,6 +92,6 @@ public class InvoiceInboxEndpoints : ICarterModule
     }
 }
 
-public record RecordPurchaseRequest(Guid? CustomerId, IReadOnlyList<PurchaseLineChoice>? Lines);
+public record RecordPurchaseRequest(Guid? CustomerId, IReadOnlyList<PurchaseLineChoice>? Lines, Guid? WarehouseId = null);
 
 public record RejectIncomingInvoiceRequest(string? Reason);

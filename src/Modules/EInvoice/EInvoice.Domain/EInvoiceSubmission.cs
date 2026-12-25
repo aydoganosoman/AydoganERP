@@ -1,25 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Domain;
-
-public enum SubmissionStatus
-{
-    /// <summary>Waiting to be sent, or to be sent again after a temporary failure.</summary>
-    Queued = 1,
-
-    /// <summary>The integrator has it; GİB has not confirmed it yet.</summary>
-    Processing = 2,
-
-    Delivered = 3,
-    Accepted = 4,
-    Rejected = 5,
-
-    /// <summary>The integrator or GİB refused it, or sending kept failing. Needs a person.</summary>
-    Failed = 6,
-
-    Cancelled = 7
-}
 
 /// <summary>
 /// The journey of one issued invoice to its integrator and GİB. There is one per invoice: retries reuse it,
@@ -46,7 +29,7 @@ public class EInvoiceSubmission : ICompanyEntity
     public string DocumentNumber { get; private set; } = null!;
 
     /// <summary>
-    /// 1 = e-invoice, 2 = e-archive, 3 = e-despatch; same values as Finance.Contracts.EDocumentKind. For an
+    /// 1 = e-invoice, 2 = e-archive, 3 = e-despatch; same values as Finance.Contracts.Enums.EDocumentKind. For an
     /// e-despatch <see cref="InvoiceId"/> holds the despatch's id.
     /// </summary>
     public int DocumentKind { get; private set; }

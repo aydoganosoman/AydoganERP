@@ -1,0 +1,66 @@
+using Finance.Domain.Entities;
+using Finance.Domain.Enums;
+
+namespace Finance.Application.Features.Transactions.Dtos;
+
+public sealed record FinancialTransactionDto(
+    Guid Id,
+    FinancialTransactionType TransactionType,
+    PaymentChannel PaymentChannel,
+    DateTime TransactionDate,
+    Guid AccountId,
+    Guid? CounterAccountId,
+    Guid? CustomerId,
+    decimal Amount,
+    string Currency,
+    decimal ExchangeRate,
+    decimal TryAmount,
+    decimal? CounterAmount,
+    string? CounterCurrency,
+    decimal? CounterExchangeRate,
+    string? DocumentNumber,
+    string? Description,
+    string? AcquirerId,
+    int? InstallmentCount,
+    string? ApprovalCode,
+    string? ExternalReference,
+    bool IsReversed,
+    DateTime? ReversedAtUtc,
+    Guid? ReversalTransactionId,
+    Guid? ReversalOfTransactionId,
+    Guid? CategoryId,
+    Guid? FolderId,
+    IReadOnlyList<Guid> TagIds,
+    DateTime CreatedAtUtc)
+{
+    public static FinancialTransactionDto From(FinancialTransaction t) =>
+        new(
+            t.Id,
+            t.TransactionType,
+            t.PaymentChannel,
+            t.TransactionDate,
+            t.AccountId,
+            t.CounterAccountId,
+            t.CustomerId,
+            t.Amount,
+            t.Currency,
+            t.ExchangeRate,
+            t.TryAmount,
+            t.CounterAmount,
+            t.CounterCurrency,
+            t.CounterExchangeRate,
+            t.DocumentNumber,
+            t.Description,
+            t.AcquirerId,
+            t.InstallmentCount,
+            t.ApprovalCode,
+            t.ExternalReference,
+            t.IsReversed,
+            t.ReversedAtUtc,
+            t.ReversalTransactionId,
+            t.ReversalOfTransactionId,
+            t.CategoryId,
+            t.FolderId,
+            t.TagIds.ToList(),
+            t.CreatedAtUtc);
+}

@@ -8,3 +8,7 @@ public record InvoiceIssued(Invoice Invoice, bool CoveredByDespatches) : IDomain
 public record InvoiceCancelled(Invoice Invoice) : IDomainEvent;
 
 public record DespatchIssued(Despatch Despatch) : IDomainEvent;
+
+public record FinancialTransactionPosted(FinancialTransaction Transaction) : IDomainEvent;
+
+public record FinancialTransactionReversed(FinancialTransaction Original, FinancialTransaction Reversal) : IDomainEvent;

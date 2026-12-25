@@ -5,6 +5,7 @@ using FluentValidation.Results;
 using TenantManagement.Application.Abstractions;
 using TenantManagement.Application.Features.Companies.Common;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace TenantManagement.Application.Features.Companies.Commands.ChangeCompanyStatus;

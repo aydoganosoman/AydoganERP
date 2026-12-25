@@ -11,5 +11,5 @@ public class RecordPurchaseInvoiceCommandHandler : ICommandHandler<RecordPurchas
     public RecordPurchaseInvoiceCommandHandler(InboxService inbox) => _inbox = inbox;
 
     public Task<PurchaseRecordResult> Handle(RecordPurchaseInvoiceCommand request, CancellationToken cancellationToken) =>
-        _inbox.RecordPurchaseAsync(request.Id, request.CustomerId, request.Lines, cancellationToken);
+        _inbox.RecordPurchaseAsync(request.Id, request.CustomerId, request.Lines, request.WarehouseId, cancellationToken);
 }

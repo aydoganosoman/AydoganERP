@@ -20,8 +20,12 @@ public static class DependencyInjection
 
         services.AddScoped<IInventoryDbContext>(provider => provider.GetRequiredService<InventoryDbContext>());
         services.AddModuleInbox<InventoryDbContext>();
+        services.AddModuleOutbox<InventoryDbContext>("inventory");
 
         services.AddScoped<IProductSalesTerms, ProductSalesTerms>();
+        services.AddScoped<IWarehouseDirectory, WarehouseDirectory>();
+        services.AddScoped<IStockAvailabilityReader, StockAvailabilityReader>();
+        services.AddScoped<IStockReceiptImporter, StockReceiptImporter>();
         services.AddScoped<IBarcodeSequences, BarcodeSequences>();
 
         return services;

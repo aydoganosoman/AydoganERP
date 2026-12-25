@@ -1,13 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Finance.Domain.Enums;
 
 namespace Finance.Domain.Entities;
-
-public enum DiscountType
-{
-    Percentage = 0,
-    Amount = 1
-}
 
 /// <summary>One step in a line's cascading discount chain.</summary>
 public sealed record LineDiscount(DiscountType Type, decimal Value);
@@ -29,7 +24,8 @@ public sealed record InvoiceLineData(
     string? Note = null,
     string? CustomsCode = null,
     string? Barcode = null,
-    IReadOnlyList<LineDiscount>? Discounts = null);
+    IReadOnlyList<LineDiscount>? Discounts = null,
+    Guid? WarehouseId = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its invoice.</summary>
 public class InvoiceLine : ICompanyEntity
@@ -45,6 +41,8 @@ public class InvoiceLine : ICompanyEntity
     /// <summary>1-based position on the invoice; e-documents print lines in this order.</summary>
     public int LineNumber { get; private set; }
     public Guid? ProductId { get; private set; }
+    /// <summary>Optional per-line warehouse override; null falls back to the invoice's warehouse.</summary>
+    public Guid? WarehouseId { get; private set; }
     public string? ProductCode { get; private set; }
     public string? Barcode { get; private set; }
     public string Description { get; private set; } = null!;
@@ -104,6 +102,7 @@ public class InvoiceLine : ICompanyEntity
         Guard.Against(!hasWithholding && data.WithholdingRate.HasValue, "Tevkifat oranı için bir tevkifat kodu gerekli.");
 
         ProductId = data.ProductId;
+        WarehouseId = data.WarehouseId;
         ProductCode = Clean(data.ProductCode);
         Barcode = Clean(data.Barcode);
         Description = data.Description.Trim();

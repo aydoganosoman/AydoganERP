@@ -5,6 +5,8 @@ using EInvoice.Application.Features.Dashboard.Dtos;
 using EInvoice.Domain;
 using Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
+using EInvoice.Domain.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Application.Features.Dashboard.Queries.GetDashboardSummary;
 

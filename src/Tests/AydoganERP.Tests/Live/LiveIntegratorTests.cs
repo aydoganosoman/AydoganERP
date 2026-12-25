@@ -8,6 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TenantManagement.Contracts;
 using Xunit.Abstractions;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 
 namespace AydoganERP.Tests.Live;
 

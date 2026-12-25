@@ -13,6 +13,7 @@ using TenantManagement.Application.Features.Companies.Queries.GetCompanyById;
 using TenantManagement.Application.Features.Companies.Queries.GetEInvoiceSettings;
 using TenantManagement.Application.Features.Companies.Queries.ListCompanies;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Endpoints.Endpoints;
 

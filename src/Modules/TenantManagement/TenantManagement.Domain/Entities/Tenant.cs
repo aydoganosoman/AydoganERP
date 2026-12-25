@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Domain.Entities;
 
@@ -42,15 +43,6 @@ public static class TenantPlans
 
     /// <summary>Monthly outgoing e-document limit; null means no limit.</summary>
     public static int? MonthlyEInvoiceLimit(string plan) => Get(plan).MonthlyEInvoiceLimit;
-}
-
-public enum LicenseStatus
-{
-    Trial = 0,
-    Active = 1,
-    GracePeriod = 2,
-    Expired = 3,
-    Suspended = 4
 }
 
 public class Tenant

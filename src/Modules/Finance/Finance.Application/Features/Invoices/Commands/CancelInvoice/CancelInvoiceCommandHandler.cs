@@ -1,6 +1,8 @@
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using Finance.Application.Abstractions;
+using Finance.Application.Features.Allocations.Common;
+using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.Despatches.Common;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +24,9 @@ public class CancelInvoiceCommandHandler : ICommandHandler<CancelInvoiceCommand,
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Invoice), request.Id);
 
+        await PaymentAllocationService.ReleaseByInvoiceAsync(_db, invoice.Id, cancellationToken);
         invoice.Cancel();
+        await CustomerLedgerPoster.PostInvoiceCancelledAsync(_db, invoice, cancellationToken);
         await DespatchInvoiceLinks.ReleaseAsync(_db, invoice.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return true;

@@ -7,6 +7,7 @@ using Inventory.Application.Features.StockDocuments.Commands.CancelStockDocument
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using MassTransit;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Infrastructure.Consumers;
 
@@ -35,7 +36,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
             context.MessageId,
             nameof(StockDocumentConsumer),
             ct => sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceInvoice, m.InvoiceId, m.DocumentNumber, type, m.OccurredAt,
-                Lines(m.Lines), m.CoveredByDespatches), ct),
+                Lines(m.Lines), m.CoveredByDespatches, m.WarehouseId), ct),
             context.CancellationToken);
     }
 
@@ -58,7 +59,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
             context.MessageId,
             nameof(StockDocumentConsumer),
             ct => sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceDespatch, m.DespatchId, m.DocumentNumber,
-                StockMovementType.Sale, m.DespatchedAt, Lines(m.Lines)), ct),
+                StockMovementType.Sale, m.DespatchedAt, Lines(m.Lines), DefaultWarehouseId: m.WarehouseId), ct),
             context.CancellationToken);
     }
 
@@ -70,5 +71,5 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     }
 
     private static List<StockDocumentLine> Lines(IEnumerable<DocumentProductLine> lines) =>
-        lines.Select(l => new StockDocumentLine(l.ProductId, l.UnitCode, l.Quantity)).ToList();
+        lines.Select(l => new StockDocumentLine(l.ProductId, l.UnitCode, l.Quantity, l.WarehouseId)).ToList();
 }

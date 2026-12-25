@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 using FluentValidation;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Common;
 

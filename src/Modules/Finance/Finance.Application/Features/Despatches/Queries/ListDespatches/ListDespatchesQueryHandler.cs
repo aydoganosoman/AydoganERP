@@ -8,6 +8,7 @@ using Finance.Contracts;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Despatches.Queries.ListDespatches;
 

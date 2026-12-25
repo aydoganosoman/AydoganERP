@@ -6,6 +6,8 @@ using EInvoice.Ubl;
 using Finance.Contracts;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 using static EInvoice.Integrators.Bien.BienSoapClient;
 
 namespace EInvoice.Integrators.Bien;

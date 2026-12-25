@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using Finance.Domain.Events;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Finance.Domain.Enums;
 
 namespace Finance.Domain.Entities;
 
@@ -34,7 +35,8 @@ public sealed record InvoiceHeader(
     string? OrderNumber = null,
     DateTime? OrderDate = null,
     string? IncotermsCode = null,
-    string? TransportModeCode = null);
+    string? TransportModeCode = null,
+    Guid? WarehouseId = null);
 
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
@@ -99,6 +101,13 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
     public decimal Total { get; private set; }
     /// <summary>What the buyer pays the seller: total minus withheld VAT, plus rounding.</summary>
     public decimal PayableTotal { get; private set; }
+    /// <summary>Total amount settled via payment/collection allocations.</summary>
+    public decimal PaidAmount { get; private set; }
+    /// <summary>Payment settlement status derived from PaidAmount vs PayableTotal.</summary>
+    public InvoicePaymentStatus PaymentStatus { get; private set; } = InvoicePaymentStatus.Unpaid;
+    /// <summary>Remaining unsettled amount on this invoice.</summary>
+    [NotMapped]
+    public decimal RemainingAmount => Math.Max(0m, Round(PayableTotal - PaidAmount));
     public string? Notes { get; private set; }
     /// <summary>The seller's account the buyer pays into; a public-sector (KAMU) e-invoice must name one.</summary>
     public string? PaymentIban { get; private set; }
@@ -110,6 +119,9 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
     public List<DocumentReference> DespatchReferences { get; private set; } = new();
     public string? OrderNumber { get; private set; }
     public DateTime? OrderDate { get; private set; }
+
+    /// <summary>Optional default warehouse for this invoice's goods lines; null uses the company's default warehouse.</summary>
+    public Guid? WarehouseId { get; private set; }
 
     /// <summary>How an export is delivered (Incoterms) and carried (UN/ECE mode); only an export invoice has them.</summary>
     public string? IncotermsCode { get; private set; }
@@ -230,6 +242,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
         OrderDate = header.OrderDate.HasValue ? ToUtc(header.OrderDate.Value.Date) : null;
         IncotermsCode = incoterms;
         TransportModeCode = transportMode;
+        WarehouseId = header.WarehouseId;
     }
 
     /// <summary>UN/EDIFACT 4461 as GİB lists it: 1 to 97, or ZZZ for any other means.</summary>
@@ -453,6 +466,36 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
             _domainEvents.Enqueue(new InvoiceCancelled(this));
         }
     }
+
+    public void ApplyPaymentAllocation(decimal amount)
+    {
+        Guard.Against(Status != InvoiceStatus.Issued, "Yalnızca düzenlenmiş (kesilmiş) faturaya ödeme kapatılabilir.");
+        var rounded = Round(amount);
+        Guard.Against(rounded <= 0, "Kapatılacak tutar pozitif olmalıdır.");
+        Guard.Against(rounded > RemainingAmount,
+            $"Kapatılacak tutar ({rounded}) faturanın kalan tutarını ({RemainingAmount}) aşamaz.");
+
+        PaidAmount = Round(PaidAmount + rounded);
+        RecalculatePaymentStatus();
+    }
+
+    public void ReleasePaymentAllocation(decimal amount)
+    {
+        var rounded = Round(amount);
+        Guard.Against(rounded <= 0, "Çözülecek kapama tutarı pozitif olmalıdır.");
+        Guard.Against(rounded > PaidAmount,
+            $"Çözülecek tutar ({rounded}) faturanın ödenen tutarını ({PaidAmount}) aşamaz.");
+
+        PaidAmount = Round(PaidAmount - rounded);
+        RecalculatePaymentStatus();
+    }
+
+    private void RecalculatePaymentStatus() =>
+        PaymentStatus = PaidAmount <= 0m
+            ? InvoicePaymentStatus.Unpaid
+            : PaidAmount >= PayableTotal
+                ? InvoicePaymentStatus.Paid
+                : InvoicePaymentStatus.PartiallyPaid;
 
     private void EnsureDraft() =>
         Guard.Against(Status != InvoiceStatus.Draft, "Yalnızca taslak fatura değiştirilebilir.");

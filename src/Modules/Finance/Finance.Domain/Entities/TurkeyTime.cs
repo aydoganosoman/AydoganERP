@@ -13,4 +13,7 @@ public static class TurkeyTime
     /// <summary>The UTC instant a Turkish calendar date (stored at midnight UTC) and local time of day name.</summary>
     public static DateTime InstantOf(DateTime date, TimeOnly? time) =>
         DateTime.SpecifyKind(date.Date + (time?.ToTimeSpan() ?? TimeSpan.Zero) - Offset, DateTimeKind.Utc);
+
+    public static DateTime StartOfDayUtc(DateOnly day) =>
+        DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue) - Offset, DateTimeKind.Utc);
 }

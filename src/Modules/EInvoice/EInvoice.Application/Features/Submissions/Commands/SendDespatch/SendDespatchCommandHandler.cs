@@ -7,6 +7,7 @@ using Finance.Contracts;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using TenantManagement.Contracts;
+using Finance.Contracts.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace EInvoice.Application.Features.Submissions.Commands.SendDespatch;

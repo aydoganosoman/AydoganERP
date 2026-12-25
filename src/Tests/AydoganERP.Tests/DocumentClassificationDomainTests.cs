@@ -1,6 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 using Shared.Domain.Entities;
+using Finance.Domain.Enums;
+using Shared.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

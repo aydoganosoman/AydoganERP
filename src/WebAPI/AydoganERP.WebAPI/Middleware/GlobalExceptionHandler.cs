@@ -49,6 +49,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 Title = "E-belge entegratörüne şu an ulaşılamıyor. Daha sonra tekrar deneyin."
             },
             NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Kayıt bulunamadı." },
+            KeyNotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Kayıt bulunamadı." },
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
                 new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Kayıt zaten var." },
             _ => new ProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "Beklenmeyen bir hata oluştu." }

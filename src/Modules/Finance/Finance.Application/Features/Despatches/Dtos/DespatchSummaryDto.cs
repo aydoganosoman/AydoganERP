@@ -1,6 +1,7 @@
 using Finance.Application.Features.Classification.Dtos;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Despatches.Dtos;
 

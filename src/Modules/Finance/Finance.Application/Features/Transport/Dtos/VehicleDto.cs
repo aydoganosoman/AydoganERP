@@ -1,4 +1,5 @@
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Transport.Dtos;
 

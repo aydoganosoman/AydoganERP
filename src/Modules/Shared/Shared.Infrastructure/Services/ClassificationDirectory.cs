@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
 using Shared.Domain.Entities;
 using Shared.Infrastructure.Data;
+using Shared.Contracts.Enums;
+using Shared.Domain.Enums;
 
 namespace Shared.Infrastructure.Services;
 

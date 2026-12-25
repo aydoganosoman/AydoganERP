@@ -11,12 +11,26 @@ public interface IInventoryDbContext
     DbSet<ProductUnit> ProductUnits { get; }
     DbSet<ProductBarcode> ProductBarcodes { get; }
     DbSet<ProductImage> ProductImages { get; }
+    DbSet<Warehouse> Warehouses { get; }
+    DbSet<WarehouseLocation> WarehouseLocations { get; }
+    DbSet<WarehouseStock> WarehouseStocks { get; }
+    DbSet<StockLot> StockLots { get; }
+    DbSet<StockVoucher> StockVouchers { get; }
+    DbSet<StockVoucherLine> StockVoucherLines { get; }
+    DbSet<StockVoucherSequence> StockVoucherSequences { get; }
+    DbSet<StockCount> StockCounts { get; }
+    DbSet<StockCountLine> StockCountLines { get; }
+    DbSet<StockReservation> StockReservations { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<BarcodeSequence> BarcodeSequences { get; }
     DbSet<StockDocument> StockDocuments { get; }
     DbSet<Inventory.Domain.Entities.SerialInventory> SerialInventories { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
+    Guid? CurrentTenantId { get; }
+    Guid? CurrentCompanyId { get; }
+    /// <summary>Enqueues an integration event into inventory.outbox_messages inside the current transaction.</summary>
+    void AddOutboxEvent(object integrationEvent);
     /// <summary>Makes requests about one document take turns until the transaction ends.</summary>
     Task LockDocumentAsync(Guid sourceId, CancellationToken cancellationToken);
 
@@ -25,6 +39,14 @@ public interface IInventoryDbContext
     /// balance. Call before loading them.
     /// </summary>
     Task LockProductsAsync(Guid[] productIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks the warehouse stock rows in deterministic (WarehouseId, ProductId) order until the transaction ends.
+    /// </summary>
+    Task LockWarehouseStocksAsync(Guid[] warehouseIds, Guid[] productIds, CancellationToken cancellationToken);
+
+    /// <summary>Allocates the next atomic voucher number for the prefix and year (e.g. TRF-2026-000001).</summary>
+    Task<string> NextVoucherNumberAsync(string prefix, int year, CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

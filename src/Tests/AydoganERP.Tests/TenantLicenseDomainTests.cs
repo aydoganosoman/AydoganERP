@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain.Common;
 using TenantManagement.Domain.Entities;
 using Xunit;
+using TenantManagement.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

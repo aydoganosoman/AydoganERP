@@ -1,5 +1,7 @@
 using Inventory.Barcodes;
 using Inventory.Domain.Entities;
+using Inventory.Barcodes.Enums;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.Barcodes.Common;
 

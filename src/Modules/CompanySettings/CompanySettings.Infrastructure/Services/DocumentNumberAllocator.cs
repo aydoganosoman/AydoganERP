@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Common.Exceptions;
 using CompanySettings.Contracts;
 using FluentValidation.Results;
 using Npgsql;
+using CompanySettings.Contracts.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace CompanySettings.Infrastructure.Services;

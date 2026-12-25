@@ -1,4 +1,5 @@
 using System.Globalization;
+using Inventory.Barcodes.Enums;
 
 namespace Inventory.Barcodes;
 

@@ -22,6 +22,240 @@ namespace SystemReference.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SystemReference.Domain.Entities.Bank", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("AcquirerId")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("CardNetwork")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("Kind");
+
+                    b.ToTable("banks", "system");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "0010",
+                            AcquirerId = "000010",
+                            CardNetwork = "Bankkart",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Ziraat Bankası",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Code = "0012",
+                            AcquirerId = "000012",
+                            CardNetwork = "Paraf",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Halkbank",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Code = "0015",
+                            AcquirerId = "000015",
+                            CardNetwork = "World",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "VakıfBank",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Code = "0032",
+                            AcquirerId = "000032",
+                            CardNetwork = "Bonus",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "TEB",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Code = "0046",
+                            AcquirerId = "000046",
+                            CardNetwork = "Axess",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Akbank",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Code = "0059",
+                            AcquirerId = "000059",
+                            CardNetwork = "Bonus",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Şekerbank",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Code = "0062",
+                            AcquirerId = "000062",
+                            CardNetwork = "Bonus",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Garanti BBVA",
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Code = "0064",
+                            AcquirerId = "000064",
+                            CardNetwork = "Maximum",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "İş Bankası",
+                            SortOrder = 80
+                        },
+                        new
+                        {
+                            Code = "0067",
+                            AcquirerId = "000067",
+                            CardNetwork = "World",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Yapı Kredi",
+                            SortOrder = 90
+                        },
+                        new
+                        {
+                            Code = "0099",
+                            AcquirerId = "000099",
+                            CardNetwork = "Bonus",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "ING Bank",
+                            SortOrder = 100
+                        },
+                        new
+                        {
+                            Code = "0111",
+                            AcquirerId = "000111",
+                            CardNetwork = "CardFinans",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "QNB Finansbank",
+                            SortOrder = 110
+                        },
+                        new
+                        {
+                            Code = "0134",
+                            AcquirerId = "000134",
+                            CardNetwork = "Bonus",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "DenizBank",
+                            SortOrder = 120
+                        },
+                        new
+                        {
+                            Code = "0205",
+                            AcquirerId = "000205",
+                            CardNetwork = "Sağlam Kart",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Kuveyt Türk",
+                            SortOrder = 130
+                        },
+                        new
+                        {
+                            Code = "0203",
+                            AcquirerId = "000203",
+                            CardNetwork = "World",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Albaraka Türk",
+                            SortOrder = 140
+                        },
+                        new
+                        {
+                            Code = "0206",
+                            AcquirerId = "000206",
+                            CardNetwork = "Happy Card",
+                            IsActive = true,
+                            Kind = 0,
+                            Name = "Türkiye Finans",
+                            SortOrder = 150
+                        },
+                        new
+                        {
+                            Code = "MULTINET",
+                            CardNetwork = "Multinet",
+                            IsActive = true,
+                            Kind = 1,
+                            Name = "Multinet",
+                            SortOrder = 160
+                        },
+                        new
+                        {
+                            Code = "PLUXEE",
+                            CardNetwork = "Pluxee",
+                            IsActive = true,
+                            Kind = 1,
+                            Name = "Pluxee (Sodexo)",
+                            SortOrder = 170
+                        },
+                        new
+                        {
+                            Code = "EDENRED",
+                            CardNetwork = "Ticket",
+                            IsActive = true,
+                            Kind = 1,
+                            Name = "Edenred (Ticket)",
+                            SortOrder = 180
+                        },
+                        new
+                        {
+                            Code = "SETCARD",
+                            CardNetwork = "Setcard",
+                            IsActive = true,
+                            Kind = 1,
+                            Name = "Setcard",
+                            SortOrder = 190
+                        },
+                        new
+                        {
+                            Code = "METROPOL",
+                            CardNetwork = "Metropol",
+                            IsActive = true,
+                            Kind = 1,
+                            Name = "Metropol",
+                            SortOrder = 200
+                        });
+                });
+
             modelBuilder.Entity("SystemReference.Domain.Entities.City", b =>
                 {
                     b.Property<Guid>("Id")
@@ -456,6 +690,52 @@ namespace SystemReference.Infrastructure.Data.Migrations
                     b.HasIndex("CityId");
 
                     b.ToTable("districts", "system");
+                });
+
+            modelBuilder.Entity("SystemReference.Domain.Entities.ExchangeRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("BanknoteBuying")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("BanknoteSelling")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("ForexBuying")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("ForexSelling")
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Unit")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrencyCode", "RateDate");
+
+                    b.HasIndex("RateDate", "CurrencyCode", "Source")
+                        .IsUnique();
+
+                    b.ToTable("exchange_rates", "system");
                 });
 
             modelBuilder.Entity("SystemReference.Domain.Entities.TaxOffice", b =>

@@ -4,6 +4,7 @@ using CompanySettings.Infrastructure.Data;
 using CompanySettings.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using CompanySettings.Contracts.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace AydoganERP.Tests.Integration;

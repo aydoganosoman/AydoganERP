@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Messaging;
 using Customers.Application.Abstractions;
 using Customers.Application.Features.Customers.Dtos;
 using Customers.Domain.Entities;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Customers.Queries.ListCustomers;
 

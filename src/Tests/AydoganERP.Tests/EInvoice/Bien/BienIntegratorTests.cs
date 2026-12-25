@@ -1,7 +1,9 @@
 using System.Xml.Linq;
 using EInvoice.Abstractions;
+using EInvoice.Abstractions.Enums;
 using EInvoice.Integrators.Bien;
 using Finance.Contracts;
+using Finance.Contracts.Enums;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
 using static AydoganERP.Tests.EInvoice.EDocumentSamples;

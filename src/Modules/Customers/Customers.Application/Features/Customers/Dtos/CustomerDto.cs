@@ -1,5 +1,6 @@
 using Customers.Domain.Entities;
 using Customers.Domain.ValueObjects;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Customers.Dtos;
 

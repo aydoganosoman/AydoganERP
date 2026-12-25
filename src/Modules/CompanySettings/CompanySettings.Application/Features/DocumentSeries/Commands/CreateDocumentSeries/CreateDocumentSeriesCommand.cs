@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using CompanySettings.Application.Abstractions;
 using CompanySettings.Application.Features.DocumentSeries.Dtos;
 using CompanySettings.Contracts;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Application.Features.DocumentSeries.Commands.CreateDocumentSeries;
 

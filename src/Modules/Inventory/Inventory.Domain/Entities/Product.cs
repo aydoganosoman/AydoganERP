@@ -1,14 +1,9 @@
 using System.Text.RegularExpressions;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Domain.Entities;
-
-public enum ProductType
-{
-    Goods = 0,
-    Service = 1,
-}
 
 /// <summary>The editable fields of a product card; the code (SKU) and opening stock are set only at creation.</summary>
 public sealed record ProductData(

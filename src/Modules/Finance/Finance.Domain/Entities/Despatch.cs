@@ -3,14 +3,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using Finance.Domain.Events;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Finance.Domain.Enums;
 
 namespace Finance.Domain.Entities;
-
-public enum DespatchStatus
-{
-    Draft = 0,
-    Issued = 1
-}
 
 /// <summary>
 /// Who carries the goods. GİB wants either a carrier company (kargo / nakliye firması) or a driver and a plate.
@@ -58,7 +53,8 @@ public sealed record DespatchHeader(
     InvoiceParty? DeliveryAddress = null,
     string? Notes = null,
     string? DeliveryPostalCode = null,
-    Guid? DeliveryBranchId = null);
+    Guid? DeliveryBranchId = null,
+    Guid? WarehouseId = null);
 
 /// <summary>
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
@@ -81,6 +77,8 @@ public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
     public DateTime DespatchDate { get; private set; }
     public DateTime ShipmentDate { get; private set; }
     public Guid? CustomerId { get; private set; }
+    /// <summary>Optional default warehouse for this despatch's goods lines; null uses the company's default warehouse.</summary>
+    public Guid? WarehouseId { get; private set; }
     public InvoiceParty Party { get; private set; } = InvoiceParty.Empty;
     public string? CustomerName { get; private set; }
     public DespatchTransport Transport { get; private set; } = DespatchTransport.Empty;
@@ -147,6 +145,7 @@ public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
         DeliveryDistrict = delivery?.District;
         DeliveryAddressLine = delivery?.AddressLine;
         DeliveryBranchId = header.DeliveryBranchId;
+        WarehouseId = header.WarehouseId;
         DeliveryPostalCode = string.IsNullOrWhiteSpace(header.DeliveryPostalCode) ? null : header.DeliveryPostalCode.Trim();
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
     }
@@ -254,7 +253,8 @@ public sealed record DespatchLineData(
     string? UnitCode = null,
     string? ProductCode = null,
     decimal? UnitPrice = null,
-    string? Barcode = null);
+    string? Barcode = null,
+    Guid? WarehouseId = null);
 
 /// <summary>Carries its own tenant and company so row-level security can isolate it like its despatch.</summary>
 public class DespatchLine : ICompanyEntity
@@ -265,6 +265,8 @@ public class DespatchLine : ICompanyEntity
     public Guid DespatchId { get; private set; }
     public int LineNumber { get; private set; }
     public Guid? ProductId { get; private set; }
+    /// <summary>Optional per-line warehouse override; null falls back to the despatch's warehouse.</summary>
+    public Guid? WarehouseId { get; private set; }
     public string? ProductCode { get; private set; }
     public string? Barcode { get; private set; }
     public string Description { get; private set; } = null!;
@@ -287,6 +289,7 @@ public class DespatchLine : ICompanyEntity
         DespatchId = despatchId;
         LineNumber = lineNumber;
         ProductId = data.ProductId;
+        WarehouseId = data.WarehouseId;
         ProductCode = string.IsNullOrWhiteSpace(data.ProductCode) ? null : data.ProductCode.Trim();
         Barcode = string.IsNullOrWhiteSpace(data.Barcode) ? null : data.Barcode.Trim();
         Description = data.Description.Trim();

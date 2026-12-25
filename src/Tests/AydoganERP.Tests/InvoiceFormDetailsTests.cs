@@ -9,6 +9,7 @@ using Finance.Contracts;
 using Finance.Domain.Entities;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
+using Finance.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

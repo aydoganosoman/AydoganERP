@@ -1,6 +1,7 @@
 using TenantManagement.Application.Features.TenantBilling.Dtos;
 using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Tenants.Dtos;
 

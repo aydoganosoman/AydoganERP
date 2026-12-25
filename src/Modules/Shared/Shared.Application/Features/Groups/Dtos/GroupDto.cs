@@ -1,4 +1,5 @@
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Application.Features.Groups.Dtos;
 

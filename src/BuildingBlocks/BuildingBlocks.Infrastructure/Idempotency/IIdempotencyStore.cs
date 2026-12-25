@@ -1,13 +1,5 @@
 namespace BuildingBlocks.Infrastructure.Idempotency;
 
-public enum IdempotencyClaimOutcome
-{
-    Claimed,
-    Replayed,
-    InProgress,
-    RequestMismatch
-}
-
 public sealed record IdempotencyClaimResult(
     IdempotencyClaimOutcome Outcome,
     Guid? RecordId = null,

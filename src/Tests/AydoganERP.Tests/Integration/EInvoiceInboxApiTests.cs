@@ -11,10 +11,10 @@ namespace AydoganERP.Tests.Integration;
 [Collection(PostgresCollection.Name)]
 public class EInvoiceInboxApiTests
 {
-    // Values of EInvoice.Domain.IncomingInvoiceStatus.
+    // Values of EInvoice.Domain.Enums.IncomingInvoiceStatus.
     private const int Received = 1, AwaitingAnswer = 2, Accepted = 3, Rejected = 4, Cancelled = 5;
 
-    // Values of TenantManagement.Domain.Entities.EInvoiceProvider.
+    // Values of TenantManagement.Domain.Enums.EInvoiceProvider.
     private const int MySoftProvider = 1, BienProvider = 2;
 
     private readonly PostgresFixture _fixture;

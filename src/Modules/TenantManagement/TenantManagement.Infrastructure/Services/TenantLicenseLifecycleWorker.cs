@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TenantManagement.Domain.Entities;
 using TenantManagement.Infrastructure.Data;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Infrastructure.Services;
 

@@ -4,6 +4,7 @@ using Finance.Application.Abstractions;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Commands.UpdateInvoice;
 
@@ -40,5 +41,6 @@ public record UpdateInvoiceCommand(
     Guid? FolderId = null,
     IReadOnlyList<Guid>? TagIds = null,
     string? IncotermsCode = null,
-    string? TransportModeCode = null)
+    string? TransportModeCode = null,
+    Guid? WarehouseId = null)
     : ICommand<InvoiceDto>, IFinanceRequest, IInvoiceInput;

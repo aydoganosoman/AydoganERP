@@ -1,33 +1,6 @@
+using Finance.Contracts.Enums;
+
 namespace Finance.Contracts;
-
-/// <summary>Values match Finance.Domain's enums so they can be cast across.</summary>
-public enum EDocumentKind
-{
-    EInvoice = 1,
-    EArchive = 2,
-    /// <summary>An e-despatch advice (e-irsaliye); see <see cref="DespatchDocument"/>.</summary>
-    EDespatch = 3
-}
-
-public enum DocumentScenario
-{
-    Basic = 1,
-    Commercial = 2,
-    PassengerAccompanied = 3,
-    Export = 4,
-    Public = 6,
-    EArchive = 7
-}
-
-public enum DocumentInvoiceKind
-{
-    Sale = 1,
-    Return = 2,
-    Withholding = 3,
-    Exception = 4,
-    SpecialBase = 5,
-    ExportRegistered = 6
-}
 
 public record InvoiceDocumentParty(
     string TaxNumber,

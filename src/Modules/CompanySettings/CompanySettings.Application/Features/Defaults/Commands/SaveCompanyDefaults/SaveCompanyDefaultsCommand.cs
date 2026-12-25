@@ -4,6 +4,7 @@ using CompanySettings.Application.Abstractions;
 using CompanySettings.Application.Features.Defaults.Dtos;
 using CompanySettings.Contracts;
 using CompanySettings.Domain.Entities;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Application.Features.Defaults.Commands.SaveCompanyDefaults;
 
@@ -15,4 +16,5 @@ public record SaveCompanyDefaultsCommand(
     DefaultInvoiceScenario DefaultInvoiceScenario = DefaultInvoiceScenario.Basic,
     int? DefaultSalesDueDays = null,
     bool StockFollowsDocuments = true,
-    string? Ean13Prefix = null) : ICommand<CompanyDefaultsDto>, ICompanySettingsRequest;
+    string? Ean13Prefix = null,
+    NegativeStockPolicy NegativeStockPolicy = NegativeStockPolicy.Warn) : ICommand<CompanyDefaultsDto>, ICompanySettingsRequest;

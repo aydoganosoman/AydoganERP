@@ -10,7 +10,7 @@ AydoganERP is a multi-tenant Modular Monolith ERP built with .NET 9, PostgreSQL 
 
 - `src/BuildingBlocks/`: Shared primitives (`BuildingBlocks.Domain`, `BuildingBlocks.Application`, `BuildingBlocks.Infrastructure`)
 - `src/Modules/<Module>/`: Self-contained business modules (`CompanySettings`, `Customers`, `EInvoice`, `Finance`, `Identity`, `Inventory`, `Shared`, `SystemReference`, `TenantManagement`), each split into:
-  - `<Module>.Domain` — Entities, value objects, domain rules
+  - `<Module>.Domain` — Entities, enums (`Enums/`), value objects, domain rules
   - `<Module>.Contracts` — Cross-module interfaces and integration events
   - `<Module>.Application` — Strict Vertical Slice CQRS (`Features/<Aggregate>/Commands|Queries/<UseCase>/`)
   - `<Module>.Infrastructure` — Module `DbContext` (with RLS where tenant-scoped), EF configurations, consumers, services
@@ -33,6 +33,10 @@ Detailed binding rules are split into focused documents (all `.md` files must st
   - All new side-effecting `POST`/`PATCH` endpoints must support `Idempotency-Key` via `IdempotencyMiddleware`; critical financial, monetary, and stock-mutating `POST` endpoints must chain `.RequireIdempotencyKey()`.
   - Only stateless/read-like `POST` endpoints may opt out via `.DisableIdempotency()`.
   - Clients must send a unique `Idempotency-Key` (UUID v4) per user action and reuse it on retries.
+- **Enums & File Organization:** [docs/rules/enum-organization.md](docs/rules/enum-organization.md)
+  - Use standard C# `enum` types with explicit values (never `const int` static classes).
+  - Strictly one enum per `<EnumName>.cs` file — never embedded in entities, services, helpers, commands, queries, or bundled `*Enums.cs` files.
+  - Place Domain, Contracts, and library enums in `Enums/` with folder-matching namespaces (`<Project>.Enums`).
 - **Multi-Tenant Architecture & RLS:** [architecture.md](architecture.md)
 - **Markdown Documentation Rule:** Keep every `.md` file at or under **200 lines**. When a document grows beyond 200 lines, split it into focused files under `docs/` and link them from an index `.md` file.
 

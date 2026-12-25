@@ -2,6 +2,8 @@ using EInvoice.Domain;
 using EInvoice.Infrastructure.Data;
 using Finance.Contracts;
 using Microsoft.EntityFrameworkCore;
+using EInvoice.Domain.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Infrastructure.Services;
 

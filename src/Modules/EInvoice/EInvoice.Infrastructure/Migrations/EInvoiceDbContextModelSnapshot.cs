@@ -265,10 +265,16 @@ namespace EInvoice.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("StockVoucherId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StockVoucherId")
+                        .HasFilter("\"StockVoucherId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "CompanyId", "Ettn")
                         .IsUnique();

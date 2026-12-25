@@ -1,23 +1,8 @@
 using System;
 using BuildingBlocks.Domain.Common;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Domain.Entities;
-
-public enum BillingPaymentStatus
-{
-    Pending = 0,
-    Paid = 1,
-    Overdue = 2,
-    Waived = 3
-}
-
-public enum BillingPaymentMethod
-{
-    BankTransfer = 0,
-    CreditCard = 1,
-    Cash = 2,
-    CompOrDemo = 3
-}
 
 /// <summary>Commercial subscription payment / invoice record for a tenant customer.</summary>
 public class TenantBillingRecord

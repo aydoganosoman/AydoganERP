@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using Shared.Application.Abstractions;
 using Shared.Application.Features.Categories.Dtos;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Application.Features.Categories.Queries.ListCategories;
 

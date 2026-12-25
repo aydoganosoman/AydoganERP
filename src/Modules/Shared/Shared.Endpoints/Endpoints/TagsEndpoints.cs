@@ -14,6 +14,7 @@ using Shared.Application.Features.Tags.Commands.DeleteTag;
 using Shared.Application.Features.Tags.Commands.UpdateTag;
 using Shared.Application.Features.Tags.Queries.ListTags;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Endpoints.Endpoints;
 

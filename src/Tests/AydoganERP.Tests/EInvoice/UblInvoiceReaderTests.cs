@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using EInvoice.Abstractions;
 using EInvoice.Ubl;
 using Finance.Contracts;
+using Finance.Contracts.Enums;
 
 namespace AydoganERP.Tests.EInvoice;
 

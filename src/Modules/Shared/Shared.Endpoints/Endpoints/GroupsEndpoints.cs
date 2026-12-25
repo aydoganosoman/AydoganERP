@@ -10,6 +10,7 @@ using Shared.Application.Features.Groups.Commands.UpdateGroup;
 using Shared.Application.Features.Groups.Queries.GetGroupById;
 using Shared.Application.Features.Groups.Queries.ListGroups;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Endpoints.Endpoints;
 

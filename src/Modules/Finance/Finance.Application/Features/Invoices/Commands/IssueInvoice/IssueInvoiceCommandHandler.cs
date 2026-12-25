@@ -2,11 +2,13 @@ using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
+using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using Finance.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Finance.Application.Features.Invoices.Commands.IssueInvoice;
@@ -46,6 +48,7 @@ public class IssueInvoiceCommandHandler : ICommandHandler<IssueInvoiceCommand, I
         // Despatches billed on this invoice moved the goods when they were issued; the event says so.
         var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
         invoice.Issue(number, billsDespatches);
+        await CustomerLedgerPoster.PostInvoiceIssuedAsync(_db, invoice, cancellationToken);
 
         // Products linked on a received invoice's draft are remembered for the supplier's next one.
         if (invoice.InvoiceType == InvoiceType.Incoming && invoice.Ettn is not null)

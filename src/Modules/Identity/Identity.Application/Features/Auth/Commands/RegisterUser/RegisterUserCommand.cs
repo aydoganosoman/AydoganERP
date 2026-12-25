@@ -10,13 +10,6 @@ public record RegisterUserCommand(
     string? CustomDomain = null,
     string? Plan = null) : ICommand<RegisterUserResult>;
 
-public enum RegisterUserOutcome
-{
-    Success,
-    BadRequest,
-    Conflict
-}
-
 public record RegisterUserResult(
     RegisterUserOutcome Outcome,
     string? Error = null,

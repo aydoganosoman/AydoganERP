@@ -16,6 +16,7 @@
     <ProjectReference Include="..\EInvoice.Abstractions\EInvoice.Abstractions.csproj" />
     <ProjectReference Include="..\EInvoice.Ubl\EInvoice.Ubl.csproj" />
     <ProjectReference Include="..\..\SystemReference\SystemReference.Contracts\SystemReference.Contracts.csproj" />
+    <ProjectReference Include="..\..\Inventory\Inventory.Contracts\Inventory.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
   </ItemGroup>
 

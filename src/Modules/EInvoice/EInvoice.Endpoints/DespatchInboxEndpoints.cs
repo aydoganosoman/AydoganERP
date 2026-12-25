@@ -1,9 +1,12 @@
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
+using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using EInvoice.Application.Features.DespatchInbox.Commands.ReceiveDespatchIntoStock;
 using EInvoice.Application.Features.DespatchInbox.Commands.SendReceiptAdvice;
+using Inventory.Contracts;
 using EInvoice.Application.Features.DespatchInbox.Dtos;
 using EInvoice.Application.Features.DespatchInbox.Queries.GetIncomingDespatch;
 using EInvoice.Application.Features.DespatchInbox.Queries.GetIncomingDespatchLines;
@@ -14,6 +17,7 @@ using EInvoice.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Endpoints;
 
@@ -53,7 +57,22 @@ public class DespatchInboxEndpoints : ICarterModule
         despatchInbox.MapPost("/{id:guid}/receipt", async (Guid id, ReceiptAdviceRequest body, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new SendReceiptAdviceCommand(id, body.DeliveredAt, body.Note, body.Lines), ct)))
             .RequirePermission("einvoice.answer");
+
+        despatchInbox.MapPost("/{id:guid}/receive-stock", async (
+            Guid id, ReceiveDespatchIntoStockRequest body, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(
+                new ReceiveDespatchIntoStockCommand(id, body.WarehouseId, body.ReceiptDate, body.Lines, body.AutoPost, body.Notes), ct)))
+            .RequirePermission("einvoice.read")
+            .RequireAnyPermission("product.update", "inventory.movements.create")
+            .RequireIdempotencyKey();
     }
 }
 
 public record ReceiptAdviceRequest(DateTime DeliveredAt, string? Note, IReadOnlyList<ReceiptLineInput>? Lines);
+
+public record ReceiveDespatchIntoStockRequest(
+    Guid WarehouseId,
+    DateTime? ReceiptDate,
+    IReadOnlyList<IncomingDespatchReceiptLine> Lines,
+    bool AutoPost = true,
+    string? Notes = null);

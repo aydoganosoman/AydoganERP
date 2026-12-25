@@ -1,4 +1,5 @@
 using BuildingBlocks.Domain.Common;
+using Finance.Domain.Enums;
 
 namespace Finance.Domain.Entities;
 
@@ -63,6 +64,8 @@ public static class DespatchInvoicing
         {
             PkAlias = null
         };
+        var distinctWarehouses = ordered.Select(d => d.WarehouseId).Distinct().ToList();
+        var headerWarehouseId = distinctWarehouses.Count == 1 ? distinctWarehouses[0] : null;
         var invoice = Invoice.Create(
             InvoiceType.Outgoing,
             new InvoiceHeader(
@@ -73,12 +76,13 @@ public static class DespatchInvoicing
                 Scenario: InvoiceScenario.Basic,
                 DespatchReferences: ordered
                     .Select(d => new DocumentReference(d.DocumentNumber!, TurkeyTime.FromUtc(d.DespatchDate).Date))
-                    .ToList()
+                    .ToList(),
+                WarehouseId: headerWarehouseId
             )
         );
 
         invoice.ReplaceLines(
-            ordered.SelectMany(d => d.Lines.OrderBy(l => l.LineNumber)).Select(line => ToInvoiceLine(line, products))
+            ordered.SelectMany(d => d.Lines.OrderBy(l => l.LineNumber).Select(line => ToInvoiceLine(line, d.WarehouseId, products)))
         );
 
         foreach (var despatch in ordered)
@@ -89,7 +93,10 @@ public static class DespatchInvoicing
         return invoice;
     }
 
-    private static InvoiceLineData ToInvoiceLine(DespatchLine line, IReadOnlyDictionary<Guid, ProductSalesTerms> products)
+    private static InvoiceLineData ToInvoiceLine(
+        DespatchLine line,
+        Guid? despatchWarehouseId,
+        IReadOnlyDictionary<Guid, ProductSalesTerms> products)
     {
         var terms = line.ProductId is { } id ? products.GetValueOrDefault(id) : null;
         var vatRate = terms?.VatRate ?? DefaultVatRate;
@@ -102,7 +109,8 @@ public static class DespatchInvoicing
             line.ProductCode,
             line.UnitCode,
             VatExemptionCode: vatRate == 0 ? terms?.VatExemptionCode : null,
-            Barcode: line.Barcode
+            Barcode: line.Barcode,
+            WarehouseId: line.WarehouseId ?? despatchWarehouseId
         );
     }
 }

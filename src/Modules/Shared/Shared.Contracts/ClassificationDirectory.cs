@@ -1,17 +1,6 @@
+using Shared.Contracts.Enums;
+
 namespace Shared.Contracts;
-
-/// <summary>Where a category or tag is used; a group or tag group marked for none of these is offered everywhere.</summary>
-public enum ClassificationUsage
-{
-    /// <summary>Cari kartlar.</summary>
-    Customer = 1,
-
-    /// <summary>Stok kartları.</summary>
-    Stock = 2,
-
-    /// <summary>Faturalar ve irsaliyeler.</summary>
-    Document = 4,
-}
 
 /// <param name="Path">The name under its parents, e.g. "Satış / Yurt içi".</param>
 public record ClassificationCategory(Guid Id, string Name, string Path, Guid? ParentId, bool IsActive);

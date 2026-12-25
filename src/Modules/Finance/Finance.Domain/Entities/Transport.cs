@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Finance.Domain.Enums;
 
 namespace Finance.Domain.Entities;
 
@@ -71,15 +72,6 @@ public class Driver : ICompanyEntity
         Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         IsActive = isActive;
     }
-}
-
-public enum VehicleKind
-{
-    /// <summary>A truck or van (çekici / araç).</summary>
-    Vehicle = 1,
-
-    /// <summary>A trailer (dorse), printed as the despatch's second plate.</summary>
-    Trailer = 2
 }
 
 /// <summary>A vehicle or trailer plate the company sends goods with.</summary>

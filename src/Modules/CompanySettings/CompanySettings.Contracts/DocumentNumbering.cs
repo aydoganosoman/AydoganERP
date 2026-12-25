@@ -1,15 +1,7 @@
 using System.Data.Common;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Contracts;
-
-public enum DocumentType
-{
-    EInvoice = 0,
-    EArchive = 1,
-    EWaybill = 2,
-    EProducer = 3,
-    ESelfEmployment = 4
-}
 
 /// <summary>
 /// Issues document numbers in the GİB layout: three-character series, four-digit year and a
@@ -48,6 +40,11 @@ public interface IStockSettings
     /// Whether issuing and cancelling documents moves the company's stock. On for a company that has not chosen.
     /// </summary>
     Task<bool> StockFollowsDocumentsAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What happens when a movement would push stock below zero. Defaults to <see cref="NegativeStockPolicy.Warn"/>.
+    /// </summary>
+    Task<NegativeStockPolicy> NegativeStockPolicyAsync(DbTransaction transaction, CancellationToken cancellationToken = default);
 }
 
 public interface IBarcodeSettings

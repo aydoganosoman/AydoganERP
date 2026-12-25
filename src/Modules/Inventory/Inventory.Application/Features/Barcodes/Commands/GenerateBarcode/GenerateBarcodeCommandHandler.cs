@@ -7,6 +7,8 @@ using Inventory.Application.Features.Barcodes.Dtos;
 using Inventory.Barcodes;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Barcodes.Enums;
+using Inventory.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Inventory.Application.Features.Barcodes.Commands.GenerateBarcode;

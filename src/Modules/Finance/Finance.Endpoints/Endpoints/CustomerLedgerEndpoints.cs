@@ -1,0 +1,63 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
+using BuildingBlocks.Infrastructure.Idempotency;
+using BuildingBlocks.Infrastructure.Security;
+using Carter;
+using Finance.Application.Features.CustomerLedger.Commands.CreateOpeningBalance;
+using Finance.Application.Features.CustomerLedger.Queries.ExportCustomerStatement;
+using Finance.Application.Features.CustomerLedger.Queries.GetCustomerBalances;
+using Finance.Application.Features.CustomerLedger.Queries.GetCustomerStatement;
+using Finance.Domain.Entities;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Finance.Domain.Enums;
+
+namespace Finance.Endpoints.Endpoints;
+
+public sealed class CustomerLedgerEndpoints : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/finance/customers/{customerId:guid}").RequireFeature(FeatureKeys.Finance);
+
+        group.MapGet("/balances", async (Guid customerId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetCustomerBalancesQuery(customerId), ct)))
+            .RequirePermission("finance.ledger.read");
+
+        group.MapGet("/statement", async (Guid customerId, ISender sender, CancellationToken ct,
+                string currency = CurrencyCodes.Default, DateOnly? from = null, DateOnly? to = null) =>
+            Results.Ok(await sender.Send(new GetCustomerStatementQuery(customerId, currency, from, to), ct)))
+            .RequirePermission("finance.ledger.read");
+
+        group.MapGet("/statement/export", async (Guid customerId, ISender sender, CancellationToken ct,
+                string currency = CurrencyCodes.Default, DateOnly? from = null, DateOnly? to = null) =>
+        {
+            var file = await sender.Send(new ExportCustomerStatementQuery(customerId, currency, from, to), ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }).RequirePermission("finance.ledger.read");
+
+        group.MapPost("/opening-balance", async (Guid customerId, CreateOpeningBalanceRequest body,
+                ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new CreateOpeningBalanceCommand(
+                customerId,
+                body.EntryDate,
+                body.Direction,
+                body.Amount,
+                body.Currency ?? CurrencyCodes.Default,
+                body.ExchangeRate ?? 1m,
+                body.DocumentNumber,
+                body.Description), ct)))
+            .RequirePermission("finance.ledger.write")
+            .RequireIdempotencyKey();
+    }
+}
+
+public sealed record CreateOpeningBalanceRequest(
+    DateTime EntryDate,
+    LedgerDirection Direction,
+    decimal Amount,
+    string? Currency = CurrencyCodes.Default,
+    decimal? ExchangeRate = 1m,
+    string? DocumentNumber = null,
+    string? Description = null);

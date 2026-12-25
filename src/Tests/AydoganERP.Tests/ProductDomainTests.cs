@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain.Common;
 using Inventory.Domain.Entities;
+using Inventory.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

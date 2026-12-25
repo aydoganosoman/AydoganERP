@@ -27,7 +27,8 @@ public record InvoiceLineDto(
     string? Note,
     string? CustomsCode,
     string? Barcode,
-    IReadOnlyList<LineDiscountDto> Discounts)
+    IReadOnlyList<LineDiscountDto> Discounts,
+    Guid? WarehouseId = null)
 {
     public static InvoiceLineDto From(InvoiceLine line) =>
         new(line.Id, line.LineNumber, line.ProductId, line.ProductCode, line.Description, line.UnitCode, line.Quantity,
@@ -35,5 +36,5 @@ public record InvoiceLineDto(
             line.WithholdingCode, line.WithholdingRate, line.GrossAmount, line.DiscountAmount, line.NetAmount,
             line.VatAmount, line.WithholdingAmount, line.LineTotal, line.InvoiceDiscountShare, line.Note,
             line.CustomsCode, line.Barcode,
-            line.Discounts.Select(d => new LineDiscountDto(d.Type, d.Value)).ToList());
+            line.Discounts.Select(d => new LineDiscountDto(d.Type, d.Value)).ToList(), line.WarehouseId);
 }

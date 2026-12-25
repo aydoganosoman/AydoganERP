@@ -9,6 +9,7 @@ using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Contracts;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

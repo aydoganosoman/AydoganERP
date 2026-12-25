@@ -18,6 +18,7 @@ using TenantManagement.Application.Features.Tenants.Queries.GetTenant;
 using TenantManagement.Application.Features.Tenants.Queries.GetTenantsSummary;
 using TenantManagement.Application.Features.Tenants.Queries.ListTenants;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Endpoints.Endpoints;
 

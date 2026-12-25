@@ -1,0 +1,57 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
+using Inventory.Application.Abstractions;
+using Inventory.Application.Common.Helpers;
+using Inventory.Application.Features.StockVouchers.Dtos;
+using Inventory.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
+
+namespace Inventory.Application.Features.StockVouchers.Commands.UpdateStockVoucher;
+
+public class UpdateStockVoucherCommandHandler(IInventoryDbContext db)
+    : ICommandHandler<UpdateStockVoucherCommand, StockVoucherDto>
+{
+    public async Task<StockVoucherDto> Handle(UpdateStockVoucherCommand request, CancellationToken cancellationToken)
+    {
+        var voucher = await db.StockVouchers.Include(v => v.Lines)
+            .FirstOrDefaultAsync(v => v.Id == request.Id, cancellationToken)
+            ?? throw new KeyNotFoundException($"{request.Id} numaralı stok fişi bulunamadı.");
+
+        var warehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.WarehouseId, cancellationToken);
+        Guid? targetWarehouseId = null;
+        if (request.TargetWarehouseId.HasValue)
+        {
+            var target = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.TargetWarehouseId.Value, cancellationToken);
+            targetWarehouseId = target.Id;
+        }
+
+        var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
+        var products = await db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Sku, p.ProductType })
+            .ToListAsync(cancellationToken);
+
+        var missing = productIds.FirstOrDefault(id => products.All(p => p.Id != id));
+        if (missing != Guid.Empty)
+        {
+            throw new KeyNotFoundException($"{missing} numaralı ürün bulunamadı.");
+        }
+
+        var service = products.FirstOrDefault(p => p.ProductType != ProductType.Goods);
+        Guard.Against(service is not null, $"'{service?.Sku}' hizmet kartıdır; stok fişine eklenemez.");
+
+        voucher.UpdateHeader(
+            warehouse.Id,
+            targetWarehouseId,
+            request.AutoReceive,
+            request.VoucherDate,
+            request.ReasonCode,
+            request.ReferenceDocument,
+            request.Notes);
+        voucher.ReplaceLines(request.Lines.Select(l => l.ToDomain()));
+
+        await db.SaveChangesAsync(cancellationToken);
+        return StockVoucherDto.From(voucher);
+    }
+}

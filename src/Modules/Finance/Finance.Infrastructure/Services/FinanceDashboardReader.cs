@@ -3,6 +3,8 @@ using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Finance.Contracts.Enums;
+using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Services;
 
@@ -144,7 +146,80 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                 .Take(recentCount)
                 .ToList();
 
-            return new FinanceDashboard(drafts, Totals(InvoiceType.Outgoing), Totals(InvoiceType.Incoming), monthly, recent);
+            var activeAccountBalances = await _db.FinancialAccounts
+                .AsNoTracking()
+                .Where(a => a.IsActive)
+                .GroupBy(a => a.Currency)
+                .Select(g => new
+                {
+                    Currency = g.Key,
+                    AccountCount = g.Count(),
+                    TotalBalance = g.Sum(a => a.CurrentBalance)
+                })
+                .OrderBy(c => c.Currency)
+                .ToListAsync(cancellationToken);
+
+            var openInvoices = await invoices
+                .Where(i => i.Status == InvoiceStatus.Issued && i.PaymentStatus != InvoicePaymentStatus.Paid)
+                .Select(i => new
+                {
+                    i.InvoiceType,
+                    i.InvoiceDate,
+                    i.DueDate,
+                    i.PayableTotal,
+                    i.PaidAmount,
+                    i.ExchangeRate
+                })
+                .ToListAsync(cancellationToken);
+
+            decimal receivablesTry = 0m;
+            decimal payablesTry = 0m;
+            decimal overdueReceivablesTry = 0m;
+            decimal overduePayablesTry = 0m;
+            foreach (var inv in openInvoices)
+            {
+                var remaining = Math.Max(0m, Math.Round(inv.PayableTotal - inv.PaidAmount, 2, MidpointRounding.AwayFromZero));
+                if (remaining <= 0m)
+                {
+                    continue;
+                }
+
+                var remainingTry = Math.Round(remaining * inv.ExchangeRate, 2, MidpointRounding.AwayFromZero);
+                var isOverdue = DateOnly.FromDateTime(inv.DueDate ?? inv.InvoiceDate) < today;
+                if (inv.InvoiceType == InvoiceType.Outgoing)
+                {
+                    receivablesTry += remainingTry;
+                    if (isOverdue)
+                    {
+                        overdueReceivablesTry += remainingTry;
+                    }
+                }
+                else
+                {
+                    payablesTry += remainingTry;
+                    if (isOverdue)
+                    {
+                        overduePayablesTry += remainingTry;
+                    }
+                }
+            }
+
+            var cashOverview = new FinanceCashOverview(
+                activeAccountBalances
+                    .Select(c => new FinanceAccountCurrencyBalance(c.Currency, c.AccountCount, Math.Round(c.TotalBalance, 2)))
+                    .ToList(),
+                Math.Round(receivablesTry, 2),
+                Math.Round(payablesTry, 2),
+                Math.Round(overdueReceivablesTry, 2),
+                Math.Round(overduePayablesTry, 2));
+
+            return new FinanceDashboard(
+                drafts,
+                Totals(InvoiceType.Outgoing),
+                Totals(InvoiceType.Incoming),
+                monthly,
+                recent,
+                cashOverview);
         }
         finally
         {

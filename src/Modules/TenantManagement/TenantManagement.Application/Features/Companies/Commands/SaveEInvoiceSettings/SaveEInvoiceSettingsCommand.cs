@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using TenantManagement.Application.Features.Companies.Dtos;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Companies.Commands.SaveEInvoiceSettings;
 

@@ -5,6 +5,7 @@ using Inventory.Application.Features.StockDocuments.Common;
 using Inventory.Application.Features.StockDocuments.Dtos;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Commands.ApplyStockDocument;
 
@@ -25,12 +26,12 @@ public class ApplyStockDocumentCommandHandler(IInventoryDbContext db, IStockSett
             : await settings.StockFollowsDocumentsAsync(db.CurrentDbTransaction!, cancellationToken) ? StockDocumentStatus.Posted
             : StockDocumentStatus.SettingOff;
         var document = new StockDocument(request.SourceType, request.SourceId, request.Reference, status, request.MovementType,
-            request.MovedAt, request.Lines);
+            request.MovedAt, request.Lines, request.DefaultWarehouseId);
         db.StockDocuments.Add(document);
 
         if (status == StockDocumentStatus.Posted)
         {
-            document.Posted(await StockPoster.PostAsync(db, document, cancellationToken));
+            document.Posted(await StockPoster.PostAsync(db, document, settings, cancellationToken));
         }
 
         await db.SaveChangesAsync(cancellationToken);

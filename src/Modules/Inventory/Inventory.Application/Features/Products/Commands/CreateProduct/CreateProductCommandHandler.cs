@@ -1,10 +1,12 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Inventory.Application.Abstractions;
+using Inventory.Application.Common.Helpers;
 using Inventory.Application.Features.Products.Dtos;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SystemReference.Contracts;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.Products.Commands.CreateProduct;
 
@@ -21,13 +23,25 @@ public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
 
         Guard.Against(product.ProductType == ProductType.Service && product.StockQuantity != 0, "Hizmet kartında başlangıç stoğu olmaz.");
 
+        Warehouse? warehouse = null;
+        var hasSerials = request.SerialNumbers is { Count: > 0 };
+        if (product.ProductType == ProductType.Goods && (product.StockQuantity != 0 || hasSerials || request.WarehouseId.HasValue))
+        {
+            warehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.WarehouseId, cancellationToken);
+        }
+
         db.Products.Add(product);
-        await RegisterOpeningSerialsAsync(product, request.SerialNumbers, cancellationToken);
+        await RegisterOpeningSerialsAsync(product, request.SerialNumbers, warehouse?.Id, cancellationToken);
         // The opening stock is a movement too, so the card's balance always equals the sum of its movements.
         if (product.StockQuantity != 0 && product.ProductType == ProductType.Goods)
         {
+            var warehouseId = warehouse!.Id;
+            db.WarehouseStocks.Add(new WarehouseStock(
+                Guid.NewGuid(), warehouseId, product.Id, product.StockQuantity, product.PurchasePrice));
             db.StockMovements.Add(new StockMovement(
-                Guid.NewGuid(), product.Id, product.StockQuantity, StockMovementType.Opening, notes: "Açılış stoğu"));
+                Guid.NewGuid(), product.Id, product.StockQuantity, StockMovementType.Opening,
+                notes: "Açılış stoğu", warehouseId: warehouseId, unitCost: product.PurchasePrice > 0 ? product.PurchasePrice : null,
+                balanceAfter: product.StockQuantity));
         }
         await db.SaveChangesAsync(cancellationToken);
 
@@ -35,7 +49,11 @@ public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
     }
 
     // A serial-tracked card opens with one serial for every unit it has, so its stock and its serials start equal.
-    private async Task RegisterOpeningSerialsAsync(Product product, IReadOnlyList<string>? entered, CancellationToken cancellationToken)
+    private async Task RegisterOpeningSerialsAsync(
+        Product product,
+        IReadOnlyList<string>? entered,
+        Guid? warehouseId,
+        CancellationToken cancellationToken)
     {
         var serials = (entered ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(Domain.Entities.SerialInventory.Normalize).ToList();
         if (!product.TrackSerial)
@@ -55,7 +73,7 @@ public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
 
         foreach (var serial in serials)
         {
-            db.SerialInventories.Add(new Domain.Entities.SerialInventory(Guid.NewGuid(), product.Id, serial));
+            db.SerialInventories.Add(new Domain.Entities.SerialInventory(Guid.NewGuid(), product.Id, serial, warehouseId));
         }
     }
 }

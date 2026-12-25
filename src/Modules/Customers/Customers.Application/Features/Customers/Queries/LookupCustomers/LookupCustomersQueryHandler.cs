@@ -5,6 +5,7 @@ using Customers.Application.Features.Customers.Dtos;
 using Customers.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SystemReference.Contracts;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Customers.Queries.LookupCustomers;
 

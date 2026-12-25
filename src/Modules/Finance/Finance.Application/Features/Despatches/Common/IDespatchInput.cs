@@ -15,4 +15,5 @@ public interface IDespatchInput
     IReadOnlyList<DespatchLineItem>? Lines { get; }
     string? DeliveryPostalCode { get; }
     Guid? DeliveryBranchId { get; }
+    Guid? WarehouseId { get; }
 }

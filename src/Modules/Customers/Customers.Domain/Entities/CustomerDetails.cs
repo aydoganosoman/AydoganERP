@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using Customers.Domain.ValueObjects;
+using Customers.Domain.Enums;
 
 namespace Customers.Domain.Entities;
 
