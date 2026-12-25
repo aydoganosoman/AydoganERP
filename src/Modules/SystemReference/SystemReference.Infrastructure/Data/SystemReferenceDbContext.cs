@@ -10,6 +10,7 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
     public DbSet<City> Cities => Set<City>();
     public DbSet<District> Districts => Set<District>();
     public DbSet<UnitCode> UnitCodes => Set<UnitCode>();
+    public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<TaxOffice> TaxOffices => Set<TaxOffice>();
     public DbSet<VatExemptionCode> VatExemptionCodes => Set<VatExemptionCode>();
     public DbSet<WithholdingCode> WithholdingCodes => Set<WithholdingCode>();
@@ -56,6 +57,17 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
             entity.Property(e => e.Code).HasMaxLength(10);
             entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
             entity.HasData(UnitCodeSeed.All());
+        });
+
+        modelBuilder.Entity<Currency>(entity =>
+        {
+            entity.ToTable("currencies", schema);
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(3);
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Symbol).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.HasData(CurrencySeed.All());
         });
 
         modelBuilder.Entity<TaxOffice>(entity =>

@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import api from '@/lib/axios';
+import { DEFAULT_CURRENCY } from '@/lib/useCurrencies';
 import { DEFAULT_UNIT_CODE } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
 
@@ -9,8 +10,8 @@ export interface CompanyDefaults {
     defaultPriceIncludesVat: boolean;
     /** GİB (UN/ECE Rec 20) unit code, e.g. C62. */
     defaultUnitCode: string;
-    /** 0 TRY, 1 USD, 2 EUR, 3 GBP. */
-    defaultCurrency: number;
+    /** ISO 4217 currency code, e.g. TRY, USD, EUR. */
+    defaultCurrency: string;
     /** 1 Temel, 2 Ticari; used for new e-invoices. */
     defaultInvoiceScenario: number;
     /** Due days of a sale when the customer card has none. */
@@ -25,7 +26,7 @@ export const STANDARD_COMPANY_DEFAULTS: Readonly<CompanyDefaults> = Object.freez
     defaultVatRate: 20,
     defaultPriceIncludesVat: false,
     defaultUnitCode: DEFAULT_UNIT_CODE,
-    defaultCurrency: 0,
+    defaultCurrency: DEFAULT_CURRENCY,
     defaultInvoiceScenario: 1,
     defaultSalesDueDays: null,
     stockFollowsDocuments: true,

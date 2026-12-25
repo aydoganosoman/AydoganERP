@@ -9,7 +9,7 @@ namespace CompanySettings.Application.Features.BankAccounts.Commands.CreateBankA
 public record CreateBankAccountCommand(
     string BankName,
     string Iban,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     string? BranchName = null,
     string? AccountNo = null,
     string? AccountName = null,

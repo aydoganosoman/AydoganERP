@@ -14,10 +14,3 @@ export function apiErrorMessage(error: any, fallback = 'İşlem tamamlanamadı.'
     if (status === 409) return body?.title ?? 'Kayıt zaten var.';
     return body?.title ?? fallback;
 }
-
-export const currencyOptions = [
-    { value: 0, label: 'TRY' },
-    { value: 1, label: 'USD' },
-    { value: 2, label: 'EUR' },
-    { value: 3, label: 'GBP' }
-];

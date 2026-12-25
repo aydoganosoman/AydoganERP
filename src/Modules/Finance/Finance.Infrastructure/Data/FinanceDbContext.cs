@@ -101,6 +101,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.Notes).HasMaxLength(2000);
             entity.Property(e => e.ReturnInvoiceNumber).HasMaxLength(50);
             entity.Property(e => e.PaymentIban).HasMaxLength(34);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
             entity.Property(e => e.InvoiceDiscountRate).HasColumnType("numeric(5,2)");
             entity.Property(e => e.PaymentMeansCode).HasMaxLength(4);

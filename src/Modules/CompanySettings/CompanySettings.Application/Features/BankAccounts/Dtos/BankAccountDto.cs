@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using CompanySettings.Domain.Entities;
 
 namespace CompanySettings.Application.Features.BankAccounts.Dtos;
@@ -11,7 +10,7 @@ public record BankAccountDto(
     string? AccountName,
     string Iban,
     string? SwiftCode,
-    CurrencyCode Currency,
+    string Currency,
     bool IsActive)
 {
     public static BankAccountDto From(CompanyBankAccount a) =>

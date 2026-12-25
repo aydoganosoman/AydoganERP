@@ -11,7 +11,7 @@ public record SaveCompanyDefaultsCommand(
     decimal DefaultVatRate = CompanyDefaults.StandardVatRate,
     bool DefaultPriceIncludesVat = false,
     string DefaultUnitCode = CompanyDefaults.StandardUnitCode,
-    CurrencyCode DefaultCurrency = CurrencyCode.Try,
+    string DefaultCurrency = CurrencyCodes.Default,
     DefaultInvoiceScenario DefaultInvoiceScenario = DefaultInvoiceScenario.Basic,
     int? DefaultSalesDueDays = null,
     bool StockFollowsDocuments = true,

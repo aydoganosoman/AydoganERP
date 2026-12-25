@@ -63,7 +63,7 @@ export interface Product {
     gtip: string | null;
     purchasePrice: number;
     salesPrice: number;
-    currency: number;
+    currency: string;
     priceIncludesVat: boolean;
     purchaseVatRate: number;
     salesVatRate: number;
@@ -106,7 +106,7 @@ export interface ProductLookup {
     purchaseVatRate: number;
     vatExemptionCode: string | null;
     withholdingCode: string | null;
-    currency: number;
+    currency: string;
     stockQuantity: number;
     units: ProductUnitLookup[];
     barcodes: ProductBarcodeLookup[];

@@ -55,7 +55,7 @@ public class FinanceDashboardReader : IFinanceDashboardReader
                 return new FinancePeriodTotals(
                     rows.Sum(r => r.Count),
                     Math.Round(rows.Sum(r => r.TotalTry), 2),
-                    rows.Select(r => new FinanceCurrencyTotal(CurrencyName(r.Currency), r.Count, r.Total)).ToList()
+                    rows.Select(r => new FinanceCurrencyTotal(r.Currency, r.Count, r.Total)).ToList()
                 );
             }
 
@@ -155,5 +155,5 @@ public class FinanceDashboardReader : IFinanceDashboardReader
         }
     }
 
-    private static string CurrencyName(CurrencyCode currency) => currency.ToString().ToUpperInvariant();
+    private static string CurrencyName(string currency) => currency;
 }

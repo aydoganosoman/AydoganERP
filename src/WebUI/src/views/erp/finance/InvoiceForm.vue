@@ -12,6 +12,7 @@ import type { CustomerLookup } from '@/lib/customers';
 import { emptyParty, type DocumentParty } from '@/lib/documentParty';
 import { computeInvoiceTotals, paymentMeansOptions, totalsFromServer, type EditableLine } from '@/lib/invoiceTotals';
 import { useCompanyDefaults } from '@/lib/useCompanyDefaults';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import { useVatExemptionCodes } from '@/lib/useTaxCodes';
 import PartyPicker from './invoice/PartyPicker.vue';
 import DocumentLinesGrid from './invoice/DocumentLinesGrid.vue';
@@ -70,8 +71,7 @@ const transportModeOptions = [
 ];
 /** VAT exemption 301: goods exported (KDV Kanunu 11/1-a). */
 const EXPORT_EXEMPTION_CODE = '301';
-const currencyCodes = ['TRY', 'USD', 'EUR', 'GBP'];
-const currencyOptions = currencyCodes.map((label, value) => ({ label, value }));
+const { options: currencyOptions } = useCurrencies();
 
 interface DespatchReference {
     number: string;
@@ -93,7 +93,7 @@ function emptyForm() {
         documentType: 1,
         scenario: 1 as number | null,
         kind: initialKind,
-        currency: 0,
+        currency: DEFAULT_CURRENCY,
         exchangeRate: 1,
         returnInvoiceNumber: '',
         returnInvoiceDate: '',
@@ -371,7 +371,7 @@ function onScenarioChange() {
         });
     }
 }
-const currencyCode = computed(() => currencyCodes[form.value.currency] ?? 'TRY');
+const currencyCode = computed(() => form.value.currency || DEFAULT_CURRENCY);
 
 // A draft is computed here as the server will; a saved invoice shows what the server stored.
 const totals = computed(() =>
@@ -802,13 +802,13 @@ function cancelInvoice() {
                         <div class="grid grid-cols-2 gap-3 content-start">
                             <div class="flex flex-col gap-1">
                                 <label class="font-semibold text-sm">Para Birimi</label>
-                                <Select v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" :disabled="!isDraft"
+                                <Select v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" filter :disabled="!isDraft"
                                     class="field-required" />
                             </div>
                             <div class="flex flex-col gap-1">
                                 <label class="font-semibold text-sm">Kur</label>
-                                <InputNumber v-model="form.exchangeRate" :minFractionDigits="4" :disabled="!isDraft || form.currency === 0" locale="tr-TR" fluid
-                                    :class="form.currency !== 0 ? 'field-required' : ''" />
+                                <InputNumber v-model="form.exchangeRate" :minFractionDigits="4" :disabled="!isDraft || form.currency === DEFAULT_CURRENCY" locale="tr-TR" fluid
+                                    :class="form.currency !== DEFAULT_CURRENCY ? 'field-required' : ''" />
                             </div>
                             <div v-if="showSeries" class="flex flex-col gap-1 col-span-2">
                                 <label class="font-semibold text-sm">Seri</label>

@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using Customers.Domain.ValueObjects;
 
@@ -11,23 +12,23 @@ public class CustomerBankAccount : ICompanyEntity
     public Guid CustomerId { get; private set; }
     public string Iban { get; private set; } = null!;
     public string BankName { get; private set; } = null!;
-    public int CurrencyType { get; private set; }
+    public string CurrencyType { get; private set; } = CurrencyCodes.Default;
     public int SortOrder { get; private set; }
 
     private CustomerBankAccount() { }
 
-    public CustomerBankAccount(Guid id, Guid customerId, string iban, string bankName, int currencyType, int sortOrder)
+    public CustomerBankAccount(Guid id, Guid customerId, string iban, string bankName, string currencyType, int sortOrder)
     {
         Id = id;
         CustomerId = customerId;
         Update(iban, bankName, currencyType, sortOrder);
     }
 
-    public void Update(string iban, string bankName, int currencyType, int sortOrder)
+    public void Update(string iban, string bankName, string currencyType, int sortOrder)
     {
         Iban = iban.Replace(" ", string.Empty).ToUpperInvariant();
         BankName = bankName.Trim();
-        CurrencyType = currencyType;
+        CurrencyType = CurrencyCodes.NormalizeOrDefault(currencyType);
         SortOrder = sortOrder;
     }
 }

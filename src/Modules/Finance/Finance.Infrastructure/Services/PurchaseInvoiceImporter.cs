@@ -161,10 +161,12 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 
     private static InvoiceHeader Header(PurchaseInvoiceDraft draft)
     {
-        if (!Enum.TryParse<CurrencyCode>(draft.CurrencyCode, ignoreCase: true, out var currency) || !Enum.IsDefined(currency))
+        if (!CurrencyCodes.IsValid(draft.CurrencyCode))
         {
-            throw new DomainException($"{draft.CurrencyCode} para birimi desteklenmiyor.");
+            throw new DomainException($"{draft.CurrencyCode} geçerli bir ISO 4217 para birimi değil.");
         }
+
+        var currency = CurrencyCodes.Normalize(draft.CurrencyCode);
 
         var seller = draft.Seller;
         var party = new InvoiceParty(seller.TaxNumber, seller.Name, seller.TaxOffice, seller.Country, seller.City,
@@ -174,7 +176,7 @@ public class PurchaseInvoiceImporter : IPurchaseInvoiceImporter
 
         return new InvoiceHeader(draft.IssueDateUtc, null, party, (EDocumentType)(int)draft.DocumentKind,
             draft.Scenario is { } scenario ? (InvoiceScenario)(int)scenario : null, (InvoiceKind)(int)draft.Kind, currency,
-            currency == CurrencyCode.Try ? 1 : draft.ExchangeRate, null, notes.Length > 2000 ? notes[..2000] : notes,
+            CurrencyCodes.IsLocal(currency) ? 1 : draft.ExchangeRate, null, notes.Length > 2000 ? notes[..2000] : notes,
             draft.ReturnInvoiceNumber, draft.ReturnInvoiceDate);
     }
 }

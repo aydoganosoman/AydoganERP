@@ -88,7 +88,7 @@ public record InvoiceListParameters(
     EDocumentType? DocumentType,
     InvoiceScenario? Scenario,
     InvoiceKind? Kind,
-    CurrencyCode? Currency,
+    string? Currency,
     decimal? MinTotal,
     decimal? MaxTotal,
     Guid? CategoryId,

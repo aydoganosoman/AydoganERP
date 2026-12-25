@@ -1,10 +1,11 @@
+using BuildingBlocks.Domain.Common;
 using Customers.Domain.Entities;
 using Customers.Domain.ValueObjects;
 
 namespace Customers.Application.Features.Customers.Common;
 
 // Items with an Id update that record; items without one are new.
-public record BankAccountItem(Guid? Id, string Iban, string BankName, int CurrencyType = 0, int SortOrder = 0);
+public record BankAccountItem(Guid? Id, string Iban, string BankName, string CurrencyType = CurrencyCodes.Default, int SortOrder = 0);
 
 public record BranchItem(
     Guid? Id,

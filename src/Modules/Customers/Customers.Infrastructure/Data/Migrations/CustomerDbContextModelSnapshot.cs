@@ -187,8 +187,10 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("CurrencyType")
-                        .HasColumnType("integer");
+                    b.Property<string>("CurrencyType")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");

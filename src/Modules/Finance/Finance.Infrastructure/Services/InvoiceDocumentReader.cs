@@ -105,7 +105,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
 
         return new InvoiceDocument(invoice.Id, invoice.DocumentNumber!, invoice.Ettn!.Value,
             (EDocumentKind)(int)invoice.DocumentType, (DocumentScenario)(int)invoice.Scenario!.Value,
-            (DocumentInvoiceKind)(int)invoice.Kind, invoice.InvoiceDate, invoice.Currency.ToString().ToUpperInvariant(),
+            (DocumentInvoiceKind)(int)invoice.Kind, invoice.InvoiceDate, invoice.Currency,
             invoice.ExchangeRate, buyer, invoice.Notes, invoice.ReturnInvoiceNumber, invoice.ReturnInvoiceDate,
             invoice.SubTotal, invoice.DiscountTotal, invoice.VatTotal, invoice.WithholdingTotal, invoice.Total,
             invoice.PayableTotal, lines, invoice.PaymentIban, invoice.RoundingAmount, invoice.IssueTime,

@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Finance.Application.Features.Classification.Common;
 using Finance.Application.Features.Classification.Dtos;
 using Finance.Contracts;
@@ -20,7 +19,7 @@ public record InvoiceSummaryDto(
     string? TaxNumber,
     DateTime InvoiceDate,
     DateTime? DueDate,
-    CurrencyCode Currency,
+    string Currency,
     decimal Total,
     decimal PayableTotal,
     InvoiceEDocumentDto? EDocument,

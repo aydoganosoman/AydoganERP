@@ -51,7 +51,7 @@ public class ProductSalesTerms : IProductSalesTerms
                     p.PriceIncludesVat,
                     p.SalesVatRate,
                     p.VatExemptionCode,
-                    p.Currency.ToString().ToUpperInvariant(),
+                    p.Currency,
                     p.Units.Select(u => new ProductUnitPrice(u.UnitCode, u.SalesPrice)).ToList()
                 ))
                 .ToList();

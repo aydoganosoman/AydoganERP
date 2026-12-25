@@ -81,7 +81,7 @@ public class ReturnInvoiceTests
             DocumentType: type == InvoiceType.Outgoing ? EDocumentType.EArchive : EDocumentType.None,
             Scenario: null,
             Kind: kind,
-            Currency: CurrencyCode.Try,
+            Currency: CurrencyCodes.Default,
             ExchangeRate: 1m,
             CustomerId: null,
             Party: InvoiceParty.Empty with { TaxNumber = "1234567890", Name = "Test Cari", TaxOffice = "Kadıköy", City = "İstanbul", District = "Kadıköy" },

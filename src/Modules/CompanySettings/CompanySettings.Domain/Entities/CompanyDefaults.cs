@@ -22,7 +22,7 @@ public partial class CompanyDefaults : ICompanyEntity
     public decimal VatRate { get; private set; }
     public bool PriceIncludesVat { get; private set; }
     public string UnitCode { get; private set; } = StandardUnitCode;
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
     public DefaultInvoiceScenario InvoiceScenario { get; private set; }
     public int? SalesDueDays { get; private set; }
 
@@ -43,7 +43,7 @@ public partial class CompanyDefaults : ICompanyEntity
         Id = id;
         VatRate = StandardVatRate;
         UnitCode = StandardUnitCode;
-        Currency = CurrencyCode.Try;
+        Currency = CurrencyCodes.Default;
         InvoiceScenario = DefaultInvoiceScenario.Basic;
     }
 
@@ -54,7 +54,7 @@ public partial class CompanyDefaults : ICompanyEntity
         decimal vatRate,
         bool priceIncludesVat,
         string unitCode,
-        CurrencyCode currency,
+        string currency,
         DefaultInvoiceScenario invoiceScenario,
         int? salesDueDays,
         bool stockFollowsDocuments = true,
@@ -66,14 +66,14 @@ public partial class CompanyDefaults : ICompanyEntity
         Guard.Against(prefix is not null && (prefix.Length > 10 || !prefix.All(char.IsAsciiDigit)), "EAN-13 öneki en fazla 10 haneli bir sayı olmalı.");
         Guard.Against(vatRate is < 0 or > 100, "Varsayılan KDV oranı 0 ile 100 arasında olmalı.");
         Guard.Against(!UnitCodePattern().IsMatch(unit), "Varsayılan birim kodu 1-10 harf ya da rakamdan oluşmalı.");
-        Guard.Against(!Enum.IsDefined(currency), "Bilinmeyen para birimi.");
+        var normalizedCurrency = CurrencyCodes.Normalize(currency);
         Guard.Against(!Enum.IsDefined(invoiceScenario), "Varsayılan fatura senaryosu Temel ya da Ticari olmalı.");
         Guard.Against(salesDueDays is < 0 or > MaxDueDays, $"Varsayılan satış vadesi 0 ile {MaxDueDays} gün arasında olmalı.");
 
         VatRate = vatRate;
         PriceIncludesVat = priceIncludesVat;
         UnitCode = unit;
-        Currency = currency;
+        Currency = normalizedCurrency;
         InvoiceScenario = invoiceScenario;
         SalesDueDays = salesDueDays;
         StockFollowsDocuments = stockFollowsDocuments;

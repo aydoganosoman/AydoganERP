@@ -7,8 +7,9 @@ import api from '@/lib/axios';
 import LabelDialog from '@/components/inventory/LabelDialog.vue';
 import ProductImageGallery from '@/components/inventory/ProductImageGallery.vue';
 import { priceWithVat, type LabelItem } from '@/lib/labels';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
 import { barcodeSymbologies, gs1Hint, productTypes, type Product } from '@/lib/products';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
 import { useVatExemptionCodes, useWithholdingCodes } from '@/lib/useTaxCodes';
 import { loadCompanyDefaults } from '@/lib/useCompanyDefaults';
@@ -35,6 +36,7 @@ const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
 const { options: unitOptions, loading: unitsLoading } = useUnitCodes();
+const { options: currencyOptions, loading: currenciesLoading } = useCurrencies();
 const { optionsFor: exemptionOptionsFor } = useVatExemptionCodes();
 const { optionsFor: withholdingOptionsFor } = useWithholdingCodes();
 
@@ -63,7 +65,7 @@ function emptyForm() {
         stockQuantity: 0,
         purchasePrice: 0,
         salesPrice: 0,
-        currency: 0,
+        currency: DEFAULT_CURRENCY,
         priceIncludesVat: false,
         purchaseVatRate: 20,
         salesVatRate: 20,
@@ -197,7 +199,7 @@ function showLabel(row: BarcodeRow) {
             sku: f.sku,
             barcode: { value: row.value.trim(), symbology: row.symbology },
             price: priceWithVat((unit ? unit.salesPrice : f.salesPrice) ?? 0, f.salesVatRate ?? 0, f.priceIncludesVat),
-            currency: currencyOptions.find((c) => c.value === f.currency)?.label ?? 'TRY'
+            currency: f.currency || DEFAULT_CURRENCY
         }
     ];
     labelsVisible.value = true;
@@ -481,7 +483,7 @@ async function save() {
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="p-currency" class="font-medium">Para birimi</label>
-                                <Select inputId="p-currency" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" fluid />
+                                <Select inputId="p-currency" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" filter :loading="currenciesLoading" fluid />
                             </div>
                             <div class="flex items-center gap-2 md:pt-7">
                                 <Checkbox inputId="p-incl" v-model="form.priceIncludesVat" binary :disabled="!canEdit" />

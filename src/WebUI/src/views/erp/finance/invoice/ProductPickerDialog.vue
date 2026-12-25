@@ -3,7 +3,8 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import type { DataTablePageEvent, DataTableRowDoubleClickEvent } from 'primevue/datatable';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
+import { formatCurrency } from '@/lib/useCurrencies';
 import { productToLookup, type Product, type ProductLookup } from '@/lib/products';
 import { loadCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
 import { DEFAULT_UNIT_CODE, useUnitCodes } from '@/lib/useUnitCodes';
@@ -235,9 +236,8 @@ function formatQuantity(value: number): string {
     return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(value);
 }
 
-function formatMoney(value: number, currency: number): string {
-    const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
+function formatMoney(value: number, currency: string): string {
+    return formatCurrency(value, currency);
 }
 
 function onRowDblClick(event: DataTableRowDoubleClickEvent) {

@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Application.Features.Companies.Dtos;
@@ -15,7 +14,7 @@ public record CompanyDto(
     string? MersisNo,
     string? TapdkNo,
     string? HeadquartersAddress,
-    CurrencyCode Currency,
+    string Currency,
     decimal Capital,
     DateTime? EstablishmentDate,
     string? TaxNumber,

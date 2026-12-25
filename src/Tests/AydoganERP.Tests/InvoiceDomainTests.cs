@@ -9,7 +9,7 @@ public class InvoiceDomainTests
         "Moda Cd. 1", "alici@test.local", null, "urn:mail:defaultpk@alici.com");
 
     private static InvoiceHeader Header(EDocumentType type = EDocumentType.EInvoice, InvoiceScenario? scenario = InvoiceScenario.Basic,
-        InvoiceKind kind = InvoiceKind.Sale, InvoiceParty? party = null, CurrencyCode currency = CurrencyCode.Try, decimal rate = 1) =>
+        InvoiceKind kind = InvoiceKind.Sale, InvoiceParty? party = null, string currency = CurrencyCodes.Default, decimal rate = 1) =>
         new(new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc), null, party ?? Company, type, scenario, kind, currency, rate);
 
     private static InvoiceLineData Line(decimal quantity = 3, decimal price = 33.33m, decimal vat = 20, decimal discount = 0,
@@ -90,7 +90,7 @@ public class InvoiceDomainTests
         { Header(scenario: null), Line(), "e-fatura senaryosu gerekli" },
         { Header(kind: InvoiceKind.Return), Line(), "iade edilen faturanın numarası" },
         { Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception), Line(vat: 0, exemption: "301"), "yabancı para" },
-        { Header(scenario: InvoiceScenario.Export, currency: CurrencyCode.Usd, rate: 35), Line(vat: 0, exemption: "301"), "istisna tipinde" },
+        { Header(scenario: InvoiceScenario.Export, currency: "USD", rate: 35), Line(vat: 0, exemption: "301"), "istisna tipinde" },
         { Header(), Line(vat: 0), "KDV muafiyet kodu" },
         { Header(kind: InvoiceKind.Withholding), Line(), "en az bir kalemde tevkifat kodu" },
         { Header(), Line(withholding: "602", withholdingRate: 50), "Yalnızca tevkifatlı faturada" }
@@ -110,7 +110,7 @@ public class InvoiceDomainTests
     [Fact]
     public void ExportInvoice_NeedsABuyerAbroad_AndItsDeliveryTerms()
     {
-        var header = Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception, currency: CurrencyCode.Usd, rate: 35);
+        var header = Header(scenario: InvoiceScenario.Export, kind: InvoiceKind.Exception, currency: "USD", rate: 35);
         var missing = Outgoing(header, Line(vat: 0, exemption: "301")).GetIssueProblems();
         foreach (var expected in new[] { "yurt dışındaki", "Incoterms", "taşıma şekli", "GTİP" })
         {

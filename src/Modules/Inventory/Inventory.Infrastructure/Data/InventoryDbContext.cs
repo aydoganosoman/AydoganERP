@@ -56,7 +56,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.Gtip).HasMaxLength(12);
             entity.Property(e => e.PurchasePrice).HasPrecision(18, 2).IsRequired();
             entity.Property(e => e.SalesPrice).HasPrecision(18, 2).IsRequired();
-            entity.Property(e => e.Currency).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.PurchaseVatRate).HasPrecision(5, 2).IsRequired();
             entity.Property(e => e.SalesVatRate).HasPrecision(5, 2).IsRequired();
             entity.Property(e => e.VatExemptionCode).HasMaxLength(10);

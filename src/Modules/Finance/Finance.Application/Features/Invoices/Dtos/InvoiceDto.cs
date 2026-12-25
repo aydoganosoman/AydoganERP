@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 
 namespace Finance.Application.Features.Invoices.Dtos;
@@ -17,7 +16,7 @@ public record InvoiceDto(
     InvoicePartyDto Party,
     DateTime InvoiceDate,
     DateTime? DueDate,
-    CurrencyCode Currency,
+    string Currency,
     decimal ExchangeRate,
     string? ReturnInvoiceNumber,
     DateTime? ReturnInvoiceDate,

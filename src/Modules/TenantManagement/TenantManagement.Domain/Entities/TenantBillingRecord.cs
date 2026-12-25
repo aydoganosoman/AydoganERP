@@ -29,7 +29,7 @@ public class TenantBillingRecord
     public decimal Amount { get; private set; }
     public decimal VatRate { get; private set; }
     public decimal TotalAmount { get; private set; }
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
     public BillingPaymentStatus PaymentStatus { get; private set; }
     public BillingPaymentMethod PaymentMethod { get; private set; }
     public DateTime? PaidAt { get; private set; }
@@ -47,7 +47,7 @@ public class TenantBillingRecord
         DateTime periodEnd,
         decimal amount,
         decimal vatRate,
-        CurrencyCode currency,
+        string currency,
         BillingPaymentStatus paymentStatus,
         BillingPaymentMethod paymentMethod,
         DateTime? paidAt,
@@ -70,7 +70,7 @@ public class TenantBillingRecord
         Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
         VatRate = Math.Round(vatRate, 2, MidpointRounding.AwayFromZero);
         TotalAmount = Math.Round(Amount * (1 + VatRate / 100m), 2, MidpointRounding.AwayFromZero);
-        Currency = currency;
+        Currency = CurrencyCodes.Normalize(currency);
         PaymentStatus = paymentStatus;
         PaymentMethod = paymentMethod;
         PaidAt = paymentStatus == BillingPaymentStatus.Paid

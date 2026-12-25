@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Application.Features.Companies.Common;
@@ -13,7 +12,7 @@ public interface ICompanyDetails
     string? MersisNo { get; }
     string? TapdkNo { get; }
     string? HeadquartersAddress { get; }
-    CurrencyCode Currency { get; }
+    string Currency { get; }
     decimal Capital { get; }
     DateTime? EstablishmentDate { get; }
     string? TaxNumber { get; }

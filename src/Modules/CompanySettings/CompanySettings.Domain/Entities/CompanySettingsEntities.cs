@@ -15,7 +15,7 @@ public class CompanyBankAccount : ICompanyEntity
     public string? AccountName { get; private set; }
     public string Iban { get; private set; } = null!;
     public string? SwiftCode { get; private set; }
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
     public bool IsActive { get; private set; }
 
     private CompanyBankAccount() { }
@@ -26,12 +26,12 @@ public class CompanyBankAccount : ICompanyEntity
         IsActive = true;
     }
 
-    public void Update(string bankName, string iban, CurrencyCode currency, string? branchName, string? accountNo,
+    public void Update(string bankName, string iban, string currency, string? branchName, string? accountNo,
         string? accountName, string? swiftCode, bool isActive)
     {
         BankName = bankName.Trim();
         Iban = iban;
-        Currency = currency;
+        Currency = CurrencyCodes.Normalize(currency);
         BranchName = branchName?.Trim();
         AccountNo = accountNo?.Trim();
         AccountName = accountName?.Trim();

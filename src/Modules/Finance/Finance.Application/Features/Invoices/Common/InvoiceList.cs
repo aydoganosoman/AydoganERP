@@ -32,8 +32,11 @@ public static class InvoiceList
             query = filter.IsReturn.Value
                 ? query.Where(i => i.Kind == InvoiceKind.Return)
                 : query.Where(i => i.Kind != InvoiceKind.Return);
-        if (filter.Currency.HasValue)
-            query = query.Where(i => i.Currency == filter.Currency.Value);
+        if (!string.IsNullOrWhiteSpace(filter.Currency))
+        {
+            var currency = filter.Currency.Trim().ToUpperInvariant();
+            query = query.Where(i => i.Currency == currency);
+        }
         if (filter.MinTotal.HasValue)
             query = query.Where(i => i.PayableTotal >= filter.MinTotal.Value);
         if (filter.MaxTotal.HasValue)
@@ -179,7 +182,7 @@ public static class InvoiceList
         new("VKN/TCKN", i => i.TaxNumber),
         new("Toplam", i => CsvExport.Amount(i.Total), false),
         new("Ödenecek Tutar", i => CsvExport.Amount(i.PayableTotal), false),
-        new("Para Birimi", i => i.Currency.ToString().ToUpperInvariant()),
+        new("Para Birimi", i => i.Currency),
         new("Fatura Durumu", i => Statuses.GetValueOrDefault(i.Status)),
         new("E-Belge Durumu", i => i.EDocument is null ? "" : EDocumentStatuses.GetValueOrDefault(i.EDocument.Status)),
         new("ETTN", i => i.Ettn?.ToString()),

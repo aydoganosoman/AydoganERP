@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 using FluentValidation;
 
@@ -12,7 +13,7 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
         RuleFor(c => c.DocumentType).IsInEnum();
         RuleFor(c => c.Scenario).IsInEnum();
         RuleFor(c => c.Kind).IsInEnum();
-        RuleFor(c => c.Currency).IsInEnum();
+        RuleFor(c => c.Currency).Must(CurrencyCodes.IsValid).WithMessage("Para birimi 3 harfli ISO 4217 kodu olmalı.");
         RuleFor(c => c.ExchangeRate).GreaterThan(0);
         RuleFor(c => c.Notes).MaximumLength(2000);
         RuleFor(c => c.ReturnInvoiceNumber).MaximumLength(50);

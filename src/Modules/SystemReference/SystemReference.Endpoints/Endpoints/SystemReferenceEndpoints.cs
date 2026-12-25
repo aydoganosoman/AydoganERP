@@ -3,6 +3,7 @@ using Carter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using SystemReference.Application.Features.Currencies.Queries.ListCurrencies;
 using SystemReference.Application.Features.GibCodes.Queries.ListUnitCodes;
 using SystemReference.Application.Features.GibCodes.Queries.ListVatExemptionCodes;
 using SystemReference.Application.Features.GibCodes.Queries.ListWithholdingCodes;
@@ -26,6 +27,9 @@ public class SystemReferenceEndpoints : ICarterModule
 
         group.MapGet("/unit-codes", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListUnitCodesQuery(), ct)));
+
+        group.MapGet("/currencies", async (ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListCurrenciesQuery(), ct)));
 
         group.MapGet("/vat-exemption-codes", async (string? kind, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListVatExemptionCodesQuery(kind), ct)));

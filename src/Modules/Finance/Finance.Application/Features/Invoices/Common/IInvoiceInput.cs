@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 
 namespace Finance.Application.Features.Invoices.Common;
@@ -12,7 +11,7 @@ public interface IInvoiceInput
     EDocumentType DocumentType { get; }
     InvoiceScenario? Scenario { get; }
     InvoiceKind Kind { get; }
-    CurrencyCode Currency { get; }
+    string Currency { get; }
     decimal ExchangeRate { get; }
     DateTime? DueDate { get; }
     string? Notes { get; }

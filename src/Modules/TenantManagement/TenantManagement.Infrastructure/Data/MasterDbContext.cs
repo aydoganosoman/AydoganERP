@@ -47,6 +47,7 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.Property(e => e.MersisNo).HasMaxLength(50);
             entity.Property(e => e.TapdkNo).HasMaxLength(50);
             entity.Property(e => e.HeadquartersAddress).HasMaxLength(500);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.Capital).HasPrecision(18, 2);
             entity.Property(e => e.TaxNumber).HasMaxLength(20);
             entity.Property(e => e.TaxOffice).HasMaxLength(100);
@@ -128,6 +129,7 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.Property(e => e.ContactName).HasMaxLength(150);
             entity.Property(e => e.BillingEmail).HasMaxLength(150);
             entity.Property(e => e.Phone).HasMaxLength(30);
+            entity.Property(e => e.BillingCurrency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.ContractNo).HasMaxLength(100);
             entity.Property(e => e.AdminNotes).HasMaxLength(1000);
             entity.Property(e => e.UpdatedAt).IsRequired().HasDefaultValueSql("now()");
@@ -178,6 +180,7 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.Property(e => e.Amount).HasPrecision(18, 2);
             entity.Property(e => e.VatRate).HasPrecision(5, 2);
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.InvoiceNumber).HasMaxLength(50);
             entity.Property(e => e.Ettn).HasMaxLength(50);
             entity.Property(e => e.Notes).HasMaxLength(500);

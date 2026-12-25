@@ -46,6 +46,397 @@ namespace SystemReference.Infrastructure.Data.Migrations
                     b.ToTable("cities", "system");
                 });
 
+            modelBuilder.Entity("SystemReference.Domain.Entities.Currency", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("currencies", "system");
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "TRY",
+                            IsActive = true,
+                            Name = "Türk Lirası",
+                            SortOrder = 10,
+                            Symbol = "₺"
+                        },
+                        new
+                        {
+                            Code = "USD",
+                            IsActive = true,
+                            Name = "ABD Doları",
+                            SortOrder = 20,
+                            Symbol = "$"
+                        },
+                        new
+                        {
+                            Code = "EUR",
+                            IsActive = true,
+                            Name = "Euro",
+                            SortOrder = 30,
+                            Symbol = "€"
+                        },
+                        new
+                        {
+                            Code = "GBP",
+                            IsActive = true,
+                            Name = "İngiliz Sterlini",
+                            SortOrder = 40,
+                            Symbol = "£"
+                        },
+                        new
+                        {
+                            Code = "CHF",
+                            IsActive = true,
+                            Name = "İsviçre Frangı",
+                            SortOrder = 50,
+                            Symbol = "CHF"
+                        },
+                        new
+                        {
+                            Code = "CAD",
+                            IsActive = true,
+                            Name = "Kanada Doları",
+                            SortOrder = 60,
+                            Symbol = "C$"
+                        },
+                        new
+                        {
+                            Code = "AUD",
+                            IsActive = true,
+                            Name = "Avustralya Doları",
+                            SortOrder = 70,
+                            Symbol = "A$"
+                        },
+                        new
+                        {
+                            Code = "JPY",
+                            IsActive = true,
+                            Name = "Japon Yeni",
+                            SortOrder = 80,
+                            Symbol = "¥"
+                        },
+                        new
+                        {
+                            Code = "DKK",
+                            IsActive = true,
+                            Name = "Danimarka Kronu",
+                            SortOrder = 90,
+                            Symbol = "kr"
+                        },
+                        new
+                        {
+                            Code = "SEK",
+                            IsActive = true,
+                            Name = "İsveç Kronu",
+                            SortOrder = 100,
+                            Symbol = "kr"
+                        },
+                        new
+                        {
+                            Code = "NOK",
+                            IsActive = true,
+                            Name = "Norveç Kronu",
+                            SortOrder = 110,
+                            Symbol = "kr"
+                        },
+                        new
+                        {
+                            Code = "SAR",
+                            IsActive = true,
+                            Name = "Suudi Arabistan Riyali",
+                            SortOrder = 120,
+                            Symbol = "﷼"
+                        },
+                        new
+                        {
+                            Code = "AED",
+                            IsActive = true,
+                            Name = "BAE Dirhemi",
+                            SortOrder = 130,
+                            Symbol = "د.إ"
+                        },
+                        new
+                        {
+                            Code = "KWD",
+                            IsActive = true,
+                            Name = "Kuveyt Dinarı",
+                            SortOrder = 140,
+                            Symbol = "KD"
+                        },
+                        new
+                        {
+                            Code = "QAR",
+                            IsActive = true,
+                            Name = "Katar Riyali",
+                            SortOrder = 150,
+                            Symbol = "QR"
+                        },
+                        new
+                        {
+                            Code = "CNY",
+                            IsActive = true,
+                            Name = "Çin Yuanı",
+                            SortOrder = 160,
+                            Symbol = "¥"
+                        },
+                        new
+                        {
+                            Code = "RUB",
+                            IsActive = true,
+                            Name = "Rus Rublesi",
+                            SortOrder = 170,
+                            Symbol = "₽"
+                        },
+                        new
+                        {
+                            Code = "BGN",
+                            IsActive = true,
+                            Name = "Bulgar Levası",
+                            SortOrder = 180,
+                            Symbol = "лв"
+                        },
+                        new
+                        {
+                            Code = "RON",
+                            IsActive = true,
+                            Name = "Rumen Leyi",
+                            SortOrder = 190,
+                            Symbol = "lei"
+                        },
+                        new
+                        {
+                            Code = "AZN",
+                            IsActive = true,
+                            Name = "Azerbaycan Manatı",
+                            SortOrder = 200,
+                            Symbol = "₼"
+                        },
+                        new
+                        {
+                            Code = "PLN",
+                            IsActive = true,
+                            Name = "Polonya Zlotisi",
+                            SortOrder = 210,
+                            Symbol = "zł"
+                        },
+                        new
+                        {
+                            Code = "CZK",
+                            IsActive = true,
+                            Name = "Çek Korunası",
+                            SortOrder = 220,
+                            Symbol = "Kč"
+                        },
+                        new
+                        {
+                            Code = "HUF",
+                            IsActive = true,
+                            Name = "Macar Forinti",
+                            SortOrder = 230,
+                            Symbol = "Ft"
+                        },
+                        new
+                        {
+                            Code = "KRW",
+                            IsActive = true,
+                            Name = "Güney Kore Wonu",
+                            SortOrder = 240,
+                            Symbol = "₩"
+                        },
+                        new
+                        {
+                            Code = "BHD",
+                            IsActive = true,
+                            Name = "Bahreyn Dinarı",
+                            SortOrder = 250,
+                            Symbol = "BD"
+                        },
+                        new
+                        {
+                            Code = "OMR",
+                            IsActive = true,
+                            Name = "Umman Riyali",
+                            SortOrder = 260,
+                            Symbol = "OMR"
+                        },
+                        new
+                        {
+                            Code = "JOD",
+                            IsActive = true,
+                            Name = "Ürdün Dinarı",
+                            SortOrder = 270,
+                            Symbol = "JD"
+                        },
+                        new
+                        {
+                            Code = "ILS",
+                            IsActive = true,
+                            Name = "İsrail Şekeli",
+                            SortOrder = 280,
+                            Symbol = "₪"
+                        },
+                        new
+                        {
+                            Code = "INR",
+                            IsActive = true,
+                            Name = "Hindistan Rupisi",
+                            SortOrder = 290,
+                            Symbol = "₹"
+                        },
+                        new
+                        {
+                            Code = "PKR",
+                            IsActive = true,
+                            Name = "Pakistan Rupisi",
+                            SortOrder = 300,
+                            Symbol = "₨"
+                        },
+                        new
+                        {
+                            Code = "IRR",
+                            IsActive = true,
+                            Name = "İran Riyali",
+                            SortOrder = 310,
+                            Symbol = "﷼"
+                        },
+                        new
+                        {
+                            Code = "BRL",
+                            IsActive = true,
+                            Name = "Brezilya Reali",
+                            SortOrder = 320,
+                            Symbol = "R$"
+                        },
+                        new
+                        {
+                            Code = "MXN",
+                            IsActive = true,
+                            Name = "Meksika Pesosu",
+                            SortOrder = 330,
+                            Symbol = "MX$"
+                        },
+                        new
+                        {
+                            Code = "ZAR",
+                            IsActive = true,
+                            Name = "Güney Afrika Randı",
+                            SortOrder = 340,
+                            Symbol = "R"
+                        },
+                        new
+                        {
+                            Code = "SGD",
+                            IsActive = true,
+                            Name = "Singapur Doları",
+                            SortOrder = 350,
+                            Symbol = "S$"
+                        },
+                        new
+                        {
+                            Code = "HKD",
+                            IsActive = true,
+                            Name = "Hong Kong Doları",
+                            SortOrder = 360,
+                            Symbol = "HK$"
+                        },
+                        new
+                        {
+                            Code = "NZD",
+                            IsActive = true,
+                            Name = "Yeni Zelanda Doları",
+                            SortOrder = 370,
+                            Symbol = "NZ$"
+                        },
+                        new
+                        {
+                            Code = "THB",
+                            IsActive = true,
+                            Name = "Tayland Bahtı",
+                            SortOrder = 380,
+                            Symbol = "฿"
+                        },
+                        new
+                        {
+                            Code = "MYR",
+                            IsActive = true,
+                            Name = "Malezya Ringgiti",
+                            SortOrder = 390,
+                            Symbol = "RM"
+                        },
+                        new
+                        {
+                            Code = "IDR",
+                            IsActive = true,
+                            Name = "Endonezya Rupiahı",
+                            SortOrder = 400,
+                            Symbol = "Rp"
+                        },
+                        new
+                        {
+                            Code = "UAH",
+                            IsActive = true,
+                            Name = "Ukrayna Grivnası",
+                            SortOrder = 410,
+                            Symbol = "₴"
+                        },
+                        new
+                        {
+                            Code = "GEL",
+                            IsActive = true,
+                            Name = "Gürcistan Larisi",
+                            SortOrder = 420,
+                            Symbol = "₾"
+                        },
+                        new
+                        {
+                            Code = "KZT",
+                            IsActive = true,
+                            Name = "Kazakistan Tengesi",
+                            SortOrder = 430,
+                            Symbol = "₸"
+                        },
+                        new
+                        {
+                            Code = "UZS",
+                            IsActive = true,
+                            Name = "Özbekistan Somu",
+                            SortOrder = 440,
+                            Symbol = "so'm"
+                        },
+                        new
+                        {
+                            Code = "EGP",
+                            IsActive = true,
+                            Name = "Mısır Lirası",
+                            SortOrder = 450,
+                            Symbol = "E£"
+                        });
+                });
+
             modelBuilder.Entity("SystemReference.Domain.Entities.District", b =>
                 {
                     b.Property<Guid>("Id")

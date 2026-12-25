@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useToast } from 'primevue/usetoast';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import {
-    billingCurrencyOptions,
     formatMoney,
     paymentMethodOptions,
     paymentStatusOptions,
@@ -18,6 +18,7 @@ const visible = defineModel<boolean>('visible', { required: true });
 const emit = defineEmits<{ saved: [] }>();
 
 const toast = useToast();
+const { options: billingCurrencyOptions } = useCurrencies();
 const saving = ref(false);
 const error = ref('');
 
@@ -25,7 +26,7 @@ const periodStart = ref<Date>(new Date());
 const periodEnd = ref<Date>(new Date());
 const amount = ref<number>(0);
 const vatRate = ref<number>(20);
-const currency = ref<number>(0);
+const currency = ref<string>(DEFAULT_CURRENCY);
 const paymentStatus = ref<BillingPaymentStatusCode>(1);
 const paymentMethod = ref<BillingPaymentMethodCode>(0);
 const invoiceNumber = ref('');
@@ -46,7 +47,7 @@ function setMonths(months: number) {
 watch(visible, (open) => {
     if (!open || !props.tenant) return;
     error.value = '';
-    currency.value = props.tenant.billingProfile?.billingCurrency ?? 0;
+    currency.value = props.tenant.billingProfile?.billingCurrency ?? DEFAULT_CURRENCY;
     const isYearly = props.tenant.billingProfile?.billingCycle === 1;
     setMonths(isYearly ? 12 : 1);
     amount.value = 0;
@@ -126,7 +127,7 @@ async function save() {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="br-curr" class="font-medium">Para Birimi</label>
-                    <Select id="br-curr" v-model="currency" :options="billingCurrencyOptions" optionLabel="label" optionValue="value" />
+                    <Select id="br-curr" v-model="currency" :options="billingCurrencyOptions" optionLabel="label" optionValue="value" filter />
                 </div>
                 <div class="flex flex-col justify-end">
                     <div class="rounded-lg border border-surface p-2.5 bg-surface-50 dark:bg-surface-900 flex justify-between items-center">

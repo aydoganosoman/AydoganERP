@@ -5,8 +5,9 @@ import { useToast } from 'primevue/usetoast';
 import CityDistrictSelect from '@/components/common/CityDistrictSelect.vue';
 import CompanyLogoCard from '@/components/settings/CompanyLogoCard.vue';
 import api from '@/lib/axios';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
 import { defaultScenarioOptions, rememberCompanyDefaults, STANDARD_COMPANY_DEFAULTS, type CompanyDefaults } from '@/lib/useCompanyDefaults';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import { useUnitCodes } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
 import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
@@ -29,7 +30,7 @@ interface Company {
     mersisNo: string | null;
     tapdkNo: string | null;
     headquartersAddress: string | null;
-    currency: number;
+    currency: string;
     capital: number;
     establishmentDate: string | null;
     taxNumber: string | null;
@@ -51,6 +52,7 @@ const companyTypes = [
 const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
+const { options: currencyOptions, loading: currenciesLoading } = useCurrencies();
 
 const companies = ref<Company[]>([]);
 const loading = ref(true);
@@ -75,7 +77,7 @@ function emptyForm(): Form {
         mersisNo: '',
         tapdkNo: '',
         headquartersAddress: '',
-        currency: 0,
+        currency: DEFAULT_CURRENCY,
         capital: 0,
         establishmentDate: null,
         taxNumber: '',
@@ -295,7 +297,7 @@ async function saveDefaults() {
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="co-cur" class="font-medium">Para birimi</label>
-                        <Select inputId="co-cur" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" fluid />
+                        <Select inputId="co-cur" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" filter :loading="currenciesLoading" fluid />
                     </div>
                 </section>
 
@@ -404,7 +406,7 @@ async function saveDefaults() {
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="df-cur" class="font-medium">Para birimi</label>
-                        <Select inputId="df-cur" v-model="defaultsForm.defaultCurrency" :options="currencyOptions" optionLabel="label" optionValue="value" fluid />
+                        <Select inputId="df-cur" v-model="defaultsForm.defaultCurrency" :options="currencyOptions" optionLabel="label" optionValue="value" filter :loading="currenciesLoading" fluid />
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="df-scenario" class="font-medium">E-fatura senaryosu</label>

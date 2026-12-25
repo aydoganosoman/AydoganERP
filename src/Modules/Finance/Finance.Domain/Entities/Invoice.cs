@@ -14,7 +14,7 @@ public sealed record InvoiceHeader(
     EDocumentType DocumentType = EDocumentType.None,
     InvoiceScenario? Scenario = null,
     InvoiceKind Kind = InvoiceKind.Sale,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     decimal ExchangeRate = 1,
     DateTime? DueDate = null,
     string? Notes = null,
@@ -67,7 +67,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
 
     public DateTime InvoiceDate { get; private set; }
     public DateTime? DueDate { get; private set; }
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
     public decimal ExchangeRate { get; private set; }
     public string? ReturnInvoiceNumber { get; private set; }
     public DateTime? ReturnInvoiceDate { get; private set; }
@@ -170,8 +170,9 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
         Guard.Against(!Enum.IsDefined(header.DocumentType), "Bilinmeyen belge türü.");
         Guard.Against(!Enum.IsDefined(header.Kind), "Bilinmeyen fatura tipi.");
         Guard.Against(header.Scenario.HasValue && !Enum.IsDefined(header.Scenario.Value), "Bilinmeyen senaryo.");
+        var currency = CurrencyCodes.Normalize(header.Currency);
         Guard.Against(header.ExchangeRate <= 0, "Döviz kuru pozitif olmalı.");
-        Guard.Against(header.Currency == CurrencyCode.Try && header.ExchangeRate != 1,
+        Guard.Against(CurrencyCodes.IsLocal(currency) && header.ExchangeRate != 1,
             "Türk lirası faturanın kuru 1'dir.");
         var iban = Iban.Normalize(header.PaymentIban);
         Guard.Against(iban is not null && !Iban.IsValid(iban), "Ödeme IBAN'ı geçerli değil.");
@@ -207,7 +208,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
         Kind = header.Kind;
         // An e-archive invoice has exactly one scenario; anything else must be chosen.
         Scenario = header.DocumentType == EDocumentType.EArchive ? InvoiceScenario.EArchive : header.Scenario;
-        Currency = header.Currency;
+        Currency = currency;
         ExchangeRate = header.ExchangeRate;
         Notes = string.IsNullOrWhiteSpace(header.Notes) ? null : header.Notes.Trim();
         PaymentIban = iban;
@@ -361,7 +362,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
                 problems.Add("İade e-faturası temel senaryoyla düzenlenmeli.");
             if (Scenario == InvoiceScenario.Export && Kind != InvoiceKind.Exception)
                 problems.Add("İhracat faturası istisna tipinde olmalı.");
-            if (Scenario == InvoiceScenario.Export && Currency == CurrencyCode.Try)
+            if (Scenario == InvoiceScenario.Export && CurrencyCodes.IsLocal(Currency))
                 problems.Add("İhracat faturası yabancı para biriminde olmalı.");
             if (Scenario == InvoiceScenario.Public && PaymentIban == null)
                 problems.Add("Kamu faturasında alıcının ödeme yapacağı IBAN gerekli.");
