@@ -12,6 +12,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Application.Features.InvoiceInbox.Services;
 
@@ -328,7 +330,7 @@ public class InboxService
     /// seller's totals, otherwise kept as a draft with the reasons.
     /// </summary>
     public async Task<PurchaseRecordResult> RecordPurchaseAsync(Guid id, Guid? customerId,
-        IReadOnlyList<PurchaseLineChoice>? choices, CancellationToken cancellationToken)
+        IReadOnlyList<PurchaseLineChoice>? choices, Guid? warehouseId, CancellationToken cancellationToken)
     {
         var invoice = await LoadAsync(id, cancellationToken);
         if (invoice.PurchaseInvoiceId is { } recorded)
@@ -338,7 +340,7 @@ public class InboxService
 
         invoice.EnsureCanRecordPurchase();
         var draft = await ReadDraftAsync(invoice, cancellationToken);
-        var result = await _purchases.ImportAsync(draft, customerId, choices, cancellationToken);
+        var result = await _purchases.ImportAsync(draft, customerId, choices, cancellationToken, warehouseId);
         invoice.LinkPurchase(result.InvoiceId);
         await SaveAsync(cancellationToken);
         return new PurchaseRecordResult(result.InvoiceId, result.Issued, result.Problems, IncomingInvoiceDto.From(invoice, Now));

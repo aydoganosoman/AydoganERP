@@ -11,7 +11,7 @@ internal static class InvoiceInputMapping
             input.PaymentIban, input.InvoiceDiscountRate, input.InvoiceDiscountAmount, input.RoundingAmount,
             input.IssueTime, input.ReplacesDespatch, input.DocumentSeriesId, input.PaymentMeansCode,
             input.PaymentDueDate, input.PaymentNote, input.DespatchReferences?.Select(r => r.ToDomain()).ToList(),
-            input.OrderNumber, input.OrderDate, input.IncotermsCode, input.TransportModeCode);
+            input.OrderNumber, input.OrderDate, input.IncotermsCode, input.TransportModeCode, input.WarehouseId);
 
     public static IEnumerable<InvoiceLineData> ToLines(this IInvoiceInput input) =>
         (input.Lines ?? []).Select(l => l.ToDomain());

@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain.Common;
 using EInvoice.Domain;
+using EInvoice.Domain.Enums;
 
 namespace AydoganERP.Tests.EInvoice;
 

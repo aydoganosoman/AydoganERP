@@ -11,6 +11,8 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
     public DbSet<District> Districts => Set<District>();
     public DbSet<UnitCode> UnitCodes => Set<UnitCode>();
     public DbSet<Currency> Currencies => Set<Currency>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<Bank> Banks => Set<Bank>();
     public DbSet<TaxOffice> TaxOffices => Set<TaxOffice>();
     public DbSet<VatExemptionCode> VatExemptionCodes => Set<VatExemptionCode>();
     public DbSet<WithholdingCode> WithholdingCodes => Set<WithholdingCode>();
@@ -68,6 +70,40 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
             entity.Property(e => e.Symbol).HasMaxLength(10).IsRequired();
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.HasData(CurrencySeed.All());
+        });
+
+        modelBuilder.Entity<ExchangeRate>(entity =>
+        {
+            entity.ToTable("exchange_rates", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.Source).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ForexBuying).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.ForexSelling).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.BanknoteBuying).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.BanknoteSelling).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.FetchedAtUtc).IsRequired();
+            entity.Ignore(e => e.PerUnitForexBuying);
+            entity.Ignore(e => e.PerUnitForexSelling);
+            entity.Ignore(e => e.PerUnitBanknoteBuying);
+            entity.Ignore(e => e.PerUnitBanknoteSelling);
+
+            entity.HasIndex(e => new { e.RateDate, e.CurrencyCode, e.Source }).IsUnique();
+            entity.HasIndex(e => new { e.CurrencyCode, e.RateDate });
+        });
+
+        modelBuilder.Entity<Bank>(entity =>
+        {
+            entity.ToTable("banks", schema);
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(10);
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.AcquirerId).HasMaxLength(16);
+            entity.Property(e => e.CardNetwork).HasMaxLength(40);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.HasIndex(e => e.Kind);
+            entity.HasData(BankSeed.All());
         });
 
         modelBuilder.Entity<TaxOffice>(entity =>

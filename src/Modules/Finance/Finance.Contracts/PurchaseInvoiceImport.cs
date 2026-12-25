@@ -1,3 +1,5 @@
+using Finance.Contracts.Enums;
+
 namespace Finance.Contracts;
 
 /// <summary>A line of a received invoice, as its seller wrote it.</summary>
@@ -50,5 +52,6 @@ public interface IPurchaseInvoiceImporter
 
     /// <param name="choices">Override what was remembered and are remembered in turn.</param>
     Task<PurchaseInvoiceImportResult> ImportAsync(PurchaseInvoiceDraft draft, Guid? customerId = null,
-        IReadOnlyList<PurchaseLineChoice>? choices = null, CancellationToken cancellationToken = default);
+        IReadOnlyList<PurchaseLineChoice>? choices = null, CancellationToken cancellationToken = default,
+        Guid? warehouseId = null);
 }

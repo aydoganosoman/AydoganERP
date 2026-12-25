@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain.Common;
 using CompanySettings.Contracts;
 using CompanySettings.Domain.Entities;
+using CompanySettings.Contracts.Enums;
 
 namespace AydoganERP.Tests;
 

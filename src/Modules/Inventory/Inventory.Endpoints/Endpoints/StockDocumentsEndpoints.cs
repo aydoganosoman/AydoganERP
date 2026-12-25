@@ -19,10 +19,10 @@ public class StockDocumentsEndpoints : ICarterModule
 
         documents.MapGet("/{sourceType}/{sourceId:guid}", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetStockDocumentQuery(sourceType, sourceId), ct)))
-            .RequireAnyPermission("product.read", "finance.read");
+            .RequireAnyPermission("product.read", "inventory.movements.read", "finance.read");
 
         documents.MapPost("/{sourceType}/{sourceId:guid}/apply", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new CompleteStockDocumentCommand(sourceType, sourceId), ct)))
-            .RequireAnyPermission("product.update", "finance.update");
+            .RequireAnyPermission("product.update", "inventory.movements.create", "finance.update");
     }
 }

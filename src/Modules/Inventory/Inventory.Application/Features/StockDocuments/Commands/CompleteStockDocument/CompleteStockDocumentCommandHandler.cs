@@ -5,6 +5,7 @@ using Inventory.Application.Features.StockDocuments.Common;
 using Inventory.Application.Features.StockDocuments.Dtos;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Commands.CompleteStockDocument;
 
@@ -31,7 +32,7 @@ public class CompleteStockDocumentCommandHandler(IInventoryDbContext db, IStockS
             return StockDocumentDto.From(document, enabled: false);
         }
 
-        document.Posted(await StockPoster.PostAsync(db, document, cancellationToken));
+        document.Posted(await StockPoster.PostAsync(db, document, settings, cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
         return await StockDocumentDto.OfAsync(db, document, cancellationToken);
     }

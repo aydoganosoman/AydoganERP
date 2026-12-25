@@ -1,4 +1,5 @@
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Dtos;
 
@@ -46,7 +47,11 @@ public record InvoiceDto(
     Guid? FolderId,
     IReadOnlyList<Guid> TagIds,
     string? IncotermsCode = null,
-    string? TransportModeCode = null)
+    string? TransportModeCode = null,
+    decimal PaidAmount = 0m,
+    decimal RemainingAmount = 0m,
+    InvoicePaymentStatus PaymentStatus = InvoicePaymentStatus.Unpaid,
+    Guid? WarehouseId = null)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
     public static InvoiceDto From(Invoice invoice) =>
@@ -61,5 +66,6 @@ public record InvoiceDto(
             invoice.ReplacesDespatch, invoice.DocumentSeriesId, invoice.PaymentMeansCode, invoice.PaymentDueDate,
             invoice.PaymentNote, invoice.DespatchReferences.Select(r => new DocumentReferenceDto(r.Number, r.Date)).ToList(),
             invoice.OrderNumber, invoice.OrderDate, invoice.CategoryId, invoice.FolderId, invoice.TagIds.ToList(),
-            invoice.IncotermsCode, invoice.TransportModeCode);
+            invoice.IncotermsCode, invoice.TransportModeCode,
+            invoice.PaidAmount, invoice.RemainingAmount, invoice.PaymentStatus, invoice.WarehouseId);
 }

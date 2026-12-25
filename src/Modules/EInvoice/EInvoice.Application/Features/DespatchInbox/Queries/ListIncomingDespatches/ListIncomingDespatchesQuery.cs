@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Messaging;
 using EInvoice.Application.Abstractions;
 using EInvoice.Application.Features.DespatchInbox.Dtos;
 using EInvoice.Domain;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Application.Features.DespatchInbox.Queries.ListIncomingDespatches;
 

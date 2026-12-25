@@ -1,0 +1,56 @@
+using Finance.Domain.Entities;
+using Finance.Domain.Enums;
+
+namespace Finance.Application.Features.CheckNotes.Dtos;
+
+public sealed record CheckNoteDto(
+    Guid Id,
+    CheckNoteKind Kind,
+    CheckNoteDirection Direction,
+    CheckNoteStatus Status,
+    string DocumentNumber,
+    string? PortfolioNumber,
+    Guid CustomerId,
+    DateTime IssueDate,
+    DateTime DueDate,
+    decimal Amount,
+    string Currency,
+    decimal ExchangeRate,
+    decimal TryAmount,
+    string? BankCode,
+    string? BankName,
+    string? BranchName,
+    string? DrawerName,
+    Guid? BankAccountId,
+    Guid? EndorsedToCustomerId,
+    Guid? SettlementTransactionId,
+    string? Notes,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc)
+{
+    public static CheckNoteDto From(CheckNote note) =>
+        new(
+            note.Id,
+            note.Kind,
+            note.Direction,
+            note.Status,
+            note.DocumentNumber,
+            note.PortfolioNumber,
+            note.CustomerId,
+            note.IssueDate,
+            note.DueDate,
+            note.Amount,
+            note.Currency,
+            note.ExchangeRate,
+            note.TryAmount,
+            note.BankCode,
+            note.BankName,
+            note.BranchName,
+            note.DrawerName,
+            note.BankAccountId,
+            note.EndorsedToCustomerId,
+            note.SettlementTransactionId,
+            note.Notes,
+            note.CreatedAtUtc,
+            note.UpdatedAtUtc);
+}

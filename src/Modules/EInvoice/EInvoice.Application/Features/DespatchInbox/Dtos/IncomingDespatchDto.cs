@@ -1,4 +1,5 @@
 using EInvoice.Domain;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Application.Features.DespatchInbox.Dtos;
 
@@ -16,9 +17,10 @@ public record IncomingDespatchDto(
     DateTime? AnsweredAt,
     DateTime? DeliveredAt,
     string? ReceiptNote,
-    bool CanAnswer)
+    bool CanAnswer,
+    Guid? StockVoucherId = null)
 {
     public static IncomingDespatchDto From(IncomingDespatch d, DateTime now) => new(d.Id, d.ProviderKey, d.Ettn, d.DocumentNumber,
         d.IssueDate, d.ReceivedAt, d.SenderTaxNumber, d.SenderName, d.Status, d.ProviderStatus, d.AnsweredAt, d.DeliveredAt,
-        d.ReceiptNote, d.Status == IncomingDespatchStatus.AwaitingReceipt);
+        d.ReceiptNote, d.Status == IncomingDespatchStatus.AwaitingReceipt, d.StockVoucherId);
 }

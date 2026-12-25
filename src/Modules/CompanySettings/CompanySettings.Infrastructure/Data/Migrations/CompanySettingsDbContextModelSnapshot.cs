@@ -109,6 +109,11 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("NegativeStockPolicy")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<bool>("PriceIncludesVat")
                         .HasColumnType("boolean");
 

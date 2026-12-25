@@ -12,6 +12,7 @@ using TenantManagement.Application.Features.TenantBilling.Commands.UpsertTenantB
 using TenantManagement.Application.Features.TenantBilling.Queries.ListTenantBillingRecords;
 using TenantManagement.Application.Features.TenantBilling.Queries.ListTenantLicenseEvents;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Endpoints.Endpoints;
 

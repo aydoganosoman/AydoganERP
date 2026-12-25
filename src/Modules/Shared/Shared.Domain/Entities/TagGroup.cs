@@ -1,4 +1,5 @@
 using BuildingBlocks.Domain.Interfaces;
+using Shared.Domain.Enums;
 
 namespace Shared.Domain.Entities;
 

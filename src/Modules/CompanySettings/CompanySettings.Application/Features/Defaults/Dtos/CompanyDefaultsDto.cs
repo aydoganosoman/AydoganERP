@@ -1,5 +1,6 @@
 using CompanySettings.Contracts;
 using CompanySettings.Domain.Entities;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Application.Features.Defaults.Dtos;
 
@@ -11,8 +12,9 @@ public record CompanyDefaultsDto(
     DefaultInvoiceScenario DefaultInvoiceScenario,
     int? DefaultSalesDueDays,
     bool StockFollowsDocuments,
-    string? Ean13Prefix)
+    string? Ean13Prefix,
+    NegativeStockPolicy NegativeStockPolicy = NegativeStockPolicy.Warn)
 {
     public static CompanyDefaultsDto From(CompanyDefaults d) =>
-        new(d.VatRate, d.PriceIncludesVat, d.UnitCode, d.Currency, d.InvoiceScenario, d.SalesDueDays, d.StockFollowsDocuments, d.Ean13Prefix);
+        new(d.VatRate, d.PriceIncludesVat, d.UnitCode, d.Currency, d.InvoiceScenario, d.SalesDueDays, d.StockFollowsDocuments, d.Ean13Prefix, d.NegativeStockPolicy);
 }

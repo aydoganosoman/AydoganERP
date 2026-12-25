@@ -3,6 +3,7 @@ using Customers.Application.Abstractions;
 using Customers.Application.Features.Customers.Common;
 using Customers.Application.Features.Customers.Dtos;
 using Customers.Domain.Entities;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Customers.Commands.UpdateCustomer;
 

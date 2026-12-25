@@ -7,6 +7,7 @@ using TenantManagement.Application.Features.Tenants.Common;
 using TenantManagement.Application.Features.Tenants.Dtos;
 using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Tenants.Queries.ListTenants;
 

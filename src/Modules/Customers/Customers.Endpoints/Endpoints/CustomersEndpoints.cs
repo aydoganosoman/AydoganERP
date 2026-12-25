@@ -13,6 +13,7 @@ using Customers.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Customers.Domain.Enums;
 
 namespace Customers.Endpoints.Endpoints;
 

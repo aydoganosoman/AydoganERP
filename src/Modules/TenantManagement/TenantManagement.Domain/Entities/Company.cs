@@ -1,19 +1,8 @@
 using System;
 using BuildingBlocks.Domain.Common;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Domain.Entities;
-
-public enum CompanyStatus
-{
-    Active = 0,
-    Suspended = 1
-}
-
-public enum CompanyType
-{
-    Corporate = 0,
-    Individual = 1
-}
 
 public class Company
 {

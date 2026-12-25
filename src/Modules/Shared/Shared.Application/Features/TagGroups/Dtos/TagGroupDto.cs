@@ -1,5 +1,6 @@
 using Shared.Application.Features.Tags.Dtos;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Application.Features.TagGroups.Dtos;
 

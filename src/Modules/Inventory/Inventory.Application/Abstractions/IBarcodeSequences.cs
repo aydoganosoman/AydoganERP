@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Inventory.Domain.Entities;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Abstractions;
 

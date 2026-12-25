@@ -1,17 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using Customers.Domain.Enums;
 
 namespace Customers.Domain.Entities;
-
-public enum CustomerDocumentType
-{
-    PriceList = 0,
-    Quotation = 1,
-    Contract = 2,
-    TaxPlate = 3,
-    SignatureCircular = 4,
-    Other = 5
-}
 
 public class CustomerDocument : ICompanyEntity
 {

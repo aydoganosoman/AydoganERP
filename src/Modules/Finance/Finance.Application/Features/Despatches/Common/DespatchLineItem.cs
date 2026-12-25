@@ -9,7 +9,8 @@ public record DespatchLineItem(
     string? UnitCode = null,
     string? ProductCode = null,
     decimal? UnitPrice = null,
-    string? Barcode = null)
+    string? Barcode = null,
+    Guid? WarehouseId = null)
 {
-    public DespatchLineData ToDomain() => new(ProductId, Description, Quantity, UnitCode, ProductCode, UnitPrice, Barcode);
+    public DespatchLineData ToDomain() => new(ProductId, Description, Quantity, UnitCode, ProductCode, UnitPrice, Barcode, WarehouseId);
 }

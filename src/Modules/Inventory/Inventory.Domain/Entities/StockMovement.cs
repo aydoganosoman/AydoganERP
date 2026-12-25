@@ -1,18 +1,7 @@
 using BuildingBlocks.Domain.Interfaces;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Domain.Entities;
-
-public enum StockMovementType
-{
-    Purchase = 0,
-    Sale = 1,
-    ReturnFromCustomer = 2,
-    ReturnToSupplier = 3,
-    Adjustment = 4,
-    Transfer = 5,
-    /// <summary>The stock a card was opened with, or what a card held before its movements were recorded.</summary>
-    Opening = 6
-}
 
 public static class StockMovementTypes
 {
@@ -38,6 +27,13 @@ public class StockMovement : ICompanyEntity
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid ProductId { get; private set; }
+    public Guid WarehouseId { get; private set; }
+    public Guid? LocationId { get; private set; }
+    public Guid? LotId { get; private set; }
+    public string? SerialNumber { get; private set; }
+    /// <summary>The other warehouse involved in a transfer movement.</summary>
+    public Guid? CounterWarehouseId { get; private set; }
+    public Guid? VoucherId { get; private set; }
     /// <summary>Change of stock in the product's base unit.</summary>
     public decimal Quantity { get; private set; }
 
@@ -47,6 +43,10 @@ public class StockMovement : ICompanyEntity
     /// <summary>The quantity as entered, in <see cref="UnitCode"/>; null when it was the base unit.</summary>
     public decimal? UnitQuantity { get; private set; }
     public StockMovementType MovementType { get; private set; }
+    public decimal? UnitCost { get; private set; }
+    public string? ReasonCode { get; private set; }
+    /// <summary>Warehouse on-hand balance in base unit immediately after this movement.</summary>
+    public decimal? BalanceAfter { get; private set; }
     public string? ReferenceDocument { get; private set; }
     public string? Notes { get; private set; }
     public DateTime MovedAt { get; private set; }
@@ -54,25 +54,38 @@ public class StockMovement : ICompanyEntity
     /// <summary>What produced the movement: a document type (e.g. <see cref="SourceInvoice"/>) or null for a manual one.</summary>
     public string? SourceType { get; private set; }
 
-    /// <summary>The document the movement came from; with <see cref="SourceType"/> and the product it is unique.</summary>
+    /// <summary>The document the movement came from; with <see cref="SourceType"/>, <see cref="WarehouseId"/> and the product it is unique.</summary>
     public Guid? SourceId { get; private set; }
 
     public const string SourceInvoice = "Invoice";
     public const string SourceInvoiceCancellation = "InvoiceCancellation";
     public const string SourceDespatch = "Despatch";
+    public const string SourceVoucher = "StockVoucher";
+    public const string SourceVoucherCancellation = "StockVoucherCancellation";
 
     private StockMovement() { }
 
     public StockMovement(Guid id, Guid productId, decimal quantity, StockMovementType movementType,
         string? referenceDocument = null, string? notes = null, string? unitCode = null, decimal? unitQuantity = null, DateTime? movedAt = null,
-        string? sourceType = null, Guid? sourceId = null)
+        string? sourceType = null, Guid? sourceId = null, Guid warehouseId = default, Guid? counterWarehouseId = null,
+        Guid? voucherId = null, decimal? unitCost = null, string? reasonCode = null, decimal? balanceAfter = null,
+        Guid? locationId = null, Guid? lotId = null, string? serialNumber = null)
     {
         if (quantity == 0) throw new ArgumentException("Quantity cannot be zero.", nameof(quantity));
 
         Id = id;
         ProductId = productId;
+        WarehouseId = warehouseId;
+        LocationId = locationId;
+        LotId = lotId;
+        SerialNumber = string.IsNullOrWhiteSpace(serialNumber) ? null : serialNumber.Trim().ToUpperInvariant();
+        CounterWarehouseId = counterWarehouseId;
+        VoucherId = voucherId;
         Quantity = quantity;
         MovementType = movementType;
+        UnitCost = unitCost;
+        ReasonCode = string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim();
+        BalanceAfter = balanceAfter;
         ReferenceDocument = referenceDocument?.Trim();
         Notes = notes?.Trim();
         UnitCode = unitCode;

@@ -1,4 +1,5 @@
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Common;
 
@@ -32,5 +33,6 @@ public interface IInvoiceInput
     DateTime? OrderDate { get; }
     string? IncotermsCode { get; }
     string? TransportModeCode { get; }
+    Guid? WarehouseId { get; }
     IReadOnlyList<InvoiceLineItem>? Lines { get; }
 }

@@ -6,6 +6,7 @@ using Inventory.Application.Features.Products.Queries.ScanProduct;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

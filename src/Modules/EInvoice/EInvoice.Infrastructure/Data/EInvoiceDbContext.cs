@@ -82,6 +82,8 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             entity.Property(e => e.ProviderStatus).HasMaxLength(200);
             entity.Property(e => e.ReceiptNote).HasMaxLength(500);
             entity.Property(e => e.ReceiptReference).HasMaxLength(100);
+            entity.Property(e => e.StockVoucherId);
+            entity.HasIndex(e => e.StockVoucherId).HasFilter("\"StockVoucherId\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Ettn }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceivedAt });
         });

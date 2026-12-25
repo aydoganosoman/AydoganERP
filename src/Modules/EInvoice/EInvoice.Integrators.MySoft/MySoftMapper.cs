@@ -1,6 +1,8 @@
 using System.Globalization;
 using EInvoice.Abstractions;
 using Finance.Contracts;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Integrators.MySoft;
 

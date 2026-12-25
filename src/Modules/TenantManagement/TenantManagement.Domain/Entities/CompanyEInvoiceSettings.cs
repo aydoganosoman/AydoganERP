@@ -1,12 +1,7 @@
 using System;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Domain.Entities;
-
-public enum EInvoiceProvider
-{
-    MySoft = 1,
-    Bien = 2
-}
 
 /// <summary>
 /// A company's e-invoice integrator account. The password is stored encrypted; the service

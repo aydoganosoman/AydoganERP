@@ -6,8 +6,11 @@ using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Finance.Contracts;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 using static AydoganERP.Tests.EInvoice.EDocumentSamples;
 
 namespace AydoganERP.Tests.EInvoice;

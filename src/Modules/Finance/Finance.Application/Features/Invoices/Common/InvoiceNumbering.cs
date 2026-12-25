@@ -1,5 +1,7 @@
 using CompanySettings.Contracts;
 using Finance.Domain.Entities;
+using CompanySettings.Contracts.Enums;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Common;
 

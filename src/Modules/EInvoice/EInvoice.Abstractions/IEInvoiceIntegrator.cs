@@ -1,5 +1,7 @@
 using Finance.Contracts;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Abstractions;
 
@@ -96,13 +98,6 @@ public record DespatchInboxItem(
     DespatchInboxState State,
     string? ProviderStatus);
 
-public enum DespatchInboxState
-{
-    AwaitingReceipt = 1,
-    Answered = 2,
-    Cancelled = 3
-}
-
 /// <summary>What the company says it received of a despatch, line by line.</summary>
 /// <param name="CompanyTaxNumber">The answering company's VKN, for integrator accounts that serve several companies.</param>
 public record ReceiptAdvice(
@@ -153,27 +148,8 @@ public record InboxItem(
     decimal PayableAmount,
     InboxStatus Status);
 
-public enum InboxState
-{
-    /// <summary>Received; nothing is expected from the company.</summary>
-    Received = 1,
-
-    /// <summary>A commercial invoice waiting for the company to accept or reject it.</summary>
-    AwaitingAnswer = 2,
-
-    Accepted = 3,
-    Rejected = 4,
-    Cancelled = 5
-}
-
 /// <param name="ProviderStatus">The integrator's own status text, kept for support.</param>
 public record InboxStatus(InboxState State, string? ProviderStatus, string? Detail);
-
-public enum InboxAnswer
-{
-    Accept = 1,
-    Reject = 2
-}
 
 /// <summary>
 /// The issuing company as it is printed on the document. Read when the document is sent; fields the company
@@ -194,26 +170,6 @@ public record SellerParty(
 
 /// <param name="ProviderReference">The integrator's own id for the document, when it gives one.</param>
 public record SendResult(string? ProviderReference, string? Message);
-
-public enum DocumentState
-{
-    /// <summary>Accepted by the integrator, not yet through GİB.</summary>
-    Processing = 1,
-
-    /// <summary>Delivered to GİB, or for e-archive reported; the buyer may still answer.</summary>
-    Delivered = 2,
-
-    /// <summary>The buyer accepted a commercial invoice.</summary>
-    Accepted = 3,
-
-    /// <summary>The buyer or GİB rejected it.</summary>
-    Rejected = 4,
-
-    /// <summary>The integrator or GİB failed it; it needs attention.</summary>
-    Failed = 5,
-
-    Cancelled = 6
-}
 
 /// <param name="ProviderStatus">The integrator's own status text, kept for support.</param>
 public record DocumentStatus(DocumentState State, string? ProviderStatus, string? Detail);

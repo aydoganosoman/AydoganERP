@@ -4,6 +4,7 @@ using EInvoice.Application.Abstractions;
 using EInvoice.Application.Features.Submissions.Dtos;
 using EInvoice.Domain;
 using FluentValidation.Results;
+using EInvoice.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace EInvoice.Application.Features.Submissions.Queries.ListSubmissions;

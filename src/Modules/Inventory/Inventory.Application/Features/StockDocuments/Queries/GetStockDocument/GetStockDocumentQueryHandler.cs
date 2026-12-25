@@ -4,6 +4,7 @@ using Inventory.Application.Abstractions;
 using Inventory.Application.Features.StockDocuments.Dtos;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Queries.GetStockDocument;
 

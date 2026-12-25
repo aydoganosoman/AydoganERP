@@ -1,4 +1,5 @@
 using BuildingBlocks.Domain.Common;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Domain.Entities;
 

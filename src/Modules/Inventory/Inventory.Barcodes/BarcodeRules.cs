@@ -1,14 +1,6 @@
-namespace Inventory.Barcodes;
+using Inventory.Barcodes.Enums;
 
-public enum BarcodeValidationError
-{
-    None = 0,
-    Empty,
-    TooLong,
-    InvalidLength,
-    InvalidCharacters,
-    InvalidCheckDigit,
-}
+namespace Inventory.Barcodes;
 
 public sealed record BarcodeValidationResult(bool IsValid, BarcodeValidationError Error, string? Message)
 {

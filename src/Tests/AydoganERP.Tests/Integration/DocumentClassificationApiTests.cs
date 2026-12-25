@@ -12,7 +12,7 @@ namespace AydoganERP.Tests.Integration;
 [Collection(PostgresCollection.Name)]
 public class DocumentClassificationApiTests
 {
-    // Values of Shared.Domain.Entities.UsageArea.
+    // Values of Shared.Domain.Enums.UsageArea.
     private const int Customer = 1,
         Stock = 2,
         Document = 4;

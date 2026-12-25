@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using EInvoice.Abstractions;
 using EInvoice.Application.Features.InvoiceInbox.Dtos;
+using EInvoice.Abstractions.Enums;
 
 namespace EInvoice.Application.Features.InvoiceInbox.Commands.AnswerIncomingInvoice;
 

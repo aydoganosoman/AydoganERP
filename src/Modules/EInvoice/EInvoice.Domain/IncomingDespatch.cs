@@ -1,19 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Domain;
-
-public enum IncomingDespatchStatus
-{
-    /// <summary>The goods are on their way or arrived; the company has not sent its receipt advice yet.</summary>
-    AwaitingReceipt = 1,
-
-    /// <summary>A receipt advice (irsaliye yanıtı) went back to the sender.</summary>
-    Answered = 2,
-
-    /// <summary>The sender cancelled it, or GİB did.</summary>
-    Cancelled = 3
-}
 
 /// <summary>
 /// An e-despatch advice another company sent to this one, as its integrator lists it. The inbox sync creates and
@@ -50,6 +39,9 @@ public class IncomingDespatch : ICompanyEntity
 
     /// <summary>The integrator's reference of the receipt advice, for support.</summary>
     public string? ReceiptReference { get; private set; }
+
+    /// <summary>The warehouse receipt voucher created from this incoming despatch, if any.</summary>
+    public Guid? StockVoucherId { get; private set; }
 
     public DateTime FirstSeenAt { get; private set; }
     public DateTime LastSyncedAt { get; private set; }
@@ -120,6 +112,13 @@ public class IncomingDespatch : ICompanyEntity
         ReceiptNote = Truncate(note?.Trim(), 500);
         ReceiptReference = Truncate(reference, 100);
         AnsweredAt = now;
+    }
+
+    public void LinkStockReceipt(Guid voucherId)
+    {
+        Guard.Against(Status == IncomingDespatchStatus.Cancelled, "İptal edilmiş irsaliyeden mal kabul yapılamaz.");
+        Guard.Against(voucherId == Guid.Empty, "Stok fişi gerekli.");
+        StockVoucherId = voucherId;
     }
 
     private static string? Truncate(string? value, int length) => value is { } text && text.Length > length ? text[..length] : value;

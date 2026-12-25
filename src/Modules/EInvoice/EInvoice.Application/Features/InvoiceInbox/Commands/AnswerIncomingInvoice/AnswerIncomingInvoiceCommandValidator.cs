@@ -1,5 +1,6 @@
 using EInvoice.Abstractions;
 using FluentValidation;
+using EInvoice.Abstractions.Enums;
 
 namespace EInvoice.Application.Features.InvoiceInbox.Commands.AnswerIncomingInvoice;
 

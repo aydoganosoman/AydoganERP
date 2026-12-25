@@ -1,22 +1,8 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Domain;
-
-public enum IncomingInvoiceStatus
-{
-    /// <summary>Received; nothing is expected from the company.</summary>
-    Received = 1,
-
-    /// <summary>A commercial invoice the company has yet to accept or reject.</summary>
-    AwaitingAnswer = 2,
-
-    Accepted = 3,
-    Rejected = 4,
-
-    /// <summary>The seller cancelled it, or GİB did.</summary>
-    Cancelled = 5
-}
 
 /// <summary>
 /// An e-invoice another company sent to this one, as its integrator lists it. Created by the inbox sync and kept

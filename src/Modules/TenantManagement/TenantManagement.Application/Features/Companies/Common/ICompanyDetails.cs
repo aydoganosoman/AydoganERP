@@ -1,4 +1,5 @@
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Companies.Common;
 

@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using EInvoice.Abstractions;
 using Finance.Contracts;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Ubl;
 

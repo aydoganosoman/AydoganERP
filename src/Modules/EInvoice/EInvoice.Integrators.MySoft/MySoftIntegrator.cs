@@ -11,6 +11,8 @@ using EInvoice.Abstractions;
 using Finance.Contracts;
 using Microsoft.Extensions.Options;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Integrators.MySoft;
 

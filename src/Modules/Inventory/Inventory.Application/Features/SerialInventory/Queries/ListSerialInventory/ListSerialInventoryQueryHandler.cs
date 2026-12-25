@@ -18,9 +18,12 @@ public class ListSerialInventoryQueryHandler(IInventoryDbContext db)
         if (request.Status.HasValue)
             query = query.Where(s => s.Status == request.Status.Value);
 
+        if (request.WarehouseId.HasValue)
+            query = query.Where(s => s.WarehouseId == request.WarehouseId.Value);
+
         return await query
             .OrderBy(s => s.SerialNumber)
-            .Select(s => new SerialInventoryDto(s.Id, s.ProductId, s.SerialNumber, s.Status, s.UpdatedAt))
+            .Select(s => new SerialInventoryDto(s.Id, s.ProductId, s.SerialNumber, s.Status, s.UpdatedAt, s.WarehouseId, s.LocationId, s.LotId))
             .ToListAsync(cancellationToken);
     }
 }

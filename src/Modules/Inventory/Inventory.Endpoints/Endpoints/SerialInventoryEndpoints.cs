@@ -10,6 +10,7 @@ using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Endpoints.Endpoints;
 
@@ -19,8 +20,8 @@ public class SerialInventoryEndpoints : ICarterModule
     {
         var serials = app.MapGroup("/api/serial-inventory").RequireFeature(FeatureKeys.InventorySerialTracking);
 
-        serials.MapGet("/", async (Guid? productId, SerialStatus? status, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status), ct)))
+        serials.MapGet("/", async (Guid? productId, SerialStatus? status, Guid? warehouseId, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status, warehouseId), ct)))
             .RequirePermission("product.read");
 
         serials.MapGet("/stock", async (Guid? productId, ISender sender, CancellationToken ct) =>

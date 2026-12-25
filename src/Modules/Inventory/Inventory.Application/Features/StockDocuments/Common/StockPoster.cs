@@ -1,64 +1,143 @@
-using System.Globalization;
+using CompanySettings.Contracts;
 using Inventory.Application.Abstractions;
+using Inventory.Application.Common.Helpers;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using CompanySettings.Contracts.Enums;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Common;
 
-/// <summary>Turns a document's lines into stock movements, one per goods product, through the product's own rules.</summary>
+/// <summary>Turns a document's lines into warehouse-aware stock movements, one per (warehouse, goods product).</summary>
 internal static class StockPoster
 {
     /// <summary>
-    /// Adds what the document has not moved yet. Services, unknown products and products already posted are left out; a
-    /// product whose line unit the card does not have is left out whole, with a warning. Stock may go below zero; that is a
-    /// warning too.
+    /// Adds what the document has not moved yet. Services, unknown products, inactive/missing warehouses, and already-posted
+    /// (warehouse, product) pairs are skipped (with warnings where actionable).
     /// </summary>
-    public static async Task<IReadOnlyList<string>> PostAsync(IInventoryDbContext db, StockDocument document, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<string>> PostAsync(
+        IInventoryDbContext db,
+        StockDocument document,
+        IStockSettings? settings,
+        CancellationToken cancellationToken)
     {
         var lines = document.Lines.Where(l => l.Quantity != 0).ToList();
-        var ids = lines.Select(l => l.ProductId).Distinct().ToArray();
         var warnings = new List<string>();
-        if (ids.Length == 0)
+        if (lines.Count == 0)
         {
             return warnings;
         }
 
-        await db.LockProductsAsync(ids, cancellationToken);
-        var products = await db.Products.Include(p => p.Units).Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
-        var posted = await db.StockMovements.Where(m => m.SourceType == document.SourceType && m.SourceId == document.SourceId)
-            .Select(m => m.ProductId).ToListAsync(cancellationToken);
+        var defaultWarehouse = await StockLedgerService.ResolveDefaultWarehouseAsync(db, cancellationToken);
+        var effectiveLines = lines.Select(l => (Line: l, WarehouseId: l.WarehouseId ?? document.DefaultWarehouseId ?? defaultWarehouse.Id))
+            .ToList();
 
-        foreach (var product in products.Where(p => p.ProductType == ProductType.Goods && !posted.Contains(p.Id)).OrderBy(p => p.Sku))
+        var productIds = effectiveLines.Select(x => x.Line.ProductId).Distinct().OrderBy(id => id).ToArray();
+        var warehouseIds = effectiveLines.Select(x => x.WarehouseId).Distinct().OrderBy(id => id).ToArray();
+
+        await db.LockProductsAsync(productIds, cancellationToken);
+        await db.LockWarehouseStocksAsync(warehouseIds, productIds, cancellationToken);
+
+        var products = await db.Products.Include(p => p.Units)
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var warehouses = db.Warehouses.Local.Where(w => warehouseIds.Contains(w.Id)).ToDictionary(w => w.Id);
+        var missingWarehouseIds = warehouseIds.Where(id => !warehouses.ContainsKey(id)).ToArray();
+        if (missingWarehouseIds.Length > 0)
         {
-            var productLines = lines.Where(l => l.ProductId == product.Id).ToList();
-            var codes = productLines.Select(l => CodeOf(l, product)).ToList();
+            var loaded = await db.Warehouses.Where(w => missingWarehouseIds.Contains(w.Id)).ToListAsync(cancellationToken);
+            foreach (var wh in loaded)
+            {
+                warehouses[wh.Id] = wh;
+            }
+        }
+
+        var postedPairs = (await db.StockMovements
+            .Where(m => m.SourceType == document.SourceType && m.SourceId == document.SourceId)
+            .Select(m => new { m.WarehouseId, m.ProductId })
+            .ToListAsync(cancellationToken))
+            .Select(p => (p.WarehouseId, p.ProductId))
+            .ToHashSet();
+
+        var companyPolicy = settings is not null && db.CurrentDbTransaction is not null
+            ? await settings.NegativeStockPolicyAsync(db.CurrentDbTransaction, cancellationToken)
+            : NegativeStockPolicy.Warn;
+
+        var groups = effectiveLines
+            .GroupBy(x => (x.WarehouseId, x.Line.ProductId))
+            .OrderBy(g => products.TryGetValue(g.Key.ProductId, out var p) ? p.Sku : string.Empty)
+            .ThenBy(g => g.Key.WarehouseId);
+
+        foreach (var group in groups)
+        {
+            var (warehouseId, productId) = group.Key;
+            if (postedPairs.Contains((warehouseId, productId)))
+            {
+                continue;
+            }
+
+            if (!products.TryGetValue(productId, out var product) || product.ProductType != ProductType.Goods)
+            {
+                continue;
+            }
+
+            if (!warehouses.TryGetValue(warehouseId, out var warehouse))
+            {
+                warnings.Add($"{product.Sku} ({product.Name}): '{warehouseId}' deposu bulunamadı, stok hareketi oluşmadı.");
+                continue;
+            }
+
+            if (!warehouse.IsActive)
+            {
+                warnings.Add($"{product.Sku} ({product.Name}) [{warehouse.Code}]: depo pasif durumda, stok hareketi oluşmadı.");
+                continue;
+            }
+
+            var groupLines = group.Select(g => g.Line).ToList();
+            var codes = groupLines.Select(l => CodeOf(l, product)).ToList();
             var missing = codes.FirstOrDefault(c => c is not null && product.Units.All(u => u.UnitCode != c));
             if (missing is not null)
             {
-                warnings.Add($"{product.Sku} ({product.Name}): '{missing}' birimi ürün kartında tanımlı değil, stok hareketi oluşmadı. " +
+                warnings.Add($"{product.Sku} ({product.Name}) [{warehouse.Code}]: '{missing}' birimi ürün kartında tanımlı değil, stok hareketi oluşmadı. " +
                     "Birimi ürüne ekleyip belgedeki stok hareketini tamamlayın.");
                 continue;
             }
 
             var direction = document.MovementType.Direction() ?? 1;
             var quantity = direction * Math.Round(
-                productLines.Sum(l => l.Quantity * (product.FindUnit(l.UnitCode)?.Multiplier ?? 1)), 4, MidpointRounding.AwayFromZero);
+                groupLines.Sum(l => l.Quantity * (product.FindUnit(l.UnitCode)?.Multiplier ?? 1)), 4, MidpointRounding.AwayFromZero);
             if (quantity == 0)
             {
                 continue; // Lines that cancel out, or too little to count in the base unit.
             }
 
-            // The unit the quantity was entered in is kept only when every line used the same further unit.
+            // The unit the quantity was entered in is kept only when every line in the group used the same further unit.
             var unit = codes.Distinct().Count() == 1 ? codes[0] : null;
+            var policy = warehouse.AllowNegativeStock.HasValue
+                ? (warehouse.AllowNegativeStock.Value ? NegativeStockPolicy.Allow : NegativeStockPolicy.Block)
+                : companyPolicy;
 
-            product.AdjustStock(quantity);
-            db.StockMovements.Add(new StockMovement(Guid.NewGuid(), product.Id, quantity, document.MovementType, document.Reference,
-                notes: null, unit, unit is null ? null : direction * productLines.Sum(l => l.Quantity), document.MovedAt,
-                document.SourceType, document.SourceId));
+            var result = await StockLedgerService.ApplyMovementAsync(
+                db,
+                product,
+                warehouse,
+                quantity,
+                document.MovementType,
+                policy,
+                throwOnBlock: false,
+                referenceDocument: document.Reference,
+                notes: null,
+                unitCode: unit,
+                unitQuantity: unit is null ? null : direction * groupLines.Sum(l => l.Quantity),
+                movedAt: document.MovedAt,
+                sourceType: document.SourceType,
+                sourceId: document.SourceId,
+                cancellationToken: cancellationToken);
 
-            if (product.StockQuantity < 0)
+            if (result.Warning is not null)
             {
-                warnings.Add($"{product.Sku} ({product.Name}): stok {product.StockQuantity.ToString("0.####", CultureInfo.InvariantCulture)} oldu (eksi bakiye).");
+                warnings.Add(result.Warning);
             }
         }
 

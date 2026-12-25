@@ -1,14 +1,8 @@
 using System;
 using BuildingBlocks.Domain.Common;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Domain.Entities;
-
-public enum BillingCycle
-{
-    Monthly = 0,
-    Yearly = 1,
-    Custom = 2
-}
 
 /// <summary>
 /// Customer & invoicing profile of a tenant (1:1 with Tenant). Every tenant is a customer of the platform,

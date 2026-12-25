@@ -1,6 +1,7 @@
 using Inventory.Application.Abstractions;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Dtos;
 
@@ -25,12 +26,38 @@ public record StockDocumentDto(string Status, IReadOnlyList<string> Warnings, bo
             return dto;
         }
 
-        var ids = d.Lines.Where(l => l.Quantity != 0).Select(l => l.ProductId).Distinct().ToArray();
-        var moved = db.StockMovements.AsNoTracking().Where(m => m.SourceType == d.SourceType && m.SourceId == d.SourceId).Select(m => m.ProductId);
-        return dto with
+        var lines = d.Lines.Where(l => l.Quantity != 0).ToList();
+        if (lines.Count == 0)
         {
-            Incomplete = await db.Products.AsNoTracking().AnyAsync(
-                p => ids.Contains(p.Id) && p.ProductType == ProductType.Goods && !moved.Contains(p.Id), cancellationToken)
-        };
+            return dto;
+        }
+
+        var defaultWarehouseId = d.DefaultWarehouseId
+            ?? await db.Warehouses.AsNoTracking()
+                .Where(w => w.IsDefault && w.IsActive)
+                .Select(w => (Guid?)w.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        var ids = lines.Select(l => l.ProductId).Distinct().ToArray();
+        var goodsIds = (await db.Products.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && p.ProductType == ProductType.Goods)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var movedPairs = (await db.StockMovements.AsNoTracking()
+            .Where(m => m.SourceType == d.SourceType && m.SourceId == d.SourceId)
+            .Select(m => new { m.WarehouseId, m.ProductId })
+            .ToListAsync(cancellationToken))
+            .Select(x => (x.WarehouseId, x.ProductId))
+            .ToHashSet();
+
+        var incomplete = lines
+            .Where(l => goodsIds.Contains(l.ProductId))
+            .Select(l => (WarehouseId: l.WarehouseId ?? defaultWarehouseId ?? Guid.Empty, l.ProductId))
+            .Distinct()
+            .Any(pair => !movedPairs.Contains(pair));
+
+        return dto with { Incomplete = incomplete };
     }
 }

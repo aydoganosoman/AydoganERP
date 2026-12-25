@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Features.Barcodes.Dtos;
 using Inventory.Barcodes;
+using Inventory.Barcodes.Enums;
 
 namespace Inventory.Application.Features.Barcodes.Commands.GenerateBarcode;
 

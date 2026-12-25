@@ -1,5 +1,6 @@
 using EInvoice.Abstractions;
 using Finance.Contracts;
+using Finance.Contracts.Enums;
 
 namespace AydoganERP.Tests.EInvoice;
 

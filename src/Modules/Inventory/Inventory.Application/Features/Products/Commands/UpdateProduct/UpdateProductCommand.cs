@@ -4,6 +4,7 @@ using Inventory.Application.Abstractions;
 using Inventory.Application.Features.Products.Common;
 using Inventory.Application.Features.Products.Dtos;
 using Inventory.Domain.Entities;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.Products.Commands.UpdateProduct;
 

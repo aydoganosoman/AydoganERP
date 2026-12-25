@@ -126,7 +126,7 @@ public class DespatchAnswerService
         var submission = await _db
             .Submissions.AsNoTracking()
             .FirstOrDefaultAsync(
-                s => s.InvoiceId == despatchId && s.DocumentKind == (int)Finance.Contracts.EDocumentKind.EDespatch,
+                s => s.InvoiceId == despatchId && s.DocumentKind == (int)Finance.Contracts.Enums.EDocumentKind.EDespatch,
                 cancellationToken
             );
         var answers = await _db

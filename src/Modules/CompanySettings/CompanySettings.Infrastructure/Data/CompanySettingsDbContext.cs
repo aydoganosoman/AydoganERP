@@ -69,6 +69,10 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.VatRate).HasPrecision(5, 2);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.NegativeStockPolicy)
+                .HasDefaultValue(CompanySettings.Contracts.Enums.NegativeStockPolicy.Warn)
+                .HasSentinel((CompanySettings.Contracts.Enums.NegativeStockPolicy)(-1))
+                .IsRequired();
             entity.Property(e => e.Ean13Prefix).HasMaxLength(10);
             entity.Property(e => e.LogoObjectKey).HasMaxLength(500);
             entity.Property(e => e.LogoFileName).HasMaxLength(255);

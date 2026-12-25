@@ -3,6 +3,7 @@ using BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 using TenantManagement.Application.Abstractions;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Infrastructure.Data;
 

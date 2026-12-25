@@ -11,6 +11,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using TenantManagement.Contracts;
+using CompanySettings.Contracts.Enums;
 
 namespace AydoganERP.Tests.Integration;
 

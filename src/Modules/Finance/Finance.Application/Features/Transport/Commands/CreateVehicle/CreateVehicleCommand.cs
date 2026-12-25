@@ -3,6 +3,7 @@ using Finance.Application.Abstractions;
 using Finance.Application.Features.Transport.Common;
 using Finance.Application.Features.Transport.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Transport.Commands.CreateVehicle;
 

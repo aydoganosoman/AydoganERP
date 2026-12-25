@@ -1,4 +1,5 @@
 using CompanySettings.Contracts;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Application.Features.DocumentSeries.Dtos;
 

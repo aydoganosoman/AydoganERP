@@ -12,7 +12,7 @@ namespace AydoganERP.Tests.Integration;
 [Collection(PostgresCollection.Name)]
 public class InvoiceListApiTests
 {
-    // Values of Finance.Application.Invoices.EDocumentFilter and EInvoice.Domain.SubmissionStatus.
+    // Values of Finance.Application.Invoices.EDocumentFilter and EInvoice.Domain.Enums.SubmissionStatus.
     private const int NotSent = 0,
         Sent = 2;
     private const int Processing = 2;

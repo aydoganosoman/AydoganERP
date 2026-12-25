@@ -4,6 +4,8 @@ using Finance.Contracts;
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Finance.Contracts.Enums;
+using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Services;
 

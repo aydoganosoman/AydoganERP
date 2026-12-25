@@ -1,4 +1,5 @@
 using EInvoice.Domain;
+using EInvoice.Domain.Enums;
 
 namespace EInvoice.Application.Features.Submissions.Dtos;
 

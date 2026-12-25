@@ -1,21 +1,10 @@
 using System.Text.Json;
 using BuildingBlocks.Domain.Interfaces;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Domain.Entities;
 
-public enum StockDocumentStatus
-{
-    /// <summary>The document's goods have moved, as far as its lines allowed.</summary>
-    Posted = 0,
-    /// <summary>The company's setting was off when the document arrived; completing posts it.</summary>
-    SettingOff = 1,
-    /// <summary>The document was cancelled; it moves nothing from now on.</summary>
-    Cancelled = 2,
-    /// <summary>An invoice that bills despatches: its goods left on those.</summary>
-    CoveredByDespatches = 3
-}
-
-public record StockDocumentLine(Guid ProductId, string? UnitCode, decimal Quantity);
+public record StockDocumentLine(Guid ProductId, string? UnitCode, decimal Quantity, Guid? WarehouseId = null);
 
 /// <summary>
 /// What the inventory module knows of another module's document. It is written when the document's event arrives, so a
@@ -33,6 +22,7 @@ public class StockDocument : ICompanyEntity
     public StockDocumentStatus Status { get; private set; }
     public StockMovementType MovementType { get; private set; }
     public DateTime MovedAt { get; private set; }
+    public Guid? DefaultWarehouseId { get; private set; }
     public string LinesJson { get; private set; } = "[]";
     public string WarningsJson { get; private set; } = "[]";
 
@@ -42,7 +32,7 @@ public class StockDocument : ICompanyEntity
     private StockDocument() { }
 
     public StockDocument(string sourceType, Guid sourceId, string? reference, StockDocumentStatus status,
-        StockMovementType movementType, DateTime movedAt, IEnumerable<StockDocumentLine> lines)
+        StockMovementType movementType, DateTime movedAt, IEnumerable<StockDocumentLine> lines, Guid? defaultWarehouseId = null)
     {
         Id = Guid.NewGuid();
         SourceType = sourceType;
@@ -51,6 +41,7 @@ public class StockDocument : ICompanyEntity
         Status = status;
         MovementType = movementType;
         MovedAt = DateTime.SpecifyKind(movedAt, DateTimeKind.Utc);
+        DefaultWarehouseId = defaultWarehouseId;
         LinesJson = JsonSerializer.Serialize(lines.ToList());
     }
 

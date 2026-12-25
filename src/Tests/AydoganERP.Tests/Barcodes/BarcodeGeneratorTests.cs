@@ -1,4 +1,5 @@
 using Inventory.Barcodes;
+using Inventory.Barcodes.Enums;
 
 namespace AydoganERP.Tests.Barcodes;
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using CompanySettings.Contracts;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Domain.Entities;
 
@@ -28,6 +29,9 @@ public partial class CompanyDefaults : ICompanyEntity
 
     /// <summary>Whether issuing or cancelling an invoice or despatch moves stock. On for a company that has not chosen.</summary>
     public bool StockFollowsDocuments { get; private set; } = true;
+
+    /// <summary>How the inventory module reacts when a stock movement would go below zero.</summary>
+    public NegativeStockPolicy NegativeStockPolicy { get; private set; } = NegativeStockPolicy.Warn;
 
     /// <summary>The company's GS1 prefix for generated EAN-13 and carton barcodes; null uses the internal-use range.</summary>
     public string? Ean13Prefix { get; private set; }
@@ -58,7 +62,8 @@ public partial class CompanyDefaults : ICompanyEntity
         DefaultInvoiceScenario invoiceScenario,
         int? salesDueDays,
         bool stockFollowsDocuments = true,
-        string? ean13Prefix = null
+        string? ean13Prefix = null,
+        NegativeStockPolicy negativeStockPolicy = NegativeStockPolicy.Warn
     )
     {
         var unit = unitCode?.Trim().ToUpperInvariant() ?? "";
@@ -69,6 +74,7 @@ public partial class CompanyDefaults : ICompanyEntity
         var normalizedCurrency = CurrencyCodes.Normalize(currency);
         Guard.Against(!Enum.IsDefined(invoiceScenario), "Varsayılan fatura senaryosu Temel ya da Ticari olmalı.");
         Guard.Against(salesDueDays is < 0 or > MaxDueDays, $"Varsayılan satış vadesi 0 ile {MaxDueDays} gün arasında olmalı.");
+        Guard.Against(!Enum.IsDefined(negativeStockPolicy), "Geçersiz eksi stok politikası.");
 
         VatRate = vatRate;
         PriceIncludesVat = priceIncludesVat;
@@ -78,6 +84,7 @@ public partial class CompanyDefaults : ICompanyEntity
         SalesDueDays = salesDueDays;
         StockFollowsDocuments = stockFollowsDocuments;
         Ean13Prefix = prefix;
+        NegativeStockPolicy = negativeStockPolicy;
     }
 
     public void SetLogo(string objectKey, string fileName, string contentType)

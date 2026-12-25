@@ -8,6 +8,7 @@ using Inventory.Barcodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Inventory.Barcodes.Enums;
 
 namespace Inventory.Endpoints.Endpoints;
 

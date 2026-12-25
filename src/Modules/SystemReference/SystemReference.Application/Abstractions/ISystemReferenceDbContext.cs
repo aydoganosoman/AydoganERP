@@ -9,7 +9,11 @@ public interface ISystemReferenceDbContext
     DbSet<District> Districts { get; }
     DbSet<UnitCode> UnitCodes { get; }
     DbSet<Currency> Currencies { get; }
+    DbSet<ExchangeRate> ExchangeRates { get; }
+    DbSet<Bank> Banks { get; }
     DbSet<TaxOffice> TaxOffices { get; }
     DbSet<VatExemptionCode> VatExemptionCodes { get; }
     DbSet<WithholdingCode> WithholdingCodes { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

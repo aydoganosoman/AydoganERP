@@ -1,4 +1,5 @@
 using Finance.Contracts;
+using Finance.Contracts.Enums;
 
 namespace Finance.Application.Features.Invoices.Dtos;
 

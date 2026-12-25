@@ -10,6 +10,7 @@ using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage;
+using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Data;
 
@@ -24,9 +25,35 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
+    public DbSet<FinancialAccount> FinancialAccounts => Set<FinancialAccount>();
+    public DbSet<CustomerLedgerEntry> CustomerLedgerEntries => Set<CustomerLedgerEntry>();
+    public DbSet<CustomerBalance> CustomerBalances => Set<CustomerBalance>();
+    public DbSet<FinancialTransaction> FinancialTransactions => Set<FinancialTransaction>();
+    public DbSet<AccountMovement> AccountMovements => Set<AccountMovement>();
+    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<CheckNote> CheckNotes => Set<CheckNote>();
+    public DbSet<CheckNoteHistory> CheckNoteHistories => Set<CheckNoteHistory>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
+
+    public Task LockAccountsAsync(Guid[] accountIds, CancellationToken cancellationToken)
+    {
+        if (accountIds.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        var ordered = accountIds.Distinct().OrderBy(id => id).ToArray();
+        return Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM finance.financial_accounts WHERE \"Id\" = ANY({ordered}) ORDER BY \"Id\" FOR UPDATE",
+            cancellationToken);
+    }
+
+    public Task LockCustomerBalanceAsync(Guid customerId, string currency, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM finance.customer_balances WHERE \"CustomerId\" = {customerId} AND \"Currency\" = {currency} FOR UPDATE",
+            cancellationToken);
 
     public FinanceDbContext(DbContextOptions<FinanceDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -62,14 +89,22 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
                 invoice.InvoiceType == InvoiceType.Incoming, invoice.Kind == InvoiceKind.Return, covered,
                 TurkeyTime.InstantOf(invoice.InvoiceDate, invoice.IssueTime),
                 invoice.Lines.Where(l => l.ProductId.HasValue)
-                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity)).ToList())),
+                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? invoice.WarehouseId)).ToList(),
+                invoice.WarehouseId)),
             InvoiceCancelled(var invoice) => OutboxMessage.Create(new InvoiceCancelledIntegrationEvent(
                 tenantId, companyId, invoice.Id, invoice.DocumentNumber, DateTime.UtcNow)),
             DespatchIssued(var despatch) => OutboxMessage.Create(new DespatchIssuedIntegrationEvent(
                 tenantId, companyId, despatch.Id, despatch.DocumentNumber,
                 DateTime.SpecifyKind(despatch.DespatchDate, DateTimeKind.Utc),
                 despatch.Lines.Where(l => l.ProductId.HasValue)
-                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity)).ToList())),
+                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? despatch.WarehouseId)).ToList(),
+                despatch.WarehouseId)),
+            FinancialTransactionPosted(var tx) => OutboxMessage.Create(new FinancialTransactionPostedIntegrationEvent(
+                tenantId, companyId, tx.Id, (short)tx.TransactionType, tx.AccountId, tx.CounterAccountId,
+                tx.CustomerId, tx.Amount, tx.Currency, tx.TryAmount, tx.TransactionDate)),
+            FinancialTransactionReversed(var original, var reversal) => OutboxMessage.Create(
+                new FinancialTransactionReversedIntegrationEvent(
+                    tenantId, companyId, original.Id, reversal.Id, original.ReversedAtUtc ?? DateTime.UtcNow)),
             _ => throw new InvalidOperationException($"No integration event for {domainEvent.GetType().Name}.")
         };
     }
@@ -109,12 +144,18 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.OrderNumber).HasMaxLength(50);
             entity.Property(e => e.IncotermsCode).HasMaxLength(3);
             entity.Property(e => e.TransportModeCode).HasMaxLength(2);
+            entity.Property(e => e.WarehouseId);
             foreach (var amount in new[] { nameof(Invoice.SubTotal), nameof(Invoice.DiscountTotal), nameof(Invoice.VatTotal),
                          nameof(Invoice.WithholdingTotal), nameof(Invoice.Total), nameof(Invoice.PayableTotal),
-                         nameof(Invoice.InvoiceDiscountAmount), nameof(Invoice.RoundingAmount) })
+                         nameof(Invoice.PaidAmount), nameof(Invoice.InvoiceDiscountAmount), nameof(Invoice.RoundingAmount) })
             {
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }
+            entity.Property(e => e.PaymentStatus)
+                .HasConversion<short>()
+                .HasDefaultValue(InvoicePaymentStatus.Unpaid)
+                .IsRequired();
+            entity.Ignore(e => e.RemainingAmount);
 
             // Kept with the invoice as one JSON array; they are only ever read and written with it.
             entity.OwnsMany(e => e.DespatchReferences, reference =>
@@ -160,6 +201,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.DeliveryDistrict).HasMaxLength(100);
             entity.Property(e => e.DeliveryAddressLine).HasMaxLength(500);
             entity.Property(e => e.DeliveryPostalCode).HasMaxLength(10);
+            entity.Property(e => e.WarehouseId);
             ConfigureParty(entity.OwnsOne(e => e.Party));
             entity.Navigation(e => e.Party).IsRequired();
             entity.OwnsOne(e => e.Transport, transport =>
@@ -206,6 +248,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.ProductCode).HasMaxLength(100);
             entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.WarehouseId);
             entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
             entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
             entity.Ignore(e => e.Amount);
@@ -242,6 +285,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.ProductCode).HasMaxLength(100);
             entity.Property(e => e.Barcode).HasMaxLength(100);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.WarehouseId);
             entity.Property(e => e.VatExemptionCode).HasMaxLength(10);
             entity.Property(e => e.VatExemptionReason).HasMaxLength(250);
             entity.Property(e => e.WithholdingCode).HasMaxLength(10);
@@ -261,6 +305,165 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             {
                 entity.Property(amount).HasColumnType("numeric(18,2)");
             }
+        });
+
+        modelBuilder.Entity<FinancialAccount>(entity =>
+        {
+            entity.ToTable("financial_accounts", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Code).HasMaxLength(30);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.OpeningBalance).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.CurrentBalance).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.BankCode).HasMaxLength(10);
+            entity.Property(e => e.AcquirerId).HasMaxLength(16);
+            entity.Property(e => e.CommissionRate).HasColumnType("numeric(5,2)");
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code })
+                .IsUnique()
+                .HasFilter("\"Code\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.AccountType, e.IsActive });
+        });
+
+        modelBuilder.Entity<CustomerLedgerEntry>(entity =>
+        {
+            entity.ToTable("customer_ledger_entries", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Direction).HasConversion<short>().IsRequired();
+            entity.Property(e => e.SourceType).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Amount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.TryAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Ignore(e => e.SignedAmount);
+
+            // Guarantees a single invoice or cancellation can never be posted twice into the customer ledger.
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SourceType, e.SourceId })
+                .IsUnique()
+                .HasFilter("\"SourceId\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.Currency, e.EntryDate });
+        });
+
+        modelBuilder.Entity<CustomerBalance>(entity =>
+        {
+            entity.ToTable("customer_balances", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.DebitTotal).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.CreditTotal).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Balance).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.Currency })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<FinancialTransaction>(entity =>
+        {
+            entity.ToTable("financial_transactions", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.TransactionType).HasConversion<short>().IsRequired();
+            entity.Property(e => e.PaymentChannel).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Amount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.TryAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.CounterAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.CounterCurrency).HasMaxLength(3);
+            entity.Property(e => e.CounterExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.AcquirerId).HasMaxLength(16);
+            entity.Property(e => e.ApprovalCode).HasMaxLength(32);
+            entity.Property(e => e.ExternalReference).HasMaxLength(64);
+            entity.Property(e => e.TagIds).HasColumnType("uuid[]");
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => e.TagIds).HasMethod("gin");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.TransactionDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.TransactionDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.AccountId, e.TransactionDate });
+        });
+
+        modelBuilder.Entity<AccountMovement>(entity =>
+        {
+            entity.ToTable("account_movements", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Direction).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Amount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.TryAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.BalanceAfter).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Ignore(e => e.SignedAmount);
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.AccountId, e.MovementDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.TransactionId });
+        });
+
+        modelBuilder.Entity<PaymentAllocation>(entity =>
+        {
+            entity.ToTable("payment_allocations", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.AllocatedAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.AllocatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.InvoiceId });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.TransactionId });
+        });
+
+        modelBuilder.Entity<CheckNote>(entity =>
+        {
+            entity.ToTable("check_notes", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Direction).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Status).HasConversion<short>().IsRequired();
+            entity.Property(e => e.DocumentNumber).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.PortfolioNumber).HasMaxLength(50);
+            entity.Property(e => e.Amount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.TryAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.BankCode).HasMaxLength(10);
+            entity.Property(e => e.BankName).HasMaxLength(100);
+            entity.Property(e => e.BranchName).HasMaxLength(100);
+            entity.Property(e => e.DrawerName).HasMaxLength(200);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Direction, e.Status, e.DueDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.DueDate });
+        });
+
+        modelBuilder.Entity<CheckNoteHistory>(entity =>
+        {
+            entity.ToTable("check_note_histories", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.FromStatus).HasConversion<short?>();
+            entity.Property(e => e.ToStatus).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CheckNoteId, e.EventDate });
         });
     }
 

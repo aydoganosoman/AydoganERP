@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Messaging;
 using Shared.Contracts;
+using Shared.Contracts.Enums;
 
 namespace Finance.Application.Features.Classification.Queries.GetDocumentClassificationOptions;
 

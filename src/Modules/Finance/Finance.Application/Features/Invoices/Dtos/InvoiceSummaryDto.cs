@@ -2,6 +2,7 @@ using Finance.Application.Features.Classification.Common;
 using Finance.Application.Features.Classification.Dtos;
 using Finance.Contracts;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Dtos;
 
@@ -26,7 +27,10 @@ public record InvoiceSummaryDto(
     Guid? CategoryId,
     Guid? FolderId,
     IReadOnlyList<Guid> TagIds,
-    ClassificationLabelsDto? Classification)
+    ClassificationLabelsDto? Classification,
+    decimal PaidAmount = 0m,
+    decimal RemainingAmount = 0m,
+    InvoicePaymentStatus PaymentStatus = InvoicePaymentStatus.Unpaid)
 {
     public static InvoiceSummaryDto From(Invoice invoice, EDocumentState? eDocument = null,
         ClassificationLabeler? labeler = null) =>
@@ -39,5 +43,6 @@ public record InvoiceSummaryDto(
                 : new InvoiceEDocumentDto(eDocument.Status, eDocument.ProviderStatus, eDocument.Detail, eDocument.QueuedAt,
                     eDocument.SentAt),
             invoice.CategoryId, invoice.FolderId, invoice.TagIds,
-            labeler?.Label(invoice.CategoryId, invoice.FolderId, invoice.TagIds));
+            labeler?.Label(invoice.CategoryId, invoice.FolderId, invoice.TagIds),
+            invoice.PaidAmount, invoice.RemainingAmount, invoice.PaymentStatus);
 }

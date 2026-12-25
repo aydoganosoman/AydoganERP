@@ -5,6 +5,8 @@ using Finance.Application.Features.Despatches.Common;
 using Finance.Application.Features.Despatches.Dtos;
 using Finance.Domain.Entities;
 using FluentValidation.Results;
+using CompanySettings.Contracts.Enums;
+using Finance.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Finance.Application.Features.Despatches.Commands.IssueDespatch;

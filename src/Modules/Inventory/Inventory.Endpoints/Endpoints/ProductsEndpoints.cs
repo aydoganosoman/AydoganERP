@@ -14,6 +14,7 @@ using Inventory.Application.Features.Products.Queries.GetProductById;
 using Inventory.Application.Features.Products.Queries.ListProducts;
 using Inventory.Application.Features.Products.Queries.LookupProducts;
 using Inventory.Application.Features.Products.Queries.ScanProduct;
+using Inventory.Application.Features.Warehouses.Queries.GetProductStocksByWarehouse;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -44,6 +45,10 @@ public class ProductsEndpoints : ICarterModule
         products.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
             .RequirePermission("product.read");
+
+        products.MapGet("/{id:guid}/stocks", async (Guid id, ISender sender, CancellationToken ct) =>
+            Results.Ok(await sender.Send(new GetProductStocksByWarehouseQuery(id), ct)))
+            .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.reports.read");
 
         products.MapPost("/", async (CreateProductCommand command, ISender sender, CancellationToken ct) =>
         {

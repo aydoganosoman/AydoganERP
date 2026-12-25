@@ -4,6 +4,7 @@ using Finance.Application.Abstractions;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Queries.GetNextInvoiceNumber;
 

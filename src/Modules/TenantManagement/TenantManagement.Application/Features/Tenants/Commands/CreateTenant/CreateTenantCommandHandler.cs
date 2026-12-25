@@ -5,6 +5,7 @@ using TenantManagement.Application.Abstractions;
 using TenantManagement.Application.Features.Tenants.Common;
 using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.Tenants.Commands.CreateTenant;
 

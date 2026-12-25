@@ -7,6 +7,8 @@ using Finance.Contracts;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
+using Finance.Contracts.Enums;
+using Finance.Domain.Enums;
 
 namespace Finance.Application.Features.Invoices.Common;
 

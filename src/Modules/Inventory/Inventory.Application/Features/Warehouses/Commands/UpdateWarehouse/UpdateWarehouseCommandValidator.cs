@@ -1,0 +1,20 @@
+using FluentValidation;
+
+namespace Inventory.Application.Features.Warehouses.Commands.UpdateWarehouse;
+
+public class UpdateWarehouseCommandValidator : AbstractValidator<UpdateWarehouseCommand>
+{
+    public UpdateWarehouseCommandValidator()
+    {
+        RuleFor(c => c.Id).NotEmpty();
+        RuleFor(c => c.Name).NotEmpty().MaximumLength(150);
+        RuleFor(c => c.Type).IsInEnum();
+        RuleFor(c => c.Description).MaximumLength(500).When(c => c.Description != null);
+        RuleFor(c => c.City).MaximumLength(100).When(c => c.City != null);
+        RuleFor(c => c.District).MaximumLength(100).When(c => c.District != null);
+        RuleFor(c => c.AddressLine).MaximumLength(500).When(c => c.AddressLine != null);
+        RuleFor(c => c.PostalCode).MaximumLength(10).When(c => c.PostalCode != null);
+        RuleFor(c => c.ManagerName).MaximumLength(150).When(c => c.ManagerName != null);
+        RuleFor(c => c.Phone).MaximumLength(50).When(c => c.Phone != null);
+    }
+}

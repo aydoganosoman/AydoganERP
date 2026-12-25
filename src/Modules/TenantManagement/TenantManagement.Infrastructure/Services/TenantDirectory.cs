@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using TenantManagement.Contracts;
 using TenantManagement.Domain.Entities;
 using TenantManagement.Infrastructure.Data;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Infrastructure.Services;
 

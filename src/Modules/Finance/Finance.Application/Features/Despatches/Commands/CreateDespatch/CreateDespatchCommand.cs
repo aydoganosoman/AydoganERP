@@ -19,5 +19,6 @@ public record CreateDespatchCommand(
     Guid? DeliveryBranchId = null,
     Guid? CategoryId = null,
     Guid? FolderId = null,
-    IReadOnlyList<Guid>? TagIds = null)
+    IReadOnlyList<Guid>? TagIds = null,
+    Guid? WarehouseId = null)
     : ICommand<DespatchDto>, IFinanceRequest, IDespatchInput;

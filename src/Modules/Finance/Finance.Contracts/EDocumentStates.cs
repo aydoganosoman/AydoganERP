@@ -1,16 +1,6 @@
-namespace Finance.Contracts;
+using Finance.Contracts.Enums;
 
-/// <summary>Where an issued document is on its way to GİB. Values match EInvoice.Domain.SubmissionStatus.</summary>
-public enum EDocumentSubmissionStatus
-{
-    Queued = 1,
-    Processing = 2,
-    Delivered = 3,
-    Accepted = 4,
-    Rejected = 5,
-    Failed = 6,
-    Cancelled = 7
-}
+namespace Finance.Contracts;
 
 /// <summary>The e-document side of a Finance document (invoice or despatch), keyed by the document's id.</summary>
 public record EDocumentState(

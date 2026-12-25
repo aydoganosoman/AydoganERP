@@ -10,6 +10,7 @@ using Shared.Application.Features.Categories.Commands.UpdateCategory;
 using Shared.Application.Features.Categories.Queries.GetCategoryById;
 using Shared.Application.Features.Categories.Queries.ListCategories;
 using Shared.Domain.Entities;
+using Shared.Domain.Enums;
 
 namespace Shared.Endpoints.Endpoints;
 

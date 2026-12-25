@@ -7,6 +7,8 @@ using Finance.Infrastructure.Data;
 using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using Finance.Domain.Enums;
+using Inventory.Domain.Enums;
 
 namespace AydoganERP.Tests;
 

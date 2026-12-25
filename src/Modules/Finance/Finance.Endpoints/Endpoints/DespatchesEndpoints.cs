@@ -14,6 +14,7 @@ using Finance.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Finance.Domain.Enums;
 
 namespace Finance.Endpoints.Endpoints;
 

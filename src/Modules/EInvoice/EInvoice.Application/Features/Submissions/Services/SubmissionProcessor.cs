@@ -10,6 +10,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SystemReference.Contracts;
 using TenantManagement.Contracts;
+using EInvoice.Abstractions.Enums;
+using EInvoice.Domain.Enums;
+using Finance.Contracts.Enums;
 
 namespace EInvoice.Application.Features.Submissions.Services;
 

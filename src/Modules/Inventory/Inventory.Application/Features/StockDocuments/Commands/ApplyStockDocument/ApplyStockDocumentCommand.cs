@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Features.StockDocuments.Dtos;
 using Inventory.Domain.Entities;
+using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockDocuments.Commands.ApplyStockDocument;
 
@@ -13,5 +14,6 @@ public record ApplyStockDocumentCommand(
     StockMovementType MovementType,
     DateTime MovedAt,
     IReadOnlyList<StockDocumentLine> Lines,
-    bool CoveredByDespatches = false
+    bool CoveredByDespatches = false,
+    Guid? DefaultWarehouseId = null
 ) : ICommand<StockDocumentDto>, IInventoryRequest;

@@ -4,6 +4,7 @@ using TenantManagement.Application.Abstractions;
 using TenantManagement.Application.Features.TenantBilling.Dtos;
 using TenantManagement.Application.Features.Tenants.Common;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 
 namespace TenantManagement.Application.Features.TenantBilling.Commands.CreateTenantBillingRecord;
 

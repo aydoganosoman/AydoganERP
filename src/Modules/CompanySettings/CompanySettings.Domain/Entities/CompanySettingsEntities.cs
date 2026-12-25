@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using CompanySettings.Contracts;
+using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Domain.Entities;
 

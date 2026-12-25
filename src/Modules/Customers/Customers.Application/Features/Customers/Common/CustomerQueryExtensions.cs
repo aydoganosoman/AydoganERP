@@ -1,5 +1,6 @@
 using Customers.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Customers.Domain.Enums;
 
 namespace Customers.Application.Features.Customers.Common;
 

@@ -9,6 +9,7 @@ using TenantManagement.Application.Features.Companies.Common;
 using TenantManagement.Application.Features.Companies.Dtos;
 using TenantManagement.Contracts.Events;
 using TenantManagement.Domain.Entities;
+using TenantManagement.Domain.Enums;
 using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace TenantManagement.Application.Features.Companies.Commands.CreateCompany;
