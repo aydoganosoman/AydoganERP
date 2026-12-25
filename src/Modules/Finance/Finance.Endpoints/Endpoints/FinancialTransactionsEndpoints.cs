@@ -23,7 +23,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/transactions").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/transactions")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Financial Transactions");
 
         group.MapGet("/", async (
                 ISender sender,

@@ -16,7 +16,9 @@ public class StockMovementsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var movements = app.MapGroup("/api/stock-movements").RequireFeature(FeatureKeys.Inventory);
+        var movements = app.MapGroup("/api/stock-movements")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Stock Movements");
 
         // Paging is optional: a plain GET returns the first page.
         movements.MapGet("/", async (

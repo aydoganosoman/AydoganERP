@@ -2,14 +2,18 @@ using System.Net;
 using System.Text.Json;
 using AydoganERP.WebAPI.Extensions;
 using AydoganERP.WebAPI.Middleware;
+using AydoganERP.WebAPI.Observability;
 using AydoganERP.WebAPI.OpenApi;
+using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Interfaces;
+using Carter;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using TenantManagement.Contracts;
 
@@ -61,6 +65,163 @@ public class OpenApiGuideTests
         Assert.Contains(
             document.SecurityRequirements,
             req => req.Keys.Any(k => k.Reference?.Id == OpenApiExtensions.BearerSchemeId));
+    }
+
+    [Fact]
+    public void ConfigureDocument_PopulatesSortedTagsAndXTagGroups()
+    {
+        var document = new OpenApiDocument
+        {
+            Paths = new OpenApiPaths
+            {
+                ["/health"] = new OpenApiPathItem
+                {
+                    Operations = new Dictionary<OperationType, OpenApiOperation>
+                    {
+                        [OperationType.Get] = new() { Tags = [new OpenApiTag { Name = "System - Health" }] }
+                    }
+                },
+                ["/api/finance/invoices"] = new OpenApiPathItem
+                {
+                    Operations = new Dictionary<OperationType, OpenApiOperation>
+                    {
+                        [OperationType.Get] = new() { Tags = [new OpenApiTag { Name = "Finance - Invoices" }] }
+                    }
+                },
+                ["/api/finance/despatches"] = new OpenApiPathItem
+                {
+                    Operations = new Dictionary<OperationType, OpenApiOperation>
+                    {
+                        [OperationType.Get] = new() { Tags = [new OpenApiTag { Name = "Finance - Despatches" }] }
+                    }
+                },
+                ["/api/customers"] = new OpenApiPathItem
+                {
+                    Operations = new Dictionary<OperationType, OpenApiOperation>
+                    {
+                        [OperationType.Get] = new() { Tags = [new OpenApiTag { Name = "Customers - Customers" }] }
+                    }
+                }
+            }
+        };
+
+        OpenApiExtensions.ConfigureDocument(document);
+
+        Assert.Equal(
+            ["Customers - Customers", "Finance - Despatches", "Finance - Invoices", "System - Health"],
+            document.Tags.Select(t => t.Name).ToArray());
+
+        Assert.True(document.Extensions.TryGetValue("x-tagGroups", out var rawGroups));
+        var tagGroups = Assert.IsType<OpenApiArray>(rawGroups);
+        Assert.Equal(3, tagGroups.Count);
+
+        var customersGroup = Assert.IsType<OpenApiObject>(tagGroups[0]);
+        Assert.Equal("Customers", ((OpenApiString)customersGroup["name"]).Value);
+        Assert.Equal(["Customers - Customers"], ((OpenApiArray)customersGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value));
+
+        var financeGroup = Assert.IsType<OpenApiObject>(tagGroups[1]);
+        Assert.Equal("Finance", ((OpenApiString)financeGroup["name"]).Value);
+        Assert.Equal(
+            ["Finance - Despatches", "Finance - Invoices"],
+            ((OpenApiArray)financeGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value));
+
+        var systemGroup = Assert.IsType<OpenApiObject>(tagGroups[2]);
+        Assert.Equal("System", ((OpenApiString)systemGroup["name"]).Value);
+        Assert.Equal(["System - Health"], ((OpenApiArray)systemGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value));
+    }
+
+    [Fact]
+    public async Task OpenApiSpec_AllCarterModulesHaveModuleAndResourceTags_NeverDefaultHostTag()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAydoganOpenApi();
+        builder.Services.AddRequestPipeline();
+        builder.Services.AddHealthChecks();
+        builder.Services.Configure<OpenTelemetryOptions>(_ => { });
+        builder.Services.AddSingleton<SystemInfoProvider>();
+        builder.Services.AddSingleton<TelemetrySnapshotStore>();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        builder.Services.AddAuthorization();
+        builder.Services.AddCarter();
+
+        await using var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapAydoganOpenApi();
+        app.MapAydoganHealthEndpoints();
+        app.MapCarter();
+
+        await app.StartAsync();
+        var client = app.GetTestClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var jsonDoc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = jsonDoc.RootElement;
+        var paths = root.GetProperty("paths");
+        Assert.True(paths.EnumerateObject().Count() > 50, "Expected more than 50 OpenAPI paths from Carter modules.");
+
+        var usedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hostAppName = builder.Environment.ApplicationName;
+
+        foreach (var pathProp in paths.EnumerateObject())
+        {
+            foreach (var opProp in pathProp.Value.EnumerateObject())
+            {
+                if (!opProp.Value.TryGetProperty("tags", out var tagsProp))
+                {
+                    Assert.Fail($"Operation {opProp.Name.ToUpperInvariant()} {pathProp.Name} has no tags.");
+                }
+
+                var tags = tagsProp.EnumerateArray().Select(t => t.GetString()).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+                Assert.NotEmpty(tags);
+
+                foreach (var tag in tags)
+                {
+                    Assert.NotEqual("AydoganERP.WebAPI", tag);
+                    Assert.NotEqual(hostAppName, tag);
+                    Assert.Contains(" - ", tag!);
+                    usedTags.Add(tag!);
+                }
+            }
+        }
+
+        var docTags = root.GetProperty("tags")
+            .EnumerateArray()
+            .Select(t => t.GetProperty("name").GetString()!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.True(usedTags.SetEquals(docTags), "Document tags must match the exact set of operation tags.");
+
+        var tagGroups = root.GetProperty("x-tagGroups").EnumerateArray().ToList();
+        var moduleNames = tagGroups
+            .Select(g => g.GetProperty("name").GetString()!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string[] expectedModules =
+        [
+            "CompanySettings",
+            "Customers",
+            "EInvoice",
+            "Finance",
+            "Identity",
+            "Inventory",
+            "Shared",
+            "SystemReference",
+            "TenantManagement",
+            "System"
+        ];
+
+        foreach (var expectedModule in expectedModules)
+        {
+            Assert.Contains(expectedModule, moduleNames);
+        }
+
+        var groupedTags = tagGroups
+            .SelectMany(g => g.GetProperty("tags").EnumerateArray().Select(t => t.GetString()!))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.True(usedTags.SetEquals(groupedTags), "Every operation tag must appear in x-tagGroups.");
     }
 
     [Fact]

@@ -15,7 +15,7 @@ public class UsersEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var users = app.MapGroup("/api/users");
+        var users = app.MapGroup("/api/users").WithTags("Identity - Users");
 
         users.MapGet("/", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListUsersQuery(), ct)))

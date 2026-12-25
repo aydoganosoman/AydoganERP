@@ -24,7 +24,7 @@ public class SystemReferenceEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/system-reference");
+        var group = app.MapGroup("/api/system-reference").WithTags("SystemReference - Reference Data");
 
         group.MapGet("/cities", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListCitiesQuery(), ct)));

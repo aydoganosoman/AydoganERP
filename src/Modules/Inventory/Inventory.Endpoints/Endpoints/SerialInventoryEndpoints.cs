@@ -18,7 +18,9 @@ public class SerialInventoryEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var serials = app.MapGroup("/api/serial-inventory").RequireFeature(FeatureKeys.InventorySerialTracking);
+        var serials = app.MapGroup("/api/serial-inventory")
+            .RequireFeature(FeatureKeys.InventorySerialTracking)
+            .WithTags("Inventory - Serial Inventory");
 
         serials.MapGet("/", async (Guid? productId, SerialStatus? status, Guid? warehouseId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListSerialInventoryQuery(productId, status, warehouseId), ct)))

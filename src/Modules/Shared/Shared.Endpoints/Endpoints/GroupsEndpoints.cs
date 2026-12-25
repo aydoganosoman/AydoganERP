@@ -18,7 +18,7 @@ public class GroupsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var groups = app.MapGroup("/api/shared/groups");
+        var groups = app.MapGroup("/api/shared/groups").WithTags("Shared - Groups");
 
         groups.MapGet("/", async (ISender sender, CancellationToken ct, bool? active = null, UsageArea? usage = null) =>
             Results.Ok(await sender.Send(new ListGroupsQuery(active, usage), ct)))

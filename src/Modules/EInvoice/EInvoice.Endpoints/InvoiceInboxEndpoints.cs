@@ -29,7 +29,9 @@ public class InvoiceInboxEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var inbox = app.MapGroup("/api/einvoice/inbox").RequireFeature(FeatureKeys.EInvoice);
+        var inbox = app.MapGroup("/api/einvoice/inbox")
+            .RequireFeature(FeatureKeys.EInvoice)
+            .WithTags("EInvoice - Invoice Inbox");
 
         // from/to are days of arrival in Turkey's calendar, both included; receivedFrom/receivedTo are instants.
         inbox.MapGet("/", async (ISender sender, CancellationToken ct, IncomingInvoiceStatus? status = null, string? search = null,

@@ -26,7 +26,7 @@ public class CompanyLogoEndpoints : ICarterModule
 
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var logo = app.MapGroup("/api/company-settings/logo");
+        var logo = app.MapGroup("/api/company-settings/logo").WithTags("CompanySettings - Logo");
 
         logo.MapGet("/meta", async (ISender sender, CancellationToken ct) =>
                 Results.Ok(await sender.Send(new GetCompanyLogoMetaQuery(), ct)))

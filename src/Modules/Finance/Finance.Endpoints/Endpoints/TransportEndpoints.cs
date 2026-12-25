@@ -23,7 +23,9 @@ public class TransportEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // The company's saved drivers and vehicles, offered on despatches.
-        var drivers = app.MapGroup("/api/finance/drivers").RequireFeature(FeatureKeys.Finance);
+        var drivers = app.MapGroup("/api/finance/drivers")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Transport");
 
         drivers.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false) =>
             Results.Ok(await sender.Send(new ListDriversQuery(activeOnly), ct)))
@@ -45,7 +47,9 @@ public class TransportEndpoints : ICarterModule
             return Results.NoContent();
         }).RequirePermission("finance.update");
 
-        var vehicles = app.MapGroup("/api/finance/vehicles").RequireFeature(FeatureKeys.Finance);
+        var vehicles = app.MapGroup("/api/finance/vehicles")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Transport");
 
         vehicles.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false, VehicleKind? kind = null) =>
             Results.Ok(await sender.Send(new ListVehiclesQuery(activeOnly, kind), ct)))

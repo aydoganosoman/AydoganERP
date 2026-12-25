@@ -11,7 +11,7 @@ public sealed class SystemAdminModule : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/admin/system")
-            .WithTags("System Admin")
+            .WithTags("System - System Admin")
             .RequireSuperAdmin();
 
         group.MapGet("/health", async (HealthCheckService healthChecks, CancellationToken ct) =>

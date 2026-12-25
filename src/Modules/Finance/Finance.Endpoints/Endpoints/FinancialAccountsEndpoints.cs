@@ -22,7 +22,9 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/finance/accounts").RequireFeature(FeatureKeys.Finance);
+        var group = app.MapGroup("/api/finance/accounts")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Financial Accounts");
 
         group.MapGet("/", async (FinancialAccountType? accountType, string? currency, bool? isActive, string? q,
                 ISender sender, CancellationToken ct) =>

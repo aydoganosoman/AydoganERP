@@ -9,7 +9,7 @@ public sealed class OutboxAdminModule : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/admin/outbox")
-            .WithTags("Outbox Admin")
+            .WithTags("System - Outbox Admin")
             .RequireSuperAdmin();
 
         group.MapGet("/summary", async (IEnumerable<IOutboxSource> sources, CancellationToken ct) =>

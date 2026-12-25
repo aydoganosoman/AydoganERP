@@ -17,7 +17,9 @@ public class StockLotsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var lots = app.MapGroup("/api/stock-lots").RequireFeature(FeatureKeys.InventorySerialTracking);
+        var lots = app.MapGroup("/api/stock-lots")
+            .RequireFeature(FeatureKeys.InventorySerialTracking)
+            .WithTags("Inventory - Stock Lots");
 
         lots.MapGet("/", async (
             Guid? warehouseId, Guid? productId, Guid? locationId, bool? nonZeroOnly,

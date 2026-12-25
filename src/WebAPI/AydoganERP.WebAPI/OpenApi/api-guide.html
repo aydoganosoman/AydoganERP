@@ -413,27 +413,94 @@
       border-color: #bfdbfe;
     }
 
-    .group {
+    .tree-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin: 6px 0 8px;
+    }
+    .tree-action-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tree-action-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .module-group {
       margin-bottom: 6px;
     }
 
-    .group-header {
+    .module-header {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       padding: 7px 9px;
-      border: none;
+      border: 1px solid var(--border);
       background: var(--surface-muted);
       border-radius: var(--radius-sm);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text);
       text-align: left;
     }
-    .group-header:hover { background: #e2e8f0; }
+    .module-header:hover { background: #e2e8f0; }
+
+    .module-children {
+      margin-top: 4px;
+      margin-left: 8px;
+      padding-left: 8px;
+      border-left: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .module-group.collapsed .module-children { display: none; }
+
+    .subgroup {
+      margin: 0;
+    }
+
+    .subgroup-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border: none;
+      background: transparent;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: left;
+    }
+    .subgroup-header:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .subgroup-items {
+      margin-top: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 6px;
+    }
+    .subgroup.collapsed .subgroup-items { display: none; }
 
     .group-left {
       display: flex;
@@ -456,15 +523,6 @@
       border-radius: 999px;
       flex-shrink: 0;
     }
-
-    .group-items {
-      margin-top: 3px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding-left: 4px;
-    }
-    .group.collapsed .group-items { display: none; }
 
     .ep-item {
       width: 100%;
@@ -981,6 +1039,8 @@
     spec: null,
     endpoints: [],
     groups: [],
+    modules: [],
+    collapsedModules: new Set(),
     collapsedGroups: new Set(),
     activeMethod: 'ALL',
     searchQuery: '',
@@ -1236,10 +1296,50 @@
     return false;
   }
 
+  function splitTagHierarchy(fullTag, tagToModule) {
+    const cleanTag = (fullTag || 'Genel').trim();
+    const sepIdx = cleanTag.indexOf(' - ');
+    if (sepIdx > 0) {
+      return {
+        module: cleanTag.slice(0, sepIdx).trim(),
+        resource: cleanTag.slice(sepIdx + 3).trim() || cleanTag,
+        fullTag: cleanTag
+      };
+    }
+    const mappedModule = tagToModule.get(cleanTag);
+    if (mappedModule) {
+      return {
+        module: mappedModule,
+        resource: cleanTag,
+        fullTag: cleanTag
+      };
+    }
+    return {
+      module: cleanTag,
+      resource: cleanTag,
+      fullTag: cleanTag
+    };
+  }
+
   function parseSpec(spec) {
     state.spec = spec;
     els.apiTitle.textContent = spec.info?.title || 'AydoganERP API';
     els.apiVersion.textContent = spec.info?.version || 'v1';
+
+    const tagGroups = Array.isArray(spec['x-tagGroups']) ? spec['x-tagGroups'] : [];
+    const tagToModule = new Map();
+    const moduleOrder = new Map();
+    tagGroups.forEach((tg, idx) => {
+      if (!tg || !tg.name) return;
+      moduleOrder.set(tg.name, idx);
+      if (Array.isArray(tg.tags)) {
+        for (const t of tg.tags) {
+          if (typeof t === 'string' && t.trim()) {
+            tagToModule.set(t.trim(), tg.name);
+          }
+        }
+      }
+    });
 
     const endpoints = [];
     const paths = spec.paths || {};
@@ -1251,12 +1351,15 @@
         const opParams = Array.isArray(op.parameters) ? op.parameters : [];
         const mergedParams = [...pathParams, ...opParams].map(p => p.$ref ? resolveRef(p.$ref) || p : p);
         const group = deriveGroupName(path, op);
+        const { module, resource, fullTag } = splitTagHierarchy(group, tagToModule);
         endpoints.push({
           id: `${method.toUpperCase()} ${path}`,
           method: method.toUpperCase(),
           path,
-          group,
-          tags: Array.isArray(op.tags) ? op.tags : [group],
+          module,
+          resource,
+          group: fullTag,
+          tags: Array.isArray(op.tags) ? op.tags : [fullTag],
           summary: op.summary || '',
           description: op.description || '',
           parameters: mergedParams,
@@ -1268,15 +1371,59 @@
       }
     }
 
-    endpoints.sort((a, b) => a.group.localeCompare(b.group, 'tr') || a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    endpoints.sort((a, b) =>
+      a.module.localeCompare(b.module, 'tr') ||
+      a.resource.localeCompare(b.resource, 'tr') ||
+      a.path.localeCompare(b.path) ||
+      a.method.localeCompare(b.method));
     state.endpoints = endpoints;
 
     const groupMap = new Map();
+    const moduleMap = new Map();
     for (const ep of endpoints) {
       if (!groupMap.has(ep.group)) groupMap.set(ep.group, []);
       groupMap.get(ep.group).push(ep);
+
+      if (!moduleMap.has(ep.module)) moduleMap.set(ep.module, new Map());
+      const resMap = moduleMap.get(ep.module);
+      if (!resMap.has(ep.group)) {
+        resMap.set(ep.group, { name: ep.resource, fullTag: ep.group, items: [] });
+      }
+      resMap.get(ep.group).items.push(ep);
     }
+
     state.groups = Array.from(groupMap.entries()).map(([name, items]) => ({ name, items }));
+
+    const moduleEntries = Array.from(moduleMap.entries()).map(([name, resMap]) => {
+      const resources = Array.from(resMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+      const totalCount = resources.reduce((sum, r) => sum + r.items.length, 0);
+      return { name, resources, totalCount };
+    });
+
+    moduleEntries.sort((a, b) => {
+      const aHasOrder = moduleOrder.has(a.name);
+      const bHasOrder = moduleOrder.has(b.name);
+      if (aHasOrder && bHasOrder) return moduleOrder.get(a.name) - moduleOrder.get(b.name);
+      if (aHasOrder) return -1;
+      if (bHasOrder) return 1;
+      const aIsSystem = a.name.toLowerCase() === 'system' ? 1 : 0;
+      const bIsSystem = b.name.toLowerCase() === 'system' ? 1 : 0;
+      if (aIsSystem !== bIsSystem) return aIsSystem - bIsSystem;
+      return a.name.localeCompare(b.name, 'tr');
+    });
+
+    state.modules = moduleEntries;
+
+    state.collapsedModules.clear();
+    state.collapsedGroups.clear();
+    for (const mod of state.modules) {
+      state.collapsedModules.add(mod.name);
+      if (mod.resources.length > 1) {
+        for (const res of mod.resources) {
+          state.collapsedGroups.add(res.fullTag);
+        }
+      }
+    }
   }
 
   function renderSidebar() {
@@ -1286,44 +1433,73 @@
     let html = `<button class="overview-nav-btn ${state.selectedId === null ? 'active' : ''}" data-select="overview" type="button">
       <span>Genel Bakış &amp; Hızlı Başlangıç</span>
       <span class="group-count">${state.endpoints.length}</span>
-    </button>`;
+    </button>
+    <div class="tree-toolbar">
+      <button class="tree-action-btn" data-tree-action="expand-all" type="button">Tümünü Aç</button>
+      <button class="tree-action-btn" data-tree-action="collapse-all" type="button">Tümünü Kapat</button>
+    </div>`;
 
     let totalMatches = 0;
-    for (const group of state.groups) {
-      const filtered = group.items.filter(ep => {
-        if (methodFilter !== 'ALL' && ep.method !== methodFilter) return false;
-        if (!q) return true;
-        return (
-          ep.path.toLowerCase().includes(q) ||
-          ep.summary.toLowerCase().includes(q) ||
-          ep.description.toLowerCase().includes(q) ||
-          ep.group.toLowerCase().includes(q) ||
-          ep.operationId.toLowerCase().includes(q)
-        );
-      });
+    for (const mod of state.modules) {
+      const matchedResources = [];
+      let moduleMatchCount = 0;
 
-      if (filtered.length === 0) continue;
-      totalMatches += filtered.length;
-      const isCollapsed = !q && state.collapsedGroups.has(group.name);
+      for (const res of mod.resources) {
+        const filtered = res.items.filter(ep => {
+          if (methodFilter !== 'ALL' && ep.method !== methodFilter) return false;
+          if (!q) return true;
+          return (
+            ep.path.toLowerCase().includes(q) ||
+            ep.summary.toLowerCase().includes(q) ||
+            ep.description.toLowerCase().includes(q) ||
+            ep.module.toLowerCase().includes(q) ||
+            ep.resource.toLowerCase().includes(q) ||
+            ep.group.toLowerCase().includes(q) ||
+            ep.operationId.toLowerCase().includes(q)
+          );
+        });
+        if (filtered.length > 0) {
+          matchedResources.push({ name: res.name, fullTag: res.fullTag, items: filtered });
+          moduleMatchCount += filtered.length;
+        }
+      }
 
-      html += `<div class="group ${isCollapsed ? 'collapsed' : ''}" data-group="${escapeHtml(group.name)}">
-        <button class="group-header" type="button">
+      if (matchedResources.length === 0) continue;
+      totalMatches += moduleMatchCount;
+      const isModuleCollapsed = !q && state.collapsedModules.has(mod.name);
+
+      html += `<div class="module-group ${isModuleCollapsed ? 'collapsed' : ''}" data-module="${escapeHtml(mod.name)}">
+        <button class="module-header" type="button">
           <span class="group-left">
-            <span>${isCollapsed ? '&#9656;' : '&#9662;'}</span>
-            <span class="group-name">${escapeHtml(group.name)}</span>
+            <span>${isModuleCollapsed ? '&#9656;' : '&#9662;'}</span>
+            <span class="group-name">${escapeHtml(mod.name)}</span>
           </span>
-          <span class="group-count">${filtered.length}</span>
+          <span class="group-count">${moduleMatchCount}</span>
         </button>
-        <div class="group-items">
-          ${filtered.map(ep => `
-            <button class="ep-item ${state.selectedId === ep.id ? 'active' : ''}" data-ep-id="${escapeHtml(ep.id)}" type="button">
-              <div class="ep-item-top">
-                <span class="method-badge m-${ep.method}">${ep.method}</span>
-                <span class="ep-item-path">${escapeHtml(ep.path)}</span>
+        <div class="module-children">
+          ${matchedResources.map(res => {
+            const isSubCollapsed = !q && state.collapsedGroups.has(res.fullTag);
+            return `<div class="subgroup ${isSubCollapsed ? 'collapsed' : ''}" data-subgroup="${escapeHtml(res.fullTag)}">
+              <button class="subgroup-header" type="button">
+                <span class="group-left">
+                  <span>${isSubCollapsed ? '&#9656;' : '&#9662;'}</span>
+                  <span class="group-name">${escapeHtml(res.name)}</span>
+                </span>
+                <span class="group-count">${res.items.length}</span>
+              </button>
+              <div class="subgroup-items">
+                ${res.items.map(ep => `
+                  <button class="ep-item ${state.selectedId === ep.id ? 'active' : ''}" data-ep-id="${escapeHtml(ep.id)}" type="button">
+                    <div class="ep-item-top">
+                      <span class="method-badge m-${ep.method}">${ep.method}</span>
+                      <span class="ep-item-path">${escapeHtml(ep.path)}</span>
+                    </div>
+                    ${ep.summary ? `<div class="ep-item-summary">${escapeHtml(ep.summary)}</div>` : ''}
+                  </button>
+                `).join('')}
               </div>
-              ${ep.summary ? `<div class="ep-item-summary">${escapeHtml(ep.summary)}</div>` : ''}
-            </button>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>`;
     }
@@ -1349,8 +1525,8 @@
           <div class="stat-value">${state.endpoints.length}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Modül / Grup</div>
-          <div class="stat-value">${state.groups.length}</div>
+          <div class="stat-label">Modül / Kaynak</div>
+          <div class="stat-value">${state.modules.length} / ${state.groups.length}</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">GET / POST</div>
@@ -1856,11 +2032,40 @@
       selectEndpoint(null);
       return;
     }
-    const groupHeader = e.target.closest('.group-header');
-    if (groupHeader) {
-      const groupName = groupHeader.parentElement.dataset.group;
-      if (state.collapsedGroups.has(groupName)) state.collapsedGroups.delete(groupName);
-      else state.collapsedGroups.add(groupName);
+    const treeActionBtn = e.target.closest('[data-tree-action]');
+    if (treeActionBtn) {
+      const action = treeActionBtn.dataset.treeAction;
+      if (action === 'expand-all') {
+        state.collapsedModules.clear();
+        state.collapsedGroups.clear();
+      } else if (action === 'collapse-all') {
+        state.collapsedModules.clear();
+        state.collapsedGroups.clear();
+        for (const mod of state.modules) {
+          state.collapsedModules.add(mod.name);
+          if (mod.resources.length > 1) {
+            for (const res of mod.resources) {
+              state.collapsedGroups.add(res.fullTag);
+            }
+          }
+        }
+      }
+      renderSidebar();
+      return;
+    }
+    const moduleHeader = e.target.closest('.module-header');
+    if (moduleHeader) {
+      const modName = moduleHeader.parentElement.dataset.module;
+      if (state.collapsedModules.has(modName)) state.collapsedModules.delete(modName);
+      else state.collapsedModules.add(modName);
+      renderSidebar();
+      return;
+    }
+    const subgroupHeader = e.target.closest('.subgroup-header');
+    if (subgroupHeader) {
+      const subName = subgroupHeader.parentElement.dataset.subgroup;
+      if (state.collapsedGroups.has(subName)) state.collapsedGroups.delete(subName);
+      else state.collapsedGroups.add(subName);
       renderSidebar();
       return;
     }

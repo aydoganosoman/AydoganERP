@@ -15,7 +15,7 @@ public class BankAccountsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var accounts = app.MapGroup("/api/company-settings/bank-accounts");
+        var accounts = app.MapGroup("/api/company-settings/bank-accounts").WithTags("CompanySettings - Bank Accounts");
 
         accounts.MapGet("/", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListBankAccountsQuery(), ct)))

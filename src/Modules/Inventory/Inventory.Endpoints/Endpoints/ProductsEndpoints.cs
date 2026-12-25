@@ -25,7 +25,9 @@ public class ProductsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var products = app.MapGroup("/api/products").RequireFeature(FeatureKeys.Inventory);
+        var products = app.MapGroup("/api/products")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Products");
 
         products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>

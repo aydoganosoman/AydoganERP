@@ -17,7 +17,9 @@ public class ClassificationsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var invoices = app.MapGroup("/api/finance/invoices").RequireFeature(FeatureKeys.Finance);
+        var invoices = app.MapGroup("/api/finance/invoices")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Classifications");
 
         // Category, folder and tags: internal, so they change on an issued or cancelled invoice too.
         invoices.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender, CancellationToken ct) =>
@@ -29,7 +31,9 @@ public class ClassificationsEndpoints : ICarterModule
             Results.Ok(await sender.Send(body.ToCommand(ClassifiedDocumentKind.Invoice), ct)))
             .RequirePermission("finance.update");
 
-        var despatches = app.MapGroup("/api/finance/despatches").RequireFeature(FeatureKeys.Finance);
+        var despatches = app.MapGroup("/api/finance/despatches")
+            .RequireFeature(FeatureKeys.Finance)
+            .WithTags("Finance - Classifications");
 
         despatches.MapPut("/{id:guid}/classification", async (Guid id, ClassificationRequest body, ISender sender,
                 CancellationToken ct) =>
@@ -44,7 +48,8 @@ public class ClassificationsEndpoints : ICarterModule
         // despatches, with their paths, passive ones included.
         app.MapGet("/api/finance/classification-options", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetDocumentClassificationOptionsQuery(), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithTags("Finance - Classifications");
     }
 }
 

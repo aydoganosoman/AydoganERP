@@ -16,7 +16,9 @@ public class BarcodesEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var barcodes = app.MapGroup("/api/barcodes").RequireFeature(FeatureKeys.Inventory);
+        var barcodes = app.MapGroup("/api/barcodes")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Barcodes");
 
         // Takes the next free barcode of a kind, e.g. POST /api/barcodes/next?type=Ean13.
         barcodes.MapPost("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>

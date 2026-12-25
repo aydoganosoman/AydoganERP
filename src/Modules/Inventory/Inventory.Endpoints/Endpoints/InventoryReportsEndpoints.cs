@@ -16,7 +16,9 @@ public class InventoryReportsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var reports = app.MapGroup("/api/inventory/reports").RequireFeature(FeatureKeys.Inventory);
+        var reports = app.MapGroup("/api/inventory/reports")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Reports");
 
         reports.MapGet("/valuation", async (
             Guid? warehouseId, Guid? categoryId, bool? nonZeroOnly, ISender sender, CancellationToken ct) =>

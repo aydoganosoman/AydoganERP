@@ -15,7 +15,9 @@ public class StockDocumentsEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         // What another module's issued document did to stock; sourceType is Invoice or Despatch.
-        var documents = app.MapGroup("/api/stock-documents").RequireFeature(FeatureKeys.Inventory);
+        var documents = app.MapGroup("/api/stock-documents")
+            .RequireFeature(FeatureKeys.Inventory)
+            .WithTags("Inventory - Stock Documents");
 
         documents.MapGet("/{sourceType}/{sourceId:guid}", async (string sourceType, Guid sourceId, ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new GetStockDocumentQuery(sourceType, sourceId), ct)))

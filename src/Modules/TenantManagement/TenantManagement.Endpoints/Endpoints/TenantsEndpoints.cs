@@ -26,7 +26,9 @@ public class TenantsEndpoints : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        var tenants = app.MapGroup("/api/tenants").RequireSuperAdmin();
+        var tenants = app.MapGroup("/api/tenants")
+            .RequireSuperAdmin()
+            .WithTags("TenantManagement - Tenants");
 
         tenants.MapPost("/", async (CreateTenantCommand command, ISender sender, CancellationToken cancellationToken) =>
         {

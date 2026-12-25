@@ -18,9 +18,10 @@ public class RolesEndpoints : ICarterModule
     {
         app.MapGet("/api/permissions", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListPermissionsQuery(), ct)))
-            .RequirePermission("role.read");
+            .RequirePermission("role.read")
+            .WithTags("Identity - Roles");
 
-        var roles = app.MapGroup("/api/roles");
+        var roles = app.MapGroup("/api/roles").WithTags("Identity - Roles");
         roles.MapGet("/", async (ISender sender, CancellationToken ct) =>
             Results.Ok(await sender.Send(new ListRolesQuery(), ct)))
             .RequirePermission("role.read");
