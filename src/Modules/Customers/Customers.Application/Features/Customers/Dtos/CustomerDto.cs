@@ -3,7 +3,7 @@ using Customers.Domain.ValueObjects;
 
 namespace Customers.Application.Features.Customers.Dtos;
 
-public record CustomerBankAccountDto(Guid Id, string Iban, string BankName, int CurrencyType, int SortOrder);
+public record CustomerBankAccountDto(Guid Id, string Iban, string BankName, string CurrencyType, int SortOrder);
 
 public record CustomerBranchDto(Guid Id, string Name, ContactInfo Contact, Address Address);
 

@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { getCities, getDistricts, type Place } from '@/lib/reference';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import {
-    billingCurrencyOptions,
     billingCycleOptions,
     customerTypeOptions,
     isEmail,
@@ -19,6 +19,7 @@ const visible = defineModel<boolean>('visible', { required: true });
 const emit = defineEmits<{ saved: [] }>();
 
 const toast = useToast();
+const { options: billingCurrencyOptions } = useCurrencies();
 const saving = ref(false);
 const error = ref('');
 const cities = ref<Place[]>([]);
@@ -41,7 +42,7 @@ const form = ref({
     contactName: '',
     billingEmail: '',
     phone: '',
-    billingCurrency: 0,
+    billingCurrency: DEFAULT_CURRENCY,
     billingCycle: 0 as BillingCycleCode,
     contractNo: '',
     adminNotes: ''
@@ -68,7 +69,7 @@ watch(visible, async (open) => {
         contactName: b?.contactName ?? '',
         billingEmail: b?.billingEmail ?? '',
         phone: b?.phone ?? '',
-        billingCurrency: b?.billingCurrency ?? 0,
+        billingCurrency: b?.billingCurrency ?? DEFAULT_CURRENCY,
         billingCycle: b?.billingCycle ?? 0,
         contractNo: b?.contractNo ?? '',
         adminNotes: b?.adminNotes ?? ''
@@ -229,7 +230,7 @@ async function save() {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="bill-currency" class="font-medium">Faturalama Para Birimi</label>
-                    <Select id="bill-currency" v-model="form.billingCurrency" :options="billingCurrencyOptions" optionLabel="label" optionValue="value" />
+                    <Select id="bill-currency" v-model="form.billingCurrency" :options="billingCurrencyOptions" optionLabel="label" optionValue="value" filter />
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="bill-cycle" class="font-medium">Faturalama Dönemi</label>

@@ -87,6 +87,7 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Iban).HasMaxLength(34).IsRequired();
             entity.Property(e => e.BankName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.CurrencyType).HasMaxLength(3).IsRequired();
         });
 
         modelBuilder.Entity<CustomerDocument>(entity =>

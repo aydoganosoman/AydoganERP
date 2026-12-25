@@ -14,7 +14,7 @@ public class CompanyDefaultsDomainTests
         Assert.Equal(20m, defaults.VatRate);
         Assert.False(defaults.PriceIncludesVat);
         Assert.Equal("C62", defaults.UnitCode);
-        Assert.Equal(CurrencyCode.Try, defaults.Currency);
+        Assert.Equal("TRY", defaults.Currency);
         Assert.Equal(DefaultInvoiceScenario.Basic, defaults.InvoiceScenario);
         Assert.Null(defaults.SalesDueDays);
         Assert.True(defaults.StockFollowsDocuments);
@@ -28,12 +28,12 @@ public class CompanyDefaultsDomainTests
     {
         var defaults = new CompanyDefaults(Guid.NewGuid());
 
-        defaults.Update(vatRate, true, " kgm ", CurrencyCode.Eur, DefaultInvoiceScenario.Commercial, dueDays);
+        defaults.Update(vatRate, true, " kgm ", " eur ", DefaultInvoiceScenario.Commercial, dueDays);
 
         Assert.Equal(vatRate, defaults.VatRate);
         Assert.True(defaults.PriceIncludesVat);
         Assert.Equal("KGM", defaults.UnitCode);
-        Assert.Equal(CurrencyCode.Eur, defaults.Currency);
+        Assert.Equal("EUR", defaults.Currency);
         Assert.Equal(DefaultInvoiceScenario.Commercial, defaults.InvoiceScenario);
         Assert.Equal(dueDays, defaults.SalesDueDays);
     }
@@ -48,7 +48,7 @@ public class CompanyDefaultsDomainTests
         var defaults = new CompanyDefaults(Guid.NewGuid());
 
         Assert.Throws<DomainException>(
-            () => defaults.Update(vatRate, false, "C62", CurrencyCode.Try, DefaultInvoiceScenario.Basic, dueDays)
+            () => defaults.Update(vatRate, false, "C62", "TRY", DefaultInvoiceScenario.Basic, dueDays)
         );
     }
 
@@ -62,7 +62,7 @@ public class CompanyDefaultsDomainTests
         var defaults = new CompanyDefaults(Guid.NewGuid());
 
         Assert.Throws<DomainException>(
-            () => defaults.Update(20, false, unitCode, CurrencyCode.Try, DefaultInvoiceScenario.Basic, null)
+            () => defaults.Update(20, false, unitCode, "TRY", DefaultInvoiceScenario.Basic, null)
         );
     }
 
@@ -72,10 +72,10 @@ public class CompanyDefaultsDomainTests
         var defaults = new CompanyDefaults(Guid.NewGuid());
 
         Assert.Throws<DomainException>(
-            () => defaults.Update(20, false, "C62", CurrencyCode.Try, (DefaultInvoiceScenario)7, null)
+            () => defaults.Update(20, false, "C62", "TRY", (DefaultInvoiceScenario)7, null)
         );
         Assert.Throws<DomainException>(
-            () => defaults.Update(20, false, "C62", (CurrencyCode)9, DefaultInvoiceScenario.Basic, null)
+            () => defaults.Update(20, false, "C62", "TR1", DefaultInvoiceScenario.Basic, null)
         );
     }
 }

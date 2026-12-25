@@ -83,19 +83,19 @@ public class TenantLicenseDomainTests
         // Corporate without TaxOffice -> incomplete
         profile.Update(CompanyType.Corporate, "Acme A.Ş.", "1234567890", null, null, null,
             false, null, "Türkiye", null, null, null, "Maslak No:1", "Ali", "muhasebe@acme.com", null,
-            CurrencyCode.Try, BillingCycle.Monthly, null, null);
+            CurrencyCodes.Default, BillingCycle.Monthly, null, null);
         Assert.False(profile.IsComplete);
 
         // Corporate with TaxOffice -> complete
         profile.Update(CompanyType.Corporate, "Acme A.Ş.", "1234567890", "Maslak VD", null, null,
             true, "urn:mail:defaultpk@acme.com", "Türkiye", null, null, null, "Maslak No:1", "Ali", "muhasebe@acme.com", null,
-            CurrencyCode.Try, BillingCycle.Yearly, "SZ-2026-01", null);
+            CurrencyCodes.Default, BillingCycle.Yearly, "SZ-2026-01", null);
         Assert.True(profile.IsComplete);
 
         // Individual without TaxOffice -> complete
         profile.Update(CompanyType.Individual, "Ahmet Yılmaz", "12345678901", null, null, null,
             false, "urn:should-be-cleared", "Türkiye", null, null, null, "Kadıköy No:2", null, "ahmet@ornek.com", null,
-            CurrencyCode.Try, BillingCycle.Monthly, null, null);
+            CurrencyCodes.Default, BillingCycle.Monthly, null, null);
         Assert.True(profile.IsComplete);
         Assert.Null(profile.EInvoiceAlias);
     }
@@ -106,7 +106,7 @@ public class TenantLicenseDomainTests
         var tenantId = Guid.NewGuid();
         var company = new Company(Guid.NewGuid(), tenantId, "Yıldız Makina Ltd. Şti.", isDefault: true);
         company.UpdateDetails(CompanyType.Corporate, "Yıldız", "TR-1", null, "012345678900001", null, null,
-            CurrencyCode.Try, 100000, null, "9876543210", "Kadıköy VD", "info@yildiz.com", "02165550000", null, null,
+            CurrencyCodes.Default, 100000, null, "9876543210", "Kadıköy VD", "info@yildiz.com", "02165550000", null, null,
             null, null, "Moda Cad. No:10");
 
         var profile = new TenantBillingProfile(tenantId);
@@ -176,7 +176,7 @@ public class TenantLicenseDomainTests
         var end = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         var record = new TenantBillingRecord(
-            Guid.NewGuid(), start, end, amount: 10000m, vatRate: 20m, CurrencyCode.Try,
+            Guid.NewGuid(), start, end, amount: 10000m, vatRate: 20m, CurrencyCodes.Default,
             BillingPaymentStatus.Pending, BillingPaymentMethod.BankTransfer, paidAt: null,
             invoiceNumber: "AYD2026000001", ettn: null, notes: "Yıllık yenileme", createdByUserId: Guid.NewGuid());
 
@@ -190,7 +190,7 @@ public class TenantLicenseDomainTests
 
         // End before start throws
         Assert.Throws<ArgumentException>(() => new TenantBillingRecord(
-            Guid.NewGuid(), end, start, 100m, 20m, CurrencyCode.Try,
+            Guid.NewGuid(), end, start, 100m, 20m, CurrencyCodes.Default,
             BillingPaymentStatus.Pending, BillingPaymentMethod.BankTransfer, null, null, null, null, null));
     }
 }

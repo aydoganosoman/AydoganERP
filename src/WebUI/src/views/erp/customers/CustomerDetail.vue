@@ -8,7 +8,8 @@ import TaxOfficeSelect from '@/components/common/TaxOfficeSelect.vue';
 import AddressDetailFields from './AddressDetailFields.vue';
 import CustomerDocumentList from '@/components/customers/CustomerDocumentList.vue';
 import api from '@/lib/axios';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import { findTaxpayer } from '@/lib/einvoice';
 import {
     customerStatuses,
@@ -32,6 +33,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
+const { options: currencyOptions } = useCurrencies();
 
 const isNew = computed(() => route.name === 'customer-new');
 const canEdit = computed(() => auth.hasPermission(isNew.value ? 'customer.create' : 'customer.update'));
@@ -455,7 +457,7 @@ const formatDateTime = (value: string | null | undefined) =>
     value ? new Date(value).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
 function addBank() {
-    form.value.bankAccounts.push({ id: null, iban: '', bankName: '', currencyType: 0, sortOrder: form.value.bankAccounts.length });
+    form.value.bankAccounts.push({ id: null, iban: '', bankName: '', currencyType: DEFAULT_CURRENCY, sortOrder: form.value.bankAccounts.length });
 }
 function addBranch() {
     form.value.branches.push({
@@ -706,7 +708,7 @@ function removeAt<T>(list: T[], index: number) {
                                     </div>
                                     <div class="flex flex-col gap-1">
                                         <label :for="`bank-cur-${i}`" class="text-sm">Döviz</label>
-                                        <Select :inputId="`bank-cur-${i}`" v-model="b.currencyType" :options="currencyOptions" optionLabel="label" optionValue="value" :disabled="readonly" fluid />
+                                        <Select :inputId="`bank-cur-${i}`" v-model="b.currencyType" :options="currencyOptions" optionLabel="label" optionValue="value" filter :disabled="readonly" fluid />
                                     </div>
                                     <Button v-if="!readonly" icon="pi pi-trash" text severity="danger" aria-label="Banka hesabını sil" @click="removeAt(form.bankAccounts, i)" />
                                 </div>

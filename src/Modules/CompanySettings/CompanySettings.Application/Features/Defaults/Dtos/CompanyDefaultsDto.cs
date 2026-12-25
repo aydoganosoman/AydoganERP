@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using CompanySettings.Contracts;
 using CompanySettings.Domain.Entities;
 
@@ -8,7 +7,7 @@ public record CompanyDefaultsDto(
     decimal DefaultVatRate,
     bool DefaultPriceIncludesVat,
     string DefaultUnitCode,
-    CurrencyCode DefaultCurrency,
+    string DefaultCurrency,
     DefaultInvoiceScenario DefaultInvoiceScenario,
     int? DefaultSalesDueDays,
     bool StockFollowsDocuments,

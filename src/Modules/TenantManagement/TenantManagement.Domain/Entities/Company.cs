@@ -29,7 +29,7 @@ public class Company
     public string? MersisNo { get; private set; }
     public string? TapdkNo { get; private set; }
     public string? HeadquartersAddress { get; private set; }
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
     public decimal Capital { get; private set; }
     public DateTime? EstablishmentDate { get; private set; }
     public string? TaxNumber { get; private set; }
@@ -61,7 +61,7 @@ public class Company
     }
 
     public void UpdateDetails(CompanyType companyType, string? shortName, string? tradeRegisterNo, string? tradeRegisterTitle,
-        string? mersisNo, string? tapdkNo, string? headquartersAddress, CurrencyCode currency, decimal capital,
+        string? mersisNo, string? tapdkNo, string? headquartersAddress, string currency, decimal capital,
         DateTime? establishmentDate, string? taxNumber, string? taxOffice, string? email, string? phone, string? fax,
         string? website, Guid? cityId, Guid? districtId, string? addressLine)
     {
@@ -72,7 +72,7 @@ public class Company
         MersisNo = mersisNo?.Trim();
         TapdkNo = tapdkNo?.Trim();
         HeadquartersAddress = headquartersAddress?.Trim();
-        Currency = currency;
+        Currency = CurrencyCodes.Normalize(currency);
         Capital = capital;
         EstablishmentDate = establishmentDate.HasValue
             ? DateTime.SpecifyKind(establishmentDate.Value, DateTimeKind.Utc)

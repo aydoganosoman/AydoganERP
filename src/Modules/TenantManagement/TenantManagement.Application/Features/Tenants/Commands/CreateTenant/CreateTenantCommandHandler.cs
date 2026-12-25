@@ -66,7 +66,7 @@ public class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, O
                     contactName: null,
                     request.Billing.BillingEmail ?? request.AdminEmail,
                     request.Billing.Phone,
-                    CurrencyCode.Try,
+                    CurrencyCodes.Default,
                     BillingCycle.Monthly,
                     contractNo: null,
                     adminNotes: null);

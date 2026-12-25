@@ -42,7 +42,7 @@ export interface CustomerBankAccount {
     id?: string | null;
     iban: string;
     bankName: string;
-    currencyType: number;
+    currencyType: string;
     sortOrder: number;
 }
 

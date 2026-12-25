@@ -39,6 +39,7 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.AccountName).HasMaxLength(150);
             entity.Property(e => e.Iban).HasMaxLength(34).IsRequired();
             entity.Property(e => e.SwiftCode).HasMaxLength(11);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Iban }).IsUnique();
         });
 
@@ -67,6 +68,7 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.VatRate).HasPrecision(5, 2);
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.Ean13Prefix).HasMaxLength(10);
             entity.Property(e => e.LogoObjectKey).HasMaxLength(500);
             entity.Property(e => e.LogoFileName).HasMaxLength(255);

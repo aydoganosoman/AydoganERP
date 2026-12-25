@@ -1,5 +1,4 @@
 using BuildingBlocks.Application.Messaging;
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Application.Features.TenantBilling.Dtos;
 using TenantManagement.Domain.Entities;
 
@@ -11,7 +10,7 @@ public record CreateTenantBillingRecordCommand(
     DateTime PeriodEnd,
     decimal Amount,
     decimal VatRate,
-    CurrencyCode Currency,
+    string Currency,
     BillingPaymentStatus PaymentStatus,
     BillingPaymentMethod PaymentMethod,
     DateTime? PaidAt,

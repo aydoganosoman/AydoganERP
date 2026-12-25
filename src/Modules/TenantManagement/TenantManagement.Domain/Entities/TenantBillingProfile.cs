@@ -33,7 +33,7 @@ public class TenantBillingProfile
     public string? ContactName { get; private set; }
     public string? BillingEmail { get; private set; }
     public string? Phone { get; private set; }
-    public CurrencyCode BillingCurrency { get; private set; } = CurrencyCode.Try;
+    public string BillingCurrency { get; private set; } = CurrencyCodes.Default;
     public BillingCycle BillingCycle { get; private set; } = BillingCycle.Monthly;
     public string? ContractNo { get; private set; }
     public string? AdminNotes { get; private set; }
@@ -72,7 +72,7 @@ public class TenantBillingProfile
         string? contactName,
         string? billingEmail,
         string? phone,
-        CurrencyCode billingCurrency,
+        string billingCurrency,
         BillingCycle billingCycle,
         string? contractNo,
         string? adminNotes)
@@ -93,7 +93,7 @@ public class TenantBillingProfile
         ContactName = TrimOrNull(contactName);
         BillingEmail = TrimOrNull(billingEmail);
         Phone = TrimOrNull(phone);
-        BillingCurrency = billingCurrency;
+        BillingCurrency = CurrencyCodes.Normalize(billingCurrency);
         BillingCycle = billingCycle;
         ContractNo = TrimOrNull(contractNo);
         AdminNotes = TrimOrNull(adminNotes);

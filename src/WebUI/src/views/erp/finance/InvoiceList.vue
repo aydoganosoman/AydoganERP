@@ -14,9 +14,8 @@ import ClassificationFilters from '@/components/classification/ClassificationFil
 import ClassifyDialog from '@/components/classification/ClassifyDialog.vue';
 import TagChips from '@/components/classification/TagChips.vue';
 import { downloadFile, downloadPost, errorMessage, formatDate, formatMoney, statusWord, submissionStatuses, type Submission } from '@/lib/einvoice';
+import { DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import {
-    currencyCodes,
-    currencyOptions,
     documentTypeOptions,
     eDocumentFilterOptions,
     eDocumentWords,
@@ -34,6 +33,7 @@ import {
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
+const { shortOptions: currencyOptions } = useCurrencies();
 const canSend = computed(() => auth.hasPermission('einvoice.send'));
 const canReadEDocuments = computed(() => auth.hasPermission('einvoice.read'));
 
@@ -68,7 +68,7 @@ type InvoiceFilters = {
     documentType: number | null;
     scenario: number | null;
     kind: number | null;
-    currency: number | null;
+    currency: string | null;
     minTotal: number | null;
     maxTotal: number | null;
     categoryId: string | null;
@@ -138,9 +138,9 @@ const columns: AppTableColumn<InvoiceSummary>[] = [
         key: 'payableTotal',
         defaultLabel: 'Tutar',
         align: 'right',
-        format: (row) => formatMoney(row.payableTotal, currencyCodes[row.currency] ?? 'TRY')
+        format: (row) => formatMoney(row.payableTotal, row.currency || DEFAULT_CURRENCY)
     },
-    { key: 'currency', defaultLabel: 'Para Birimi', format: (row) => currencyCodes[row.currency] ?? '-' },
+    { key: 'currency', defaultLabel: 'Para Birimi', format: (row) => row.currency || '-' },
     {
         key: 'status',
         defaultLabel: 'Durum',
@@ -333,7 +333,7 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                     </div>
                     <div class="flex flex-col gap-1">
                         <label class="font-semibold" for="f-currency">Para birimi</label>
-                        <Select id="f-currency" v-model="filters.currency" :options="currencyOptions" optionLabel="label" optionValue="value" placeholder="Tümü" showClear />
+                        <Select id="f-currency" v-model="filters.currency" :options="currencyOptions" optionLabel="label" optionValue="value" filter placeholder="Tümü" showClear />
                     </div>
                     <div class="flex flex-col gap-1">
                         <span class="font-semibold">Tutar aralığı (ödenecek)</span>
@@ -398,7 +398,7 @@ const shortEttn = (ettn: string) => `${ettn.slice(0, 8)}…`;
                 </div>
             </template>
             <template #cell-payableTotal="{ data }">
-                <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, currencyCodes[data.currency] ?? 'TRY') }}</span>
+                <span class="font-medium whitespace-nowrap">{{ formatMoney(data.payableTotal, data.currency || DEFAULT_CURRENCY) }}</span>
             </template>
             <template #cell-status="{ data }">
                 <Tag :value="statusWord(invoiceStatuses, data.status).label" :severity="statusWord(invoiceStatuses, data.status).severity" />

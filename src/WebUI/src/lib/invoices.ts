@@ -29,8 +29,8 @@ export interface InvoiceSummary {
     taxNumber: string | null;
     invoiceDate: string;
     dueDate: string | null;
-    /** 0 TRY, 1 USD, 2 EUR, 3 GBP */
-    currency: number;
+    /** ISO 4217 currency code, e.g. TRY, USD, EUR. */
+    currency: string;
     total: number;
     payableTotal: number;
     eDocument: InvoiceEDocument | null;
@@ -75,9 +75,6 @@ export const kindOptions = [
     { value: 5, label: 'Özel Matrah' },
     { value: 6, label: 'İhraç Kayıtlı' }
 ];
-
-export const currencyCodes = ['TRY', 'USD', 'EUR', 'GBP'];
-export const currencyOptions = currencyCodes.map((label, value) => ({ value, label }));
 
 export const invoiceStatusOptions = Object.entries(invoiceStatuses).map(([value, word]) => ({ value: Number(value), label: word.label }));
 

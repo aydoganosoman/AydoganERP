@@ -20,7 +20,7 @@ public class ProductDomainTests
         Assert.Null(product.Brand);
         Assert.Equal(20, product.SalesVatRate);
         Assert.Equal(20, product.PurchaseVatRate);
-        Assert.Equal(CurrencyCode.Try, product.Currency);
+        Assert.Equal("TRY", product.Currency);
         Assert.True(product.IsActive);
     }
 
@@ -113,7 +113,7 @@ public class ProductDomainTests
                 "LTR",
                 SalesPrice: 12.5m,
                 PurchasePrice: 8,
-                Currency: CurrencyCode.Eur,
+                Currency: "eur",
                 PriceIncludesVat: true,
                 SalesVatRate: 10,
                 WithholdingCode: "601",
@@ -127,7 +127,7 @@ public class ProductDomainTests
         Assert.Equal("LTR", product.UnitCode);
         Assert.Equal(12.5m, product.SalesPrice);
         Assert.Equal(8, product.PurchasePrice);
-        Assert.Equal(CurrencyCode.Eur, product.Currency);
+        Assert.Equal("EUR", product.Currency);
         Assert.True(product.PriceIncludesVat);
         Assert.Equal(10, product.SalesVatRate);
         Assert.Equal("601", product.WithholdingCode);

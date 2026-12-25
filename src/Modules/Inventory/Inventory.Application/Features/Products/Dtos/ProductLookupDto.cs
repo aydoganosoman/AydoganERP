@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Features.Products.Dtos;
@@ -23,7 +22,7 @@ public record ProductLookupDto(
     decimal PurchaseVatRate,
     string? VatExemptionCode,
     string? WithholdingCode,
-    CurrencyCode Currency,
+    string Currency,
     decimal StockQuantity,
     IReadOnlyList<ProductUnitLookupDto> Units,
     IReadOnlyList<ProductBarcodeLookupDto> Barcodes

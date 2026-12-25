@@ -1,4 +1,5 @@
 import api from '@/lib/axios';
+import { currencyLabel, currencySymbol, DEFAULT_CURRENCY } from '@/lib/useCurrencies';
 
 export type LicenseStatusCode = 0 | 1 | 2 | 3 | 4; // Trial, Active, GracePeriod, Expired, Suspended
 export type BillingCycleCode = 0 | 1 | 2; // Monthly, Yearly, Custom
@@ -24,7 +25,7 @@ export interface TenantBillingRecord {
     amount: number;
     vatRate: number;
     totalAmount: number;
-    currency: number;
+    currency: string;
     paymentStatus: BillingPaymentStatusCode;
     paymentMethod: BillingPaymentMethodCode;
     paidAt: string | null;
@@ -39,7 +40,7 @@ export interface CreateTenantBillingRecordInput {
     periodEnd: string;
     amount: number;
     vatRate: number;
-    currency: number;
+    currency: string;
     paymentStatus: BillingPaymentStatusCode;
     paymentMethod: BillingPaymentMethodCode;
     paidAt: string | null;
@@ -74,7 +75,7 @@ export interface TenantBillingProfile {
     contactName: string | null;
     billingEmail: string | null;
     phone: string | null;
-    billingCurrency: number;
+    billingCurrency: string;
     billingCycle: BillingCycleCode;
     contractNo: string | null;
     adminNotes: string | null;
@@ -279,7 +280,7 @@ export interface UpsertTenantBillingInput {
     contactName: string | null;
     billingEmail: string | null;
     phone: string | null;
-    billingCurrency: number;
+    billingCurrency: string;
     billingCycle: BillingCycleCode;
     contractNo: string | null;
     adminNotes: string | null;
@@ -392,15 +393,8 @@ export function billingCycleLabel(cycle: BillingCycleCode): string {
     return billingCycleOptions.find((o) => o.value === cycle)?.label ?? 'Aylık';
 }
 
-export const billingCurrencyOptions = [
-    { value: 0, label: 'TRY (₺)' },
-    { value: 1, label: 'USD ($)' },
-    { value: 2, label: 'EUR (€)' },
-    { value: 3, label: 'GBP (£)' }
-];
-
-export function billingCurrencyLabel(code: number): string {
-    return billingCurrencyOptions.find((o) => o.value === code)?.label ?? 'TRY (₺)';
+export function billingCurrencyLabel(code: string | null | undefined): string {
+    return currencyLabel(code || DEFAULT_CURRENCY);
 }
 
 const memberStatusLabels: Record<string, string> = { Active: 'Aktif', Suspended: 'Askıda', Invited: 'Davet edildi' };
@@ -505,11 +499,9 @@ export function paymentMethodLabel(method: BillingPaymentMethodCode): string {
     return paymentMethodOptions.find((o) => o.value === method)?.label ?? String(method);
 }
 
-const currencySymbols: Record<number, string> = { 0: '₺', 1: '$', 2: '€', 3: '£' };
-
-export function formatMoney(amount: number, currency: number): string {
+export function formatMoney(amount: number, currency: string | null | undefined = DEFAULT_CURRENCY): string {
     const formatted = amount.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${formatted} ${currencySymbols[currency] ?? '₺'}`;
+    return `${formatted} ${currencySymbol(currency)}`;
 }
 
 export function formatDateTime(value: string | null | undefined): string {

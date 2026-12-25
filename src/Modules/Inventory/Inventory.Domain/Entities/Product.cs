@@ -16,7 +16,7 @@ public sealed record ProductData(
     string UnitCode = Product.DefaultUnitCode,
     decimal SalesPrice = 0,
     decimal PurchasePrice = 0,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     bool PriceIncludesVat = false,
     decimal PurchaseVatRate = Product.DefaultVatRate,
     decimal SalesVatRate = Product.DefaultVatRate,
@@ -60,7 +60,7 @@ public partial class Product : ICompanyEntity
     public string? Gtip { get; private set; }
     public decimal PurchasePrice { get; private set; }
     public decimal SalesPrice { get; private set; }
-    public CurrencyCode Currency { get; private set; }
+    public string Currency { get; private set; } = CurrencyCodes.Default;
 
     /// <summary>True when the prices above already contain VAT.</summary>
     public bool PriceIncludesVat { get; private set; }
@@ -117,7 +117,7 @@ public partial class Product : ICompanyEntity
         Guard.Against(string.IsNullOrWhiteSpace(data.Name), "Ürün adı boş olamaz.");
         Guard.Against(data.PurchasePrice < 0, "Alış fiyatı negatif olamaz.");
         Guard.Against(data.SalesPrice < 0, "Satış fiyatı negatif olamaz.");
-        Guard.Against(!Enum.IsDefined(data.Currency), "Para birimi geçersiz.");
+        var currency = CurrencyCodes.Normalize(data.Currency);
         Guard.Against(!Enum.IsDefined(data.ProductType), "Ürün türü geçersiz.");
         Guard.Against(data.PurchaseVatRate is < 0 or > 100, "Alış KDV oranı 0 ile 100 arasında olmalı.");
         Guard.Against(data.SalesVatRate is < 0 or > 100, "Satış KDV oranı 0 ile 100 arasında olmalı.");
@@ -160,7 +160,7 @@ public partial class Product : ICompanyEntity
         Gtip = data.ProductType == ProductType.Service ? null : gtip;
         PurchasePrice = data.PurchasePrice;
         SalesPrice = data.SalesPrice;
-        Currency = data.Currency;
+        Currency = currency;
         PriceIncludesVat = data.PriceIncludesVat;
         PurchaseVatRate = data.PurchaseVatRate;
         SalesVatRate = data.SalesVatRate;

@@ -1,5 +1,4 @@
 using BuildingBlocks.Application.Messaging;
-using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
 using Microsoft.AspNetCore.Builder;
@@ -74,7 +73,7 @@ public record UpsertTenantBillingProfileRequest(
     string? ContactName,
     string? BillingEmail,
     string? Phone,
-    CurrencyCode BillingCurrency,
+    string BillingCurrency,
     BillingCycle BillingCycle,
     string? ContractNo,
     string? AdminNotes);
@@ -84,7 +83,7 @@ public record CreateTenantBillingRecordRequest(
     DateTime PeriodEnd,
     decimal Amount,
     decimal VatRate,
-    CurrencyCode Currency,
+    string Currency,
     BillingPaymentStatus PaymentStatus,
     BillingPaymentMethod PaymentMethod,
     DateTime? PaidAt,

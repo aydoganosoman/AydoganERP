@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import api from '@/lib/axios';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
+import { currencyLabel, DEFAULT_CURRENCY, useCurrencies } from '@/lib/useCurrencies';
 import { useAuthStore } from '@/stores/auth';
 import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 
@@ -22,13 +23,14 @@ interface BankAccount {
     accountName: string | null;
     iban: string;
     swiftCode: string | null;
-    currency: number;
+    currency: string;
     isActive: boolean;
 }
 
 const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
+const { options: currencyOptions, loading: currenciesLoading } = useCurrencies();
 const canEdit = computed(() => auth.hasPermission('company.update'));
 
 const accounts = ref<BankAccount[]>([]);
@@ -38,7 +40,7 @@ const saving = ref(false);
 const error = ref('');
 const editingId = ref<string | null>(null);
 
-const emptyForm = () => ({ bankName: '', branchName: '', accountNo: '', accountName: '', iban: '', swiftCode: '', currency: 0, isActive: true });
+const emptyForm = () => ({ bankName: '', branchName: '', accountNo: '', accountName: '', iban: '', swiftCode: '', currency: DEFAULT_CURRENCY, isActive: true });
 const form = ref(emptyForm());
 
 onMounted(load);
@@ -133,10 +135,6 @@ function remove(a: BankAccount) {
 function formatIban(iban: string) {
     return iban.replace(/(.{4})/g, '$1 ').trim();
 }
-
-function currencyLabel(value: number) {
-    return currencyOptions.find((c) => c.value === value)?.label ?? value;
-}
 </script>
 
 <template>
@@ -200,7 +198,7 @@ function currencyLabel(value: number) {
                     </div>
                     <div class="flex flex-col gap-2">
                         <label for="ba-cur" class="font-medium">Döviz</label>
-                        <Select inputId="ba-cur" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" fluid />
+                        <Select inputId="ba-cur" v-model="form.currency" :options="currencyOptions" optionLabel="label" optionValue="value" filter :loading="currenciesLoading" fluid />
                     </div>
                 </div>
                 <div class="flex items-center gap-2">

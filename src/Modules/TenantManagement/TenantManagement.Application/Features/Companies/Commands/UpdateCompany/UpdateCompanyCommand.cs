@@ -16,7 +16,7 @@ public record UpdateCompanyCommand(
     string? MersisNo = null,
     string? TapdkNo = null,
     string? HeadquartersAddress = null,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     decimal Capital = 0,
     DateTime? EstablishmentDate = null,
     string? TaxNumber = null,

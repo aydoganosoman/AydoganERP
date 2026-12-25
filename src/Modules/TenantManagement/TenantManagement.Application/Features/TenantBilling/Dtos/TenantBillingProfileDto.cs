@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Application.Features.TenantBilling.Dtos;
@@ -20,7 +19,7 @@ public record TenantBillingProfileDto(
     string? ContactName,
     string? BillingEmail,
     string? Phone,
-    CurrencyCode BillingCurrency,
+    string BillingCurrency,
     BillingCycle BillingCycle,
     string? ContractNo,
     string? AdminNotes,

@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Domain.Entities;
 
 namespace TenantManagement.Application.Features.TenantBilling.Dtos;
@@ -10,7 +9,7 @@ public record TenantBillingRecordDto(
     decimal Amount,
     decimal VatRate,
     decimal TotalAmount,
-    CurrencyCode Currency,
+    string Currency,
     BillingPaymentStatus PaymentStatus,
     BillingPaymentMethod PaymentMethod,
     DateTime? PaidAt,

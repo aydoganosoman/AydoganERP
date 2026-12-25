@@ -1,5 +1,4 @@
 using BuildingBlocks.Application.Messaging;
-using BuildingBlocks.Domain.Common;
 using TenantManagement.Application.Features.TenantBilling.Dtos;
 using TenantManagement.Domain.Entities;
 
@@ -23,7 +22,7 @@ public record UpsertTenantBillingProfileCommand(
     string? ContactName,
     string? BillingEmail,
     string? Phone,
-    CurrencyCode BillingCurrency,
+    string BillingCurrency,
     BillingCycle BillingCycle,
     string? ContractNo,
     string? AdminNotes) : ICommand<TenantBillingProfileDto>;

@@ -7,8 +7,9 @@ import api from '@/lib/axios';
 import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTable.vue';
 import LabelDialog from '@/components/inventory/LabelDialog.vue';
 import { priceWithVat, type LabelItem } from '@/lib/labels';
-import { apiErrorMessage, currencyOptions } from '@/lib/errors';
+import { apiErrorMessage } from '@/lib/errors';
 import type { Product } from '@/lib/products';
+import { DEFAULT_CURRENCY, formatCurrency } from '@/lib/useCurrencies';
 import { useUnitCodes } from '@/lib/useUnitCodes';
 import { useAuthStore } from '@/stores/auth';
 
@@ -47,9 +48,8 @@ function quantity(value: number) {
     return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(value);
 }
 
-function money(value: number, currency: number) {
-    const code = currencyOptions.find((c) => c.value === currency)?.label ?? 'TRY';
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code }).format(value);
+function money(value: number, currency: string) {
+    return formatCurrency(value, currency);
 }
 
 const columns = computed<AppTableColumn<Product>[]>(() => [
@@ -94,7 +94,7 @@ function openLabels() {
             sku: p.sku,
             barcode,
             price: priceWithVat(p.salesPrice, p.salesVatRate, p.priceIncludesVat),
-            currency: currencyOptions.find((c) => c.value === p.currency)?.label ?? 'TRY'
+            currency: p.currency || DEFAULT_CURRENCY
         };
     });
     labelsVisible.value = true;

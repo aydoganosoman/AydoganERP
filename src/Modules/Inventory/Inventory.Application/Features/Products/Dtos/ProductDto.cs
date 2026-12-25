@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Features.Products.Dtos;
@@ -17,7 +16,7 @@ public record ProductDto(
     string? Gtip,
     decimal PurchasePrice,
     decimal SalesPrice,
-    CurrencyCode Currency,
+    string Currency,
     bool PriceIncludesVat,
     decimal PurchaseVatRate,
     decimal SalesVatRate,

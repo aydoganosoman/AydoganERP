@@ -104,8 +104,10 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.Property<int>("CompanyType")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Currency")
-                        .HasColumnType("integer");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<Guid?>("DistrictId")
                         .HasColumnType("uuid");
@@ -332,8 +334,10 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
-                    b.Property<int>("BillingCurrency")
-                        .HasColumnType("integer");
+                    b.Property<string>("BillingCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<int>("BillingCycle")
                         .HasColumnType("integer");
@@ -431,8 +435,10 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("Currency")
-                        .HasColumnType("integer");
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<string>("Ettn")
                         .HasMaxLength(50)

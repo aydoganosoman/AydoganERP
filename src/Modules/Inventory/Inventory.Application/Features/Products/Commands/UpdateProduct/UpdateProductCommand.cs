@@ -14,7 +14,7 @@ public record UpdateProductCommand(
     string? UnitCode = Product.DefaultUnitCode,
     decimal PurchasePrice = 0,
     decimal SalesPrice = 0,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     bool PriceIncludesVat = false,
     decimal PurchaseVatRate = Product.DefaultVatRate,
     decimal SalesVatRate = Product.DefaultVatRate,

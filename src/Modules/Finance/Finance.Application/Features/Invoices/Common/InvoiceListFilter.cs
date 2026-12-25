@@ -1,4 +1,3 @@
-using BuildingBlocks.Domain.Common;
 using Finance.Domain.Entities;
 
 namespace Finance.Application.Features.Invoices.Common;
@@ -18,7 +17,7 @@ public record InvoiceListFilter(
     EDocumentType? DocumentType = null,
     InvoiceScenario? Scenario = null,
     InvoiceKind? Kind = null,
-    CurrencyCode? Currency = null,
+    string? Currency = null,
     decimal? MinTotal = null,
     decimal? MaxTotal = null,
     Guid? CategoryId = null,

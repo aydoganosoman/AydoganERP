@@ -1,3 +1,4 @@
+using BuildingBlocks.Domain.Common;
 using FluentValidation;
 
 namespace TenantManagement.Application.Features.TenantBilling.Commands.UpsertTenantBillingProfile;
@@ -24,7 +25,7 @@ public class UpsertTenantBillingProfileCommandValidator : AbstractValidator<Upse
             .EmailAddress().MaximumLength(150)
             .When(c => !string.IsNullOrWhiteSpace(c.BillingEmail));
         RuleFor(c => c.Phone).MaximumLength(30);
-        RuleFor(c => c.BillingCurrency).IsInEnum();
+        RuleFor(c => c.BillingCurrency).Must(CurrencyCodes.IsValid).WithMessage("Para birimi 3 harfli ISO 4217 kodu olmalı.");
         RuleFor(c => c.BillingCycle).IsInEnum();
         RuleFor(c => c.ContractNo).MaximumLength(100);
         RuleFor(c => c.AdminNotes).MaximumLength(1000);

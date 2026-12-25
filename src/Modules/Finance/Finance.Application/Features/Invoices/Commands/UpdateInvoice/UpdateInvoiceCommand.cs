@@ -16,7 +16,7 @@ public record UpdateInvoiceCommand(
     EDocumentType DocumentType = EDocumentType.None,
     InvoiceScenario? Scenario = null,
     InvoiceKind Kind = InvoiceKind.Sale,
-    CurrencyCode Currency = CurrencyCode.Try,
+    string Currency = CurrencyCodes.Default,
     decimal ExchangeRate = 1,
     DateTime? DueDate = null,
     string? Notes = null,
