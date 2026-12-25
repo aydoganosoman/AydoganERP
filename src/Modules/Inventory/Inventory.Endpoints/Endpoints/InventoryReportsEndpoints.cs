@@ -22,7 +22,7 @@ public class InventoryReportsEndpoints : ICarterModule
 
         reports.MapGet("/valuation", async (
             Guid? warehouseId, Guid? categoryId, bool? nonZeroOnly, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new GetInventoryValuationReportQuery(warehouseId, categoryId, nonZeroOnly ?? true), ct)))
             .RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read");
 
@@ -32,11 +32,12 @@ public class InventoryReportsEndpoints : ICarterModule
             var file = await sender.Send(
                 new ExportInventoryValuationQuery(warehouseId, categoryId, nonZeroOnly ?? true), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read");
+        }).RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
 
         reports.MapGet("/idle-stock", async (
             Guid? warehouseId, int? idleDays, DateTime? from, DateTime? to, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new GetIdleStockReportQuery(warehouseId, idleDays ?? 90, from, to), ct)))
             .RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read");
 
@@ -46,6 +47,7 @@ public class InventoryReportsEndpoints : ICarterModule
             var file = await sender.Send(
                 new ExportStockStatementQuery(warehouseId, productId, from, to), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read");
+        }).RequireAnyPermission("inventory.reports.read", "inventory.warehouses.read", "product.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
     }
 }

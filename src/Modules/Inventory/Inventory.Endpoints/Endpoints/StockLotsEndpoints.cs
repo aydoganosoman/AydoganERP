@@ -25,7 +25,7 @@ public class StockLotsEndpoints : ICarterModule
             Guid? warehouseId, Guid? productId, Guid? locationId, bool? nonZeroOnly,
             int? expiringWithinDays, bool? includeExpired, string? q, int? page, int? pageSize,
             ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListStockLotsQuery(warehouseId, productId, locationId, nonZeroOnly,
                     expiringWithinDays, includeExpired ?? true, q,
                     page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50), ct)))
@@ -34,18 +34,18 @@ public class StockLotsEndpoints : ICarterModule
         lots.MapGet("/suggest-allocation", async (
             Guid warehouseId, Guid productId, decimal quantity, LotAllocationStrategy? strategy,
             ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new SuggestLotAllocationQuery(warehouseId, productId, quantity, strategy ?? LotAllocationStrategy.Fefo), ct)))
             .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.lots.manage");
 
         lots.MapPost("/", async (CreateStockLotCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
-            return Results.Created($"/api/stock-lots/{result.Id}", result);
+            return TypedResults.Created($"/api/stock-lots/{result.Id}", result);
         }).RequireAnyPermission("product.update", "inventory.lots.manage");
 
         lots.MapPut("/{id:guid}", async (Guid id, UpdateStockLotCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequireAnyPermission("product.update", "inventory.lots.manage");
     }
 }

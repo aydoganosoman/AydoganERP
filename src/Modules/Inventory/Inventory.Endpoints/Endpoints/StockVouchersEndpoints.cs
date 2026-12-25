@@ -33,52 +33,52 @@ public class StockVouchersEndpoints : ICarterModule
             StockVoucherType? voucherType, StockVoucherStatus? status, Guid? warehouseId,
             DateTime? from, DateTime? to, string? q, int? page, int? pageSize,
             ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListStockVouchersQuery(voucherType, status, warehouseId, from, to, q,
                     page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50),
                 ct)))
             .RequireAnyPermission("product.read", "inventory.movements.read");
 
         vouchers.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetStockVoucherByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetStockVoucherByIdQuery(id), ct)))
             .RequireAnyPermission("product.read", "inventory.movements.read");
 
         vouchers.MapPost("/", async (CreateStockVoucherCommand command, ISender sender, CancellationToken ct) =>
         {
             var voucher = await sender.Send(command, ct);
-            return Results.Created($"/api/stock-vouchers/{voucher.Id}", voucher);
+            return TypedResults.Created($"/api/stock-vouchers/{voucher.Id}", voucher);
         })
         .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
         .RequireIdempotencyKey();
 
         vouchers.MapPut("/{id:guid}", async (Guid id, UpdateStockVoucherCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage");
 
         vouchers.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteStockVoucherCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage");
 
         vouchers.MapPost("/{id:guid}/post", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new PostStockVoucherCommand(id), ct)))
+            TypedResults.Ok(await sender.Send(new PostStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
             .RequireIdempotencyKey();
 
         vouchers.MapPost("/{id:guid}/dispatch", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new DispatchStockVoucherCommand(id), ct)))
+            TypedResults.Ok(await sender.Send(new DispatchStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.transfers.manage")
             .RequireIdempotencyKey();
 
         vouchers.MapPost("/{id:guid}/receive", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ReceiveStockVoucherCommand(id), ct)))
+            TypedResults.Ok(await sender.Send(new ReceiveStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.transfers.manage")
             .RequireIdempotencyKey();
 
         vouchers.MapPost("/{id:guid}/cancel", async (
             Guid id, [FromBody] CancelStockVoucherRequest? body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new CancelStockVoucherCommand(id, body?.Reason), ct)))
+            TypedResults.Ok(await sender.Send(new CancelStockVoucherCommand(id, body?.Reason), ct)))
             .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
             .RequireIdempotencyKey();
     }

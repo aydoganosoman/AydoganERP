@@ -15,7 +15,7 @@ public class DashboardEndpoints : ICarterModule
         // Each section is filled only for the permissions the caller has; one of them is needed at all.
         app.MapGet(
                 "/api/dashboard/summary",
-                async (ISender sender, CancellationToken ct) => Results.Ok(await sender.Send(new GetDashboardSummaryQuery(), ct))
+                async (ISender sender, CancellationToken ct) => TypedResults.Ok(await sender.Send(new GetDashboardSummaryQuery(), ct))
             )
             .RequireAnyPermission("finance.read", "einvoice.read")
             .WithTags("EInvoice - Dashboard");

@@ -18,23 +18,23 @@ public class BankAccountsEndpoints : ICarterModule
         var accounts = app.MapGroup("/api/company-settings/bank-accounts").WithTags("CompanySettings - Bank Accounts");
 
         accounts.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListBankAccountsQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListBankAccountsQuery(), ct)))
             .RequirePermission("company.read");
 
         accounts.MapPost("/", async (CreateBankAccountCommand command, ISender sender, CancellationToken ct) =>
         {
             var account = await sender.Send(command, ct);
-            return Results.Created($"/api/company-settings/bank-accounts/{account.Id}", account);
+            return TypedResults.Created($"/api/company-settings/bank-accounts/{account.Id}", account);
         }).RequirePermission("company.update");
 
         accounts.MapPut("/{id:guid}", async (Guid id, UpdateBankAccountCommand command, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(command with { Id = id }, ct)))
+            TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("company.update");
 
         accounts.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteBankAccountCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("company.update");
     }
 }

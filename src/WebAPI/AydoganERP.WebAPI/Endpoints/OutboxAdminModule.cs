@@ -1,6 +1,7 @@
 using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace AydoganERP.WebAPI.Endpoints;
 
@@ -20,12 +21,10 @@ public sealed class OutboxAdminModule : ICarterModule
                 items.Add(await source.GetSummaryAsync(ct));
             }
 
-            return Results.Ok(new
-            {
-                TotalPending = items.Sum(x => x.PendingCount),
-                TotalFailed = items.Sum(x => x.FailedCount),
-                Sources = items
-            });
+            return TypedResults.Ok(new OutboxSummaryResponse(
+                items.Sum(x => x.PendingCount),
+                items.Sum(x => x.FailedCount),
+                items));
         });
 
         group.MapGet("/dead-letters", async (
@@ -50,10 +49,10 @@ public sealed class OutboxAdminModule : ICarterModule
                 .Take(effectiveLimit)
                 .ToList();
 
-            return Results.Ok(ordered);
+            return TypedResults.Ok(ordered);
         });
 
-        group.MapPost("/dead-letters/{source}/{id:guid}/requeue", async (
+        group.MapPost("/dead-letters/{source}/{id:guid}/requeue", async Task<Results<Ok<RequeueOutboxResponse>, NotFound<ErrorMessageResponse>>> (
             string source,
             Guid id,
             IEnumerable<IOutboxSource> sources,
@@ -62,13 +61,17 @@ public sealed class OutboxAdminModule : ICarterModule
             var target = sources.FirstOrDefault(s => s.Name.Equals(source, StringComparison.OrdinalIgnoreCase));
             if (target is null)
             {
-                return Results.NotFound(new { Error = $"Outbox source '{source}' not found." });
+                return TypedResults.NotFound(new ErrorMessageResponse($"Outbox source '{source}' not found."));
             }
 
             var requeued = await target.RequeueAsync(id, ct);
             return requeued
-                ? Results.Ok(new { Source = target.Name, Id = id, Requeued = true })
-                : Results.NotFound(new { Error = $"Dead-letter message '{id}' not found in '{target.Name}'." });
+                ? TypedResults.Ok(new RequeueOutboxResponse(target.Name, id, true))
+                : TypedResults.NotFound(new ErrorMessageResponse($"Dead-letter message '{id}' not found in '{target.Name}'."));
         });
     }
 }
+
+public sealed record OutboxSummaryResponse(long TotalPending, long TotalFailed, IReadOnlyList<OutboxSourceSummary> Sources);
+public sealed record RequeueOutboxResponse(string Source, Guid Id, bool Requeued);
+public sealed record ErrorMessageResponse(string Error);

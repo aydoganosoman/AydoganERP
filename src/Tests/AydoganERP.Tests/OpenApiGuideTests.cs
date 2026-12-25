@@ -225,6 +225,185 @@ public class OpenApiGuideTests
     }
 
     [Fact]
+    public async Task OpenApiSpec_ExposesRichDtoAndEnumSchemas_WithValidRefsAndStandardErrors()
+    {
+        await using var app = await CreateFullCarterTestAppAsync();
+        var client = app.GetTestClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var rawJson = await response.Content.ReadAsStringAsync();
+        using var jsonDoc = JsonDocument.Parse(rawJson);
+        var root = jsonDoc.RootElement;
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+        var schemaMap = schemas.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+
+        Assert.True(schemaMap.Count > 100, $"Expected more than 100 schemas, found {schemaMap.Count}.");
+
+        foreach (var schemaName in schemaMap.Keys)
+        {
+            Assert.DoesNotContain("AnonymousType", schemaName, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<", schemaName, StringComparison.Ordinal);
+            Assert.DoesNotContain(">", schemaName, StringComparison.Ordinal);
+            Assert.DoesNotContain("`", schemaName, StringComparison.Ordinal);
+        }
+
+        string[] expectedDtoSchemas =
+        [
+            "CustomerDto",
+            "CustomerSummaryDto",
+            "PagedResultOfCustomerSummaryDto",
+            "InvoiceDto",
+            "ProductDto",
+            "ProblemDetails",
+            "ValidationProblemDetails"
+        ];
+
+        foreach (var dtoName in expectedDtoSchemas)
+        {
+            Assert.True(schemaMap.ContainsKey(dtoName), $"Expected schema '{dtoName}' to exist in components.schemas.");
+        }
+
+        Type[] expectedEnums =
+        [
+            typeof(Customers.Domain.Enums.CustomerType),
+            typeof(Customers.Domain.Enums.CustomerStatus),
+            typeof(Finance.Domain.Enums.InvoiceType),
+            typeof(Finance.Domain.Enums.InvoiceStatus),
+            typeof(Finance.Domain.Enums.EDocumentType),
+            typeof(Inventory.Domain.Enums.StockMovementType),
+            typeof(TenantManagement.Domain.Enums.LicenseStatus),
+            typeof(SystemReference.Domain.Enums.BankKind),
+            typeof(Inventory.Barcodes.Enums.BarcodeType),
+            typeof(global::EInvoice.Domain.Enums.SubmissionStatus),
+            typeof(global::EInvoice.Domain.Enums.IncomingInvoiceStatus)
+        ];
+
+        foreach (var enumType in expectedEnums)
+        {
+            Assert.True(schemaMap.TryGetValue(enumType.Name, out var enumSchema), $"Missing enum schema '{enumType.Name}'.");
+            Assert.Equal("integer", enumSchema.GetProperty("type").GetString());
+
+            var expectedEntries = Enum.GetNames(enumType)
+                .Select(n => (Name: n, Value: Convert.ToInt64(Enum.Parse(enumType, n))))
+                .OrderBy(e => e.Value)
+                .ThenBy(e => e.Name, StringComparer.Ordinal)
+                .ToList();
+
+            var actualValues = enumSchema.GetProperty("enum").EnumerateArray().Select(v => v.GetInt64()).ToList();
+            Assert.Equal(expectedEntries.Select(e => e.Value).ToList(), actualValues);
+
+            var expectedNames = expectedEntries.Select(e => e.Name).ToList();
+            var actualEnumNames = enumSchema.GetProperty("x-enumNames").EnumerateArray().Select(v => v.GetString()!).ToList();
+            var actualVarNames = enumSchema.GetProperty("x-enum-varnames").EnumerateArray().Select(v => v.GetString()!).ToList();
+            Assert.Equal(expectedNames, actualEnumNames);
+            Assert.Equal(expectedNames, actualVarNames);
+
+            var description = enumSchema.GetProperty("description").GetString() ?? string.Empty;
+            foreach (var name in expectedNames)
+            {
+                Assert.Contains(name, description, StringComparison.Ordinal);
+            }
+        }
+
+        // Nullable enum query parameter must reference CustomerType via allOf + nullable: true.
+        var customersGetParams = root.GetProperty("paths")
+            .GetProperty("/api/customers")
+            .GetProperty("get")
+            .GetProperty("parameters")
+            .EnumerateArray()
+            .ToList();
+
+        var typeParam = customersGetParams.FirstOrDefault(p => p.GetProperty("name").GetString() == "type");
+        Assert.Equal(JsonValueKind.Object, typeParam.ValueKind);
+        var typeSchema = typeParam.GetProperty("schema");
+        Assert.True(typeSchema.TryGetProperty("nullable", out var nullableProp) && nullableProp.GetBoolean());
+        Assert.Contains(
+            typeSchema.GetProperty("allOf").EnumerateArray(),
+            item => item.TryGetProperty("$ref", out var r) && r.GetString() == "#/components/schemas/CustomerType");
+
+        // Every $ref to #/components/schemas/* must resolve.
+        var allRefs = new List<string>();
+        CollectSchemaRefs(root, allRefs);
+        Assert.NotEmpty(allRefs);
+        var brokenRefs = new List<string>();
+        foreach (var refTarget in allRefs.Distinct(StringComparer.Ordinal))
+        {
+            const string prefix = "#/components/schemas/";
+            if (refTarget.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                var targetName = refTarget[prefix.Length..];
+                if (!schemaMap.ContainsKey(targetName))
+                {
+                    brokenRefs.Add(refTarget);
+                }
+            }
+        }
+        Assert.True(brokenRefs.Count == 0, $"Broken $ref targets ({brokenRefs.Count}):\n" + string.Join("\n", brokenRefs));
+
+        // Zero untyped 200/201/202 responses and standard ProblemDetails responses on operations.
+        var paths = root.GetProperty("paths");
+        foreach (var pathProp in paths.EnumerateObject())
+        {
+            foreach (var opProp in pathProp.Value.EnumerateObject())
+            {
+                var method = opProp.Name.ToUpperInvariant();
+                var op = opProp.Value;
+                var responses = op.GetProperty("responses");
+
+                foreach (var code in new[] { "200", "201", "202" })
+                {
+                    if (responses.TryGetProperty(code, out var okResp))
+                    {
+                        Assert.True(
+                            okResp.TryGetProperty("content", out var content) && content.EnumerateObject().Any(),
+                            $"Operation {method} {pathProp.Name} response {code} is missing typed content schema.");
+                    }
+                }
+
+                Assert.True(
+                    responses.TryGetProperty("500", out var err500) && ReferencesSchema(err500, "ProblemDetails"),
+                    $"Operation {method} {pathProp.Name} missing 500 ProblemDetails response.");
+
+                var isAnonymous = op.TryGetProperty("x-anonymous", out var anonProp) && anonProp.GetBoolean();
+                if (!isAnonymous)
+                {
+                    Assert.True(
+                        responses.TryGetProperty("401", out var err401) && ReferencesSchema(err401, "ProblemDetails"),
+                        $"Operation {method} {pathProp.Name} missing 401 ProblemDetails response.");
+                    Assert.True(
+                        responses.TryGetProperty("403", out var err403) && ReferencesSchema(err403, "ProblemDetails"),
+                        $"Operation {method} {pathProp.Name} missing 403 ProblemDetails response.");
+                }
+
+                if (method == "POST")
+                {
+                    var hasBody = op.TryGetProperty("requestBody", out _);
+                    var hasNonHeaderParams = op.TryGetProperty("parameters", out var opParams)
+                        && opParams.EnumerateArray().Any(p => p.GetProperty("in").GetString() != "header");
+                    if (hasBody || hasNonHeaderParams)
+                    {
+                        Assert.True(
+                            responses.TryGetProperty("400", out var err400)
+                            && err400.TryGetProperty("content", out var err400Content)
+                            && err400Content.EnumerateObject().Any(),
+                            $"Operation {method} {pathProp.Name} missing typed 400 error response.");
+                    }
+                    Assert.True(
+                        responses.TryGetProperty("409", out var err409)
+                        && err409.TryGetProperty("content", out var err409Content)
+                        && err409Content.EnumerateObject().Any(),
+                        $"Operation {method} {pathProp.Name} missing typed 409 error response.");
+                    Assert.True(
+                        responses.TryGetProperty("422", out var err422) && ReferencesSchema(err422, "ProblemDetails"),
+                        $"Operation {method} {pathProp.Name} missing 422 ProblemDetails response.");
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task OpenApiGuide_AllowsAnonymousAccessUnderFallbackPolicy_AndExcludesHomepageFromSpec()
     {
         var builder = WebApplication.CreateBuilder();
@@ -242,18 +421,32 @@ public class OpenApiGuideTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapAydoganOpenApi();
-        app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" })).AllowAnonymous();
-        app.MapGet("/api/protected-sample", () => Results.Ok());
-        app.MapPost("/api/protected-sample", () => Results.Ok());
+        app.MapGet("/health", () => TypedResults.Ok(new { Status = "Healthy" })).AllowAnonymous();
+        app.MapGet("/api/protected-sample", () => TypedResults.Ok());
+        app.MapPost("/api/protected-sample", () => TypedResults.Ok());
 
         await app.StartAsync();
         var client = app.GetTestClient();
 
-        var homeResponse = await client.GetAsync("/");
-        Assert.Equal(HttpStatusCode.OK, homeResponse.StatusCode);
-        Assert.Equal("text/html", homeResponse.Content.Headers.ContentType?.MediaType);
-        var homeBody = await homeResponse.Content.ReadAsStringAsync();
-        Assert.Contains("AydoganERP API", homeBody);
+        var rootRedirect = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Found, rootRedirect.StatusCode);
+        Assert.Equal("/docs/", rootRedirect.Headers.Location?.OriginalString);
+
+        var docsResponse = await client.GetAsync("/docs/");
+        Assert.Equal(HttpStatusCode.OK, docsResponse.StatusCode);
+        Assert.Equal("text/html", docsResponse.Content.Headers.ContentType?.MediaType);
+        var docsBody = await docsResponse.Content.ReadAsStringAsync();
+        Assert.Contains("deepSpace", docsBody, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("openapi/v1.json", docsBody, StringComparison.OrdinalIgnoreCase);
+
+        var scalarJsResponse = await client.GetAsync("/docs/scalar.js");
+        Assert.Equal(HttpStatusCode.OK, scalarJsResponse.StatusCode);
+
+        var guideResponse = await client.GetAsync("/guide");
+        Assert.Equal(HttpStatusCode.OK, guideResponse.StatusCode);
+        Assert.Equal("text/html", guideResponse.Content.Headers.ContentType?.MediaType);
+        var guideBody = await guideResponse.Content.ReadAsStringAsync();
+        Assert.Contains("AydoganERP API", guideBody);
 
         var openApiResponse = await client.GetAsync("/openapi/v1.json");
         Assert.Equal(HttpStatusCode.OK, openApiResponse.StatusCode);
@@ -271,11 +464,12 @@ public class OpenApiGuideTests
 
         var paths = root.GetProperty("paths");
         Assert.False(paths.TryGetProperty("/", out _));
+        Assert.False(paths.TryGetProperty("/docs", out _));
+        Assert.False(paths.TryGetProperty("/guide", out _));
         Assert.True(paths.TryGetProperty("/health", out var healthPath));
         Assert.True(healthPath.GetProperty("get").GetProperty("x-anonymous").GetBoolean());
         Assert.True(paths.TryGetProperty("/api/protected-sample", out var protectedPath));
         Assert.True(protectedPath.GetProperty("get").TryGetProperty("security", out _));
-        Assert.False(protectedPath.GetProperty("get").TryGetProperty("parameters", out _));
         Assert.True(protectedPath.GetProperty("post").TryGetProperty("parameters", out var postParams));
         Assert.Contains(postParams.EnumerateArray(), p =>
             p.GetProperty("name").GetString() == "Idempotency-Key"
@@ -283,6 +477,81 @@ public class OpenApiGuideTests
 
         var protectedResponse = await client.GetAsync("/api/protected-sample");
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
+    }
+
+    private static async Task<WebApplication> CreateFullCarterTestAppAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAydoganOpenApi();
+        builder.Services.AddRequestPipeline();
+        builder.Services.AddHealthChecks();
+        builder.Services.Configure<OpenTelemetryOptions>(_ => { });
+        builder.Services.AddSingleton<SystemInfoProvider>();
+        builder.Services.AddSingleton<TelemetrySnapshotStore>();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        builder.Services.AddAuthorization();
+        builder.Services.AddCarter();
+
+        var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapAydoganOpenApi();
+        app.MapAydoganHealthEndpoints();
+        app.MapCarter();
+
+        await app.StartAsync();
+        return app;
+    }
+
+    private static void CollectSchemaRefs(JsonElement element, List<string> refs)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var prop in element.EnumerateObject())
+                {
+                    if (prop.Name == "$ref" && prop.Value.ValueKind == JsonValueKind.String)
+                    {
+                        var val = prop.Value.GetString();
+                        if (!string.IsNullOrWhiteSpace(val))
+                        {
+                            refs.Add(val);
+                        }
+                    }
+                    else
+                    {
+                        CollectSchemaRefs(prop.Value, refs);
+                    }
+                }
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    CollectSchemaRefs(item, refs);
+                }
+                break;
+        }
+    }
+
+    private static bool ReferencesSchema(JsonElement responseElement, string schemaId)
+    {
+        if (!responseElement.TryGetProperty("content", out var content))
+        {
+            return false;
+        }
+
+        foreach (var media in content.EnumerateObject())
+        {
+            if (media.Value.TryGetProperty("schema", out var schema)
+                && schema.TryGetProperty("$ref", out var refProp)
+                && refProp.GetString() == $"#/components/schemas/{schemaId}")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [Fact]

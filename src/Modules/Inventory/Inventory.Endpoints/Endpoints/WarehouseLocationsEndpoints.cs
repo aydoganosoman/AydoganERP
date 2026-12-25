@@ -23,7 +23,7 @@ public class WarehouseLocationsEndpoints : ICarterModule
             .WithTags("Inventory - Warehouse Locations");
 
         locations.MapGet("/", async (Guid warehouseId, bool? isActive, string? q, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListWarehouseLocationsQuery(warehouseId, isActive, q), ct)))
+            TypedResults.Ok(await sender.Send(new ListWarehouseLocationsQuery(warehouseId, isActive, q), ct)))
             .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.locations.manage");
 
         locations.MapPost("/", async (
@@ -32,19 +32,19 @@ public class WarehouseLocationsEndpoints : ICarterModule
             var result = await sender.Send(
                 new CreateWarehouseLocationCommand(warehouseId, body.Code, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
                 ct);
-            return Results.Created($"/api/warehouses/{warehouseId}/locations/{result.Id}", result);
+            return TypedResults.Created($"/api/warehouses/{warehouseId}/locations/{result.Id}", result);
         }).RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
 
         locations.MapPut("/{locationId:guid}", async (
             Guid warehouseId, Guid locationId, UpdateWarehouseLocationRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new UpdateWarehouseLocationCommand(warehouseId, locationId, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
                 ct)))
             .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
 
         locations.MapPost("/{locationId:guid}/toggle-active", async (
             Guid warehouseId, Guid locationId, ToggleWarehouseLocationActiveRequest body, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ToggleWarehouseLocationActiveCommand(warehouseId, locationId, body.IsActive), ct)))
+            TypedResults.Ok(await sender.Send(new ToggleWarehouseLocationActiveCommand(warehouseId, locationId, body.IsActive), ct)))
             .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
     }
 }

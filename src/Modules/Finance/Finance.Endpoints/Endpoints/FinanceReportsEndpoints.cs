@@ -27,7 +27,7 @@ public sealed class FinanceReportsEndpoints : ICarterModule
                 Guid? customerId = null,
                 string? currency = null,
                 DateOnly? asOf = null) =>
-            Results.Ok(await sender.Send(new GetAgingReportQuery(invoiceType, customerId, currency, asOf), ct)))
+            TypedResults.Ok(await sender.Send(new GetAgingReportQuery(invoiceType, customerId, currency, asOf), ct)))
             .RequirePermission("finance.reports.read");
 
         group.MapGet("/cash-flow", async (
@@ -36,7 +36,7 @@ public sealed class FinanceReportsEndpoints : ICarterModule
                 DateOnly? from = null,
                 DateOnly? to = null,
                 DateOnly? asOf = null) =>
-            Results.Ok(await sender.Send(new GetCashFlowSummaryQuery(from, to, asOf), ct)))
+            TypedResults.Ok(await sender.Send(new GetCashFlowSummaryQuery(from, to, asOf), ct)))
             .RequirePermission("finance.reports.read");
     }
 }

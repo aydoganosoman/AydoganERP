@@ -22,7 +22,7 @@ public class BarcodesEndpoints : ICarterModule
 
         // Takes the next free barcode of a kind, e.g. POST /api/barcodes/next?type=Ean13.
         barcodes.MapPost("/next", async (BarcodeType type, string? prefix, int? cartonIndicator, string? fromEan13, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GenerateBarcodeCommand(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
+            TypedResults.Ok(await sender.Send(new GenerateBarcodeCommand(type, prefix, cartonIndicator ?? 1, fromEan13), ct)))
             .RequireAnyPermission("product.create", "product.update");
 
         // The barcode as an SVG picture, for labels and previews.
@@ -38,6 +38,8 @@ public class BarcodesEndpoints : ICarterModule
                 ShowText: showText ?? true
             );
             return Results.Content(BarcodeRenderer.RenderSvg(type, value, options), "image/svg+xml");
-        }).RequirePermission("product.read");
+        }).RequirePermission("product.read")
+            .Produces<string>(StatusCodes.Status200OK, contentType: "image/svg+xml")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
     }
 }

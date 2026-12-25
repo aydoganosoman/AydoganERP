@@ -42,19 +42,19 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 string? q = null,
                 int page = 1,
                 int pageSize = 20) =>
-            Results.Ok(await sender.Send(
+            TypedResults.Ok(await sender.Send(
                 new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize),
                 ct)))
             .RequirePermission("finance.checks.read");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetCheckNoteByIdQuery(id), ct)))
+            TypedResults.Ok(await sender.Send(new GetCheckNoteByIdQuery(id), ct)))
             .RequirePermission("finance.checks.read");
 
         group.MapPost("/", async (CreateCheckNoteCommand command, ISender sender, CancellationToken ct) =>
         {
             var note = await sender.Send(command, ct);
-            return Results.Created($"/api/finance/checks/{note.Id}", note);
+            return TypedResults.Created($"/api/finance/checks/{note.Id}", note);
         })
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
@@ -64,7 +64,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteAccountActionRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new DepositCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new DepositCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -73,7 +73,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteAccountActionRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new CollectCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new CollectCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -82,7 +82,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteAccountActionRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new PayCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new PayCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -91,7 +91,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteEndorseRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new EndorseCheckNoteCommand(id, body.TargetCustomerId, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new EndorseCheckNoteCommand(id, body.TargetCustomerId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -100,7 +100,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteEventRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new BounceCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new BounceCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -109,7 +109,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteEventRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ReturnCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new ReturnCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
 
@@ -118,7 +118,7 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CheckNoteEventRequest body,
                 ISender sender,
                 CancellationToken ct) =>
-            Results.Ok(await sender.Send(new CancelCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
+            TypedResults.Ok(await sender.Send(new CancelCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
             .RequireIdempotencyKey();
     }

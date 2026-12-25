@@ -18,19 +18,19 @@ public class UsersEndpoints : ICarterModule
         var users = app.MapGroup("/api/users").WithTags("Identity - Users");
 
         users.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListUsersQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListUsersQuery(), ct)))
             .RequirePermission("user.read");
 
         users.MapPut("/{userId:guid}/assignments", async (Guid userId, AssignmentsRequest request, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new SetUserAssignmentsCommand(userId, request.Assignments), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("user.manage");
 
         users.MapPatch("/{userId:guid}/status", async (Guid userId, UserStatusRequest request, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new ChangeUserStatusCommand(userId, request.Status), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("user.manage");
     }
 }

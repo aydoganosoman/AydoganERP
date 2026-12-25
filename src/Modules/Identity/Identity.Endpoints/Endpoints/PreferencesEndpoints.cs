@@ -19,15 +19,15 @@ public class PreferencesEndpoints : ICarterModule
             .WithTags("Identity - Preferences");
 
         preferences.MapGet("/", async (ISender sender, CancellationToken ct, string? prefix = null, bool globalOnly = false) =>
-            Results.Ok(await sender.Send(new ListUserPreferencesQuery(prefix, globalOnly), ct)));
+            TypedResults.Ok(await sender.Send(new ListUserPreferencesQuery(prefix, globalOnly), ct)));
 
         preferences.MapPut("/{key}", async (string key, SavePreferenceRequest request, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new SaveUserPreferenceCommand(key, request.Value, request.IsGlobal), ct)));
+            TypedResults.Ok(await sender.Send(new SaveUserPreferenceCommand(key, request.Value, request.IsGlobal), ct)));
 
         preferences.MapDelete("/{key}", async (string key, ISender sender, CancellationToken ct, bool isGlobal = false) =>
         {
             await sender.Send(new DeleteUserPreferenceCommand(key, isGlobal), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         });
     }
 }

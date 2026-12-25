@@ -29,7 +29,7 @@ public class CompanyLogoEndpoints : ICarterModule
         var logo = app.MapGroup("/api/company-settings/logo").WithTags("CompanySettings - Logo");
 
         logo.MapGet("/meta", async (ISender sender, CancellationToken ct) =>
-                Results.Ok(await sender.Send(new GetCompanyLogoMetaQuery(), ct)))
+                TypedResults.Ok(await sender.Send(new GetCompanyLogoMetaQuery(), ct)))
             .RequireAnyPermission(Readers);
 
         logo.MapGet("/", async (HttpContext httpContext, ISender sender, CancellationToken ct) =>
@@ -39,12 +39,14 @@ public class CompanyLogoEndpoints : ICarterModule
                     ? Results.NotFound()
                     : StoredFileHttpResults.FromDownload(httpContext, result.File, result.FileName, inline: true);
             })
-            .RequireAnyPermission(Readers);
+            .RequireAnyPermission(Readers)
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces(StatusCodes.Status404NotFound);
 
         logo.MapPost("/", async (IFormFile file, ISender sender, CancellationToken ct) =>
             {
                 await using var stream = file.OpenReadStream();
-                return Results.Ok(
+                return TypedResults.Ok(
                     await sender.Send(
                         new UploadCompanyLogoCommand(stream, file.FileName, file.ContentType, file.Length),
                         ct));
@@ -55,7 +57,7 @@ public class CompanyLogoEndpoints : ICarterModule
         logo.MapDelete("/", async (ISender sender, CancellationToken ct) =>
             {
                 await sender.Send(new DeleteCompanyLogoCommand(), ct);
-                return Results.NoContent();
+                return TypedResults.NoContent();
             })
             .RequirePermission("company.update");
     }

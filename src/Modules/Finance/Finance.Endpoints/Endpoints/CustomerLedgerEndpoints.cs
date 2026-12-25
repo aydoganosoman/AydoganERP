@@ -24,12 +24,12 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
             .WithTags("Finance - Customer Ledger");
 
         group.MapGet("/balances", async (Guid customerId, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new GetCustomerBalancesQuery(customerId), ct)))
+            TypedResults.Ok(await sender.Send(new GetCustomerBalancesQuery(customerId), ct)))
             .RequirePermission("finance.ledger.read");
 
         group.MapGet("/statement", async (Guid customerId, ISender sender, CancellationToken ct,
                 string currency = CurrencyCodes.Default, DateOnly? from = null, DateOnly? to = null) =>
-            Results.Ok(await sender.Send(new GetCustomerStatementQuery(customerId, currency, from, to), ct)))
+            TypedResults.Ok(await sender.Send(new GetCustomerStatementQuery(customerId, currency, from, to), ct)))
             .RequirePermission("finance.ledger.read");
 
         group.MapGet("/statement/export", async (Guid customerId, ISender sender, CancellationToken ct,
@@ -37,11 +37,12 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
         {
             var file = await sender.Send(new ExportCustomerStatementQuery(customerId, currency, from, to), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
-        }).RequirePermission("finance.ledger.read");
+        }).RequirePermission("finance.ledger.read")
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
 
         group.MapPost("/opening-balance", async (Guid customerId, CreateOpeningBalanceRequest body,
                 ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new CreateOpeningBalanceCommand(
+            TypedResults.Ok(await sender.Send(new CreateOpeningBalanceCommand(
                 customerId,
                 body.EntryDate,
                 body.Direction,

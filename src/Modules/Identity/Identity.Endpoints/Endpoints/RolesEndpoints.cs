@@ -17,29 +17,29 @@ public class RolesEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/permissions", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListPermissionsQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListPermissionsQuery(), ct)))
             .RequirePermission("role.read")
             .WithTags("Identity - Roles");
 
         var roles = app.MapGroup("/api/roles").WithTags("Identity - Roles");
         roles.MapGet("/", async (ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new ListRolesQuery(), ct)))
+            TypedResults.Ok(await sender.Send(new ListRolesQuery(), ct)))
             .RequirePermission("role.read");
 
         roles.MapPost("/", async (CreateRoleCommand command, ISender sender, CancellationToken ct) =>
         {
             var role = await sender.Send(command, ct);
-            return Results.Created($"/api/roles/{role.Id}", role);
+            return TypedResults.Created($"/api/roles/{role.Id}", role);
         }).RequirePermission("role.manage");
 
         roles.MapPut("/{id:guid}", async (Guid id, RoleRequest request, ISender sender, CancellationToken ct) =>
-            Results.Ok(await sender.Send(new UpdateRolePermissionsCommand(id, request.Name, request.Permissions), ct)))
+            TypedResults.Ok(await sender.Send(new UpdateRolePermissionsCommand(id, request.Name, request.Permissions), ct)))
             .RequirePermission("role.manage");
 
         roles.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteRoleCommand(id), ct);
-            return Results.NoContent();
+            return TypedResults.NoContent();
         }).RequirePermission("role.manage");
     }
 }
