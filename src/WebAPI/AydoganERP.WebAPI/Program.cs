@@ -1,6 +1,7 @@
 using System.Text;
 using AydoganERP.WebAPI.Extensions;
 using AydoganERP.WebAPI.Middleware;
+using AydoganERP.WebAPI.Observability;
 using AydoganERP.WebAPI.Services;
 using BuildingBlocks.Application.Common.Behaviours;
 using BuildingBlocks.Application.Common.Interfaces;
@@ -80,6 +81,7 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddAydoganObservability(builder.Configuration);
 builder.Services.AddCarter();
 
 // Modules (Application + Infrastructure)
@@ -168,7 +170,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<TenantResolutionMiddleware>();
 
-app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" })).AllowAnonymous();
+app.MapAydoganHealthEndpoints();
 app.MapCarter();
 
 await app.InitializeInfrastructureAsync();
