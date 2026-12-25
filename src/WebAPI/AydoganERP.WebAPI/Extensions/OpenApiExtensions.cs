@@ -1,4 +1,5 @@
 using AydoganERP.WebAPI.OpenApi;
+using BuildingBlocks.Infrastructure.Idempotency;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi.Any;
@@ -16,6 +17,7 @@ public static class OpenApiExtensions
         {
             options.AddDocumentTransformer<AydoganOpenApiDocumentTransformer>();
             options.AddOperationTransformer<AydoganSecurityOperationTransformer>();
+            options.AddOperationTransformer<AydoganIdempotencyOperationTransformer>();
         });
 
         return services;
@@ -46,7 +48,10 @@ public static class OpenApiExtensions
                 "AydoganERP çok kiracılı (multi-tenant) Modüler Monolit ERP API dokümantasyonu ve etkileşimli geliştirici kılavuzu.\n\n" +
                 "**Kimlik Doğrulama (JWT Bearer):** Varsayılan güvenlik politikası (FallbackPolicy) gereği anonim olarak işaretlenmeyen tüm uç noktalar `Authorization: Bearer <token>` başlığı gerektirir. " +
                 "Önce `POST /api/identity/login` ile kullanıcı token'ı alınır; ardından `POST /api/identity/token` ile seçilen kiracı ve şirket için erişim token'ı üretilir.\n\n" +
-                "**Kiracı ve Şirket Çözümleme:** `TenantResolutionMiddleware` yalnızca imzalı JWT içindeki `tenant_id` ve `company_id` taleplerini (claims) kullanır; istemci tarafından gönderilen kiracı başlıkları (headers) dikkate alınmaz."
+                "**Kiracı ve Şirket Çözümleme:** `TenantResolutionMiddleware` yalnızca imzalı JWT içindeki `tenant_id` ve `company_id` taleplerini (claims) kullanır; istemci tarafından gönderilen kiracı başlıkları (headers) dikkate alınmaz.\n\n" +
+                "**Idempotency-Key (Mükerrer İşlem Koruması):** `POST` ve `PATCH` isteklerinde her kullanıcı aksiyonu için tekil bir UUID (`crypto.randomUUID()`) üretilip `Idempotency-Key` başlığıyla gönderilmelidir. " +
+                "Aynı anahtar ve aynı gövdeyle yapılan tekrarlarda işlem ikinci kez çalıştırılmaz, kayıtlı yanıt `Idempotency-Replayed: true` başlığıyla döner. " +
+                "Aynı anahtar farklı gövdeyle gönderilirse `422 Unprocessable Entity`, eşzamanlı işlem sürüyorsa `409 Conflict` (`Retry-After: 1`) döner; `5xx` hatalarda kilit kaldırıldığı için aynı anahtarla güvenle yeniden denenebilir."
         };
 
         document.Components ??= new OpenApiComponents();
@@ -115,6 +120,55 @@ internal sealed class AydoganSecurityOperationTransformer : IOpenApiOperationTra
         {
             operation.Security.Add(OpenApiExtensions.CreateBearerRequirement());
         }
+
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class AydoganIdempotencyOperationTransformer : IOpenApiOperationTransformer
+{
+    public Task TransformAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        var method = context.Description.HttpMethod;
+        if (!string.Equals(method, HttpMethods.Post, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(method, HttpMethods.Patch, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.CompletedTask;
+        }
+
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata
+            .OfType<IIdempotencyMetadata>()
+            .LastOrDefault();
+
+        if (metadata?.Disabled == true)
+        {
+            return Task.CompletedTask;
+        }
+
+        operation.Parameters ??= [];
+        if (operation.Parameters.Any(p =>
+            p.In == ParameterLocation.Header
+            && string.Equals(p.Name, IdempotencyHeaders.Key, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Task.CompletedTask;
+        }
+
+        operation.Parameters.Add(new OpenApiParameter
+        {
+            Name = IdempotencyHeaders.Key,
+            In = ParameterLocation.Header,
+            Required = metadata?.Required ?? false,
+            Description = "Mükerrer işlem koruması için tekil anahtar (önerilen: UUID v4). Örnek: `550e8400-e29b-41d4-a716-446655440000`",
+            Schema = new OpenApiSchema
+            {
+                Type = "string",
+                MaxLength = 128,
+                Pattern = "^[A-Za-z0-9\\-_.:]{1,128}$"
+            }
+        });
 
         return Task.CompletedTask;
     }

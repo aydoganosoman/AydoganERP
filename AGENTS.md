@@ -29,6 +29,10 @@ Detailed binding rules are split into focused documents (all `.md` files must st
 - **Messaging (Transactional Outbox & Inbox):** [docs/rules/messaging-outbox-inbox.md](docs/rules/messaging-outbox-inbox.md)
   - Never call `IPublishEndpoint.Publish(...)` directly; always persist to `OutboxMessages` in the same DB transaction.
   - Every `IConsumer<T>` must wrap execution in `db.TryExecuteInboxAsync(...)`.
+- **HTTP Idempotency-Key:** [docs/rules/http-idempotency.md](docs/rules/http-idempotency.md)
+  - All new side-effecting `POST`/`PATCH` endpoints must support `Idempotency-Key` via `IdempotencyMiddleware`; critical financial, monetary, and stock-mutating `POST` endpoints must chain `.RequireIdempotencyKey()`.
+  - Only stateless/read-like `POST` endpoints may opt out via `.DisableIdempotency()`.
+  - Clients must send a unique `Idempotency-Key` (UUID v4) per user action and reuse it on retries.
 - **Multi-Tenant Architecture & RLS:** [architecture.md](architecture.md)
 - **Markdown Documentation Rule:** Keep every `.md` file at or under **200 lines**. When a document grows beyond 200 lines, split it into focused files under `docs/` and link them from an index `.md` file.
 

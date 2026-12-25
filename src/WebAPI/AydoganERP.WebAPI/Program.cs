@@ -7,6 +7,7 @@ using BuildingBlocks.Application.Common.Behaviours;
 using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Security;
 using BuildingBlocks.Infrastructure.Services;
@@ -76,6 +77,7 @@ FluentValidation.ValidatorOptions.Global.DisplayNameResolver = AydoganERP.WebAPI
 builder.Services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 builder.Services.AddMinioStorage(builder.Configuration);
 builder.Services.AddMessagingRetention(builder.Configuration);
+builder.Services.AddIdempotency(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ITenantContext, TenantContext>();
@@ -169,6 +171,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<IdempotencyMiddleware>();
 
 app.MapAydoganHealthEndpoints();
 app.MapCarter();
