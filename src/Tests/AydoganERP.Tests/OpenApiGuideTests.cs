@@ -30,6 +30,8 @@ public class OpenApiGuideTests
         Assert.Contains("/health", html);
         Assert.Contains("/api/identity/login", html);
         Assert.Contains("/api/identity/token", html);
+        Assert.Contains("Idempotency-Key", html);
+        Assert.Contains("Idempotency-Replayed", html);
         Assert.Contains("sessionStorage", html);
         Assert.Contains("Authorization", html);
         Assert.DoesNotContain("<script src=\"http", html, StringComparison.OrdinalIgnoreCase);
@@ -81,6 +83,7 @@ public class OpenApiGuideTests
         app.MapAydoganOpenApi();
         app.MapGet("/health", () => Results.Ok(new { Status = "Healthy" })).AllowAnonymous();
         app.MapGet("/api/protected-sample", () => Results.Ok());
+        app.MapPost("/api/protected-sample", () => Results.Ok());
 
         await app.StartAsync();
         var client = app.GetTestClient();
@@ -111,6 +114,11 @@ public class OpenApiGuideTests
         Assert.True(healthPath.GetProperty("get").GetProperty("x-anonymous").GetBoolean());
         Assert.True(paths.TryGetProperty("/api/protected-sample", out var protectedPath));
         Assert.True(protectedPath.GetProperty("get").TryGetProperty("security", out _));
+        Assert.False(protectedPath.GetProperty("get").TryGetProperty("parameters", out _));
+        Assert.True(protectedPath.GetProperty("post").TryGetProperty("parameters", out var postParams));
+        Assert.Contains(postParams.EnumerateArray(), p =>
+            p.GetProperty("name").GetString() == "Idempotency-Key"
+            && p.GetProperty("in").GetString() == "header");
 
         var protectedResponse = await client.GetAsync("/api/protected-sample");
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);

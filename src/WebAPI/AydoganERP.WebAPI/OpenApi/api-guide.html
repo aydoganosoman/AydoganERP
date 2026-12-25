@@ -1386,6 +1386,15 @@
               <h3>3. Etkileşimli Test (İstek Gönder)</h3>
               <p>Sol menüden bir uç nokta seçin, yol/sorgu parametrelerini ve otomatik oluşturulan JSON gövdesini düzenleyin; <strong>İstek Gönder</strong> ile canlı yanıtı ve süreyi inceleyin.</p>
             </div>
+            <div class="guide-box">
+              <h3>4. Idempotency-Key (Mükerrer İşlem Koruması)</h3>
+              <ul>
+                <li><code>POST</code> ve <code>PATCH</code> isteklerinde (özellikle fatura, stok, tahsilat/ödeme) her kullanıcı aksiyonu için tekil bir UUID (<code>crypto.randomUUID()</code>) üretip <code>Idempotency-Key</code> header'ı ile gönderin; retry sırasında aynı key'i koruyun.</li>
+                <li>Aynı key + aynı gövde tekrarında işlem 2. kez çalışmaz; yanıt <code>Idempotency-Replayed: true</code> header'ı ile döner.</li>
+                <li>Farklı gövdeyle aynı key → <code>422</code>, eşzamanlı işlem → <code>409 Conflict</code>, <code>5xx</code> hatada kilit açılır ve güvenle yeniden denenebilir.</li>
+                <li>Zorunlu uç noktalarda header eksikse <code>400 Bad Request</code> döner.</li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Storage;
 using CompanySettings.Infrastructure.Data;
 using Customers.Infrastructure.Data;
@@ -52,6 +53,7 @@ public static class DatabaseMigrationExtensions
             Migrate<FinanceDbContext>(services, appMigrationsConnection);
             Migrate<SharedDbContext>(services, appMigrationsConnection);
             Migrate<EInvoiceDbContext>(services, appMigrationsConnection);
+            Migrate<IdempotencyDbContext>(services, appMigrationsConnection);
         }
 
         // RLS does not apply to superusers or BYPASSRLS roles, so refuse to serve requests with one.
