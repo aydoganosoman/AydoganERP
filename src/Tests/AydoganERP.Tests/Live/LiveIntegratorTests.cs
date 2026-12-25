@@ -2,6 +2,7 @@ using System.Text.Json;
 using AydoganERP.Tests.EInvoice;
 using EInvoice.Abstractions;
 using Finance.Contracts;
+using EInvoice.Integrators.AydoganGateway;
 using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Microsoft.Extensions.Configuration;
@@ -53,6 +54,14 @@ public class LiveIntegratorTests
 
     [Fact]
     public Task Bien_TestAccount_ReadsItsRegistryEntryAndInboxes() => RunAsync("Bien");
+
+    [Fact]
+    public Task AydoganGateway_MySoftAccount_ReadsRegistryAndInboxes() =>
+        RunGatewayAsync("AydoganGateway (MySoft)", "AYDOGAN_GATEWAY_MYSOFT_KEY", "AydoganGatewayMySoft");
+
+    [Fact]
+    public Task AydoganGateway_BienAccount_ReadsRegistryAndInboxes() =>
+        RunGatewayAsync("AydoganGateway (Bien)", "AYDOGAN_GATEWAY_BIEN_KEY", "AydoganGatewayBien");
 
     /// <summary>Bien checks our UBL against GİB's schema and rules without recording anything.</summary>
     [Fact]
@@ -372,6 +381,65 @@ public class LiveIntegratorTests
         }
     }
 
+    private async Task RunGatewayAsync(string label, string envKeyName, string settingsSectionName)
+    {
+        if (Environment.GetEnvironmentVariable("AYDOGAN_LIVE") != "1")
+        {
+            _output.WriteLine($"{label}: AYDOGAN_LIVE=1 not set; skipped.");
+            return;
+        }
+
+        var section = Settings()?.GetSection(settingsSectionName);
+        var apiKey = Environment.GetEnvironmentVariable(envKeyName)
+            ?? section?["ApiKey"]
+            ?? section?["Password"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            _output.WriteLine($"{label}: {envKeyName} not set and no key in {SettingsPath}; skipped.");
+            return;
+        }
+
+        var url = section?["Url"];
+        var integrator = Create("AydoganGateway", url);
+        var account = new EInvoiceCredentials("aydogangateway", "api-key", apiKey, null, true);
+        var taxNumber = section?["TaxNumber"];
+        if (string.IsNullOrWhiteSpace(taxNumber))
+        {
+            taxNumber = "1700318993"; // Bien Teknoloji public test VKN
+        }
+
+        _output.WriteLine($"{label}: test environment {url ?? "(default test url)"}");
+
+        var taxpayer = await integrator.FindTaxpayerAsync(account, taxNumber, CancellationToken.None);
+        _output.WriteLine(taxpayer is null
+            ? $"Registry: {taxNumber} is not an e-invoice taxpayer."
+            : $"Registry: {taxpayer.Name}, invoice aliases: {taxpayer.Aliases.Count}, despatch aliases: {taxpayer.DespatchAliases?.Count.ToString() ?? "n/a"}");
+
+        var now = DateTime.UtcNow;
+        var query = new InboxQuery(now.AddDays(-30), now, null);
+
+        var invoices = await integrator.ListInboxAsync(account, query, CancellationToken.None);
+        _output.WriteLine($"Invoice inbox, last 30 days: {invoices.Items.Count} (more pages: {invoices.NextCursor is not null})");
+        foreach (var item in invoices.Items.Take(5))
+        {
+            _output.WriteLine($"  {item.DocumentNumber} {item.IssueDate} {item.SenderName} {item.PayableAmount} {item.Currency} {item.Status.State}");
+        }
+
+        try
+        {
+            var despatches = await integrator.ListDespatchInboxAsync(account, query, CancellationToken.None);
+            _output.WriteLine($"Despatch inbox, last 30 days: {despatches.Items.Count} (more pages: {despatches.NextCursor is not null})");
+            foreach (var item in despatches.Items.Take(5))
+            {
+                _output.WriteLine($"  {item.DocumentNumber} {item.IssueDate} {item.SenderName} {item.State} ({item.ProviderStatus})");
+            }
+        }
+        catch (Exception exception) when (exception is IntegratorRejectedException or IntegratorUnavailableException)
+        {
+            _output.WriteLine($"Despatch inbox could not be read: {exception.Message}");
+        }
+    }
+
     private static IConfiguration? Settings() =>
         Environment.GetEnvironmentVariable("AYDOGAN_LIVE") == "1" && File.Exists(SettingsPath)
             ? new ConfigurationBuilder().AddJsonFile(SettingsPath, optional: true).Build()
@@ -390,6 +458,10 @@ public class LiveIntegratorTests
         if (provider == "Bien")
         {
             services.AddBienIntegrator(configuration);
+        }
+        else if (provider == "AydoganGateway")
+        {
+            services.AddAydoganGatewayIntegrator(configuration);
         }
         else
         {
