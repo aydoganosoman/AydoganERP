@@ -8,7 +8,7 @@ namespace TenantManagement.Application.Features.Companies.Commands.SaveEInvoiceS
 /// <summary>Leave Password empty on an update to keep the stored one.</summary>
 public record SaveEInvoiceSettingsCommand(
     EInvoiceProvider Provider,
-    string Username,
+    string? Username,
     string? Password,
     string? ConnectorGuid,
     bool IsTestMode,

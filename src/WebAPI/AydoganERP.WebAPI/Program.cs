@@ -22,6 +22,7 @@ using Customers.Infrastructure;
 using EInvoice.Application;
 using EInvoice.Application.Behaviours;
 using EInvoice.Infrastructure;
+using EInvoice.Integrators.AydoganGateway;
 using EInvoice.Integrators.Bien;
 using EInvoice.Integrators.MySoft;
 using Finance.Application;
@@ -98,7 +99,8 @@ builder.Services
     .AddSharedApplication().AddSharedInfrastructure(builder.Configuration)
     .AddEInvoiceApplication().AddEInvoiceInfrastructure(builder.Configuration)
     .AddMySoftIntegrator(builder.Configuration)
-    .AddBienIntegrator(builder.Configuration);
+    .AddBienIntegrator(builder.Configuration)
+    .AddAydoganGatewayIntegrator(builder.Configuration);
 
 // MassTransit + RabbitMQ. Publish confirms ensure the outbox marks a message processed only after broker acceptance.
 var rabbitMq = builder.Configuration.GetSection("RabbitMq");
