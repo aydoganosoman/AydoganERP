@@ -43,7 +43,7 @@ public class ExportInvoicesQueryHandler : IQueryHandler<ExportInvoicesQuery, Exp
         }
 
         var invoices = await InvoiceList.Order(query).ToListAsync(cancellationToken);
-        var rows = await InvoiceList.ToSummariesAsync(_eDocuments, _classifications, invoices, cancellationToken);
+        var rows = await InvoiceList.ToSummariesAsync(_db, _eDocuments, _classifications, invoices, cancellationToken);
         var today = TurkeyTime.FromUtc(_time.GetUtcNow().UtcDateTime);
         return new ExportFile(CsvExport.Write(rows, InvoiceList.CsvColumns), CsvExport.ContentType,
             $"faturalar-{today:yyyyMMdd-HHmm}.csv");

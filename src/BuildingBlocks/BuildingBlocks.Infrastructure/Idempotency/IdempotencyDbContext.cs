@@ -23,7 +23,7 @@ public sealed class IdempotencyDbContext : DbContext
             entity.ToTable("idempotency_records", Schema);
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
-            entity.Property(e => e.ScopeKey).HasMaxLength(120).IsRequired();
+            entity.Property(e => e.ScopeKey).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Method).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Path).HasMaxLength(300).IsRequired();
             entity.Property(e => e.IdempotencyKey).HasMaxLength(128).IsRequired();

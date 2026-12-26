@@ -27,8 +27,8 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             .WithTags("Finance - Financial Accounts");
 
         group.MapGet("/", async (FinancialAccountType? accountType, string? currency, bool? isActive, string? q,
-                ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q), ct)))
+                Guid? branchId, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q, branchId), ct)))
             .RequirePermission("finance.accounts.read")
             .WithSummary("Kasa ve banka hesaplarını listele")
             .WithDescription("Finansal hesapları (kasa, banka, POS vb.) güncel bakiyeleriyle listeler. Hesap türü (`accountType`), para birimi, aktiflik ve arama metni (`q`) ile filtrelenebilir.");

@@ -39,9 +39,10 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
                 bool includeReversed = false,
                 string? q = null,
                 int page = 1,
-                int pageSize = 20) =>
+                int pageSize = 20,
+                Guid? branchId = null) =>
             TypedResults.Ok(await sender.Send(
-                new ListTransactionsQuery(transactionType, accountId, customerId, currency, from, to, includeReversed, q, page, pageSize),
+                new ListTransactionsQuery(transactionType, accountId, customerId, currency, from, to, includeReversed, q, page, pageSize, branchId),
                 ct)))
             .RequirePermission("finance.transactions.read")
             .WithSummary("Finansal hareketleri listele")

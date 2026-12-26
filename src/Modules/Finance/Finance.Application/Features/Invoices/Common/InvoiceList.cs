@@ -84,7 +84,7 @@ public static class InvoiceList
     public static IOrderedQueryable<Invoice> Order(IQueryable<Invoice> query) =>
         query.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.DocumentNumber).ThenByDescending(i => i.Id);
 
-    public static async Task<IReadOnlyList<InvoiceSummaryDto>> ToSummariesAsync(IEDocumentStates? eDocuments,
+    public static async Task<IReadOnlyList<InvoiceSummaryDto>> ToSummariesAsync(IFinanceDbContext db, IEDocumentStates? eDocuments,
         IClassificationDirectory? classifications, IReadOnlyList<Invoice> invoices, CancellationToken cancellationToken)
     {
         var labeler = await Classifications.LabelerAsync(classifications,
@@ -96,7 +96,23 @@ public static class InvoiceList
             ? new Dictionary<Guid, EDocumentState>()
             : (await eDocuments.GetAsync(candidates, cancellationToken)).ToDictionary(s => s.DocumentId);
 
-        return invoices.Select(i => InvoiceSummaryDto.From(i, states.GetValueOrDefault(i.Id), labeler)).ToList();
+        var branchIds = invoices.Select(i => i.BranchId).Distinct().ToList();
+        var branches = branchIds.Count == 0
+            ? new Dictionary<Guid, (string Code, string Name)>()
+            : await db.BranchSnapshots.AsNoTracking()
+                .Where(b => branchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id, b => (b.Code, b.Name), cancellationToken);
+
+        return invoices.Select(i =>
+        {
+            var hasBranch = branches.TryGetValue(i.BranchId, out var branch);
+            return InvoiceSummaryDto.From(
+                i,
+                states.GetValueOrDefault(i.Id),
+                labeler,
+                hasBranch ? branch.Code : null,
+                hasBranch ? branch.Name : null);
+        }).ToList();
     }
 
     private static async Task<IQueryable<Invoice>> FilterByEDocumentAsync(IQueryable<Invoice> query, IEDocumentStates? eDocuments,

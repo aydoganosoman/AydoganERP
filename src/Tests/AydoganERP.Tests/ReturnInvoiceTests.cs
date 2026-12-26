@@ -80,6 +80,47 @@ public class ReturnInvoiceTests
         Assert.Equal("Satıştan İade", directionColumn.Value(InvoiceSummaryDto.From(CreateInvoice(InvoiceType.Incoming, InvoiceKind.Return, "4"))));
     }
 
+    [Fact]
+    public async Task InvoiceList_PopulatesBranchSnapshotLabels_AndFiltersByBranchId()
+    {
+        var tenant = new StubTenantContext();
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+        var options = new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new FinanceDbContext(options, tenant);
+
+        db.BranchSnapshots.AddRange(
+            new Finance.Domain.Entities.BranchSnapshot(branchA, tenant.TenantId!.Value, tenant.CompanyId!.Value, "MERKEZ", "Merkez Şube", true, true, 1, DateTime.UtcNow),
+            new Finance.Domain.Entities.BranchSnapshot(branchB, tenant.TenantId!.Value, tenant.CompanyId!.Value, "ANK-01", "Ankara Şube", false, true, 1, DateTime.UtcNow));
+
+        tenant.SetBranch(branchA);
+        var invA = CreateInvoice(InvoiceType.Outgoing, InvoiceKind.Sale, "MRK001");
+        db.Invoices.Add(invA);
+        await db.SaveChangesAsync();
+
+        tenant.SetBranch(branchB);
+        var invB = CreateInvoice(InvoiceType.Outgoing, InvoiceKind.Sale, "ANK001");
+        db.Invoices.Add(invB);
+        await db.SaveChangesAsync();
+
+        tenant.SetAllBranchesScope();
+        var filtered = await (await InvoiceList.FilterAsync(db, null, new InvoiceListFilter(BranchId: branchB), CancellationToken.None)).ToListAsync();
+        Assert.Single(filtered);
+        Assert.Equal(invB.Id, filtered[0].Id);
+
+        var allInvoices = await db.Invoices.AsNoTracking().OrderBy(i => i.DocumentNumber).ToListAsync();
+        var summaries = await InvoiceList.ToSummariesAsync(db, null, null, allInvoices, CancellationToken.None);
+        var summaryA = summaries.Single(s => s.Id == invA.Id);
+        var summaryB = summaries.Single(s => s.Id == invB.Id);
+
+        Assert.Equal("MERKEZ", summaryA.BranchCode);
+        Assert.Equal("Merkez Şube", summaryA.BranchName);
+        Assert.Equal("ANK-01", summaryB.BranchCode);
+        Assert.Equal("Ankara Şube", summaryB.BranchName);
+    }
+
     private static Invoice CreateInvoice(InvoiceType type, InvoiceKind kind, string number)
     {
         var header = new InvoiceHeader(
