@@ -3,10 +3,10 @@ using BuildingBlocks.Application.Messaging;
 using EInvoice.Application.Abstractions;
 using EInvoice.Application.Features.Dashboard.Dtos;
 using EInvoice.Domain;
-using Finance.Contracts;
-using Microsoft.EntityFrameworkCore;
 using EInvoice.Domain.Enums;
+using Finance.Contracts;
 using Finance.Contracts.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace EInvoice.Application.Features.Dashboard.Queries.GetDashboardSummary;
 
@@ -123,6 +123,7 @@ public class GetDashboardSummaryQueryHandler : IQueryHandler<GetDashboardSummary
         PeriodTotalsDto? sales = null;
         PeriodTotalsDto? purchases = null;
         IReadOnlyList<MonthlyCountsDto> monthly = [];
+        FinanceCashOverview? cashOverview = null;
 
         if (seesFinance)
         {
@@ -131,6 +132,7 @@ public class GetDashboardSummaryQueryHandler : IQueryHandler<GetDashboardSummary
             drafts = finance.DraftSalesInvoices;
             sales = ToDto(finance.ThisMonthSales);
             purchases = ToDto(finance.ThisMonthPurchases);
+            cashOverview = finance.CashOverview;
             monthly = finance
                 .Monthly.Select(m => new MonthlyCountsDto(m.Month, m.SalesInvoices, m.PurchaseInvoices, m.OutgoingDespatches))
                 .ToList();
@@ -168,7 +170,8 @@ public class GetDashboardSummaryQueryHandler : IQueryHandler<GetDashboardSummary
             sales,
             purchases,
             monthly,
-            recent.OrderByDescending(d => d.Date).ToList()
+            recent.OrderByDescending(d => d.Date).ToList(),
+            cashOverview
         );
     }
 

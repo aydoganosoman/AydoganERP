@@ -16,9 +16,7 @@ public sealed class ListCheckNotesQueryHandler : IQueryHandler<ListCheckNotesQue
         _db = db;
     }
 
-    public async Task<PagedResult<CheckNoteDto>> Handle(
-        ListCheckNotesQuery request,
-        CancellationToken cancellationToken)
+    public async Task<PagedResult<CheckNoteDto>> Handle(ListCheckNotesQuery request, CancellationToken cancellationToken)
     {
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
@@ -71,7 +69,8 @@ public sealed class ListCheckNotesQueryHandler : IQueryHandler<ListCheckNotesQue
                 || (c.PortfolioNumber != null && c.PortfolioNumber.ToLower().Contains(term))
                 || (c.BankName != null && c.BankName.ToLower().Contains(term))
                 || (c.DrawerName != null && c.DrawerName.ToLower().Contains(term))
-                || (c.Notes != null && c.Notes.ToLower().Contains(term)));
+                || (c.Notes != null && c.Notes.ToLower().Contains(term))
+            );
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -82,10 +81,6 @@ public sealed class ListCheckNotesQueryHandler : IQueryHandler<ListCheckNotesQue
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return new PagedResult<CheckNoteDto>(
-            items.Select(CheckNoteDto.From).ToList(),
-            total,
-            page,
-            pageSize);
+        return new PagedResult<CheckNoteDto>(items.Select(CheckNoteDto.From).ToList(), page, pageSize, total);
     }
 }

@@ -3,8 +3,8 @@ using BuildingBlocks.Application.Messaging;
 using Finance.Application.Abstractions;
 using Finance.Application.Features.Transactions.Dtos;
 using Finance.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 using Finance.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Application.Features.Transactions.Queries.ListTransactions;
 
@@ -19,7 +19,8 @@ public sealed class ListTransactionsQueryHandler : IQueryHandler<ListTransaction
 
     public async Task<PagedResult<FinancialTransactionDto>> Handle(
         ListTransactionsQuery request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
@@ -71,7 +72,8 @@ public sealed class ListTransactionsQueryHandler : IQueryHandler<ListTransaction
                 (t.DocumentNumber != null && t.DocumentNumber.ToLower().Contains(term))
                 || (t.Description != null && t.Description.ToLower().Contains(term))
                 || (t.ExternalReference != null && t.ExternalReference.ToLower().Contains(term))
-                || (t.ApprovalCode != null && t.ApprovalCode.ToLower().Contains(term)));
+                || (t.ApprovalCode != null && t.ApprovalCode.ToLower().Contains(term))
+            );
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -84,8 +86,9 @@ public sealed class ListTransactionsQueryHandler : IQueryHandler<ListTransaction
 
         return new PagedResult<FinancialTransactionDto>(
             items.Select(FinancialTransactionDto.From).ToList(),
-            total,
             page,
-            pageSize);
+            pageSize,
+            total
+        );
     }
 }
