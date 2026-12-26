@@ -27,11 +27,12 @@ public sealed class BranchAccessAndTokenTests
         await db.SaveChangesAsync();
 
         var tokenService = new RecordingJwtTokenService();
-        var handler = new ExchangeTenantTokenCommandHandler(
+        var issuer = new TenantTokenIssuer(
             db,
             tokenService,
             new StubTenantDirectory(companyId),
             new StubBranchDirectory([merkez, istanbul]));
+        var handler = new ExchangeTenantTokenCommandHandler(db, issuer);
 
         // Default exchange picks MERKEZ while keeping CanAccessAllBranches = true.
         var defaultRes = await handler.Handle(new ExchangeTenantTokenCommand(userId, tenantId, companyId), CancellationToken.None);
@@ -66,11 +67,12 @@ public sealed class BranchAccessAndTokenTests
         db.UserRoles.Add(new UserRole(userId, role.Id, tenantId, companyId, branchB.Id));
         await db.SaveChangesAsync();
 
-        var handler = new ExchangeTenantTokenCommandHandler(
+        var issuer = new TenantTokenIssuer(
             db,
             new RecordingJwtTokenService(),
             new StubTenantDirectory(companyId),
             new StubBranchDirectory([branchA, branchB]));
+        var handler = new ExchangeTenantTokenCommandHandler(db, issuer);
 
         // Default exchange picks the user's only assigned branch (branchB).
         var ok = await handler.Handle(new ExchangeTenantTokenCommand(userId, tenantId, companyId), CancellationToken.None);
@@ -154,6 +156,10 @@ public sealed class BranchAccessAndTokenTests
 
     private sealed class RecordingJwtTokenService : IJwtTokenService
     {
+        public TimeSpan UserTokenLifetime => TimeSpan.FromMinutes(60);
+        public TimeSpan TenantTokenLifetime => TimeSpan.FromMinutes(60);
+        public TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(14);
+
         public Guid? LastBranchId { get; private set; }
         public bool LastIsAllBranchesScope { get; private set; }
         public bool LastCanAccessAllBranches { get; private set; }

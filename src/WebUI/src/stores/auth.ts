@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import api from '@/lib/axios';
@@ -24,6 +25,7 @@ export interface AuthUser {
 
 export const useAuthStore = defineStore('auth', () => {
     const userToken = ref<string | null>(localStorage.getItem('userToken'));
+    const refreshToken = ref<string | null>(localStorage.getItem('refreshToken'));
     const tenantToken = ref<string | null>(localStorage.getItem('tenantToken'));
     const user = ref<AuthUser | null>(JSON.parse(localStorage.getItem('user') || 'null'));
     const tenantMemberships = ref<TenantMembership[]>(JSON.parse(localStorage.getItem('tenantMemberships') || '[]'));
@@ -41,27 +43,13 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.getItem('licenseRemainingDays') !== null ? Number(localStorage.getItem('licenseRemainingDays')) : null
     );
 
+    let inFlightRefresh: Promise<boolean> | null = null;
+
     const isAuthenticated = computed(() => !!tenantToken.value);
     const isUserAuthenticated = computed(() => !!userToken.value);
     const isGlobalSuperAdmin = computed(() => isUserAuthenticated.value && !!user.value?.isGlobalSuperAdmin);
 
-    async function login(email: string, password: string) {
-        const { data } = await api.post('/identity/login', { email, password });
-        userToken.value = data.userToken;
-        user.value = { userId: data.userId, email: data.email, isGlobalSuperAdmin: data.isGlobalSuperAdmin };
-        tenantMemberships.value = data.tenantMemberships;
-
-        localStorage.setItem('userToken', data.userToken);
-        localStorage.setItem('user', JSON.stringify(user.value));
-        localStorage.setItem('tenantMemberships', JSON.stringify(data.tenantMemberships));
-
-        return data;
-    }
-
-    async function exchangeToken(tenantId: string, companyId?: string) {
-        // Always exchange the user token: a tenant token belongs to the tenant being left.
-        const headers = userToken.value ? { Authorization: `Bearer ${userToken.value}` } : undefined;
-        const { data } = await api.post('/identity/token', { tenantId, companyId }, { headers });
+    function applyTenantAccess(data: any) {
         tenantToken.value = data.accessToken;
         currentTenantId.value = data.tenantId;
         currentTenantName.value = data.tenantName;
@@ -90,8 +78,85 @@ export const useAuthStore = defineStore('auth', () => {
         if (data.remainingDays !== null && data.remainingDays !== undefined)
             localStorage.setItem('licenseRemainingDays', String(data.remainingDays));
         else localStorage.removeItem('licenseRemainingDays');
+    }
+
+    async function login(email: string, password: string) {
+        const { data } = await api.post('/identity/login', { email, password });
+        userToken.value = data.userToken;
+        refreshToken.value = data.refreshToken ?? null;
+        user.value = { userId: data.userId, email: data.email, isGlobalSuperAdmin: data.isGlobalSuperAdmin };
+        tenantMemberships.value = data.tenantMemberships;
+
+        localStorage.setItem('userToken', data.userToken);
+        if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+        else localStorage.removeItem('refreshToken');
+        localStorage.setItem('user', JSON.stringify(user.value));
+        localStorage.setItem('tenantMemberships', JSON.stringify(data.tenantMemberships));
 
         return data;
+    }
+
+    async function exchangeToken(tenantId: string, companyId?: string) {
+        // Always exchange the user token: a tenant token belongs to the tenant being left.
+        const headers = userToken.value ? { Authorization: `Bearer ${userToken.value}` } : undefined;
+        const { data } = await api.post('/identity/token', { tenantId, companyId }, { headers });
+        applyTenantAccess(data);
+        return data;
+    }
+
+    /** Deduplicated refresh using raw axios so it bypasses the 401 interceptor. */
+    async function refreshSession(): Promise<boolean> {
+        if (!refreshToken.value) return false;
+        if (inFlightRefresh) return inFlightRefresh;
+
+        const hadTenantId = currentTenantId.value;
+        const hadCompanyId = currentCompanyId.value;
+        const tokenToUse = refreshToken.value;
+
+        inFlightRefresh = axios
+            .post('/api/identity/refresh', {
+                refreshToken: tokenToUse,
+                tenantId: hadTenantId || undefined,
+                companyId: hadCompanyId || undefined
+            })
+            .then(({ data }) => {
+                userToken.value = data.userToken;
+                refreshToken.value = data.refreshToken ?? null;
+                user.value = { userId: data.userId, email: data.email, isGlobalSuperAdmin: data.isGlobalSuperAdmin };
+                tenantMemberships.value = data.tenantMemberships ?? [];
+
+                localStorage.setItem('userToken', data.userToken);
+                if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+                else localStorage.removeItem('refreshToken');
+                localStorage.setItem('user', JSON.stringify(user.value));
+                localStorage.setItem('tenantMemberships', JSON.stringify(tenantMemberships.value));
+
+                if (data.tenantAccess) {
+                    applyTenantAccess(data.tenantAccess);
+                } else if (
+                    hadTenantId &&
+                    (data.tenantDenialCode === 'tenant_suspended' || data.tenantDenialCode === 'tenant_license_expired')
+                ) {
+                    leaveTenant();
+                    const err: any = new Error(data.tenantDenialMessage || 'Tenant access blocked');
+                    err.code = data.tenantDenialCode;
+                    err.tenantBlocked = true;
+                    throw err;
+                } else if (hadTenantId && data.tenantDenialCode === 'tenant_access_revoked') {
+                    leaveTenant();
+                    const err: any = new Error(data.tenantDenialMessage || 'Tenant access revoked');
+                    err.code = data.tenantDenialCode;
+                    err.tenantBlocked = true;
+                    throw err;
+                }
+
+                return true;
+            })
+            .finally(() => {
+                inFlightRefresh = null;
+            });
+
+        return inFlightRefresh;
     }
 
     /** Reloads the memberships, so a tenant granted since login can be chosen without signing in again. */
@@ -145,7 +210,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     function logout() {
+        const currentRefresh = refreshToken.value;
+
         userToken.value = null;
+        refreshToken.value = null;
         tenantToken.value = null;
         user.value = null;
         tenantMemberships.value = [];
@@ -162,6 +230,7 @@ export const useAuthStore = defineStore('auth', () => {
         licenseRemainingDays.value = null;
 
         localStorage.removeItem('userToken');
+        localStorage.removeItem('refreshToken');
         localStorage.removeItem('tenantToken');
         localStorage.removeItem('user');
         localStorage.removeItem('tenantMemberships');
@@ -175,10 +244,15 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem('features');
         localStorage.removeItem('licenseStatus');
         localStorage.removeItem('licenseRemainingDays');
+
+        if (currentRefresh) {
+            axios.post('/api/identity/logout', { refreshToken: currentRefresh }).catch(() => undefined);
+        }
     }
 
     return {
         userToken,
+        refreshToken,
         tenantToken,
         user,
         tenantMemberships,
@@ -197,6 +271,7 @@ export const useAuthStore = defineStore('auth', () => {
         isGlobalSuperAdmin,
         login,
         exchangeToken,
+        refreshSession,
         refreshMemberships,
         hasPermission,
         hasFeature,

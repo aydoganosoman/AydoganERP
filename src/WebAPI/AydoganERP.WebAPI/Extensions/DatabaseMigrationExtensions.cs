@@ -46,6 +46,7 @@ public static partial class DatabaseMigrationExtensions
         var appMigrationsConnection =
             app.Configuration.GetConnectionString("AppDbMigrations")
             ?? throw new InvalidOperationException("ConnectionStrings:AppDbMigrations is not configured.");
+        var masterRuntimeConnection = app.Configuration.GetConnectionString("MasterDb") ?? string.Empty;
         var appRuntimeConnection = app.Configuration.GetConnectionString("AppDb") ?? string.Empty;
 
         using (var scope = app.Services.CreateScope())
@@ -75,6 +76,11 @@ public static partial class DatabaseMigrationExtensions
         }
 
         await BranchSnapshotBackfill.RunAsync(masterMigrationsConnection, appMigrationsConnection);
+
+        if (ShouldGrantRuntimeRole(masterMigrationsConnection, masterRuntimeConnection, out var masterRuntimeRole))
+        {
+            await EnsureRuntimeRoleGrantsAsync(masterMigrationsConnection, masterRuntimeRole, ["master"]);
+        }
 
         if (ShouldGrantRuntimeRole(appMigrationsConnection, appRuntimeConnection, out var runtimeRole))
         {

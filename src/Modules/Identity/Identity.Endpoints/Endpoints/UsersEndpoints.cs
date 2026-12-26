@@ -4,6 +4,7 @@ using Carter;
 using Identity.Application.Common;
 using Identity.Application.Features.Users.Commands.ChangeUserStatus;
 using Identity.Application.Features.Users.Commands.SetUserAssignments;
+using Identity.Application.Features.Users.Queries.GetUserLoginHistory;
 using Identity.Application.Features.Users.Queries.ListUsers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -38,6 +39,12 @@ public class UsersEndpoints : ICarterModule
         }).RequirePermission("user.manage")
             .WithSummary("Kullanıcı durumunu değiştir")
             .WithDescription("Belirtilen kullanıcının kiracı üyelik durumunu (ör. aktif veya askıya alınmış) günceller.");
+
+        users.MapGet("/{userId:guid}/login-history", async (Guid userId, ISender sender, int limit = 50, CancellationToken ct = default) =>
+            TypedResults.Ok(await sender.Send(new GetUserLoginHistoryQuery(userId, limit), ct)))
+            .RequirePermission("user.read")
+            .WithSummary("Kullanıcının giriş geçmişini getir")
+            .WithDescription("Aktif kiracıya üye belirtilen kullanıcının başarılı ve başarısız giriş denemelerini listeler.");
     }
 }
 

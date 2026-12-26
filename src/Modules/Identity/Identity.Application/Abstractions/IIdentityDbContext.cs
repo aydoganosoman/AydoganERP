@@ -16,6 +16,8 @@ public interface IIdentityDbContext
     DbSet<UserRole> UserRoles { get; }
     DbSet<Invitation> Invitations { get; }
     DbSet<UserPreference> UserPreferences { get; }
+    DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<UserLoginHistory> UserLoginHistories { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
 

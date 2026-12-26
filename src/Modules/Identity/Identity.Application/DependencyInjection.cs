@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddRequestHandlers(assembly);
         services.AddValidatorsFromAssembly(assembly);
         services.AddScoped<AccessGuard>();
+        services.AddScoped<TenantTokenIssuer>();
         return services;
     }
 }

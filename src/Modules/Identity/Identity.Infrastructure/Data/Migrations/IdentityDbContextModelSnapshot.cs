@@ -122,6 +122,87 @@ namespace Identity.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<string>("CreatedByIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Yenileme belirtecinin oluşturulduğu IP adresi.");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Oturuma ait cihaz/tarayıcı adı.");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Yenileme belirtecinin son geçerlilik zamanı (UTC).");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Aynı giriş zincirine ait yenileme belirteci ailesi kimliği (tekrar kullanım tespiti için).");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Yenileme belirtecinin en son kullanıldığı zaman (UTC).");
+
+                    b.Property<string>("LastUsedByIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Yenileme belirtecinin en son kullanıldığı IP adresi.");
+
+                    b.Property<Guid?>("ReplacedByTokenId")
+                        .HasColumnType("uuid")
+                        .HasComment("Rotasyon sonrası yerini alan yeni yenileme belirteci kimliği.");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Yenileme belirtecinin iptal edildiği veya döndürüldüğü zaman (UTC).");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("İptal nedeni (örn. Rotated, Logout, ReuseDetected, AccountSuspended).");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("İstemciye verilen yenileme belirtecinin SHA-256 özeti.");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasComment("Oturumu oluşturan veya yenileyen ham User-Agent başlığı.");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasComment("Oturum sahibi kullanıcı kimliği (master.users.Id).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "RevokedAt", "ExpiresAt");
+
+                    b.ToTable("refresh_tokens", "master", t =>
+                        {
+                            t.HasComment("Kullanıcıların rotasyon destekli yenileme belirteçleri (refresh token) ve aktif oturum kayıtları.");
+                        });
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -253,6 +334,25 @@ namespace Identity.Infrastructure.Data.Migrations
                         .HasColumnType("boolean")
                         .HasComment("Tüm kiracılara erişebilen platform süper yöneticisi olup olmadığı.");
 
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kullanıcının en son başarılı giriş yaptığı zaman (UTC).");
+
+                    b.Property<string>("LastLoginDevice")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Kullanıcının en son başarılı giriş yaptığı cihaz/tarayıcı bilgisi.");
+
+                    b.Property<string>("LastLoginIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Kullanıcının en son başarılı giriş yaptığı IP adresi.");
+
+                    b.Property<string>("LastLoginUserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasComment("Kullanıcının en son başarılı giriş yaptığı ham User-Agent başlığı.");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -266,6 +366,66 @@ namespace Identity.Infrastructure.Data.Migrations
                     b.ToTable("users", "master", t =>
                         {
                             t.HasComment("Platformdaki tüm kullanıcı hesapları (e-posta, parola özeti ve süper yönetici bayrağı).");
+                        });
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.UserLoginHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Giriş denemesine ait cihaz/tarayıcı bilgisi.");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Giriş denemesinde kullanılan normalize edilmiş e-posta adresi.");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Başarısız giriş nedeni (örn. UserNotFound, InvalidCredentials).");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Giriş denemesinin yapıldığı IP adresi.");
+
+                    b.Property<bool>("IsSuccess")
+                        .HasColumnType("boolean")
+                        .HasComment("Giriş denemesinin başarılı olup olmadığı.");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Giriş denemesinin gerçekleştiği zaman (UTC).");
+
+                    b.Property<Guid?>("RefreshTokenId")
+                        .HasColumnType("uuid")
+                        .HasComment("Başarılı girişte üretilen yenileme belirteci kimliği (master.refresh_tokens.Id).");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasComment("Giriş denemesine ait ham User-Agent başlığı.");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasComment("Eşleşen kullanıcı kimliği (master.users.Id); bilinmeyen e-posta denemelerinde NULL.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email", "OccurredAt");
+
+                    b.HasIndex("UserId", "OccurredAt");
+
+                    b.ToTable("user_login_histories", "master", t =>
+                        {
+                            t.HasComment("Kullanıcıların başarılı ve başarısız giriş denemelerinin denetim (audit) geçmişi.");
                         });
                 });
 
@@ -399,6 +559,17 @@ namespace Identity.Infrastructure.Data.Migrations
                     b.Navigation("Assignments");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.Tenant", "Tenant")
@@ -445,6 +616,14 @@ namespace Identity.Infrastructure.Data.Migrations
                     b.Navigation("Tenant");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.UserLoginHistory", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserPreference", b =>

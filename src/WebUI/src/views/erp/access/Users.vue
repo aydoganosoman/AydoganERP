@@ -9,6 +9,7 @@ import {
     type CompanyOption,
     type CreatedInvitation,
     type Invitation,
+    type LoginHistoryItem,
     type Role,
     type RoleAssignment,
     type TenantUser
@@ -21,8 +22,28 @@ import AppDataTable, { type AppTableColumn } from '@/components/list/AppDataTabl
 const userColumns: AppTableColumn[] = [
     { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
     { key: 'assignments', defaultLabel: 'Roller', filterValue: (r) => (r.assignments ?? []).map((a: any) => a.roleName).join(' ') },
+    {
+        key: 'lastLogin',
+        defaultLabel: 'Son Giriş',
+        format: (r) => (r.lastLoginAt ? formatDateTime(r.lastLoginAt) : 'Henüz giriş yok'),
+        filterValue: (r) => [r.lastLoginIp, r.lastLoginDevice].filter(Boolean).join(' ')
+    },
     { key: 'status', defaultLabel: 'Durum', filterValue: (r) => String(userStatusLabel(r.status)) }
 ];
+
+const formatDateTime = (value?: string | null) =>
+    value
+        ? new Date(value).toLocaleString('tr-TR', {
+              dateStyle: 'short',
+              timeStyle: 'short'
+          })
+        : '—';
+
+const failureReasonLabel = (reason?: string | null) => {
+    if (reason === 'InvalidCredentials') return 'Hatalı parola';
+    if (reason === 'UserNotFound') return 'Kullanıcı bulunamadı';
+    return reason || 'Başarısız';
+};
 
 const invitationColumns: AppTableColumn[] = [
     { key: 'email', defaultLabel: 'E-posta', locked: true, field: 'email' },
@@ -123,6 +144,26 @@ function toggleStatus(user: TenantUser) {
     });
 }
 
+// ---- Login history ----
+const historyUser = ref<TenantUser | null>(null);
+const historyItems = ref<LoginHistoryItem[]>([]);
+const historyLoading = ref(false);
+const historyError = ref('');
+
+async function openHistory(user: TenantUser) {
+    historyUser.value = user;
+    historyItems.value = [];
+    historyError.value = '';
+    historyLoading.value = true;
+    try {
+        historyItems.value = await accessApi.userLoginHistory(user.userId, 50);
+    } catch (e) {
+        historyError.value = apiErrorMessage(e, 'Giriş geçmişi yüklenemedi.');
+    } finally {
+        historyLoading.value = false;
+    }
+}
+
 // ---- Invitations ----
 const inviteVisible = ref(false);
 const inviteEmail = ref('');
@@ -204,15 +245,25 @@ function revoke(inv: Invitation) {
                         <span v-if="!data.assignments.length" class="text-muted-color">Rol yok</span>
                     </div>
                 </template>
+                <template #cell-lastLogin="{ data }">
+                    <div v-if="data.lastLoginAt" class="flex flex-col text-sm leading-snug">
+                        <span>{{ formatDateTime(data.lastLoginAt) }}</span>
+                        <span class="text-xs text-muted-color">
+                            {{ [data.lastLoginIp, data.lastLoginDevice].filter(Boolean).join(' · ') || '—' }}
+                        </span>
+                    </div>
+                    <span v-else class="text-muted-color text-sm">Henüz giriş yok</span>
+                </template>
                 <template #cell-status="{ data }">
                     <Tag :value="userStatusLabel(data.status)" :severity="data.status === 'Active' ? 'success' : 'danger'" />
                 </template>
                 <template #trailing-columns>
-                    <Column v-if="canManage" style="width: 13rem; min-width: 13rem" bodyClass="text-right" :reorderableColumn="false">
+                    <Column style="width: 19rem; min-width: 19rem" bodyClass="text-right" :reorderableColumn="false">
                         <template #body="{ data }">
                             <div class="flex justify-end flex-nowrap">
-                                <Button label="Roller" icon="pi pi-key" text size="small" :disabled="!canReadRoles" @click="openRoles(data)" />
-                                <Button :label="data.status === 'Active' ? 'Askıya al' : 'Etkinleştir'" text size="small"
+                                <Button label="Giriş Geçmişi" icon="pi pi-history" text size="small" @click="openHistory(data)" />
+                                <Button v-if="canManage" label="Roller" icon="pi pi-key" text size="small" :disabled="!canReadRoles" @click="openRoles(data)" />
+                                <Button v-if="canManage" :label="data.status === 'Active' ? 'Askıya al' : 'Etkinleştir'" text size="small"
                                     :severity="data.status === 'Active' ? 'danger' : 'success'" @click="toggleStatus(data)" />
                             </div>
                         </template>
@@ -253,6 +304,31 @@ function revoke(inv: Invitation) {
                     <Button label="Kaydet" icon="pi pi-check" :loading="saving" :disabled="editAssignments.some((a) => !a.roleId)" @click="saveRoles" />
                 </div>
             </div>
+        </Dialog>
+
+        <Dialog :visible="!!historyUser" :header="`Giriş Geçmişi: ${historyUser?.email ?? ''}`" modal :style="{ width: '54rem' }"
+            :breakpoints="{ '768px': '95vw' }" @update:visible="(v) => !v && (historyUser = null)">
+            <Message v-if="historyError" severity="error" class="mb-3">{{ historyError }}</Message>
+            <DataTable :value="historyItems" :loading="historyLoading" dataKey="id" size="small" stripedRows>
+                <template #empty><div class="text-center text-muted-color py-4">Giriş kaydı bulunamadı.</div></template>
+                <Column header="Tarih" style="width: 12rem">
+                    <template #body="{ data }">{{ formatDateTime(data.occurredAt) }}</template>
+                </Column>
+                <Column header="Durum" style="width: 10rem">
+                    <template #body="{ data }">
+                        <Tag :value="data.isSuccess ? 'Başarılı' : failureReasonLabel(data.failureReason)"
+                            :severity="data.isSuccess ? 'success' : 'danger'" />
+                    </template>
+                </Column>
+                <Column field="ipAddress" header="IP Adresi" style="width: 10rem">
+                    <template #body="{ data }">{{ data.ipAddress || '—' }}</template>
+                </Column>
+                <Column header="Cihaz / Tarayıcı">
+                    <template #body="{ data }">
+                        <span :title="data.userAgent || undefined">{{ data.deviceName || '—' }}</span>
+                    </template>
+                </Column>
+            </DataTable>
         </Dialog>
 
         <Dialog v-model:visible="inviteVisible" header="Kullanıcı Davet Et" modal :style="{ width: '40rem' }" :breakpoints="{ '640px': '95vw' }">

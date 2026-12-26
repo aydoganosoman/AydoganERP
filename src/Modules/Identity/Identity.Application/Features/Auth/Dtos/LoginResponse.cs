@@ -5,4 +5,7 @@ public record LoginResponse(
     string Email,
     bool IsGlobalSuperAdmin,
     string UserToken,
-    List<TenantMembershipDto> TenantMemberships);
+    List<TenantMembershipDto> TenantMemberships,
+    string RefreshToken,
+    DateTime RefreshTokenExpiresAt,
+    DateTime UserTokenExpiresAt);

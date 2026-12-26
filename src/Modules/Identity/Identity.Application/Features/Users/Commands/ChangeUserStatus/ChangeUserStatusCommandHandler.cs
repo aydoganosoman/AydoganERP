@@ -39,6 +39,40 @@ public class ChangeUserStatusCommandHandler : ICommandHandler<ChangeUserStatusCo
             await _db.SaveChangesAsync(cancellationToken);
 
             await _guard.EnsureAdministratorRemainsAsync(tenantId, cancellationToken);
+
+            if (string.Equals(request.Status, TenantUserStatus.Suspended, StringComparison.Ordinal))
+            {
+                var isSuperAdmin = await _db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == request.UserId)
+                    .Select(u => u.IsGlobalSuperAdmin)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (!isSuperAdmin)
+                {
+                    var hasRemainingActiveTenant = await _db.TenantUsers
+                        .AsNoTracking()
+                        .AnyAsync(tu => tu.UserId == request.UserId && tu.Status == TenantUserStatus.Active, cancellationToken);
+
+                    if (!hasRemainingActiveTenant)
+                    {
+                        var now = DateTime.UtcNow;
+                        var activeTokens = await _db.RefreshTokens
+                            .Where(rt => rt.UserId == request.UserId && rt.RevokedAt == null && rt.ExpiresAt > now)
+                            .ToListAsync(cancellationToken);
+
+                        foreach (var token in activeTokens)
+                        {
+                            token.Revoke("AccountSuspended", utcNow: now);
+                        }
+
+                        if (activeTokens.Count > 0)
+                        {
+                            await _db.SaveChangesAsync(cancellationToken);
+                        }
+                    }
+                }
+            }
         }, cancellationToken);
 
         return true;
