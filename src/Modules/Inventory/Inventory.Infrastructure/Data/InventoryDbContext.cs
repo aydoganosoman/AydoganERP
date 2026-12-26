@@ -491,5 +491,8 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.SerialNumber }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.WarehouseId, e.ProductId }).HasFilter("\"WarehouseId\" IS NOT NULL");
         });
+
+        modelBuilder.ApplyInventoryDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

@@ -630,6 +630,9 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Prefix, e.Year }).IsUnique();
         });
+
+        modelBuilder.ApplyFinanceDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 
     private static void ConfigureParty<TOwner>(OwnedNavigationBuilder<TOwner, InvoiceParty> party) where TOwner : class

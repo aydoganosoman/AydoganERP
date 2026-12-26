@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace BuildingBlocks.Infrastructure.Idempotency;
@@ -38,5 +39,8 @@ public sealed class IdempotencyDbContext : DbContext
                 .IsUnique();
             entity.HasIndex(e => e.ExpiresAtUtc);
         });
+
+        modelBuilder.ApplyIdempotencyDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

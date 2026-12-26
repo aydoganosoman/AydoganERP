@@ -36,6 +36,17 @@ public static class InboxModelBuilderExtensions
             entity.HasKey(e => new { e.MessageId, e.Consumer });
             entity.Property(e => e.Consumer).HasMaxLength(250).IsRequired();
             entity.Property(e => e.ProcessedOn).IsRequired();
+
+            if (!excludeFromMigrations)
+            {
+                entity.Metadata.SetComment(
+                    "Idempotent Inbox tablosu; tüketilen RabbitMQ entegrasyon mesajlarının aynı tüketici tarafından tekrar işlenmesini engeller."
+                );
+                entity.Property(e => e.MessageId).HasComment("Tüketilen entegrasyon mesajının benzersiz kimliği (UUID).");
+                entity.Property(e => e.Consumer).HasComment("Mesajı işleyen RabbitMQ tüketici sınıfının tam adı.");
+                entity.Property(e => e.ProcessedOn).HasComment("Mesajın başarıyla işlendiği zaman (UTC).");
+            }
+
             entity.HasIndex(e => e.ProcessedOn);
         });
     }

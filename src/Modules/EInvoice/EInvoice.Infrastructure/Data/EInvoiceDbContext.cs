@@ -116,5 +116,8 @@ public class EInvoiceDbContext : TenantDbContext, IEInvoiceDbContext
             // One per company.
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
         });
+
+        modelBuilder.ApplyEInvoiceDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

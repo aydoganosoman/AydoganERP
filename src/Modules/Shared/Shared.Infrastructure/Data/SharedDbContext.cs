@@ -76,5 +76,8 @@ public class SharedDbContext : TenantDbContext, ISharedDbContext
             e.Property(x => x.TenantId).IsRequired();
             e.Property(x => x.CompanyId).IsRequired();
         });
+
+        modelBuilder.ApplySharedDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

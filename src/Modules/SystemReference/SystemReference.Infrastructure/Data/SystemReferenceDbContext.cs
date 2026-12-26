@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using SystemReference.Application.Abstractions;
 using SystemReference.Domain.Entities;
@@ -137,5 +138,8 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
             entity.Property(e => e.RatePercent).HasPrecision(5, 2);
             entity.HasData(WithholdingCodeSeed.All());
         });
+
+        modelBuilder.ApplySystemReferenceDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

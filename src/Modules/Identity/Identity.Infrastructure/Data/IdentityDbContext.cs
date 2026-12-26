@@ -2,6 +2,7 @@ using System;
 using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
+using BuildingBlocks.Infrastructure.Data;
 using BuildingBlocks.Infrastructure.Inbox;
 using Identity.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -207,5 +208,8 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.ApplyIdentityDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

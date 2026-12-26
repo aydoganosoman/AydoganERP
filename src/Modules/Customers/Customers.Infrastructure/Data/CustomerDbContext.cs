@@ -145,6 +145,9 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.Property(e => e.Note).HasMaxLength(2000).IsRequired();
             entity.Property(e => e.CreatedBy).HasMaxLength(256);
         });
+
+        modelBuilder.ApplyCustomerDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 
     private static void ConfigureContact(ComplexPropertyBuilder<ContactInfo> contact)

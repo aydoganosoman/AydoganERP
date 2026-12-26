@@ -79,5 +79,8 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.LogoContentType).HasMaxLength(100);
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
         });
+
+        modelBuilder.ApplyCompanySettingsDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }
