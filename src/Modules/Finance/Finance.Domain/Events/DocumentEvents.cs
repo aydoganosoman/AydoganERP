@@ -12,3 +12,7 @@ public record DespatchIssued(Despatch Despatch) : IDomainEvent;
 public record FinancialTransactionPosted(FinancialTransaction Transaction) : IDomainEvent;
 
 public record FinancialTransactionReversed(FinancialTransaction Original, FinancialTransaction Reversal) : IDomainEvent;
+
+public record CommercialReceiptPosted(CommercialReceipt Receipt) : IDomainEvent;
+
+public record CommercialReceiptCancelled(CommercialReceipt Receipt) : IDomainEvent;

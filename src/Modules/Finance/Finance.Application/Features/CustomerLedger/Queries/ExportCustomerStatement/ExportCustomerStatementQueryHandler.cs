@@ -18,7 +18,18 @@ public sealed class ExportCustomerStatementQueryHandler : IQueryHandler<ExportCu
         [LedgerSourceType.InvoiceCancellation] = "Fatura İptal",
         [LedgerSourceType.Collection] = "Tahsilat",
         [LedgerSourceType.Payment] = "Ödeme",
-        [LedgerSourceType.TransactionReversal] = "Ters Kayıt"
+        [LedgerSourceType.TransactionReversal] = "Ters Kayıt",
+        [LedgerSourceType.CheckReceived] = "Çek/Senet Alındı",
+        [LedgerSourceType.CheckIssued] = "Çek/Senet Verildi",
+        [LedgerSourceType.CheckEndorsed] = "Ciro",
+        [LedgerSourceType.CheckBounced] = "Karşılıksız",
+        [LedgerSourceType.CheckCancelled] = "Çek/Senet İptal",
+        [LedgerSourceType.SalesReceipt] = "Satış Fişi",
+        [LedgerSourceType.PurchaseReceipt] = "Alış Fişi",
+        [LedgerSourceType.SalesReturnReceipt] = "Satıştan İade Fişi",
+        [LedgerSourceType.PurchaseReturnReceipt] = "Alıştan İade Fişi",
+        [LedgerSourceType.ReceiptCancellation] = "Fiş İptal",
+        [LedgerSourceType.ReceiptConvertedToInvoice] = "Fişten Faturaya Devir"
     };
 
     private static readonly CsvColumn<CustomerStatementEntryDto>[] Columns =
@@ -31,7 +42,8 @@ public sealed class ExportCustomerStatementQueryHandler : IQueryHandler<ExportCu
         new("Alacak", e => CsvExport.Amount(e.Credit), false),
         new("Yürüyen Bakiye", e => CsvExport.Amount(e.RunningBalance), false),
         new("Kur", e => e.ExchangeRate.ToString("0.######", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")), false),
-        new("TL Karşılığı", e => CsvExport.Amount(e.TryAmount), false)
+        new("TL Karşılığı", e => CsvExport.Amount(e.TryAmount), false),
+        new("Resmî", e => e.IsOfficial ? "Evet" : "Hayır", false)
     ];
 
     public ExportCustomerStatementQueryHandler(ISender sender, TimeProvider time)
@@ -43,7 +55,8 @@ public sealed class ExportCustomerStatementQueryHandler : IQueryHandler<ExportCu
     public async Task<ExportFile> Handle(ExportCustomerStatementQuery request, CancellationToken cancellationToken)
     {
         var statement = await _sender.Send(
-            new GetCustomerStatement.GetCustomerStatementQuery(request.CustomerId, request.Currency, request.From, request.To),
+            new GetCustomerStatement.GetCustomerStatementQuery(
+                request.CustomerId, request.Currency, request.From, request.To, request.Scope),
             cancellationToken);
 
         var today = TurkeyTime.FromUtc(_time.GetUtcNow().UtcDateTime);

@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
+using Finance.Application.Features.Allocations.Common;
 using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
@@ -45,10 +46,25 @@ public class IssueInvoiceCommandHandler : ICommandHandler<IssueInvoiceCommand, I
                 new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
 
-        // Despatches billed on this invoice moved the goods when they were issued; the event says so.
+        // Despatches or commercial receipts billed on this invoice moved the goods when posted; the event says so.
         var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);
-        invoice.Issue(number, billsDespatches);
+        var convertedReceipts = await _db.CommercialReceipts
+            .Include(r => r.Payments)
+            .Where(r => r.ConvertedInvoiceId == invoice.Id)
+            .ToListAsync(cancellationToken);
+
+        invoice.Issue(number, billsDespatches || convertedReceipts.Count > 0);
+        if (convertedReceipts.Count > 0)
+        {
+            await CustomerLedgerPoster.PostCommercialReceiptsConvertedAsync(_db, invoice, convertedReceipts, cancellationToken);
+        }
+
         await CustomerLedgerPoster.PostInvoiceIssuedAsync(_db, invoice, cancellationToken);
+
+        if (convertedReceipts.Count > 0 && invoice.CustomerId is not null)
+        {
+            await CarryOverReceiptAllocationsAsync(invoice, convertedReceipts, cancellationToken);
+        }
 
         // Products linked on a received invoice's draft are remembered for the supplier's next one.
         if (invoice.InvoiceType == InvoiceType.Incoming && invoice.Ettn is not null)
@@ -73,5 +89,64 @@ public class IssueInvoiceCommandHandler : ICommandHandler<IssueInvoiceCommand, I
             ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
         var year = TurkeyTime.FromUtc(invoice.InvoiceDate).Year;
         return _numbers.AllocateAsync(documentType, year, transaction, invoice.DocumentSeriesId, cancellationToken);
+    }
+
+    private async Task CarryOverReceiptAllocationsAsync(
+        Invoice invoice,
+        IReadOnlyList<CommercialReceipt> convertedReceipts,
+        CancellationToken cancellationToken)
+    {
+        var txIds = convertedReceipts
+            .Where(r => r.CustomerId == invoice.CustomerId)
+            .SelectMany(r => r.Payments)
+            .Select(p => p.TransactionId)
+            .Distinct()
+            .ToList();
+
+        if (txIds.Count == 0 || invoice.RemainingAmount <= 0m)
+        {
+            return;
+        }
+
+        var expectedTxType = invoice.InvoiceType == InvoiceType.Outgoing
+            ? FinancialTransactionType.Collection
+            : FinancialTransactionType.Payment;
+
+        var transactions = await _db.FinancialTransactions
+            .Where(t => txIds.Contains(t.Id)
+                && !t.IsReversed
+                && t.TransactionType == expectedTxType
+                && t.CustomerId == invoice.CustomerId
+                && t.Currency == invoice.Currency)
+            .OrderBy(t => t.TransactionDate)
+            .ToListAsync(cancellationToken);
+
+        var allocatedByTx = await _db.PaymentAllocations
+            .AsNoTracking()
+            .Where(a => txIds.Contains(a.TransactionId))
+            .GroupBy(a => a.TransactionId)
+            .Select(g => new { g.Key, Total = g.Sum(a => a.AllocatedAmount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Total, cancellationToken);
+
+        foreach (var tx in transactions)
+        {
+            if (invoice.RemainingAmount <= 0m)
+            {
+                break;
+            }
+
+            var available = tx.Amount - allocatedByTx.GetValueOrDefault(tx.Id, 0m);
+            var toAllocate = Math.Min(available, invoice.RemainingAmount);
+            if (toAllocate <= 0m)
+            {
+                continue;
+            }
+
+            await PaymentAllocationService.AllocateAsync(
+                _db,
+                tx,
+                [new AllocationItem(invoice.Id, toAllocate)],
+                cancellationToken);
+        }
     }
 }

@@ -12,5 +12,11 @@ public enum LedgerSourceType : short
     CheckIssued = 8,
     CheckEndorsed = 9,
     CheckBounced = 10,
-    CheckCancelled = 11
+    CheckCancelled = 11,
+    SalesReceipt = 12,
+    PurchaseReceipt = 13,
+    SalesReturnReceipt = 14,
+    PurchaseReturnReceipt = 15,
+    ReceiptCancellation = 16,
+    ReceiptConvertedToInvoice = 17
 }

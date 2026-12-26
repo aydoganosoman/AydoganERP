@@ -20,7 +20,8 @@ public static class TransactionPostingService
         IFinanceDbContext db,
         FinancialTransaction tx,
         MoneyAmount money,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isOfficial = true)
     {
         var account = await LockAndRequireActiveAccountAsync(db, tx.AccountId, money.Currency, ct);
         db.FinancialTransactions.Add(tx);
@@ -34,7 +35,8 @@ public static class TransactionPostingService
             LedgerSourceType.Collection,
             tx.Id,
             tx.DocumentNumber,
-            tx.Description ?? "Tahsilat");
+            tx.Description ?? "Tahsilat",
+            isOfficial: isOfficial);
         await CustomerLedgerPoster.PostEntryAsync(db, ledgerEntry, ct);
     }
 
@@ -42,7 +44,8 @@ public static class TransactionPostingService
         IFinanceDbContext db,
         FinancialTransaction tx,
         MoneyAmount money,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isOfficial = true)
     {
         var account = await LockAndRequireActiveAccountAsync(db, tx.AccountId, money.Currency, ct);
         db.FinancialTransactions.Add(tx);
@@ -56,7 +59,8 @@ public static class TransactionPostingService
             LedgerSourceType.Payment,
             tx.Id,
             tx.DocumentNumber,
-            tx.Description ?? "Ödeme");
+            tx.Description ?? "Ödeme",
+            isOfficial: isOfficial);
         await CustomerLedgerPoster.PostEntryAsync(db, ledgerEntry, ct);
     }
 
@@ -163,7 +167,8 @@ public static class TransactionPostingService
                     reversal.Id,
                     reversal.DocumentNumber,
                     reversal.Description,
-                    reversalOfId: originalLedger.Id);
+                    reversalOfId: originalLedger.Id,
+                    isOfficial: originalLedger.IsOfficial);
                 await CustomerLedgerPoster.PostEntryAsync(db, reversalEntry, ct);
             }
         }

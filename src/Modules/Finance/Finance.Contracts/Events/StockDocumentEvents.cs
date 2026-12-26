@@ -33,3 +33,25 @@ public record DespatchIssuedIntegrationEvent(
     IReadOnlyList<DocumentProductLine> Lines,
     Guid? WarehouseId = null
 );
+
+/// <summary>A non-official commercial or retail receipt was posted.</summary>
+public record CommercialReceiptPostedIntegrationEvent(
+    Guid TenantId,
+    Guid CompanyId,
+    Guid ReceiptId,
+    string? ReceiptNumber,
+    bool IsPurchase,
+    bool IsReturn,
+    DateTime OccurredAt,
+    IReadOnlyList<DocumentProductLine> Lines,
+    Guid? WarehouseId = null
+);
+
+/// <summary>A posted commercial or retail receipt was cancelled.</summary>
+public record CommercialReceiptCancelledIntegrationEvent(
+    Guid TenantId,
+    Guid CompanyId,
+    Guid ReceiptId,
+    string? ReceiptNumber,
+    DateTime CancelledAt
+);
