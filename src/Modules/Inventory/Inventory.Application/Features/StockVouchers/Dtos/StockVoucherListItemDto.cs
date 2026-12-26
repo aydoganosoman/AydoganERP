@@ -1,3 +1,5 @@
+using BuildingBlocks.Application.Enums;
+using BuildingBlocks.Application.OpenApi;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
 
@@ -17,4 +19,8 @@ public record StockVoucherListItemDto(
     int LineCount,
     DateTime? DispatchedAt,
     DateTime? PostedAt,
-    DateTime? CancelledAt);
+    DateTime? CancelledAt,
+    [property: ApiField(Filterable = true)] Guid? BranchId = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null,
+    Guid? TargetBranchId = null);

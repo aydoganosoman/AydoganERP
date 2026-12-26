@@ -51,8 +51,21 @@ public class CreateCompanyCommandHandler : ICommandHandler<CreateCompanyCommand,
         var company = new Company(Guid.NewGuid(), tenantId, request.Name);
         company.Apply(request);
 
+        var defaultBranch = Branch.CreateDefault(Guid.NewGuid(), tenantId, company.Id);
+
         _db.Companies.Add(company);
+        _db.Branches.Add(defaultBranch);
         _db.EnqueueOutboxMessage(new CompanyCreatedIntegrationEvent(company.TenantId, company.Id, company.Name));
+        _db.EnqueueOutboxMessage(new BranchCreatedIntegrationEvent(
+            defaultBranch.TenantId,
+            defaultBranch.CompanyId,
+            defaultBranch.Id,
+            defaultBranch.Code,
+            defaultBranch.Name,
+            defaultBranch.IsDefault,
+            defaultBranch.IsActive,
+            defaultBranch.Version,
+            defaultBranch.UpdatedAt));
         await _db.SaveChangesAsync(cancellationToken);
 
         return CompanyDto.From(company);

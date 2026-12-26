@@ -30,14 +30,23 @@ public class ListStockMovementsQueryHandler(IInventoryDbContext db)
         if (request.VoucherId.HasValue)
             query = query.Where(sm => sm.VoucherId == request.VoucherId.Value);
 
-        return await query
-            .OrderByDescending(sm => sm.MovedAt)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .Select(sm => new StockMovementDto(
+        if (request.BranchId.HasValue)
+            query = query.Where(sm => sm.BranchId == request.BranchId.Value);
+
+        return await (
+            from sm in query
+            join b in db.BranchSnapshots.AsNoTracking() on sm.BranchId equals b.Id into branches
+            from branch in branches.DefaultIfEmpty()
+            orderby sm.MovedAt descending
+            select new StockMovementDto(
                 sm.Id, sm.ProductId, sm.Quantity, sm.MovementType, sm.ReferenceDocument, sm.Notes, sm.MovedAt,
                 sm.UnitCode, sm.UnitQuantity, sm.WarehouseId, sm.CounterWarehouseId, sm.VoucherId,
-                sm.UnitCost, sm.ReasonCode, sm.BalanceAfter, sm.LocationId, sm.LotId, sm.SerialNumber))
+                sm.UnitCost, sm.ReasonCode, sm.BalanceAfter, sm.LocationId, sm.LotId, sm.SerialNumber,
+                sm.BranchId,
+                branch != null ? branch.Code : null,
+                branch != null ? branch.Name : null))
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
             .ToListAsync(cancellationToken);
     }
 }

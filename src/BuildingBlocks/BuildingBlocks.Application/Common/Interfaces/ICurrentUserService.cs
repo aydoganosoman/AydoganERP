@@ -1,4 +1,4 @@
-﻿namespace BuildingBlocks.Application.Common.Interfaces;
+namespace BuildingBlocks.Application.Common.Interfaces;
 
 public interface ICurrentUserService
 {
@@ -10,6 +10,9 @@ public interface ICurrentUserService
 
     /// <summary>Permissions granted by tenant-wide roles, independent of the active company.</summary>
     IReadOnlySet<string> TenantPermissions { get; }
+
+    /// <summary>True when the user may access all branches in the active company and edit company-wide shared resources.</summary>
+    bool CanAccessAllBranches { get; }
 }
 
 public static class CurrentUserServiceExtensions

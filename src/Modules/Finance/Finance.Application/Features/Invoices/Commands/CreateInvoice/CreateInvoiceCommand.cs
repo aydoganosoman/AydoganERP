@@ -41,5 +41,6 @@ public record CreateInvoiceCommand(
     IReadOnlyList<Guid>? TagIds = null,
     string? IncotermsCode = null,
     string? TransportModeCode = null,
-    Guid? WarehouseId = null)
+    Guid? WarehouseId = null,
+    Guid? BranchId = null)
     : ICommand<InvoiceDto>, IFinanceRequest, IInvoiceInput;

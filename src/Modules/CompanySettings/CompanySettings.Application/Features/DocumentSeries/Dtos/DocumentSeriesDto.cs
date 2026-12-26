@@ -10,4 +10,5 @@ public record DocumentSeriesDto(
     bool IsDefault,
     bool IsActive,
     bool IsUsed,
-    IReadOnlyList<SeriesYearDto> Years);
+    IReadOnlyList<SeriesYearDto> Years,
+    Guid? BranchId = null);

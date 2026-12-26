@@ -1,5 +1,8 @@
+using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Interfaces;
 using Finance.Application.Abstractions;
+using Finance.Application.Common;
 using Finance.Application.Common.Helpers;
 using Finance.Application.Features.Classification.Common;
 using Finance.Application.Features.CommercialReceipts.Common;
@@ -7,6 +10,7 @@ using Finance.Application.Features.CommercialReceipts.Dtos;
 using Finance.Domain.Entities;
 using Inventory.Contracts;
 using Shared.Contracts;
+using TenantManagement.Contracts;
 
 namespace Finance.Application.Features.CommercialReceipts.Commands.CreateCommercialReceipt;
 
@@ -17,21 +21,32 @@ public sealed class CreateCommercialReceiptCommandHandler
     private readonly IWarehouseDirectory? _warehouses;
     private readonly IClassificationDirectory? _classifications;
     private readonly TimeProvider _time;
+    private readonly ITenantContext _context;
+    private readonly ICurrentUserService _user;
+    private readonly IBranchDirectory _branches;
 
     public CreateCommercialReceiptCommandHandler(
         IFinanceDbContext db,
         IEnumerable<IWarehouseDirectory> warehouses,
         IEnumerable<IClassificationDirectory> classifications,
-        TimeProvider time)
+        TimeProvider time,
+        ITenantContext context,
+        ICurrentUserService user,
+        IBranchDirectory branches)
     {
         _db = db;
         _warehouses = warehouses.FirstOrDefault();
         _classifications = classifications.FirstOrDefault();
         _time = time;
+        _context = context;
+        _user = user;
+        _branches = branches;
     }
 
     public async Task<CommercialReceiptDto> Handle(CreateCommercialReceiptCommand request, CancellationToken cancellationToken)
     {
+        var branchId = await BranchScopeResolver.ResolveRequiredBranchAsync(
+            _context, _user, _branches, request.BranchId, cancellationToken);
         var lines = request.Lines ?? [];
         await DocumentWarehouses.EnsureKnownActiveAsync(
             _warehouses, request.WarehouseId, lines.Select(l => l.WarehouseId), cancellationToken);
@@ -57,6 +72,7 @@ public sealed class CreateCommercialReceiptCommandHandler
                 IssueTime: request.IssueTime,
                 WarehouseId: request.WarehouseId,
                 ReferenceReceiptId: request.ReferenceReceiptId));
+        receipt.BranchId = branchId;
 
         if (lines.Count > 0)
         {

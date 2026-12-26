@@ -323,6 +323,10 @@ namespace Identity.Infrastructure.Data.Migrations
                         .HasColumnType("uuid")
                         .HasComment("Kaydın benzersiz kimliği (UUID).");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<Guid?>("CompanyId")
                         .HasColumnType("uuid")
                         .HasComment("Rolün geçerli olduğu şirket kimliği (master.companies.Id); NULL ise tüm kiracı genelinde geçerlidir.");
@@ -345,10 +349,10 @@ namespace Identity.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("UserId", "RoleId", "TenantId", "CompanyId")
+                    b.HasIndex("UserId", "RoleId", "TenantId", "CompanyId", "BranchId")
                         .IsUnique();
 
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "RoleId", "TenantId", "CompanyId"), false);
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "RoleId", "TenantId", "CompanyId", "BranchId"), false);
 
                     b.ToTable("user_roles", "master", t =>
                         {
@@ -372,6 +376,9 @@ namespace Identity.Infrastructure.Data.Migrations
                             b1.Property<int>("__synthesizedOrdinal")
                                 .ValueGeneratedOnAdd()
                                 .HasColumnType("integer");
+
+                            b1.Property<Guid?>("BranchId")
+                                .HasColumnType("uuid");
 
                             b1.Property<Guid?>("CompanyId")
                                 .HasColumnType("uuid");

@@ -22,7 +22,9 @@ public record StockVoucherDto(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     IReadOnlyList<StockVoucherLineDto> Lines,
-    IReadOnlyList<string>? Warnings = null)
+    IReadOnlyList<string>? Warnings = null,
+    Guid? BranchId = null,
+    Guid? TargetBranchId = null)
 {
     public static StockVoucherDto From(StockVoucher v, IReadOnlyList<string>? warnings = null) =>
         new(
@@ -48,5 +50,7 @@ public record StockVoucherDto(
                     l.Id, l.LineNumber, l.ProductId, l.UnitCode, l.Quantity, l.ReceivedQuantity, l.UnitCost, l.Notes,
                     l.LocationId, l.TargetLocationId, l.LotNumber, l.ExpiryDate, l.SerialNumbers))
                 .ToList(),
-            warnings);
+            warnings,
+            v.BranchId,
+            v.TargetBranchId);
 }

@@ -31,11 +31,13 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
     public DbSet<SerialInventory> SerialInventories => Set<SerialInventory>();
     public DbSet<BarcodeSequence> BarcodeSequences => Set<BarcodeSequence>();
     public DbSet<StockDocument> StockDocuments => Set<StockDocument>();
+    public DbSet<BranchSnapshot> BranchSnapshots => Set<BranchSnapshot>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public Guid? CurrentTenantId => _tenantContext.TenantId;
     public Guid? CurrentCompanyId => _tenantContext.CompanyId;
+    public Guid? CurrentBranchId => _tenantContext.BranchId;
 
     public void AddOutboxEvent(object integrationEvent) => OutboxMessages.Add(OutboxMessage.Create(integrationEvent));
 
@@ -205,9 +207,26 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.CompanyId).IsRequired();
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code }).IsUnique();
-            entity.HasIndex(e => new { e.TenantId, e.CompanyId })
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.BranchId })
                 .IsUnique()
                 .HasFilter("\"IsDefault\" = true");
+        });
+
+        modelBuilder.Entity<BranchSnapshot>(entity =>
+        {
+            entity.ToTable("branch_snapshots", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Code).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.Version).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code });
         });
 
         modelBuilder.Entity<WarehouseLocation>(entity =>

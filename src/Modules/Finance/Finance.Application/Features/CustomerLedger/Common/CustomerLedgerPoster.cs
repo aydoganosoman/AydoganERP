@@ -71,6 +71,7 @@ public static class CustomerLedgerPoster
             invoice.Id,
             invoice.DocumentNumber,
             description);
+        entry.BranchId = invoice.BranchId;
 
         await PostEntryAsync(db, entry, cancellationToken);
     }
@@ -121,6 +122,7 @@ public static class CustomerLedgerPoster
             invoice.DocumentNumber,
             description,
             reversalOfId: original.Id);
+        reversal.BranchId = invoice.BranchId;
 
         await PostEntryAsync(db, reversal, cancellationToken);
     }
@@ -176,6 +178,7 @@ public static class CustomerLedgerPoster
             receipt.ReceiptNumber,
             description,
             isOfficial: false);
+        entry.BranchId = receipt.BranchId;
 
         await PostEntryAsync(db, entry, cancellationToken);
     }
@@ -221,6 +224,7 @@ public static class CustomerLedgerPoster
             BuildReceiptDescription(receipt, suffix: " (İptal)"),
             reversalOfId: original.Id,
             isOfficial: false);
+        reversal.BranchId = receipt.BranchId;
 
         await PostEntryAsync(db, reversal, cancellationToken);
     }
@@ -268,6 +272,7 @@ public static class CustomerLedgerPoster
                 invoice.DocumentNumber ?? receipt.ReceiptNumber,
                 BuildReceiptDescription(receipt, suffix: $" (Faturaya aktarıldı: {invoice.DocumentNumber})"),
                 isOfficial: false);
+            closeReceiptEntry.BranchId = receipt.BranchId;
             await PostEntryAsync(db, closeReceiptEntry, cancellationToken);
 
             // Move settled non-official payments onto the official side so OfficialOnly matches the invoice settlement.
@@ -277,9 +282,7 @@ public static class CustomerLedgerPoster
                 var paidMoney = MoneyAmount.Create(carriedPaid, receipt.Currency, receipt.ExchangeRate);
                 var description = $"Fiş ödemesi faturaya devredildi ({receipt.ReceiptNumber} -> {invoice.DocumentNumber})";
 
-                // Unique index (SourceType, SourceId) allows one row per SourceId when SourceId is not null,
-                // so carry-over legs keep SourceId = null with explicit document number reference.
-                await PostEntryAsync(db, CustomerLedgerEntry.Create(
+                var closePaidEntry = CustomerLedgerEntry.Create(
                     invoiceCustomerId,
                     entryDate,
                     receiptDirection,
@@ -288,9 +291,11 @@ public static class CustomerLedgerPoster
                     sourceId: null,
                     documentNumber: invoice.DocumentNumber ?? receipt.ReceiptNumber,
                     description: $"{description} [Fiş kapatma]",
-                    isOfficial: false), cancellationToken);
+                    isOfficial: false);
+                closePaidEntry.BranchId = receipt.BranchId;
+                await PostEntryAsync(db, closePaidEntry, cancellationToken);
 
-                await PostEntryAsync(db, CustomerLedgerEntry.Create(
+                var openInvoicePaidEntry = CustomerLedgerEntry.Create(
                     invoiceCustomerId,
                     entryDate,
                     CustomerLedgerEntry.Opposite(receiptDirection),
@@ -299,7 +304,9 @@ public static class CustomerLedgerPoster
                     sourceId: null,
                     documentNumber: invoice.DocumentNumber ?? receipt.ReceiptNumber,
                     description: $"{description} [Resmî devir]",
-                    isOfficial: true), cancellationToken);
+                    isOfficial: true);
+                openInvoicePaidEntry.BranchId = invoice.BranchId;
+                await PostEntryAsync(db, openInvoicePaidEntry, cancellationToken);
             }
         }
     }

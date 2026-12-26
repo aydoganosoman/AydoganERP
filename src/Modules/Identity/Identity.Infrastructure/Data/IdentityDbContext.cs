@@ -161,8 +161,8 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
 
-            // A null company means tenant-wide, and that assignment must be unique too.
-            entity.HasIndex(e => new { e.UserId, e.RoleId, e.TenantId, e.CompanyId })
+            // A null company means tenant-wide, and a null branch means company-wide; duplicates must still be rejected.
+            entity.HasIndex(e => new { e.UserId, e.RoleId, e.TenantId, e.CompanyId, e.BranchId })
                 .IsUnique()
                 .AreNullsDistinct(false);
 

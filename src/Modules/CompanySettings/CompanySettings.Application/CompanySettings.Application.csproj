@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CompanySettings.Domain\CompanySettings.Domain.csproj" />
+    <ProjectReference Include="..\..\TenantManagement\TenantManagement.Contracts\TenantManagement.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Application\BuildingBlocks.Application.csproj" />
   </ItemGroup>
 

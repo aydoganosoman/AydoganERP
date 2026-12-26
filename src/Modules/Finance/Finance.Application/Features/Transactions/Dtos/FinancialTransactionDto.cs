@@ -31,7 +31,9 @@ public sealed record FinancialTransactionDto(
     Guid? CategoryId,
     Guid? FolderId,
     IReadOnlyList<Guid> TagIds,
-    DateTime CreatedAtUtc)
+    DateTime CreatedAtUtc,
+    Guid? BranchId = null,
+    Guid? TargetBranchId = null)
 {
     public static FinancialTransactionDto From(FinancialTransaction t) =>
         new(
@@ -62,5 +64,7 @@ public sealed record FinancialTransactionDto(
             t.CategoryId,
             t.FolderId,
             t.TagIds.ToList(),
-            t.CreatedAtUtc);
+            t.CreatedAtUtc,
+            t.BranchId,
+            t.TargetBranchId);
 }

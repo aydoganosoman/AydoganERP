@@ -6,11 +6,12 @@ using Inventory.Domain.Enums;
 namespace Inventory.Domain.Entities;
 
 /// <summary>Optional hierarchical bin/rack location inside a warehouse (Zone -> Aisle -> Rack -> Bin).</summary>
-public partial class WarehouseLocation : ICompanyEntity
+public partial class WarehouseLocation : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid WarehouseId { get; private set; }
     public Guid? ParentLocationId { get; private set; }
     public string Code { get; private set; } = null!;

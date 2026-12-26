@@ -23,6 +23,31 @@ namespace Finance.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BuildingBlocks.Infrastructure.Inbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasComment("Tüketilen entegrasyon mesajının benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Mesajı işleyen RabbitMQ tüketici sınıfının tam adı.");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Mesajın başarıyla işlendiği zaman (UTC).");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.HasIndex("ProcessedOn");
+
+                    b.ToTable("inbox_messages", "finance", t =>
+                        {
+                            t.HasComment("Idempotent Inbox tablosu; tüketilen RabbitMQ entegrasyon mesajlarının aynı tüketici tarafından tekrar işlenmesini engeller.");
+                        });
+                });
+
             modelBuilder.Entity("BuildingBlocks.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -97,6 +122,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasComment("Bu hareket sonrası hesabın yürüyen bakiyesi.");
 
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
@@ -151,15 +180,69 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "TransactionId");
 
                     b.HasIndex("TenantId", "CompanyId", "AccountId", "MovementDate");
 
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
+
                     b.ToTable("account_movements", "finance", t =>
                         {
                             t.HasComment("Finansal hesap (kasa/banka/POS) bazlı append-only giriş-çıkış hareket defteri ve işlem sonrası yürüyen bakiye.");
+                        });
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.BranchSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Şube kodu (master.branches.Code kopyası).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasComment("Şubenin aktif olup olmadığı.");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("Şirketin varsayılan şubesi olup olmadığı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube adı (master.branches.Name kopyası).");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasComment("Eski olayların yeni veriyi ezmesini önleyen sürüm numarası.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("branch_snapshots", "finance", t =>
+                        {
+                            t.HasComment("TenantManagement şube kartlarının Finance modülündeki eventual read-model kopyası (sıralama/filtreleme için).");
                         });
                 });
 
@@ -186,6 +269,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasComment("Banka adı.");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("BranchName")
                         .HasMaxLength(100)
@@ -277,7 +364,7 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "CustomerId", "DueDate");
 
@@ -357,6 +444,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
@@ -536,13 +627,13 @@ namespace Finance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CompanyId", "CustomerId")
                         .HasFilter("\"CustomerId\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "ReceiptDate");
 
                     b.HasIndex("TenantId", "CompanyId", "ReceiptNumber")
                         .IsUnique()
                         .HasFilter("\"ReceiptNumber\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "ReceiptType", "Channel", "Status");
 
@@ -859,6 +950,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasComment("Hareket para birimindeki tutar.");
 
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
@@ -926,7 +1021,7 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "SourceType", "SourceId")
                         .IsUnique()
@@ -948,6 +1043,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
@@ -1062,7 +1161,7 @@ namespace Finance.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"DocumentNumber\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.ToTable("despatches", "finance", t =>
                         {
@@ -1217,6 +1316,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasColumnType("character varying(10)")
                         .HasComment("Banka/yemek kartı kodu (system.banks.Code referansı).");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<string>("Code")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -1289,9 +1392,9 @@ namespace Finance.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"Code\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "AccountType", "IsActive");
+
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.ToTable("financial_accounts", "finance", t =>
                         {
@@ -1322,6 +1425,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasComment("POS banka provizyon/onay kodu.");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
@@ -1414,6 +1521,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasColumnType("uuid[]")
                         .HasComment("Etiket kimlikleri dizisi (shared.tags.Id referansları; GIN indeksli).");
 
+                    b.Property<Guid?>("TargetBranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şubeler arası transfer işlemlerinde hedef şube kimliği.");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
@@ -1436,11 +1547,11 @@ namespace Finance.Infrastructure.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TagIds"), "gin");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "TransactionDate");
 
                     b.HasIndex("TenantId", "CompanyId", "AccountId", "TransactionDate");
+
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "CustomerId", "TransactionDate");
 
@@ -1455,6 +1566,10 @@ namespace Finance.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
@@ -1659,9 +1774,9 @@ namespace Finance.Infrastructure.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TagIds"), "gin");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "InvoiceDate");
+
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.HasIndex("TenantId", "CompanyId", "InvoiceType", "DocumentNumber")
                         .IsUnique()

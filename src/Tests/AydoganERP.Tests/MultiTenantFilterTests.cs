@@ -15,6 +15,10 @@ public class FakeTenantContext : ITenantContext
 
     public Guid? CompanyId { get; private set; }
 
+    public Guid? BranchId { get; private set; }
+
+    public bool IsAllBranchesScope { get; private set; } = true;
+
     public void SetCompany(Guid companyId)
     {
         CompanyId = companyId;
@@ -24,6 +28,18 @@ public class FakeTenantContext : ITenantContext
     {
         TenantId = tenantId;
         CompanyId = tenantId;
+    }
+
+    public void SetBranch(Guid branchId)
+    {
+        BranchId = branchId;
+        IsAllBranchesScope = false;
+    }
+
+    public void SetAllBranchesScope()
+    {
+        BranchId = null;
+        IsAllBranchesScope = true;
     }
 }
 
@@ -131,6 +147,94 @@ public class MultiTenantFilterTests
 
             // Assert
             Assert.Equal(tenantId, product.TenantId);
+        }
+    }
+
+    [Fact]
+    public async Task EFCore_QueryFilter_Isolates_Strict_Optional_And_CrossBranch_Entities()
+    {
+        var tenantId = Guid.NewGuid();
+        var companyId = Guid.NewGuid();
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+        var branchC = Guid.NewGuid();
+
+        var invOptions = new DbContextOptionsBuilder<InventoryDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        var csOptions = new DbContextOptionsBuilder<CompanySettings.Infrastructure.Data.CompanySettingsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        var ctx = new FakeTenantContext();
+        ctx.SetTenant(tenantId);
+        ctx.SetCompany(companyId);
+        ctx.SetAllBranchesScope();
+
+        var whA = Inventory.Domain.Entities.Warehouse.Create(Guid.NewGuid(), "WHA", new Inventory.Domain.Entities.WarehouseData("Depo A"), isDefault: true);
+        whA.BranchId = branchA;
+        var whB = Inventory.Domain.Entities.Warehouse.Create(Guid.NewGuid(), "WHB", new Inventory.Domain.Entities.WarehouseData("Depo B"), isDefault: true);
+        whB.BranchId = branchB;
+        var transfer = Inventory.Domain.Entities.StockVoucher.Create(
+            Guid.NewGuid(), "TRF-2026-000001", Inventory.Domain.Enums.StockVoucherType.Transfer,
+            whA.Id, whB.Id, autoReceive: false, DateTime.UtcNow);
+        transfer.BranchId = branchA;
+        transfer.TargetBranchId = branchB;
+
+        await using (var seed = new InventoryDbContext(invOptions, ctx))
+        {
+            seed.Warehouses.AddRange(whA, whB);
+            seed.StockVouchers.Add(transfer);
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var seedCs = new CompanySettings.Infrastructure.Data.CompanySettingsDbContext(csOptions, ctx))
+        {
+            var sharedSeries = new CompanySettings.Domain.Entities.DocumentSeries(Guid.NewGuid(), CompanySettings.Contracts.Enums.DocumentType.EInvoice, "SHR");
+            var branchASeries = new CompanySettings.Domain.Entities.DocumentSeries(Guid.NewGuid(), CompanySettings.Contracts.Enums.DocumentType.EInvoice, "BRA") { BranchId = branchA };
+            var branchBSeries = new CompanySettings.Domain.Entities.DocumentSeries(Guid.NewGuid(), CompanySettings.Contracts.Enums.DocumentType.EInvoice, "BRB") { BranchId = branchB };
+            seedCs.DocumentSeries.AddRange(sharedSeries, branchASeries, branchBSeries);
+            await seedCs.SaveChangesAsync();
+        }
+
+        // Branch A sees only whA, transfer (source), shared + BRA series.
+        ctx.SetBranch(branchA);
+        await using (var dbA = new InventoryDbContext(invOptions, ctx))
+        {
+            Assert.Equal([whA.Id], (await dbA.Warehouses.ToListAsync()).Select(w => w.Id));
+            Assert.Single(await dbA.StockVouchers.ToListAsync());
+        }
+        await using (var csA = new CompanySettings.Infrastructure.Data.CompanySettingsDbContext(csOptions, ctx))
+        {
+            var prefixes = (await csA.DocumentSeries.ToListAsync()).Select(s => s.Prefix).OrderBy(x => x).ToArray();
+            Assert.Equal(["BRA", "SHR"], prefixes);
+        }
+
+        // Branch B sees only whB, AND transfer (target!).
+        ctx.SetBranch(branchB);
+        await using (var dbB = new InventoryDbContext(invOptions, ctx))
+        {
+            Assert.Equal([whB.Id], (await dbB.Warehouses.ToListAsync()).Select(w => w.Id));
+            Assert.Single(await dbB.StockVouchers.ToListAsync());
+        }
+
+        // Branch C sees no warehouse and no transfer between A and B.
+        ctx.SetBranch(branchC);
+        await using (var dbC = new InventoryDbContext(invOptions, ctx))
+        {
+            Assert.Empty(await dbC.Warehouses.ToListAsync());
+            Assert.Empty(await dbC.StockVouchers.ToListAsync());
+        }
+
+        // All-branches scope sees both warehouses and all 3 series.
+        ctx.SetAllBranchesScope();
+        await using (var dbAll = new InventoryDbContext(invOptions, ctx))
+        {
+            Assert.Equal(2, (await dbAll.Warehouses.ToListAsync()).Count);
+        }
+        await using (var csAll = new CompanySettings.Infrastructure.Data.CompanySettingsDbContext(csOptions, ctx))
+        {
+            Assert.Equal(3, (await csAll.DocumentSeries.ToListAsync()).Count);
         }
     }
 }

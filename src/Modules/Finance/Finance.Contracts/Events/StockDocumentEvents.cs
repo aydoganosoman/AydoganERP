@@ -17,11 +17,18 @@ public record InvoiceIssuedIntegrationEvent(
     bool CoveredByDespatches,
     DateTime OccurredAt,
     IReadOnlyList<DocumentProductLine> Lines,
-    Guid? WarehouseId = null
+    Guid? WarehouseId = null,
+    Guid BranchId = default
 );
 
 /// <summary>An issued invoice was cancelled.</summary>
-public record InvoiceCancelledIntegrationEvent(Guid TenantId, Guid CompanyId, Guid InvoiceId, string? DocumentNumber, DateTime CancelledAt);
+public record InvoiceCancelledIntegrationEvent(
+    Guid TenantId,
+    Guid CompanyId,
+    Guid InvoiceId,
+    string? DocumentNumber,
+    DateTime CancelledAt,
+    Guid BranchId = default);
 
 /// <summary>An outgoing despatch was issued.</summary>
 public record DespatchIssuedIntegrationEvent(
@@ -31,7 +38,8 @@ public record DespatchIssuedIntegrationEvent(
     string? DocumentNumber,
     DateTime DespatchedAt,
     IReadOnlyList<DocumentProductLine> Lines,
-    Guid? WarehouseId = null
+    Guid? WarehouseId = null,
+    Guid BranchId = default
 );
 
 /// <summary>A non-official commercial or retail receipt was posted.</summary>
@@ -44,7 +52,8 @@ public record CommercialReceiptPostedIntegrationEvent(
     bool IsReturn,
     DateTime OccurredAt,
     IReadOnlyList<DocumentProductLine> Lines,
-    Guid? WarehouseId = null
+    Guid? WarehouseId = null,
+    Guid BranchId = default
 );
 
 /// <summary>A posted commercial or retail receipt was cancelled.</summary>
@@ -53,5 +62,6 @@ public record CommercialReceiptCancelledIntegrationEvent(
     Guid CompanyId,
     Guid ReceiptId,
     string? ReceiptNumber,
-    DateTime CancelledAt
+    DateTime CancelledAt,
+    Guid BranchId = default
 );

@@ -130,6 +130,25 @@ internal static class MasterDatabaseComments
             entity.Property(e => e.Website).HasComment("Şirket web sitesi adresi.");
         });
 
+        modelBuilder.CommentTable<Branch>(
+            "Şirketlere bağlı şube / işyeri kartları. Operasyonel veriler TenantId + CompanyId + BranchId ile şube bazında izole edilir."
+        );
+        modelBuilder.Entity<Branch>(entity =>
+        {
+            entity.Property(e => e.Code).HasComment("Şirket içinde benzersiz şube kodu (örn. MERKEZ, IST-01).");
+            entity.Property(e => e.Name).HasComment("Şube veya işyerinin görünen adı.");
+            entity.Property(e => e.Type).HasComment("Şube türü (0: Merkez / Headquarters, 1: Şube / Branch, 2: Mağaza / Store, 3: Fabrika / Factory, 4: Ofis / Office, 5: Bayi / Dealer).");
+            entity.Property(e => e.Status).HasComment("Şube durumu (0: Aktif / Active, 1: Pasif / Passive).");
+            entity.Property(e => e.IsDefault).HasComment("Şirketin varsayılan şubesi olup olmadığı (şirket başına en fazla 1 adet true).");
+            entity.Property(e => e.CityId).HasComment("İl kimliği (AppDb system.cities.Id referansı; veritabanları arası gevşek bağlı).");
+            entity.Property(e => e.DistrictId).HasComment("İlçe kimliği (AppDb system.districts.Id referansı; veritabanları arası gevşek bağlı).");
+            entity.Property(e => e.AddressLine).HasComment("Şubenin açık adresi.");
+            entity.Property(e => e.Phone).HasComment("Şube telefon numarası.");
+            entity.Property(e => e.Email).HasComment("Şube e-posta adresi.");
+            entity.Property(e => e.ManagerName).HasComment("Şube sorumlusu / müdür adı.");
+            entity.Property(e => e.Version).HasComment("Outbox/Inbox snapshot senkronizasyonu için artan sürüm numarası.");
+        });
+
         modelBuilder.CommentTable<CompanyEInvoiceSettings>(
             "Şirket bazlı e-Fatura / e-Arşiv / e-İrsaliye özel entegratör bağlantı ve şifreli kimlik bilgileri."
         );

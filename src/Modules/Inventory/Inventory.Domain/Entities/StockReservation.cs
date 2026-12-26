@@ -5,11 +5,12 @@ using Inventory.Domain.Enums;
 namespace Inventory.Domain.Entities;
 
 /// <summary>Holds warehouse stock against an order, draft document, or manual reservation.</summary>
-public class StockReservation : ICompanyEntity
+public class StockReservation : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid WarehouseId { get; private set; }
     public Guid ProductId { get; private set; }
     public decimal Quantity { get; private set; }

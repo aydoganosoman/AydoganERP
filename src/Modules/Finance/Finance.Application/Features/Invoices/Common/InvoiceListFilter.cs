@@ -24,4 +24,5 @@ public record InvoiceListFilter(
     Guid? CategoryId = null,
     Guid? FolderId = null,
     IReadOnlyList<Guid>? TagIds = null,
-    bool? IsReturn = null);
+    bool? IsReturn = null,
+    Guid? BranchId = null);

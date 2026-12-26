@@ -20,4 +20,5 @@ public sealed record CreateIncomeExpenseCommand(
     PosMetadata? Pos = null,
     Guid? CategoryId = null,
     Guid? FolderId = null,
-    IReadOnlyList<Guid>? TagIds = null) : ICommand<FinancialTransactionDto>, IFinanceRequest;
+    IReadOnlyList<Guid>? TagIds = null,
+    Guid? BranchId = null) : ICommand<FinancialTransactionDto>, IFinanceRequest;

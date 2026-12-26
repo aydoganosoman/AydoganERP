@@ -112,6 +112,7 @@ builder.Services.AddMassTransit(x =>
     x.SetKebabCaseEndpointNameFormatter();
     x.AddConsumers(typeof(Identity.Infrastructure.Consumers.TenantCreatedConsumer).Assembly);
     x.AddConsumers(typeof(Inventory.Infrastructure.Consumers.StockDocumentConsumer).Assembly);
+    x.AddConsumers(typeof(Finance.Infrastructure.Consumers.BranchSnapshotConsumer).Assembly);
     x.AddConsumers(typeof(TenantManagement.Infrastructure.Consumers.TenantStorageProvisioningConsumer).Assembly);
     x.AddConsumers(typeof(BuildingBlocks.Infrastructure.Storage.FileDeletionConsumer).Assembly);
 

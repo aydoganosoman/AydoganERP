@@ -1,5 +1,7 @@
+using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
+using BuildingBlocks.Domain.Interfaces;
 using CompanySettings.Contracts;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Common.Helpers;
@@ -10,7 +12,7 @@ using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockVouchers.Commands.DispatchStockVoucher;
 
-public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSettings settings)
+public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSettings settings, ITenantContext context)
     : ICommandHandler<DispatchStockVoucherCommand, StockVoucherDto>
 {
     public async Task<StockVoucherDto> Handle(DispatchStockVoucherCommand request, CancellationToken cancellationToken)
@@ -20,19 +22,21 @@ public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSe
             .FirstOrDefaultAsync(v => v.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException($"{request.Id} numaralı stok fişi bulunamadı.");
 
+        if (!context.IsAllBranchesScope && context.BranchId != voucher.BranchId)
+        {
+            throw new ForbiddenAccessException();
+        }
+
         Guard.Against(voucher.VoucherType != StockVoucherType.Transfer || voucher.AutoReceive,
             "Sevk işlemi yalnızca iki adımlı transfer fişlerinde kullanılabilir.");
         Guard.Against(voucher.Status != StockVoucherStatus.Draft, "Yalnızca taslak durumundaki transfer fişi sevk edilebilir.");
         Guard.Against(voucher.Lines.Count == 0, "Fişte en az bir kalem bulunmalıdır.");
 
         var sourceWarehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, voucher.WarehouseId, cancellationToken);
-        var targetWarehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, voucher.TargetWarehouseId!.Value, cancellationToken);
-
         var productIds = voucher.Lines.Select(l => l.ProductId).Distinct().OrderBy(id => id).ToArray();
-        var warehouseIds = new[] { sourceWarehouse.Id, targetWarehouse.Id }.Distinct().OrderBy(id => id).ToArray();
 
         await db.LockProductsAsync(productIds, cancellationToken);
-        await db.LockWarehouseStocksAsync(warehouseIds, productIds, cancellationToken);
+        await db.LockWarehouseStocksAsync([sourceWarehouse.Id], productIds, cancellationToken);
 
         var products = await db.Products.Include(p => p.Units)
             .Where(p => productIds.Contains(p.Id))
@@ -41,6 +45,7 @@ public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSe
         var policy = await StockLedgerService.ResolveNegativeStockPolicyAsync(
             sourceWarehouse, settings, db.CurrentDbTransaction, cancellationToken);
         var warnings = new List<string>();
+        var inTransitByProduct = new List<(Guid ProductId, decimal BaseQty)>();
         var now = DateTime.UtcNow;
         var reference = voucher.ReferenceDocument ?? voucher.VoucherNumber;
 
@@ -65,7 +70,7 @@ public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSe
 
             await StockTraceabilityService.ValidateLocationAsync(db, sourceWarehouse.Id, line.LocationId, cancellationToken);
             var sourceStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
-                db, sourceWarehouse.Id, product.Id, cancellationToken);
+                db, sourceWarehouse.Id, product.Id, cancellationToken, sourceWarehouse.BranchId);
             var transferUnitCost = line.UnitCost ?? (sourceStock.AverageUnitCost > 0 ? sourceStock.AverageUnitCost : null);
             var sourceLotId = await StockTraceabilityService.ApplyLotAsync(
                 db, product, sourceWarehouse.Id, line.LocationId, line.LotNumber, line.ExpiryDate, -baseQty, transferUnitCost, cancellationToken);
@@ -77,19 +82,32 @@ public class DispatchStockVoucherCommandHandler(IInventoryDbContext db, IStockSe
                 referenceDocument: reference, notes: line.Notes ?? voucher.Notes,
                 unitCode: unit?.UnitCode, unitQuantity: unit is null ? null : -line.Quantity,
                 movedAt: now, sourceType: StockMovement.SourceVoucher, sourceId: voucher.Id,
-                counterWarehouseId: targetWarehouse.Id, voucherId: voucher.Id, unitCost: transferUnitCost,
+                counterWarehouseId: voucher.TargetWarehouseId!.Value, voucherId: voucher.Id, unitCost: transferUnitCost,
                 reasonCode: voucher.ReasonCode, locationId: line.LocationId, lotId: sourceLotId,
                 serialNumber: line.SerialNumbers.Count == 1 ? line.SerialNumbers[0] : null,
                 cancellationToken: cancellationToken);
             if (result.Warning is not null) warnings.Add(result.Warning);
 
-            var targetStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
-                db, targetWarehouse.Id, product.Id, cancellationToken);
-            targetStock.AdjustInTransitIn(baseQty);
+            inTransitByProduct.Add((product.Id, baseQty));
         }
 
         voucher.MarkDispatched(now);
-        await db.SaveChangesAsync(cancellationToken);
+
+        // Flush target warehouse InTransitInQuantity inside company branch scope so RLS WITH CHECK passes on cross-branch targets.
+        await db.ExecuteWithCompanyBranchScopeAsync(async () =>
+        {
+            var targetWarehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, voucher.TargetWarehouseId!.Value, cancellationToken);
+            await db.LockWarehouseStocksAsync([targetWarehouse.Id], productIds, cancellationToken);
+
+            foreach (var (productId, baseQty) in inTransitByProduct)
+            {
+                var targetStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
+                    db, targetWarehouse.Id, productId, cancellationToken, targetWarehouse.BranchId);
+                targetStock.AdjustInTransitIn(baseQty);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
 
         return StockVoucherDto.From(voucher, warnings);
     }

@@ -32,8 +32,12 @@ internal static class StockLedgerService
             return warehouse;
         }
 
-        // Guard against concurrent lazy default-warehouse creation inside the same company.
+        // Guard against concurrent lazy default-warehouse creation inside the same branch.
         warehouse = Warehouse.CreateDefault(Guid.NewGuid());
+        if (db.CurrentBranchId.HasValue)
+        {
+            warehouse.BranchId = db.CurrentBranchId.Value;
+        }
         db.Warehouses.Add(warehouse);
         return warehouse;
     }
@@ -60,7 +64,8 @@ internal static class StockLedgerService
         IInventoryDbContext db,
         Guid warehouseId,
         Guid productId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? branchId = null)
     {
         var stock = db.WarehouseStocks.Local.FirstOrDefault(s => s.WarehouseId == warehouseId && s.ProductId == productId)
             ?? await db.WarehouseStocks.FirstOrDefaultAsync(
@@ -70,7 +75,14 @@ internal static class StockLedgerService
             return stock;
         }
 
-        stock = new WarehouseStock(Guid.NewGuid(), warehouseId, productId);
+        var resolvedBranchId = branchId
+            ?? db.Warehouses.Local.FirstOrDefault(w => w.Id == warehouseId)?.BranchId
+            ?? await db.Warehouses.AsNoTracking().Where(w => w.Id == warehouseId).Select(w => w.BranchId).FirstOrDefaultAsync(cancellationToken);
+
+        stock = new WarehouseStock(Guid.NewGuid(), warehouseId, productId)
+        {
+            BranchId = resolvedBranchId
+        };
         db.WarehouseStocks.Add(stock);
         return stock;
     }
@@ -118,7 +130,7 @@ internal static class StockLedgerService
         string? serialNumber = null,
         CancellationToken cancellationToken = default)
     {
-        var warehouseStock = await GetOrCreateWarehouseStockAsync(db, warehouse.Id, product.Id, cancellationToken);
+        var warehouseStock = await GetOrCreateWarehouseStockAsync(db, warehouse.Id, product.Id, cancellationToken, warehouse.BranchId);
         var projectedBalance = warehouseStock.OnHandQuantity + baseQuantity;
         string? warning = null;
 
@@ -186,7 +198,10 @@ internal static class StockLedgerService
             warehouseStock.OnHandQuantity,
             locationId,
             lotId,
-            serialNumber);
+            serialNumber)
+        {
+            BranchId = warehouse.BranchId
+        };
 
         db.StockMovements.Add(movement);
 

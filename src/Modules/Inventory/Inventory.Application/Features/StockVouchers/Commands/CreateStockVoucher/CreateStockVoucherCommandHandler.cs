@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Inventory.Application.Abstractions;
@@ -9,17 +10,23 @@ using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockVouchers.Commands.CreateStockVoucher;
 
-public class CreateStockVoucherCommandHandler(IInventoryDbContext db)
+public class CreateStockVoucherCommandHandler(IInventoryDbContext db, ICurrentUserService user)
     : ICommandHandler<CreateStockVoucherCommand, StockVoucherDto>
 {
     public async Task<StockVoucherDto> Handle(CreateStockVoucherCommand request, CancellationToken cancellationToken)
     {
         var warehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.WarehouseId, cancellationToken);
-        Guid? targetWarehouseId = null;
+        Warehouse? targetWarehouse = null;
         if (request.TargetWarehouseId.HasValue)
         {
-            var target = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.TargetWarehouseId.Value, cancellationToken);
-            targetWarehouseId = target.Id;
+            targetWarehouse = await db.ExecuteWithCompanyBranchScopeAsync(
+                () => StockLedgerService.ResolveActiveWarehouseAsync(db, request.TargetWarehouseId.Value, cancellationToken),
+                cancellationToken);
+            if (targetWarehouse.BranchId != warehouse.BranchId && request.AutoReceive && !user.CanAccessAllBranches)
+            {
+                throw new DomainException(
+                    "Farklı şubeler arası transferde tek adımlı otomatik teslim alma yalnızca şirket geneli yetkililer tarafından kullanılabilir; iki adımlı (sevkiyat + teslim alma) transfer seçin.");
+            }
         }
 
         var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
@@ -43,7 +50,9 @@ public class CreateStockVoucherCommandHandler(IInventoryDbContext db)
             : request.VoucherNumber.Trim().ToUpperInvariant();
 
         Guard.Against(
-            await db.StockVouchers.AnyAsync(v => v.VoucherNumber == voucherNumber, cancellationToken),
+            await db.ExecuteWithCompanyBranchScopeAsync(
+                () => db.StockVouchers.AnyAsync(v => v.VoucherNumber == voucherNumber, cancellationToken),
+                cancellationToken),
             $"'{voucherNumber}' numaralı stok fişi zaten mevcut.");
 
         var voucher = StockVoucher.Create(
@@ -51,12 +60,14 @@ public class CreateStockVoucherCommandHandler(IInventoryDbContext db)
             voucherNumber,
             request.VoucherType,
             warehouse.Id,
-            targetWarehouseId,
+            targetWarehouse?.Id,
             request.AutoReceive,
             request.VoucherDate,
             request.ReasonCode,
             request.ReferenceDocument,
             request.Notes);
+        voucher.BranchId = warehouse.BranchId;
+        voucher.TargetBranchId = targetWarehouse?.BranchId;
         voucher.ReplaceLines(request.Lines.Select(l => l.ToDomain()));
 
         db.StockVouchers.Add(voucher);

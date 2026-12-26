@@ -43,6 +43,7 @@ public sealed class ReturnCheckNoteCommandHandler : ICommandHandler<ReturnCheckN
                 note.Id,
                 note.DocumentNumber,
                 request.Notes ?? $"{kindLabel} iadesi ({note.DocumentNumber})");
+            ledgerEntry.BranchId = note.BranchId;
             await CustomerLedgerPoster.PostEntryAsync(_db, ledgerEntry, cancellationToken);
         }
 

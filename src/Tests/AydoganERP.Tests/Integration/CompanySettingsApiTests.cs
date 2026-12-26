@@ -403,8 +403,12 @@ public class CompanySettingsApiTests
     {
         public Guid? TenantId => Tenant;
         public Guid? CompanyId => Company;
+        public Guid? BranchId => null;
+        public bool IsAllBranchesScope => true;
         public void SetTenant(Guid tenantId) => throw new NotSupportedException();
         public void SetCompany(Guid companyId) => throw new NotSupportedException();
+        public void SetBranch(Guid branchId) => throw new NotSupportedException();
+        public void SetAllBranchesScope() { }
     }
 
     private Task<HttpResponseMessage> SetNextAsync(Account account, string seriesId, long nextNumber) =>

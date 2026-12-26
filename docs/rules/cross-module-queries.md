@@ -12,7 +12,7 @@ Every module owns its data exclusively on the write side. When a UI screen or AP
 | `EInvoice` | GİB / integrator envelopes, transmission logs, e-document statuses |
 | `CompanySettings` | Company profile, branches, document series/numberings, defaults |
 | `Identity` | Users, roles, permissions, authentication/refresh tokens |
-| `TenantManagement` | Tenants, subscriptions, licenses, enabled features, quotas |
+| `TenantManagement` | Tenants, companies, branches (`master.branches`), subscriptions, licenses, enabled features, quotas |
 | `SystemReference` | Cities, districts, tax offices, currencies, unit codes, tax codes |
 | `Shared` | Shared cross-cutting classifications, tags, or reference attachments owned by `Shared` |
 

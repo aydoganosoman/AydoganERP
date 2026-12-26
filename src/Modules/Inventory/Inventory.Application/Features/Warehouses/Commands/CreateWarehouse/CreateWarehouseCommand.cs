@@ -19,7 +19,8 @@ public record CreateWarehouseCommand(
     string? Phone = null,
     bool IsDefault = false,
     bool UseLocations = false,
-    bool? AllowNegativeStock = null)
+    bool? AllowNegativeStock = null,
+    Guid? BranchId = null)
     : ICommand<WarehouseDto>, IInventoryRequest
 {
     public WarehouseData ToData() =>

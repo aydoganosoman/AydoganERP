@@ -12,15 +12,18 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
     private readonly IIdentityDbContext _db;
     private readonly IJwtTokenService _tokenService;
     private readonly ITenantDirectory _directory;
+    private readonly IBranchDirectory _branches;
 
     public ExchangeTenantTokenCommandHandler(
         IIdentityDbContext db,
         IJwtTokenService tokenService,
-        ITenantDirectory directory)
+        ITenantDirectory directory,
+        IBranchDirectory branches)
     {
         _db = db;
         _tokenService = tokenService;
         _directory = directory;
+        _branches = branches;
     }
 
     public async Task<ExchangeTenantTokenResult> Handle(ExchangeTenantTokenCommand request, CancellationToken cancellationToken)
@@ -63,7 +66,7 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
         var assignments = await _db.UserRoles
             .AsNoTracking()
             .Where(ur => ur.UserId == request.UserId && ur.TenantId == request.TenantId)
-            .Select(ur => new { ur.RoleId, ur.Role.Name, ur.CompanyId })
+            .Select(ur => new { ur.RoleId, ur.Role.Name, ur.CompanyId, ur.BranchId })
             .ToListAsync(cancellationToken);
 
         var companies = isVisitingSuperAdmin || assignments.Any(a => a.CompanyId == null)
@@ -79,6 +82,47 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
             return new ExchangeTenantTokenResult(ExchangeTenantTokenOutcome.Forbid);
         }
 
+        var activeBranches = await _branches.GetActiveBranchesAsync(request.TenantId, company.Id, cancellationToken);
+        var canAccessAllBranches = isVisitingSuperAdmin ||
+            assignments.Any(a => a.CompanyId == null || (a.CompanyId == company.Id && a.BranchId == null));
+
+        var accessibleBranches = canAccessAllBranches
+            ? activeBranches
+            : activeBranches.Where(b => assignments.Any(a => a.CompanyId == company.Id && a.BranchId == b.Id)).ToList();
+
+        bool isAllBranchesScope;
+        BranchInfo? selectedBranch;
+        if (request.AllBranches == true)
+        {
+            if (!canAccessAllBranches)
+            {
+                return new ExchangeTenantTokenResult(ExchangeTenantTokenOutcome.Forbid);
+            }
+
+            isAllBranchesScope = true;
+            selectedBranch = null;
+        }
+        else if (request.BranchId.HasValue)
+        {
+            selectedBranch = accessibleBranches.FirstOrDefault(b => b.Id == request.BranchId.Value);
+            if (selectedBranch is null)
+            {
+                return new ExchangeTenantTokenResult(ExchangeTenantTokenOutcome.Forbid);
+            }
+
+            isAllBranchesScope = false;
+        }
+        else
+        {
+            selectedBranch = accessibleBranches.FirstOrDefault(b => b.IsDefault) ?? accessibleBranches.FirstOrDefault();
+            if (selectedBranch is null)
+            {
+                return new ExchangeTenantTokenResult(ExchangeTenantTokenOutcome.Forbid);
+            }
+
+            isAllBranchesScope = false;
+        }
+
         List<string> roles;
         List<string> permissions;
         List<string> tenantPermissions;
@@ -91,7 +135,9 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
         }
         else
         {
-            var effective = assignments.Where(a => a.CompanyId == null || a.CompanyId == company.Id).ToList();
+            var effective = isAllBranchesScope
+                ? assignments.Where(a => a.CompanyId == null || (a.CompanyId == company.Id && a.BranchId == null)).ToList()
+                : assignments.Where(a => a.CompanyId == null || (a.CompanyId == company.Id && (a.BranchId == null || a.BranchId == selectedBranch!.Id))).ToList();
             var roleIds = effective.Select(a => a.RoleId).ToList();
 
             roles = effective.Select(a => a.Name).Distinct().ToList();
@@ -102,7 +148,7 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
                 .Distinct()
                 .ToListAsync(cancellationToken);
 
-            var tenantRoleIds = effective.Where(a => a.CompanyId == null).Select(a => a.RoleId).ToList();
+            var tenantRoleIds = effective.Where(a => a.CompanyId == null && a.BranchId == null).Select(a => a.RoleId).ToList();
             tenantPermissions = await _db.RolePermissions
                 .AsNoTracking()
                 .Where(rp => tenantRoleIds.Contains(rp.RoleId))
@@ -111,7 +157,16 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
                 .ToListAsync(cancellationToken);
         }
 
-        var token = _tokenService.GenerateTenantToken(user, tenant, roles, permissions, company.Id, tenantPermissions);
+        var token = _tokenService.GenerateTenantToken(
+            user,
+            tenant,
+            roles,
+            permissions,
+            company.Id,
+            tenantPermissions,
+            selectedBranch?.Id,
+            isAllBranchesScope,
+            canAccessAllBranches);
         var enabledFeatures = await _directory.GetEnabledFeaturesAsync(request.TenantId, cancellationToken);
 
         return new ExchangeTenantTokenResult(
@@ -129,6 +184,11 @@ public class ExchangeTenantTokenCommandHandler : ICommandHandler<ExchangeTenantT
                 licenseAccess?.LicenseEndsAt,
                 licenseAccess?.TrialEndsAt,
                 licenseAccess?.RemainingDays,
-                enabledFeatures));
+                enabledFeatures,
+                selectedBranch?.Id,
+                selectedBranch?.Name,
+                isAllBranchesScope,
+                canAccessAllBranches,
+                accessibleBranches));
     }
 }

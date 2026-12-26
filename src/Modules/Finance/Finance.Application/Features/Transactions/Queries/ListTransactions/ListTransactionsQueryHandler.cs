@@ -47,6 +47,11 @@ public sealed class ListTransactionsQueryHandler : IQueryHandler<ListTransaction
             query = query.Where(t => t.CustomerId == customerId);
         }
 
+        if (request.BranchId is { } branchId)
+        {
+            query = query.Where(t => t.BranchId == branchId || t.TargetBranchId == branchId);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Currency))
         {
             var currency = request.Currency.Trim().ToUpperInvariant();

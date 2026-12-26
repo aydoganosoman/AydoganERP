@@ -38,11 +38,23 @@ public class TenantProvisioningService : ITenantProvisioningService
 
         var tenant = new Tenant(Guid.NewGuid(), request.Name, request.Subdomain.Trim(), request.CustomDomain, request.Plan);
         var defaultCompany = new Company(Guid.NewGuid(), tenant.Id, tenant.Name, isDefault: true);
+        var defaultBranch = Branch.CreateDefault(Guid.NewGuid(), tenant.Id, defaultCompany.Id);
 
         _db.Tenants.Add(tenant);
         _db.Companies.Add(defaultCompany);
+        _db.Branches.Add(defaultBranch);
         _db.OutboxMessages.Add(OutboxMessage.Create(new TenantCreatedIntegrationEvent(
             tenant.Id, tenant.Name, tenant.Subdomain, tenant.CustomDomain, request.OwnerUserId, defaultCompany.Id)));
+        _db.OutboxMessages.Add(OutboxMessage.Create(new BranchCreatedIntegrationEvent(
+            defaultBranch.TenantId,
+            defaultBranch.CompanyId,
+            defaultBranch.Id,
+            defaultBranch.Code,
+            defaultBranch.Name,
+            defaultBranch.IsDefault,
+            defaultBranch.IsActive,
+            defaultBranch.Version,
+            defaultBranch.UpdatedAt)));
 
         try
         {

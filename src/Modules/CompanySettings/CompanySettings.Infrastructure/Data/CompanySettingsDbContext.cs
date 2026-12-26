@@ -50,7 +50,10 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Prefix).HasMaxLength(3).IsFixedLength().IsRequired();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentType, e.Prefix }).IsUnique();
-            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentType }).IsUnique().HasFilter("\"IsDefault\"");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.DocumentType, e.BranchId })
+                .IsUnique()
+                .AreNullsDistinct(false)
+                .HasFilter("\"IsDefault\"");
         });
 
         modelBuilder.Entity<DocumentSeriesCounter>(entity =>

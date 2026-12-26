@@ -45,6 +45,8 @@ public static class InvoiceList
             query = query.Where(i => i.PayableTotal <= filter.MaxTotal.Value);
         if (filter.CategoryId.HasValue)
             query = query.Where(i => i.CategoryId == filter.CategoryId.Value);
+        if (filter.BranchId.HasValue)
+            query = query.Where(i => i.BranchId == filter.BranchId.Value);
         if (filter.FolderId.HasValue)
             query = query.Where(i => i.FolderId == filter.FolderId.Value);
         if (filter.TagIds is { Count: > 0 })

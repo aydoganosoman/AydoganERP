@@ -27,6 +27,10 @@ public class ApplyStockDocumentCommandHandler(IInventoryDbContext db, IStockSett
             : StockDocumentStatus.SettingOff;
         var document = new StockDocument(request.SourceType, request.SourceId, request.Reference, status, request.MovementType,
             request.MovedAt, request.Lines, request.DefaultWarehouseId);
+        if (db.CurrentBranchId.HasValue)
+        {
+            document.BranchId = db.CurrentBranchId.Value;
+        }
         db.StockDocuments.Add(document);
 
         if (status == StockDocumentStatus.Posted)

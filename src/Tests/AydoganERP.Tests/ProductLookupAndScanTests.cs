@@ -16,8 +16,12 @@ public class ProductLookupAndScanTests
     {
         public Guid? TenantId { get; private set; } = tenantId;
         public Guid? CompanyId { get; private set; } = companyId;
+        public Guid? BranchId { get; private set; }
+        public bool IsAllBranchesScope { get; private set; } = true;
         public void SetTenant(Guid tenantId) => TenantId = tenantId;
         public void SetCompany(Guid companyId) => CompanyId = companyId;
+        public void SetBranch(Guid branchId) { BranchId = branchId; IsAllBranchesScope = false; }
+        public void SetAllBranchesScope() { BranchId = null; IsAllBranchesScope = true; }
     }
 
     private static InventoryDbContext CreateDbContext()

@@ -71,7 +71,8 @@ public class AuthEndpoints : ICarterModule
                 return TypedResults.Unauthorized();
             }
 
-            var result = await sender.Send(new ExchangeTenantTokenCommand(userId, request.TenantId, request.CompanyId), ct);
+            var result = await sender.Send(
+                new ExchangeTenantTokenCommand(userId, request.TenantId, request.CompanyId, request.BranchId, request.AllBranches), ct);
             return result.Outcome switch
             {
                 ExchangeTenantTokenOutcome.Unauthorized => TypedResults.Unauthorized(),
@@ -87,11 +88,15 @@ public class AuthEndpoints : ICarterModule
                 _ => TypedResults.Ok(result.Response)
             };
         })
-            .WithSummary("Kiracı ve şirket kapsamlı token üret")
-            .WithDescription("Geçerli kullanıcı token'ı ile seçilen kiracı (`tenantId`) ve isteğe bağlı şirket (`companyId`) için `tenant_id` ve `company_id` claim'lerini içeren erişim JWT'si döndürür. Kiracı askıya alınmış veya lisans süresi dolmuşsa `403` döner.");
+            .WithSummary("Kiracı, şirket ve şube kapsamlı token üret")
+            .WithDescription("Geçerli kullanıcı token'ı ile seçilen kiracı (`tenantId`), şirket (`companyId`) ve şube (`branchId` veya yetkili kullanıcılar için `allBranches: true`) için erişim JWT'si döndürür. Kiracı askıya alınmış veya lisans süresi dolmuşsa `403` döner.");
     }
 }
 
-public record TokenExchangeRequest(Guid TenantId, Guid? CompanyId = null);
+public record TokenExchangeRequest(
+    Guid TenantId,
+    Guid? CompanyId = null,
+    Guid? BranchId = null,
+    bool? AllBranches = null);
 
 public record RegisterUserResponse(Guid? UserId, string? Email, Guid? TenantId, bool TenantProvisioning);

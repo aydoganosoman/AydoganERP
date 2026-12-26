@@ -30,5 +30,6 @@ public sealed record CreateCommercialReceiptCommand(
     IReadOnlyList<Guid>? TagIds = null,
     IReadOnlyList<CommercialReceiptLineItem>? Lines = null,
     bool PostImmediately = false,
-    IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null)
+    IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null,
+    Guid? BranchId = null)
     : ICommand<CommercialReceiptDto>, IFinanceRequest;

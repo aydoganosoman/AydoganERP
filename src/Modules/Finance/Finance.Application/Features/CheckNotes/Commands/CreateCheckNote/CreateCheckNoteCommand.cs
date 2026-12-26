@@ -22,4 +22,5 @@ public sealed record CreateCheckNoteCommand(
     string? BankName = null,
     string? BranchName = null,
     string? DrawerName = null,
-    string? Notes = null) : ICommand<CheckNoteDto>, IFinanceRequest;
+    string? Notes = null,
+    Guid? BranchId = null) : ICommand<CheckNoteDto>, IFinanceRequest;

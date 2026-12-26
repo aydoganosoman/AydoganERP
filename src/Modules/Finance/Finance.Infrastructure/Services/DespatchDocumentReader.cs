@@ -53,6 +53,7 @@ public class DespatchDocumentReader : IDespatchDocumentReader
                 .Select(l => new DespatchDocumentLine(l.LineNumber, l.ProductCode, l.Description, l.UnitCode, l.Quantity,
                     l.UnitPrice, l.Amount, l.Barcode))
                 .ToList(),
-            d.DeliveryPostalCode);
+            d.DeliveryPostalCode,
+            d.BranchId);
     }
 }

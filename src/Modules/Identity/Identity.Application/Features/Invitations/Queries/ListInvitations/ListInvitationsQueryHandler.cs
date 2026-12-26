@@ -28,6 +28,6 @@ public class ListInvitationsQueryHandler : IQueryHandler<ListInvitationsQuery, I
             .ToListAsync(cancellationToken);
 
         return invitations.Select(i => new InvitationDto(i.Id, i.Email, i.ExpiresAt,
-            i.Assignments.Select(a => new RoleAssignment(a.RoleId, a.CompanyId)).ToList())).ToList();
+            i.Assignments.Select(a => new RoleAssignment(a.RoleId, a.CompanyId, a.BranchId)).ToList())).ToList();
     }
 }

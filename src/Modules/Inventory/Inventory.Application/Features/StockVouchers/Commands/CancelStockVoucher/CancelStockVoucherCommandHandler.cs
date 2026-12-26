@@ -23,82 +23,95 @@ public class CancelStockVoucherCommandHandler(IInventoryDbContext db)
         var previousStatus = voucher.Status;
         var now = DateTime.UtcNow;
 
-        if (previousStatus is StockVoucherStatus.InTransit or StockVoucherStatus.Posted)
+        var isCrossBranch = voucher.TargetBranchId.HasValue && voucher.TargetBranchId.Value != voucher.BranchId;
+
+        async Task CancelCoreAsync()
         {
-            var originals = await db.StockMovements.AsNoTracking()
-                .Where(m => m.SourceType == StockMovement.SourceVoucher && m.SourceId == voucher.Id)
-                .ToListAsync(cancellationToken);
-
-            var reversedPairs = (await db.StockMovements
-                .Where(m => m.SourceType == StockMovement.SourceVoucherCancellation && m.SourceId == voucher.Id)
-                .Select(m => new { m.WarehouseId, m.ProductId })
-                .ToListAsync(cancellationToken))
-                .Select(x => (x.WarehouseId, x.ProductId))
-                .ToHashSet();
-
-            var open = originals.Where(m => !reversedPairs.Contains((m.WarehouseId, m.ProductId))).ToList();
-            var productIds = open.Select(m => m.ProductId).Distinct().OrderBy(id => id).ToArray();
-            var warehouseIds = open.Select(m => m.WarehouseId)
-                .Concat(previousStatus == StockVoucherStatus.InTransit && voucher.TargetWarehouseId.HasValue
-                    ? [voucher.TargetWarehouseId.Value]
-                    : [])
-                .Distinct()
-                .OrderBy(id => id)
-                .ToArray();
-
-            if (productIds.Length > 0)
+            if (previousStatus is StockVoucherStatus.InTransit or StockVoucherStatus.Posted)
             {
-                await db.LockProductsAsync(productIds, cancellationToken);
-                await db.LockWarehouseStocksAsync(warehouseIds, productIds, cancellationToken);
+                var originals = await db.StockMovements.AsNoTracking()
+                    .Where(m => m.SourceType == StockMovement.SourceVoucher && m.SourceId == voucher.Id)
+                    .ToListAsync(cancellationToken);
 
-                var products = await db.Products.Where(p => productIds.Contains(p.Id))
-                    .ToDictionaryAsync(p => p.Id, cancellationToken);
-                var warehouses = await db.Warehouses.Where(w => warehouseIds.Contains(w.Id))
-                    .ToDictionaryAsync(w => w.Id, cancellationToken);
+                var reversedPairs = (await db.StockMovements
+                    .Where(m => m.SourceType == StockMovement.SourceVoucherCancellation && m.SourceId == voucher.Id)
+                    .Select(m => new { m.WarehouseId, m.ProductId })
+                    .ToListAsync(cancellationToken))
+                    .Select(x => (x.WarehouseId, x.ProductId))
+                    .ToHashSet();
 
-                var reference = voucher.ReferenceDocument ?? voucher.VoucherNumber;
-                foreach (var original in open.Where(m => products.ContainsKey(m.ProductId) && warehouses.ContainsKey(m.WarehouseId)))
+                var open = originals.Where(m => !reversedPairs.Contains((m.WarehouseId, m.ProductId))).ToList();
+                var productIds = open.Select(m => m.ProductId).Distinct().OrderBy(id => id).ToArray();
+                var warehouseIds = open.Select(m => m.WarehouseId)
+                    .Concat(previousStatus == StockVoucherStatus.InTransit && voucher.TargetWarehouseId.HasValue
+                        ? [voucher.TargetWarehouseId.Value]
+                        : [])
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToArray();
+
+                if (productIds.Length > 0)
                 {
-                    await StockLedgerService.ApplyMovementAsync(
-                        db,
-                        products[original.ProductId],
-                        warehouses[original.WarehouseId],
-                        -original.Quantity,
-                        StockMovementType.Adjustment,
-                        NegativeStockPolicy.Allow,
-                        throwOnBlock: false,
-                        referenceDocument: reference,
-                        notes: request.Reason ?? $"{voucher.VoucherNumber} fiş iptali",
-                        unitCode: original.UnitCode,
-                        unitQuantity: original.UnitQuantity.HasValue ? -original.UnitQuantity.Value : null,
-                        movedAt: now,
-                        sourceType: StockMovement.SourceVoucherCancellation,
-                        sourceId: voucher.Id,
-                        counterWarehouseId: original.CounterWarehouseId,
-                        voucherId: voucher.Id,
-                        unitCost: original.UnitCost,
-                        reasonCode: original.ReasonCode,
-                        cancellationToken: cancellationToken);
-                }
+                    await db.LockProductsAsync(productIds, cancellationToken);
+                    await db.LockWarehouseStocksAsync(warehouseIds, productIds, cancellationToken);
 
-                // Release target warehouse's in-transit expectation and reserved serials when cancelling an in-transit transfer.
-                if (previousStatus == StockVoucherStatus.InTransit && voucher.TargetWarehouseId.HasValue)
-                {
-                    foreach (var outMovement in open.Where(m => m.WarehouseId == voucher.WarehouseId))
+                    var products = await db.Products.Where(p => productIds.Contains(p.Id))
+                        .ToDictionaryAsync(p => p.Id, cancellationToken);
+                    var warehouses = await db.Warehouses.Where(w => warehouseIds.Contains(w.Id))
+                        .ToDictionaryAsync(w => w.Id, cancellationToken);
+
+                    var reference = voucher.ReferenceDocument ?? voucher.VoucherNumber;
+                    foreach (var original in open.Where(m => products.ContainsKey(m.ProductId) && warehouses.ContainsKey(m.WarehouseId)))
                     {
-                        var targetStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
-                            db, voucher.TargetWarehouseId.Value, outMovement.ProductId, cancellationToken);
-                        targetStock.AdjustInTransitIn(-Math.Abs(outMovement.Quantity));
+                        await StockLedgerService.ApplyMovementAsync(
+                            db,
+                            products[original.ProductId],
+                            warehouses[original.WarehouseId],
+                            -original.Quantity,
+                            StockMovementType.Adjustment,
+                            NegativeStockPolicy.Allow,
+                            throwOnBlock: false,
+                            referenceDocument: reference,
+                            notes: request.Reason ?? $"{voucher.VoucherNumber} fiş iptali",
+                            unitCode: original.UnitCode,
+                            unitQuantity: original.UnitQuantity.HasValue ? -original.UnitQuantity.Value : null,
+                            movedAt: now,
+                            sourceType: StockMovement.SourceVoucherCancellation,
+                            sourceId: voucher.Id,
+                            counterWarehouseId: original.CounterWarehouseId,
+                            voucherId: voucher.Id,
+                            unitCost: original.UnitCost,
+                            reasonCode: original.ReasonCode,
+                            cancellationToken: cancellationToken);
                     }
 
-                    var reservedSerials = voucher.Lines.SelectMany(l => l.SerialNumbers).ToList();
-                    await StockTraceabilityService.ReleaseSerialsForInTransitCancelAsync(db, reservedSerials, cancellationToken);
+                    if (previousStatus == StockVoucherStatus.InTransit && voucher.TargetWarehouseId.HasValue)
+                    {
+                        foreach (var outMovement in open.Where(m => m.WarehouseId == voucher.WarehouseId))
+                        {
+                            var targetStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
+                                db, voucher.TargetWarehouseId.Value, outMovement.ProductId, cancellationToken, voucher.TargetBranchId);
+                            targetStock.AdjustInTransitIn(-Math.Abs(outMovement.Quantity));
+                        }
+
+                        var reservedSerials = voucher.Lines.SelectMany(l => l.SerialNumbers).ToList();
+                        await StockTraceabilityService.ReleaseSerialsForInTransitCancelAsync(db, reservedSerials, cancellationToken);
+                    }
                 }
             }
+
+            voucher.MarkCancelled(now, request.Reason);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
-        voucher.MarkCancelled(now, request.Reason);
-        await db.SaveChangesAsync(cancellationToken);
+        if (isCrossBranch)
+        {
+            await db.ExecuteWithCompanyBranchScopeAsync(CancelCoreAsync, cancellationToken);
+        }
+        else
+        {
+            await CancelCoreAsync();
+        }
 
         return StockVoucherDto.From(voucher);
     }

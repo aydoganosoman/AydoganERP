@@ -8,11 +8,12 @@ namespace Finance.Domain.Entities;
 /// <summary>
 /// Append-only movement row for a financial account. Transfers create one Out and one In row.
 /// </summary>
-public class AccountMovement : ICompanyEntity
+public class AccountMovement : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid AccountId { get; private set; }
     public Guid TransactionId { get; private set; }
     public DateTime MovementDate { get; private set; }

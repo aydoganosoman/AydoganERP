@@ -11,11 +11,12 @@ public record StockDocumentLine(Guid ProductId, string? UnitCode, decimal Quanti
 /// redelivered event does nothing, a cancellation that overtakes the issue is not forgotten, and the lines are at hand to
 /// post what was missed.
 /// </summary>
-public class StockDocument : ICompanyEntity
+public class StockDocument : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public string SourceType { get; private set; } = "";
     public Guid SourceId { get; private set; }
     public string? Reference { get; private set; }

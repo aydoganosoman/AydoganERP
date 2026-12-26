@@ -141,9 +141,15 @@ public class DatabaseCommentsArchitectureTests
     {
         public Guid? TenantId { get; private set; } = Guid.Empty;
         public Guid? CompanyId { get; private set; } = Guid.Empty;
+        public Guid? BranchId { get; private set; }
+        public bool IsAllBranchesScope { get; private set; } = true;
 
         public void SetTenant(Guid tenantId) => TenantId = tenantId;
 
         public void SetCompany(Guid companyId) => CompanyId = companyId;
+
+        public void SetBranch(Guid branchId) { BranchId = branchId; IsAllBranchesScope = false; }
+
+        public void SetAllBranchesScope() { BranchId = null; IsAllBranchesScope = true; }
     }
 }

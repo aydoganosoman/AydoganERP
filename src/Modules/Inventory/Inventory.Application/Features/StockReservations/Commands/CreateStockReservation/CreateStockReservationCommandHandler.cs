@@ -35,7 +35,7 @@ public class CreateStockReservationCommandHandler(IInventoryDbContext db)
         var baseQty = Math.Round(request.Quantity * (unit?.Multiplier ?? 1m), 4, MidpointRounding.AwayFromZero);
         Guard.Against(baseQty <= 0, "Rezervasyon miktarı pozitif olmalıdır.");
 
-        var stock = await StockLedgerService.GetOrCreateWarehouseStockAsync(db, warehouse.Id, product.Id, cancellationToken);
+        var stock = await StockLedgerService.GetOrCreateWarehouseStockAsync(db, warehouse.Id, product.Id, cancellationToken, warehouse.BranchId);
         Guard.Against(
             stock.AvailableQuantity < baseQty,
             $"{product.Sku} ({product.Name}) [{warehouse.Code}]: yeterli kullanılabilir stok yok " +
@@ -47,6 +47,7 @@ public class CreateStockReservationCommandHandler(IInventoryDbContext db)
             Guid.NewGuid(), warehouse.Id, product.Id, baseQty,
             request.ReferenceType, request.ReferenceId, request.ReferenceNumber,
             request.ExpiresAt, request.Notes);
+        reservation.BranchId = warehouse.BranchId;
 
         db.StockReservations.Add(reservation);
         await db.SaveChangesAsync(cancellationToken);

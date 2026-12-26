@@ -103,6 +103,103 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TenantManagement.Domain.Entities.Branch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("AddressLine")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Şubenin açık adresi.");
+
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid")
+                        .HasComment("İl kimliği (AppDb system.cities.Id referansı; veritabanları arası gevşek bağlı).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Şirket içinde benzersiz şube kodu (örn. MERKEZ, IST-01).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<Guid?>("DistrictId")
+                        .HasColumnType("uuid")
+                        .HasComment("İlçe kimliği (AppDb system.districts.Id referansı; veritabanları arası gevşek bağlı).");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube e-posta adresi.");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("Şirketin varsayılan şubesi olup olmadığı (şirket başına en fazla 1 adet true).");
+
+                    b.Property<string>("ManagerName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube sorumlusu / müdür adı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube veya işyerinin görünen adı.");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Şube telefon numarası.");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasComment("Şube durumu (0: Aktif / Active, 1: Pasif / Passive).");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasComment("Şube türü (0: Merkez / Headquarters, 1: Şube / Branch, 2: Mağaza / Store, 3: Fabrika / Factory, 4: Ofis / Office, 5: Bayi / Dealer).");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<long>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasComment("Outbox/Inbox snapshot senkronizasyonu için artan sürüm numarası.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("TenantId", "CompanyId")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\"");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("branches", "master", t =>
+                        {
+                            t.HasComment("Şirketlere bağlı şube / işyeri kartları. Operasyonel veriler TenantId + CompanyId + BranchId ile şube bazında izole edilir.");
+                        });
+                });
+
             modelBuilder.Entity("TenantManagement.Domain.Entities.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -697,6 +794,15 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         {
                             t.HasComment("Kiracı lisans, plan, kota ve durum değişikliklerinin denetim (audit) geçmişi.");
                         });
+                });
+
+            modelBuilder.Entity("TenantManagement.Domain.Entities.Branch", b =>
+                {
+                    b.HasOne("TenantManagement.Domain.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.Company", b =>

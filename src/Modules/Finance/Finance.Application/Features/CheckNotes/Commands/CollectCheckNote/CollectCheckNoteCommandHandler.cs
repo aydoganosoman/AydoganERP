@@ -37,6 +37,7 @@ public sealed class CollectCheckNoteCommandHandler : ICommandHandler<CollectChec
             money,
             note.DocumentNumber,
             request.Notes ?? $"{kindLabel} tahsilatı ({note.DocumentNumber})");
+        tx.BranchId = note.BranchId;
 
         var history = note.MarkCollected(request.BankAccountId, tx.Id, request.EventDate, request.Notes);
         await TransactionPostingService.PostAccountOnlyAsync(_db, tx, AccountMovementDirection.In, money, cancellationToken);

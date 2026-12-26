@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Interfaces;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
 using Finance.Application.Features.Invoices.Common;
@@ -12,11 +13,13 @@ public class GetNextInvoiceNumberQueryHandler : IQueryHandler<GetNextInvoiceNumb
 {
     private readonly IFinanceDbContext _db;
     private readonly IDocumentNumberAllocator _numbers;
+    private readonly ITenantContext _context;
 
-    public GetNextInvoiceNumberQueryHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers)
+    public GetNextInvoiceNumberQueryHandler(IFinanceDbContext db, IDocumentNumberAllocator numbers, ITenantContext context)
     {
         _db = db;
         _numbers = numbers;
+        _context = context;
     }
 
     public async Task<NextInvoiceNumberDto> Handle(GetNextInvoiceNumberQuery request, CancellationToken cancellationToken)
@@ -30,6 +33,6 @@ public class GetNextInvoiceNumberQueryHandler : IQueryHandler<GetNextInvoiceNumb
             ?? throw new InvalidOperationException("The query must run inside the request transaction.");
         var date = request.InvoiceDate ?? DateTime.UtcNow;
         var year = (date.Kind == DateTimeKind.Utc ? TurkeyTime.FromUtc(date) : date).Year;
-        return new NextInvoiceNumberDto(await _numbers.PeekAsync(type, year, transaction, request.SeriesId, cancellationToken));
+        return new NextInvoiceNumberDto(await _numbers.PeekAsync(type, year, transaction, request.SeriesId, _context.BranchId, cancellationToken));
     }
 }

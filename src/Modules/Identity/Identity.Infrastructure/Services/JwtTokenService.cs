@@ -32,8 +32,16 @@ public class JwtTokenService : IJwtTokenService
         return CreateToken(claims, 60); // 1 hour for user login token
     }
 
-    public string GenerateTenantToken(User user, Tenant tenant, List<string> roles, List<string> permissions, Guid? companyId = null,
-        IEnumerable<string>? tenantPermissions = null)
+    public string GenerateTenantToken(
+        User user,
+        Tenant tenant,
+        List<string> roles,
+        List<string> permissions,
+        Guid? companyId = null,
+        IEnumerable<string>? tenantPermissions = null,
+        Guid? branchId = null,
+        bool isAllBranchesScope = false,
+        bool canAccessAllBranches = false)
     {
         var claims = new List<Claim>
         {
@@ -46,6 +54,21 @@ public class JwtTokenService : IJwtTokenService
         if (companyId.HasValue)
         {
             claims.Add(new Claim("company_id", companyId.Value.ToString()));
+        }
+
+        if (isAllBranchesScope)
+        {
+            claims.Add(new Claim("branch_scope", "all"));
+        }
+        else if (branchId.HasValue)
+        {
+            claims.Add(new Claim("branch_scope", "branch"));
+            claims.Add(new Claim("branch_id", branchId.Value.ToString()));
+        }
+
+        if (canAccessAllBranches)
+        {
+            claims.Add(new Claim("can_access_all_branches", "true"));
         }
 
         // Add Role claims (standard ASP.NET Core Roles claim type)

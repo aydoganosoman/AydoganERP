@@ -1,6 +1,6 @@
 namespace Inventory.Contracts;
 
-public record WarehouseInfo(Guid Id, string Code, string Name, bool IsDefault, bool IsActive);
+public record WarehouseInfo(Guid Id, string Code, string Name, bool IsDefault, bool IsActive, Guid BranchId = default);
 
 /// <summary>Reads the current company's warehouses. Implemented by the inventory module.</summary>
 public interface IWarehouseDirectory

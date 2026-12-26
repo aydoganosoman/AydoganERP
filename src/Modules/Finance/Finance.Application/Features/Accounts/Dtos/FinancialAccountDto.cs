@@ -20,7 +20,8 @@ public sealed record FinancialAccountDto(
     Guid? SettlementAccountId,
     decimal? CommissionRate,
     int? SettlementDays,
-    DateTime CreatedAtUtc)
+    DateTime CreatedAtUtc,
+    Guid? BranchId = null)
 {
     public static FinancialAccountDto From(FinancialAccount a) =>
         new(
@@ -40,5 +41,6 @@ public sealed record FinancialAccountDto(
             a.SettlementAccountId,
             a.CommissionRate,
             a.SettlementDays,
-            a.CreatedAtUtc);
+            a.CreatedAtUtc,
+            a.BranchId);
 }

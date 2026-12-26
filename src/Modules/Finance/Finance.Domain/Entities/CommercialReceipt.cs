@@ -44,7 +44,7 @@ public sealed record CommercialReceiptHeader(
 /// Aggregate root for non-official commercial receipts (Alış/Satış Fişi) and retail POS receipts (Perakende Satış Fişi).
 /// Kept separate from <see cref="Invoice"/> so official GİB documents and reports stay clean.
 /// </summary>
-public class CommercialReceipt : ICompanyEntity, IClassifiedDocument, IEntity
+public class CommercialReceipt : IBranchEntity, IClassifiedDocument, IEntity
 {
     private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
 
@@ -54,6 +54,7 @@ public class CommercialReceipt : ICompanyEntity, IClassifiedDocument, IEntity
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public string? ReceiptNumber { get; private set; }
     public string? ExternalDocumentNumber { get; private set; }
     public CommercialReceiptType ReceiptType { get; private set; }

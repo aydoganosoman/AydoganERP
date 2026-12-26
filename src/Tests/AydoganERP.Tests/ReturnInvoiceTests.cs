@@ -18,8 +18,12 @@ public class ReturnInvoiceTests
     {
         public Guid? TenantId { get; private set; } = Guid.NewGuid();
         public Guid? CompanyId { get; private set; } = Guid.NewGuid();
+        public Guid? BranchId { get; private set; } = Guid.NewGuid();
+        public bool IsAllBranchesScope { get; private set; }
         public void SetTenant(Guid tenantId) => TenantId = tenantId;
         public void SetCompany(Guid companyId) => CompanyId = companyId;
+        public void SetBranch(Guid branchId) { BranchId = branchId; IsAllBranchesScope = false; }
+        public void SetAllBranchesScope() { BranchId = null; IsAllBranchesScope = true; }
     }
 
     [Fact]

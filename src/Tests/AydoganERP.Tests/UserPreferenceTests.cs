@@ -27,6 +27,7 @@ public class UserPreferenceTests
         public bool IsSuperAdmin => false;
         public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
         public IReadOnlySet<string> TenantPermissions { get; } = new HashSet<string>();
+        public bool CanAccessAllBranches => true;
     }
 
     private static IdentityDbContext CreateDbContext() =>

@@ -82,6 +82,7 @@ public static class CommercialReceiptPoster
                         receipt.ReceiptNumber,
                         description,
                         pos);
+                    tx.BranchId = receipt.BranchId;
                     await TransactionPostingService.PostCollectionAsync(db, tx, money, cancellationToken, isOfficial: false);
                 }
                 else
@@ -95,6 +96,7 @@ public static class CommercialReceiptPoster
                         receipt.ReceiptNumber,
                         description,
                         pos);
+                    tx.BranchId = receipt.BranchId;
                     await TransactionPostingService.PostPaymentAsync(db, tx, money, cancellationToken, isOfficial: false);
                 }
             }
@@ -109,6 +111,7 @@ public static class CommercialReceiptPoster
                     receipt.ReceiptNumber,
                     description,
                     pos);
+                tx.BranchId = receipt.BranchId;
                 await TransactionPostingService.PostIncomeExpenseAsync(db, tx, isMoneyIn, money, cancellationToken);
             }
 

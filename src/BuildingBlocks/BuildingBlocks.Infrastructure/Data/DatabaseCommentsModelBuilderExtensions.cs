@@ -33,6 +33,8 @@ public static class DatabaseCommentsModelBuilderExtensions
                     "Id" => "Kaydın benzersiz kimliği (UUID).",
                     "TenantId" => "Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.",
                     "CompanyId" => "Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.",
+                    "BranchId" => "Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.",
+                    "TargetBranchId" => "Şubeler arası transfer işlemlerinde hedef şube kimliği.",
                     "Created" => "Kaydın oluşturulma zamanı (UTC).",
                     "CreatedBy" => "Kaydı oluşturan kullanıcı kimliği veya e-posta bilgisi.",
                     "LastModified" => "Kaydın son güncellenme zamanı (UTC).",

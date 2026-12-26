@@ -18,7 +18,9 @@ public class SetDefaultWarehouseCommandHandler(IInventoryDbContext db)
 
         if (!warehouse.IsDefault)
         {
-            var currentDefaults = await db.Warehouses.Where(w => w.IsDefault && w.Id != warehouse.Id).ToListAsync(cancellationToken);
+            var currentDefaults = await db.Warehouses
+                .Where(w => w.BranchId == warehouse.BranchId && w.IsDefault && w.Id != warehouse.Id)
+                .ToListAsync(cancellationToken);
             if (currentDefaults.Count > 0)
             {
                 foreach (var current in currentDefaults)

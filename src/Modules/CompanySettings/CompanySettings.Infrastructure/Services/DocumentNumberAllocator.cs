@@ -12,12 +12,17 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
 {
     private const long MaxSequence = 999_999_999;
 
-    // RLS limits both statements to the caller's company; the counter row takes its tenant and
-    // company from the same settings, so it can never be written for another company.
+    // RLS limits both statements to the caller's company and visible branches; when picking a default
+    // series, prefer the target branch's default and fall back to the company-wide (BranchId IS NULL) default.
     private const string FindSeriesSql = """
         SELECT "Id", "Prefix" FROM company_settings.document_series
         WHERE "DocumentType" = @type AND "IsActive"
-          AND ((@series::uuid IS NULL AND "IsDefault") OR "Id" = @series::uuid)
+          AND (
+              (@series::uuid IS NOT NULL AND "Id" = @series::uuid)
+              OR (@series::uuid IS NULL AND "IsDefault"
+                  AND ("BranchId" IS NULL OR "BranchId" = COALESCE(@branch::uuid, NULLIF(current_setting('app.current_branch_id', true), '')::uuid)))
+          )
+        ORDER BY ("BranchId" IS NOT NULL) DESC
         LIMIT 1
         """;
 
@@ -60,7 +65,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
     }
 
     public async Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
-        Guid? seriesId = null, CancellationToken cancellationToken = default)
+        Guid? seriesId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (year is < 2000 or > 9999)
         {
@@ -68,7 +73,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         }
 
         var connection = Connection(transaction);
-        if (await FindSeriesAsync(connection, transaction, documentType, seriesId, cancellationToken) is not { } series)
+        if (await FindSeriesAsync(connection, transaction, documentType, seriesId, branchId, cancellationToken) is not { } series)
         {
             return null;
         }
@@ -82,7 +87,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
     }
 
     public async Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
-        Guid? seriesId = null, CancellationToken cancellationToken = default)
+        Guid? seriesId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (year is < 2000 or > 9999)
         {
@@ -90,7 +95,7 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
         }
 
         var connection = Connection(transaction);
-        var (id, prefix) = await FindSeriesAsync(connection, transaction, documentType, seriesId, cancellationToken)
+        var (id, prefix) = await FindSeriesAsync(connection, transaction, documentType, seriesId, branchId, cancellationToken)
             ?? throw Rejected(nameof(documentType), seriesId is null
                 ? await HasActiveSeriesAsync(connection, transaction, documentType, cancellationToken)
                     ? "Bu belge türü için varsayılan seri seçilmemiş. Ayarlar > Belge Serileri'nden bir seriyi varsayılan yapın."
@@ -115,11 +120,12 @@ public class DocumentNumberAllocator : IDocumentNumberAllocator
             ?? throw new InvalidOperationException("The transaction has no open connection."));
 
     private static async Task<(Guid Id, string Prefix)?> FindSeriesAsync(NpgsqlConnection connection, DbTransaction transaction,
-        DocumentType documentType, Guid? seriesId, CancellationToken cancellationToken)
+        DocumentType documentType, Guid? seriesId, Guid? branchId, CancellationToken cancellationToken)
     {
         await using var find = new NpgsqlCommand(FindSeriesSql, connection, (NpgsqlTransaction)transaction);
         find.Parameters.AddWithValue("type", (int)documentType);
         find.Parameters.AddWithValue("series", (object?)seriesId ?? DBNull.Value);
+        find.Parameters.AddWithValue("branch", (object?)branchId ?? DBNull.Value);
         await using var reader = await find.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? (reader.GetGuid(0), reader.GetString(1)) : null;
     }

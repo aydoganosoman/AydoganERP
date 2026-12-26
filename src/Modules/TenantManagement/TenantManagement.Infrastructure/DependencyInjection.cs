@@ -30,6 +30,7 @@ public static class DependencyInjection
 
         services.AddScoped<ITenantProvisioningService, TenantProvisioningService>();
         services.AddScoped<ITenantDirectory, TenantDirectory>();
+        services.AddScoped<IBranchDirectory, BranchDirectory>();
         services.AddScoped<ITenantStorageQuotaProvider, TenantDirectory>();
         services.AddScoped<ITenantFeatureChecker, TenantDirectory>();
         services.AddScoped<IEInvoiceCredentialStore, EInvoiceCredentialStore>();

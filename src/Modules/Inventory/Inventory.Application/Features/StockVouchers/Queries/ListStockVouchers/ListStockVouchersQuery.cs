@@ -15,5 +15,6 @@ public record ListStockVouchersQuery(
     DateTime? To = null,
     string? Q = null,
     int Page = 1,
-    int PageSize = 50)
+    int PageSize = 50,
+    Guid? BranchId = null)
     : IQuery<PagedResult<StockVoucherListItemDto>>, IInventoryRequest;

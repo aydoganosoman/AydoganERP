@@ -16,7 +16,7 @@ public interface IDocumentNumberAllocator
     /// a series is named.
     /// </summary>
     Task<string> AllocateAsync(DocumentType documentType, int year, DbTransaction transaction,
-        Guid? seriesId = null, CancellationToken cancellationToken = default);
+        Guid? seriesId = null, Guid? branchId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sets the number the series gives next in a year, for a company that continues numbering begun elsewhere.
@@ -30,7 +30,7 @@ public interface IDocumentNumberAllocator
     /// Another document issued in between takes it first, so it is shown, never printed.
     /// </summary>
     Task<string?> PeekAsync(DocumentType documentType, int year, DbTransaction transaction,
-        Guid? seriesId = null, CancellationToken cancellationToken = default);
+        Guid? seriesId = null, Guid? branchId = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Company settings that other modules read while they run inside their own transaction.</summary>

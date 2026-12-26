@@ -8,11 +8,12 @@ namespace Finance.Domain.Entities;
 /// <summary>
 /// Append-only customer ledger entry. Posted rows are never mutated or deleted; cancellations append a reversal entry.
 /// </summary>
-public class CustomerLedgerEntry : ICompanyEntity
+public class CustomerLedgerEntry : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid CustomerId { get; private set; }
     public DateTime EntryDate { get; private set; }
     public LedgerDirection Direction { get; private set; }

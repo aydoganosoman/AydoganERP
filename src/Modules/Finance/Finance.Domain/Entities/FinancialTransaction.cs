@@ -19,7 +19,7 @@ public sealed record PosMetadata(
 /// Aggregate root for cash, bank, POS, and meal-card financial transactions.
 /// Posted transactions are immutable; cancellations create a compensating reversal transaction.
 /// </summary>
-public class FinancialTransaction : ICompanyEntity, IClassifiedDocument, IEntity
+public class FinancialTransaction : ICrossBranchEntity, IClassifiedDocument, IEntity
 {
     private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
 
@@ -29,6 +29,8 @@ public class FinancialTransaction : ICompanyEntity, IClassifiedDocument, IEntity
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid? TargetBranchId { get; set; }
     public FinancialTransactionType TransactionType { get; private set; }
     public PaymentChannel PaymentChannel { get; private set; }
     public DateTime TransactionDate { get; private set; }

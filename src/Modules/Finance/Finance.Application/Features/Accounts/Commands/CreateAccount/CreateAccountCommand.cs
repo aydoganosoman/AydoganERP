@@ -20,4 +20,5 @@ public sealed record CreateAccountCommand(
     int? TerminalSlotIndex = null,
     Guid? SettlementAccountId = null,
     decimal? CommissionRate = null,
-    int? SettlementDays = null) : ICommand<FinancialAccountDto>, IFinanceRequest;
+    int? SettlementDays = null,
+    Guid? BranchId = null) : ICommand<FinancialAccountDto>, IFinanceRequest;

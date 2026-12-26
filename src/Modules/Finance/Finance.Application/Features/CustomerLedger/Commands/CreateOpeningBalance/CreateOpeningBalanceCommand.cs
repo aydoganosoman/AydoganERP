@@ -15,4 +15,5 @@ public sealed record CreateOpeningBalanceCommand(
     string Currency = CurrencyCodes.Default,
     decimal ExchangeRate = 1m,
     string? DocumentNumber = null,
-    string? Description = null) : ICommand<CustomerBalanceDto>, IFinanceRequest;
+    string? Description = null,
+    Guid? BranchId = null) : ICommand<CustomerBalanceDto>, IFinanceRequest;

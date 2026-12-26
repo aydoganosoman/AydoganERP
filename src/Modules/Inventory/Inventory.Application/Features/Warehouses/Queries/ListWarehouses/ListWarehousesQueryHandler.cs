@@ -18,19 +18,27 @@ public class ListWarehousesQueryHandler(IInventoryDbContext db)
         if (request.Type.HasValue)
             query = query.Where(w => w.Type == request.Type.Value);
 
+        if (request.BranchId.HasValue)
+            query = query.Where(w => w.BranchId == request.BranchId.Value);
+
         if (!string.IsNullOrWhiteSpace(request.Q))
         {
             var term = request.Q.Trim().ToLower();
             query = query.Where(w => w.Code.ToLower().Contains(term) || w.Name.ToLower().Contains(term));
         }
 
-        return await query
-            .OrderByDescending(w => w.IsDefault)
-            .ThenBy(w => w.Code)
-            .Select(w => new WarehouseDto(
+        return await (
+            from w in query
+            join b in db.BranchSnapshots.AsNoTracking() on w.BranchId equals b.Id into branches
+            from branch in branches.DefaultIfEmpty()
+            orderby w.IsDefault descending, w.Code
+            select new WarehouseDto(
                 w.Id, w.Code, w.Name, w.Type, w.Description, w.City, w.District, w.AddressLine,
                 w.PostalCode, w.ManagerName, w.Phone, w.IsDefault, w.UseLocations, w.AllowNegativeStock,
-                w.IsActive, w.CreatedAt, w.UpdatedAt))
+                w.IsActive, w.CreatedAt, w.UpdatedAt,
+                w.BranchId,
+                branch != null ? branch.Code : null,
+                branch != null ? branch.Name : null))
             .ToListAsync(cancellationToken);
     }
 }

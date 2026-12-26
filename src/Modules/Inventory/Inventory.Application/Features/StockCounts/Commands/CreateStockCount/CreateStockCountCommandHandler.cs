@@ -18,6 +18,7 @@ public class CreateStockCountCommandHandler(IInventoryDbContext db)
         var countNumber = await db.NextVoucherNumberAsync("SYM", year, cancellationToken);
 
         var count = StockCount.Create(Guid.NewGuid(), countNumber, warehouse.Id, request.CountDate, request.Notes);
+        count.BranchId = warehouse.BranchId;
 
         if (request.ProductIds is { Count: > 0 })
         {
