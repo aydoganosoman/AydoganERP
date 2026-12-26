@@ -22,6 +22,10 @@ public interface IFinanceDbContext
     DbSet<PaymentAllocation> PaymentAllocations { get; }
     DbSet<CheckNote> CheckNotes { get; }
     DbSet<CheckNoteHistory> CheckNoteHistories { get; }
+    DbSet<CommercialReceipt> CommercialReceipts { get; }
+    DbSet<CommercialReceiptLine> CommercialReceiptLines { get; }
+    DbSet<CommercialReceiptPayment> CommercialReceiptPayments { get; }
+    DbSet<CommercialReceiptSequence> CommercialReceiptSequences { get; }
     DatabaseFacade Database { get; }
 
     /// <summary>The open request transaction, for services that must write inside it (document numbering).</summary>
@@ -32,6 +36,9 @@ public interface IFinanceDbContext
 
     /// <summary>Acquires a row-level FOR UPDATE lock on a customer's per-currency balance row.</summary>
     Task LockCustomerBalanceAsync(Guid customerId, string currency, CancellationToken cancellationToken);
+
+    /// <summary>Atomically allocates the next yearly sequence number for a commercial or retail receipt.</summary>
+    Task<string> NextReceiptNumberAsync(string prefix, int year, CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

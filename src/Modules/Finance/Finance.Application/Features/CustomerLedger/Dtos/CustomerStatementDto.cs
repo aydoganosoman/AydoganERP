@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.OpenApi;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 
@@ -16,7 +17,8 @@ public sealed record CustomerStatementEntryDto(
     Guid? SourceId,
     Guid? ReversalOfId,
     string? DocumentNumber,
-    string? Description);
+    string? Description,
+    [property: ApiField(Filterable = true)] bool IsOfficial = true);
 
 public sealed record CustomerStatementDto(
     Guid CustomerId,

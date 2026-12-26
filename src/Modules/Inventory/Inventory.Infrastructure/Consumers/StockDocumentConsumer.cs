@@ -16,7 +16,11 @@ namespace Inventory.Infrastructure.Consumers;
 /// does the opposite. Messages can arrive more than once and out of order; both the inbox and the commands allow for that.
 /// </summary>
 public class StockDocumentConsumer(ITenantContext tenant, ISender sender, InventoryDbContext db)
-    : IConsumer<InvoiceIssuedIntegrationEvent>, IConsumer<InvoiceCancelledIntegrationEvent>, IConsumer<DespatchIssuedIntegrationEvent>
+    : IConsumer<InvoiceIssuedIntegrationEvent>,
+      IConsumer<InvoiceCancelledIntegrationEvent>,
+      IConsumer<DespatchIssuedIntegrationEvent>,
+      IConsumer<CommercialReceiptPostedIntegrationEvent>,
+      IConsumer<CommercialReceiptCancelledIntegrationEvent>
 {
     public Task Consume(ConsumeContext<InvoiceIssuedIntegrationEvent> context)
     {
@@ -60,6 +64,47 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
             nameof(StockDocumentConsumer),
             ct => sender.Send(new ApplyStockDocumentCommand(StockMovement.SourceDespatch, m.DespatchId, m.DocumentNumber,
                 StockMovementType.Sale, m.DespatchedAt, Lines(m.Lines), DefaultWarehouseId: m.WarehouseId), ct),
+            context.CancellationToken);
+    }
+
+    public Task Consume(ConsumeContext<CommercialReceiptPostedIntegrationEvent> context)
+    {
+        var m = context.Message;
+        var type = (m.IsPurchase, m.IsReturn) switch
+        {
+            (false, false) => StockMovementType.Sale,
+            (true, false) => StockMovementType.Purchase,
+            (false, true) => StockMovementType.ReturnFromCustomer,
+            (true, true) => StockMovementType.ReturnToSupplier
+        };
+
+        Enter(m.TenantId, m.CompanyId);
+        return db.TryExecuteInboxAsync(
+            context.MessageId,
+            nameof(StockDocumentConsumer),
+            ct => sender.Send(new ApplyStockDocumentCommand(
+                StockMovement.SourceCommercialReceipt,
+                m.ReceiptId,
+                m.ReceiptNumber,
+                type,
+                m.OccurredAt,
+                Lines(m.Lines),
+                DefaultWarehouseId: m.WarehouseId), ct),
+            context.CancellationToken);
+    }
+
+    public Task Consume(ConsumeContext<CommercialReceiptCancelledIntegrationEvent> context)
+    {
+        var m = context.Message;
+        Enter(m.TenantId, m.CompanyId);
+        return db.TryExecuteInboxAsync(
+            context.MessageId,
+            nameof(StockDocumentConsumer),
+            ct => sender.Send(new CancelStockDocumentCommand(
+                StockMovement.SourceCommercialReceipt,
+                m.ReceiptId,
+                m.ReceiptNumber,
+                m.CancelledAt), ct),
             context.CancellationToken);
     }
 

@@ -25,6 +25,8 @@ public class CustomerLedgerEntry : ICompanyEntity
     public Guid? ReversalOfId { get; private set; }
     public string? DocumentNumber { get; private set; }
     public string? Description { get; private set; }
+    /// <summary>True for official invoices and financial entries; false for non-official commercial/retail receipt entries.</summary>
+    public bool IsOfficial { get; private set; } = true;
     public DateTime CreatedAtUtc { get; private set; }
 
     private CustomerLedgerEntry() { }
@@ -38,7 +40,8 @@ public class CustomerLedgerEntry : ICompanyEntity
         Guid? sourceId = null,
         string? documentNumber = null,
         string? description = null,
-        Guid? reversalOfId = null)
+        Guid? reversalOfId = null,
+        bool isOfficial = true)
     {
         Guard.Against(customerId == Guid.Empty, "Cari kimliği boş olamaz.");
         Guard.Against(!Enum.IsDefined(direction), "Bilinmeyen hareket yönü.");
@@ -59,6 +62,7 @@ public class CustomerLedgerEntry : ICompanyEntity
             ReversalOfId = reversalOfId,
             DocumentNumber = string.IsNullOrWhiteSpace(documentNumber) ? null : documentNumber.Trim(),
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            IsOfficial = isOfficial,
             CreatedAtUtc = DateTime.UtcNow
         };
     }
@@ -66,6 +70,12 @@ public class CustomerLedgerEntry : ICompanyEntity
     /// <summary>Outgoing invoices (sales, purchase returns) debit the customer; incoming invoices (purchases, sales returns) credit it.</summary>
     public static LedgerDirection DirectionForInvoice(InvoiceType invoiceType) =>
         invoiceType == InvoiceType.Outgoing ? LedgerDirection.Debit : LedgerDirection.Credit;
+
+    /// <summary>Sales and purchase return receipts debit the customer; purchase and sales return receipts credit it.</summary>
+    public static LedgerDirection DirectionForCommercialReceipt(CommercialReceiptType type) =>
+        type is CommercialReceiptType.Sales or CommercialReceiptType.PurchaseReturn
+            ? LedgerDirection.Debit
+            : LedgerDirection.Credit;
 
     public static LedgerDirection Opposite(LedgerDirection direction) =>
         direction == LedgerDirection.Debit ? LedgerDirection.Credit : LedgerDirection.Debit;

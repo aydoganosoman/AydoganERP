@@ -10,6 +10,7 @@ using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Data;
@@ -33,6 +34,10 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<CheckNote> CheckNotes => Set<CheckNote>();
     public DbSet<CheckNoteHistory> CheckNoteHistories => Set<CheckNoteHistory>();
+    public DbSet<CommercialReceipt> CommercialReceipts => Set<CommercialReceipt>();
+    public DbSet<CommercialReceiptLine> CommercialReceiptLines => Set<CommercialReceiptLine>();
+    public DbSet<CommercialReceiptPayment> CommercialReceiptPayments => Set<CommercialReceiptPayment>();
+    public DbSet<CommercialReceiptSequence> CommercialReceiptSequences => Set<CommercialReceiptSequence>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
@@ -54,6 +59,29 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
         Database.ExecuteSqlInterpolatedAsync(
             $"SELECT 1 FROM finance.customer_balances WHERE \"CustomerId\" = {customerId} AND \"Currency\" = {currency} FOR UPDATE",
             cancellationToken);
+
+    public async Task<string> NextReceiptNumberAsync(string prefix, int year, CancellationToken cancellationToken)
+    {
+        var transaction = CurrentDbTransaction
+            ?? throw new InvalidOperationException("Receipt number allocation requires an active transaction.");
+        var connection = (NpgsqlConnection)(transaction.Connection
+            ?? throw new InvalidOperationException("The transaction has no open connection."));
+        const string sql = """
+            INSERT INTO finance.commercial_receipt_sequences AS s ("Id", "TenantId", "CompanyId", "Prefix", "Year", "LastValue")
+            VALUES (gen_random_uuid(),
+                    NULLIF(current_setting('app.current_tenant_id', true), '')::uuid,
+                    NULLIF(current_setting('app.current_company_id', true), '')::uuid,
+                    @prefix, @year, 1)
+            ON CONFLICT ("TenantId", "CompanyId", "Prefix", "Year") DO UPDATE SET "LastValue" = s."LastValue" + 1
+            RETURNING "LastValue"
+            """;
+
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction)transaction);
+        command.Parameters.AddWithValue("prefix", prefix);
+        command.Parameters.AddWithValue("year", year);
+        var next = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        return $"{prefix}-{year}-{next:D6}";
+    }
 
     public FinanceDbContext(DbContextOptions<FinanceDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
@@ -105,6 +133,15 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             FinancialTransactionReversed(var original, var reversal) => OutboxMessage.Create(
                 new FinancialTransactionReversedIntegrationEvent(
                     tenantId, companyId, original.Id, reversal.Id, original.ReversedAtUtc ?? DateTime.UtcNow)),
+            CommercialReceiptPosted(var receipt) => OutboxMessage.Create(new CommercialReceiptPostedIntegrationEvent(
+                tenantId, companyId, receipt.Id, receipt.ReceiptNumber,
+                receipt.IsPurchase, receipt.IsReturn,
+                TurkeyTime.InstantOf(receipt.ReceiptDate, receipt.IssueTime),
+                receipt.Lines.Where(l => l.ProductId.HasValue)
+                    .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? receipt.WarehouseId)).ToList(),
+                receipt.WarehouseId)),
+            CommercialReceiptCancelled(var receipt) => OutboxMessage.Create(new CommercialReceiptCancelledIntegrationEvent(
+                tenantId, companyId, receipt.Id, receipt.ReceiptNumber, receipt.CancelledAtUtc ?? DateTime.UtcNow)),
             _ => throw new InvalidOperationException($"No integration event for {domainEvent.GetType().Name}.")
         };
     }
@@ -341,6 +378,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.TryAmount).HasColumnType("numeric(18,2)");
             entity.Property(e => e.DocumentNumber).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.IsOfficial).HasDefaultValue(true).ValueGeneratedNever().IsRequired();
             entity.Property(e => e.CreatedAtUtc).IsRequired();
             entity.Ignore(e => e.SignedAmount);
 
@@ -349,6 +387,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
                 .IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.Currency, e.EntryDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId, e.Currency, e.IsOfficial, e.EntryDate });
         });
 
         modelBuilder.Entity<CustomerBalance>(entity =>
@@ -464,6 +503,132 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.CreatedAtUtc).IsRequired();
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CheckNoteId, e.EventDate });
+        });
+
+        modelBuilder.Entity<CommercialReceipt>(entity =>
+        {
+            entity.ToTable("commercial_receipts", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ReceiptNumber).HasMaxLength(32);
+            entity.Property(e => e.ExternalDocumentNumber).HasMaxLength(64);
+            entity.Property(e => e.ReceiptType).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Channel).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Status).HasConversion<short>().IsRequired();
+            entity.Property(e => e.PriceMode).HasConversion<short>().IsRequired();
+            entity.Property(e => e.PaymentStatus).HasConversion<short>().IsRequired();
+            entity.Property(e => e.CustomerName).HasMaxLength(256);
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.ReceiptDiscountRate).HasColumnType("numeric(9,4)");
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.TagIds).HasColumnType("uuid[]");
+            entity.Ignore(e => e.RemainingAmount);
+            entity.Ignore(e => e.IsPurchase);
+            entity.Ignore(e => e.IsReturn);
+            entity.Ignore(e => e.IsMoneyIn);
+
+            foreach (var amount in new[]
+                     {
+                         nameof(CommercialReceipt.ReceiptDiscountAmount),
+                         nameof(CommercialReceipt.RoundingAmount),
+                         nameof(CommercialReceipt.SubTotal),
+                         nameof(CommercialReceipt.DiscountTotal),
+                         nameof(CommercialReceipt.VatTotal),
+                         nameof(CommercialReceipt.Total),
+                         nameof(CommercialReceipt.PayableTotal),
+                         nameof(CommercialReceipt.PaidAmount)
+                     })
+            {
+                entity.Property(amount).HasColumnType("numeric(18,2)");
+            }
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceiptNumber })
+                .IsUnique()
+                .HasFilter("\"ReceiptNumber\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceiptDate });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CustomerId })
+                .HasFilter("\"CustomerId\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ConvertedInvoiceId })
+                .HasFilter("\"ConvertedInvoiceId\" IS NOT NULL");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceiptType, e.Channel, e.Status });
+            entity.HasIndex(e => e.TagIds).HasMethod("gin");
+            entity.HasIndex(e => e.CategoryId).HasFilter("\"CategoryId\" IS NOT NULL");
+            entity.HasIndex(e => e.FolderId).HasFilter("\"FolderId\" IS NOT NULL");
+
+            entity.HasMany(e => e.Lines)
+                .WithOne()
+                .HasForeignKey(l => l.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.Payments)
+                .WithOne()
+                .HasForeignKey(p => p.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CommercialReceiptLine>(entity =>
+        {
+            entity.ToTable("commercial_receipt_lines", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceiptId, e.LineNumber }).IsUnique();
+            entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ProductCode).HasMaxLength(100);
+            entity.Property(e => e.Barcode).HasMaxLength(100);
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.Quantity).HasColumnType("numeric(18,4)");
+            entity.Property(e => e.UnitPrice).HasColumnType("numeric(18,4)");
+            entity.Property(e => e.VatRate).HasColumnType("numeric(5,2)");
+            entity.Property(e => e.DiscountRate).HasColumnType("numeric(5,2)");
+            entity.Ignore(e => e.DiscountedAmount);
+            entity.OwnsMany(e => e.Discounts, d => d.ToJson("Discounts"));
+
+            foreach (var amount in new[]
+                     {
+                         nameof(CommercialReceiptLine.GrossAmount),
+                         nameof(CommercialReceiptLine.DiscountAmount),
+                         nameof(CommercialReceiptLine.ReceiptDiscountShare),
+                         nameof(CommercialReceiptLine.NetAmount),
+                         nameof(CommercialReceiptLine.VatAmount),
+                         nameof(CommercialReceiptLine.LineTotal)
+                     })
+            {
+                entity.Property(amount).HasColumnType("numeric(18,2)");
+            }
+        });
+
+        modelBuilder.Entity<CommercialReceiptPayment>(entity =>
+        {
+            entity.ToTable("commercial_receipt_payments", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PaymentChannel).HasConversion<short>().IsRequired();
+            entity.Property(e => e.Amount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.TenderedAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.ChangeAmount).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.ExchangeRate).HasColumnType("numeric(18,6)");
+            entity.Property(e => e.PaidAtUtc).IsRequired();
+            entity.Property(e => e.AcquirerId).HasMaxLength(16);
+            entity.Property(e => e.ApprovalCode).HasMaxLength(32);
+            entity.Property(e => e.ExternalReference).HasMaxLength(64);
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ReceiptId });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.TransactionId });
+        });
+
+        modelBuilder.Entity<CommercialReceiptSequence>(entity =>
+        {
+            entity.ToTable("commercial_receipt_sequences", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Prefix).HasMaxLength(16).IsRequired();
+            entity.Property(e => e.Year).IsRequired();
+            entity.Property(e => e.LastValue).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Prefix, e.Year }).IsUnique();
         });
     }
 

@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Finance.Application.Abstractions;
+using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.CustomerLedger.Dtos;
 using Finance.Domain.Entities;
 using Finance.Domain.ValueObjects;
@@ -24,6 +25,15 @@ public sealed class GetCustomerStatementQueryHandler : IQueryHandler<GetCustomer
         var baseQuery = _db.CustomerLedgerEntries
             .AsNoTracking()
             .Where(e => e.CustomerId == request.CustomerId && e.Currency == currency);
+
+        if (request.Scope == LedgerDocumentScope.OfficialOnly)
+        {
+            baseQuery = baseQuery.Where(e => e.IsOfficial);
+        }
+        else if (request.Scope == LedgerDocumentScope.ReceiptsOnly)
+        {
+            baseQuery = baseQuery.Where(e => !e.IsOfficial);
+        }
 
         decimal openingBalance = 0m;
         if (request.From is { } fromDate)
@@ -81,7 +91,8 @@ public sealed class GetCustomerStatementQueryHandler : IQueryHandler<GetCustomer
                 e.SourceId,
                 e.ReversalOfId,
                 e.DocumentNumber,
-                e.Description));
+                e.Description,
+                e.IsOfficial));
         }
 
         return new CustomerStatementDto(

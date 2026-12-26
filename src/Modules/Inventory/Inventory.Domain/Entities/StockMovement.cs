@@ -62,6 +62,8 @@ public class StockMovement : ICompanyEntity
     public const string SourceDespatch = "Despatch";
     public const string SourceVoucher = "StockVoucher";
     public const string SourceVoucherCancellation = "StockVoucherCancellation";
+    public const string SourceCommercialReceipt = "CommercialReceipt";
+    public const string SourceCommercialReceiptCancellation = "CommercialReceiptCancellation";
 
     private StockMovement() { }
 
