@@ -26,37 +26,47 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("Banka veya kuruluş benzersiz kodu (birincil anahtar; örn. TBB/EFT kodu).");
 
                     b.Property<string>("AcquirerId")
                         .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
+                        .HasColumnType("character varying(16)")
+                        .HasComment("Varsa POS/BKM üye işyeri edinici (acquirer) kimliği.");
 
                     b.Property<string>("CardNetwork")
                         .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                        .HasColumnType("character varying(40)")
+                        .HasComment("Varsa kart şeması/ağı (örn. Bonus, World, Maximum, Sodexo).");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(true)
+                        .HasComment("Kaydın aktif/seçilebilir olup olmadığı.");
 
                     b.Property<int>("Kind")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Kuruluş türü (0: Banka / Bank, 1: Yemek Kartı / MealCard, 2: Ödeme Kuruluşu / PaymentInstitution).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Banka, yemek kartı veya ödeme kuruluşu adı.");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
 
                     b.HasKey("Code");
 
                     b.HasIndex("Kind");
 
-                    b.ToTable("banks", "system");
+                    b.ToTable("banks", "system", t =>
+                        {
+                            t.HasComment("Banka, yemek kartı ve ödeme kuruluşu referans kataloğu (TBB/EFT kodları ve POS sağlayıcı bilgileriyle).");
+                        });
 
                     b.HasData(
                         new
@@ -260,53 +270,67 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("İl adı.");
 
                     b.Property<string>("PlateCode")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("İlin trafik plaka kodu (benzersiz; örn. 06, 34).");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlateCode")
                         .IsUnique();
 
-                    b.ToTable("cities", "system");
+                    b.ToTable("cities", "system", t =>
+                        {
+                            t.HasComment("Türkiye il referans listesi (tüm kiracılar tarafından ortak okunur).");
+                        });
                 });
 
             modelBuilder.Entity("SystemReference.Domain.Entities.Currency", b =>
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("ISO 4217 para birimi kodu (birincil anahtar; örn. TRY, USD, EUR).");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true);
+                        .HasDefaultValue(true)
+                        .HasComment("Para biriminin seçilebilir olup olmadığı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Para birimi adı.");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
 
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("Para birimi sembolü (örn. ₺, $, €).");
 
                     b.HasKey("Code");
 
-                    b.ToTable("currencies", "system");
+                    b.ToTable("currencies", "system", t =>
+                        {
+                            t.HasComment("ISO 4217 para birimi referans tablosu.");
+                        });
 
                     b.HasData(
                         new
@@ -675,58 +699,74 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CityId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı olduğu il kimliği (system.cities.Id).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("İlçe adı.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CityId");
 
-                    b.ToTable("districts", "system");
+                    b.ToTable("districts", "system", t =>
+                        {
+                            t.HasComment("Türkiye ilçe referans listesi (illere bağlı ortak sözlük).");
+                        });
                 });
 
             modelBuilder.Entity("SystemReference.Domain.Entities.ExchangeRate", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<decimal?>("BanknoteBuying")
-                        .HasColumnType("numeric(18,6)");
+                        .HasColumnType("numeric(18,6)")
+                        .HasComment("Efektif alış kuru (TRY karşılığı, Unit birim için).");
 
                     b.Property<decimal?>("BanknoteSelling")
-                        .HasColumnType("numeric(18,6)");
+                        .HasColumnType("numeric(18,6)")
+                        .HasComment("Efektif satış kuru (TRY karşılığı, Unit birim için).");
 
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Döviz ISO 4217 kodu (system.currencies.Code referansı).");
 
                     b.Property<DateTime>("FetchedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kur bilgisinin dış kaynaktan çekildiği zaman (UTC).");
 
                     b.Property<decimal?>("ForexBuying")
-                        .HasColumnType("numeric(18,6)");
+                        .HasColumnType("numeric(18,6)")
+                        .HasComment("Döviz alış kuru (TRY karşılığı, Unit birim için).");
 
                     b.Property<decimal?>("ForexSelling")
-                        .HasColumnType("numeric(18,6)");
+                        .HasColumnType("numeric(18,6)")
+                        .HasComment("Döviz satış kuru (TRY karşılığı, Unit birim için).");
 
                     b.Property<DateOnly>("RateDate")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasComment("Kurun geçerli olduğu tarih (takvim günü).");
 
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Kur kaynağı kodu (örn. TCMB).");
 
                     b.Property<int>("Unit")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Kurun kaç birim döviz için yayınlandığı (genellikle 1; JPY gibi bazı dövizlerde 100).");
 
                     b.HasKey("Id");
 
@@ -735,35 +775,45 @@ namespace SystemReference.Infrastructure.Data.Migrations
                     b.HasIndex("RateDate", "CurrencyCode", "Source")
                         .IsUnique();
 
-                    b.ToTable("exchange_rates", "system");
+                    b.ToTable("exchange_rates", "system", t =>
+                        {
+                            t.HasComment("Günlük döviz kurları tablosu (varsayılan kaynak TCMB); fatura, cari ve finans çevrimlerinde kullanılır.");
+                        });
                 });
 
             modelBuilder.Entity("SystemReference.Domain.Entities.TaxOffice", b =>
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("GİB vergi dairesi kodu (birincil anahtar).");
 
                     b.Property<string>("CityName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Vergi dairesinin bulunduğu il adı.");
 
                     b.Property<string>("CityPlateCode")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("Vergi dairesinin bulunduğu ilin plaka kodu.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Vergi dairesi adı.");
 
                     b.HasKey("Code");
 
                     b.HasIndex("CityPlateCode");
 
-                    b.ToTable("tax_offices", "system");
+                    b.ToTable("tax_offices", "system", t =>
+                        {
+                            t.HasComment("GİB vergi dairesi kodları ve il eşleşme referans tablosu.");
+                        });
 
                     b.HasData(
                         new
@@ -6785,19 +6835,25 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("Uluslararası/GİB birim kodu (birincil anahtar; örn. C62, KGM, LTR).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Birim Türkçe adı (örn. Adet, Kilogram, Litre).");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
 
                     b.HasKey("Code");
 
-                    b.ToTable("unit_codes", "system");
+                    b.ToTable("unit_codes", "system", t =>
+                        {
+                            t.HasComment("GİB/UN-ECE uyumlu ölçü birimi kodları kataloğu (örn. C62: Adet, KGM: Kilogram).");
+                        });
 
                     b.HasData(
                         new
@@ -7136,24 +7192,31 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("GİB KDV istisna kodu (birincil anahtar; örn. 301, 351).");
 
                     b.Property<string>("Group")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasColumnType("character varying(20)")
+                        .HasComment("İstisna kodu grubu (örn. Tam İstisna, Kısmi İstisna, İhraç Kayıtlı).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("İstisna kodunun resmi açıklaması.");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
 
                     b.HasKey("Code");
 
-                    b.ToTable("vat_exemption_codes", "system");
+                    b.ToTable("vat_exemption_codes", "system", t =>
+                        {
+                            t.HasComment("GİB KDV istisna kodu kataloğu (e-Fatura/e-Arşiv istisna faturaları için).");
+                        });
 
                     b.HasData(
                         new
@@ -7946,20 +8009,26 @@ namespace SystemReference.Infrastructure.Data.Migrations
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("GİB tevkifat kodu (birincil anahtar; örn. 601, 612).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                        .HasColumnType("character varying(300)")
+                        .HasComment("Tevkifat konusunun resmi açıklaması.");
 
                     b.Property<decimal>("RatePercent")
                         .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
+                        .HasColumnType("numeric(5,2)")
+                        .HasComment("Tevkifat oranı yüzde karşılığı (örn. 2/10 için 20.00, 5/10 için 50.00).");
 
                     b.HasKey("Code");
 
-                    b.ToTable("withholding_codes", "system");
+                    b.ToTable("withholding_codes", "system", t =>
+                        {
+                            t.HasComment("GİB KDV tevkifat kodu kataloğu (örn. 601, 616) ve varsayılan tevkifat oranları.");
+                        });
 
                     b.HasData(
                         new

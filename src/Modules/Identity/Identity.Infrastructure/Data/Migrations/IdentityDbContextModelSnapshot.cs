@@ -47,35 +47,44 @@ namespace Identity.Infrastructure.Data.Migrations
             modelBuilder.Entity("Identity.Domain.Entities.Invitation", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<DateTime?>("AcceptedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Davetin kabul edilip üyeliğe dönüştüğü zaman (UTC).");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Davet gönderilen kişinin e-posta adresi.");
 
                     b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Davetin son geçerlilik zamanı (UTC).");
 
                     b.Property<Guid>("InvitedByUserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Daveti oluşturan kullanıcı kimliği (master.users.Id).");
 
                     b.Property<DateTime?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Davetin yönetici tarafından iptal edildiği zaman (UTC).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Davet bağlantısındaki tek kullanımlık anahtarın SHA-256 özeti.");
 
                     b.HasKey("Id");
 
@@ -86,38 +95,49 @@ namespace Identity.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"AcceptedAt\" IS NULL AND \"RevokedAt\" IS NULL");
 
-                    b.ToTable("invitations", "master");
+                    b.ToTable("invitations", "master", t =>
+                        {
+                            t.HasComment("Kiracıya yeni kullanıcı davet etme kayıtları; tek kullanımlık belirteç özeti ve atanacak rol/şirket listesini tutar.");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Permission", b =>
                 {
                     b.Property<string>("Code")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Yetkinin benzersiz kodu (örn. finance.invoices.read, inventory.warehouses.manage).");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Yetkinin ne işe yaradığını açıklayan metin.");
 
                     b.HasKey("Code");
 
-                    b.ToTable("permissions", "master");
+                    b.ToTable("permissions", "master", t =>
+                        {
+                            t.HasComment("Sistem genelinde sabit olarak tohumlanan (seed) atomik yetki kodları kataloğu.");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Rolün kiracı içindeki benzersiz adı.");
 
                     b.Property<Guid?>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -126,22 +146,30 @@ namespace Identity.Infrastructure.Data.Migrations
                     b.HasIndex("Name", "TenantId")
                         .IsUnique();
 
-                    b.ToTable("roles", "master");
+                    b.ToTable("roles", "master", t =>
+                        {
+                            t.HasComment("Kiracı bazında tanımlanan RBAC yetki rolleri (örn. Yönetici, Muhasebe, Depo Sorumlusu).");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.RolePermission", b =>
                 {
                     b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Rol kimliği (master.roles.Id).");
 
                     b.Property<string>("PermissionCode")
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Atanan yetki kodu (master.permissions.Code).");
 
                     b.HasKey("RoleId", "PermissionCode");
 
                     b.HasIndex("PermissionCode");
 
-                    b.ToTable("role_permissions", "master");
+                    b.ToTable("role_permissions", "master", t =>
+                        {
+                            t.HasComment("Rollere atanmış yetki kodları eşleştirme tablosu (çoktan çoğa).");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Tenant", b =>
@@ -181,77 +209,98 @@ namespace Identity.Infrastructure.Data.Migrations
             modelBuilder.Entity("Identity.Domain.Entities.TenantUser", b =>
                 {
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Üye kullanıcı kimliği (master.users.Id).");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Kiracı üyelik durumu (örn. Active, Suspended, Invited).");
 
                     b.HasKey("TenantId", "UserId");
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("tenant_users", "master");
+                    b.ToTable("tenant_users", "master", t =>
+                        {
+                            t.HasComment("Kullanıcıların kiracılara üyelik ilişkisi ve üyelik durumu (çoktan çoğa bağlantı tablosu).");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kullanıcının benzersiz giriş e-posta adresi.");
 
                     b.Property<bool>("IsGlobalSuperAdmin")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Tüm kiracılara erişebilen platform süper yöneticisi olup olmadığı.");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("text")
+                        .HasComment("Güvenli algoritma ile özetlenmiş (hash) parola değeri.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("users", "master");
+                    b.ToTable("users", "master", t =>
+                        {
+                            t.HasComment("Platformdaki tüm kullanıcı hesapları (e-posta, parola özeti ve süper yönetici bayrağı).");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserPreference", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid?>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirkete özel tercih ise şirket kimliği; NULL ise kiracı genelinde geçerlidir.");
 
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
+                        .HasColumnType("character varying(120)")
+                        .HasComment("Tercih anahtar adı (örn. table.invoices.columns).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Tercih sahibi kullanıcı kimliği (master.users.Id).");
 
                     b.Property<string>("Value")
                         .IsRequired()
-                        .HasColumnType("jsonb");
+                        .HasColumnType("jsonb")
+                        .HasComment("Tercih verisi (JSONB).");
 
                     b.HasKey("Id");
 
@@ -262,25 +311,33 @@ namespace Identity.Infrastructure.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "UserId", "CompanyId", "Key"), false);
 
-                    b.ToTable("user_preferences", "master");
+                    b.ToTable("user_preferences", "master", t =>
+                        {
+                            t.HasComment("Kullanıcının kiracı veya şirket bazında saklanan arayüz ve tablo tercihleri (örn. sütun görünümü, filtreler).");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.UserRole", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid?>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Rolün geçerli olduğu şirket kimliği (master.companies.Id); NULL ise tüm kiracı genelinde geçerlidir.");
 
                     b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Atanan rol kimliği (master.roles.Id).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kullanıcı kimliği (master.users.Id).");
 
                     b.HasKey("Id");
 
@@ -293,7 +350,10 @@ namespace Identity.Infrastructure.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "RoleId", "TenantId", "CompanyId"), false);
 
-                    b.ToTable("user_roles", "master");
+                    b.ToTable("user_roles", "master", t =>
+                        {
+                            t.HasComment("Kullanıcılara kiracı veya belirli şirket kapsamında atanan roller.");
+                        });
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.Invitation", b =>

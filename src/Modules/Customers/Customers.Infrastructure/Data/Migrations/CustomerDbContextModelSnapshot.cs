@@ -26,55 +26,70 @@ namespace Customers.Infrastructure.Data.Migrations
             modelBuilder.Entity("Customers.Domain.Entities.Customer", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid?>("CategoryId1")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("1. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
 
                     b.Property<Guid?>("CategoryId2")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("2. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
 
                     b.Property<Guid?>("CategoryId3")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("3. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Şirket içinde benzersiz cari hesap kodu.");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Carinin tam ticari unvanı veya görünen adı.");
 
                     b.Property<string>("Name")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Şahıs carilerde ad.");
 
                     b.Property<int>("PartyType")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Kişilik türü (1: Gerçek Kişi / Individual, 2: Tüzel Kişi / Entity).");
 
                     b.Property<int?>("PurchaseDueDays")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Bu cariden alınan alış faturaları için varsayılan vade (gün).");
 
                     b.Property<int?>("SalesDueDays")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Bu cariye kesilen satış faturaları için varsayılan vade (gün).");
 
                     b.Property<int>("Status")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Cari durum (0: Aktif / Active, 1: Pasif / Passive, 2: Blokeli / Blocked).");
 
                     b.Property<string>("SurName")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Şahıs carilerde soyad.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<int>("Type")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Cari tipi (0: Müşteri / Customer, 1: Tedarikçi / Supplier, 2: Müşteri ve Tedarikçi / Both).");
 
                     b.ComplexProperty<Dictionary<string, object>>("Address", "Customers.Domain.Entities.Customer.Address#Address", b1 =>
                         {
@@ -83,40 +98,48 @@ namespace Customers.Infrastructure.Data.Migrations
                             b1.Property<string>("BuildingNumber")
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
-                                .HasColumnName("BuildingNumber");
+                                .HasColumnName("BuildingNumber")
+                                .HasComment("Bina / dış kapı numarası.");
 
                             b1.Property<Guid?>("CityId")
                                 .HasColumnType("uuid")
-                                .HasColumnName("CityId");
+                                .HasColumnName("CityId")
+                                .HasComment("İl kimliği (system.cities.Id referansı; modüller arası gevşek bağlı).");
 
                             b1.Property<Guid?>("DistrictId")
                                 .HasColumnType("uuid")
-                                .HasColumnName("DistrictId");
+                                .HasColumnName("DistrictId")
+                                .HasComment("İlçe kimliği (system.districts.Id referansı; modüller arası gevşek bağlı).");
 
                             b1.Property<string>("DoorNumber")
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
-                                .HasColumnName("DoorNumber");
+                                .HasColumnName("DoorNumber")
+                                .HasComment("Daire / iç kapı numarası.");
 
                             b1.Property<string>("Line")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)")
-                                .HasColumnName("AddressLine");
+                                .HasColumnName("AddressLine")
+                                .HasComment("Açık adres satırı.");
 
                             b1.Property<string>("Neighborhood")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Neighborhood");
+                                .HasColumnName("Neighborhood")
+                                .HasComment("Mahalle adı.");
 
                             b1.Property<string>("PostalCode")
                                 .HasMaxLength(5)
                                 .HasColumnType("character varying(5)")
-                                .HasColumnName("PostalCode");
+                                .HasColumnName("PostalCode")
+                                .HasComment("5 haneli posta kodu.");
 
                             b1.Property<string>("Street")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Street");
+                                .HasColumnName("Street")
+                                .HasComment("Cadde / sokak adı.");
                         });
 
                     b.ComplexProperty<Dictionary<string, object>>("Contact", "Customers.Domain.Entities.Customer.Contact#ContactInfo", b1 =>
@@ -126,22 +149,26 @@ namespace Customers.Infrastructure.Data.Migrations
                             b1.Property<string>("Email")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Email");
+                                .HasColumnName("Email")
+                                .HasComment("İletişim e-posta adresi.");
 
                             b1.Property<string>("Fax")
                                 .HasMaxLength(30)
                                 .HasColumnType("character varying(30)")
-                                .HasColumnName("Fax");
+                                .HasColumnName("Fax")
+                                .HasComment("Faks numarası.");
 
                             b1.Property<string>("Phone")
                                 .HasMaxLength(30)
                                 .HasColumnType("character varying(30)")
-                                .HasColumnName("Phone");
+                                .HasColumnName("Phone")
+                                .HasComment("Telefon numarası.");
 
                             b1.Property<string>("Website")
                                 .HasMaxLength(250)
                                 .HasColumnType("character varying(250)")
-                                .HasColumnName("Website");
+                                .HasColumnName("Website")
+                                .HasComment("Web sitesi adresi.");
                         });
 
                     b.ComplexProperty<Dictionary<string, object>>("TaxInfo", "Customers.Domain.Entities.Customer.TaxInfo#TaxInfo", b1 =>
@@ -151,17 +178,20 @@ namespace Customers.Infrastructure.Data.Migrations
                             b1.Property<string>("TaxNumber")
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
-                                .HasColumnName("TaxNumber");
+                                .HasColumnName("TaxNumber")
+                                .HasComment("Vergi kimlik numarası (VKN - 10 hane) veya T.C. kimlik numarası (TCKN - 11 hane).");
 
                             b1.Property<string>("TaxOffice")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
-                                .HasColumnName("TaxOffice");
+                                .HasColumnName("TaxOffice")
+                                .HasComment("Vergi dairesi adı.");
 
                             b1.Property<string>("TaxOfficeCode")
                                 .HasMaxLength(10)
                                 .HasColumnType("character varying(10)")
-                                .HasColumnName("TaxOfficeCode");
+                                .HasColumnName("TaxOfficeCode")
+                                .HasComment("GİB vergi dairesi kodu (system.tax_offices.Code referansı).");
                         });
 
                     b.HasKey("Id");
@@ -171,40 +201,51 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customers", "customers");
+                    b.ToTable("customers", "customers", t =>
+                        {
+                            t.HasComment("Cari hesap (müşteri / tedarikçi) ana kartları; vergi, iletişim, merkez adres ve sınıflandırma bilgilerini içerir.");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerBankAccount", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("BankName")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Banka adı.");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("CurrencyType")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Hesap para birimi ISO 4217 kodu (örn. TRY, USD, EUR).");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<string>("Iban")
                         .IsRequired()
                         .HasMaxLength(34)
-                        .HasColumnType("character varying(34)");
+                        .HasColumnType("character varying(34)")
+                        .HasComment("Carinin IBAN numarası.");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Arayüzdeki görüntüleme sırası.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -212,27 +253,35 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_bank_accounts", "customers");
+                    b.ToTable("customer_bank_accounts", "customers", t =>
+                        {
+                            t.HasComment("Cari hesaba ait banka ve IBAN bilgileri (tedarikçi ödemeleri ve mutabakat için).");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerBranch", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube veya teslimat noktası adı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.ComplexProperty<Dictionary<string, object>>("Address", "Customers.Domain.Entities.CustomerBranch.Address#Address", b1 =>
                         {
@@ -241,40 +290,48 @@ namespace Customers.Infrastructure.Data.Migrations
                             b1.Property<string>("BuildingNumber")
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
-                                .HasColumnName("BuildingNumber");
+                                .HasColumnName("BuildingNumber")
+                                .HasComment("Bina / dış kapı numarası.");
 
                             b1.Property<Guid?>("CityId")
                                 .HasColumnType("uuid")
-                                .HasColumnName("CityId");
+                                .HasColumnName("CityId")
+                                .HasComment("İl kimliği (system.cities.Id referansı; modüller arası gevşek bağlı).");
 
                             b1.Property<Guid?>("DistrictId")
                                 .HasColumnType("uuid")
-                                .HasColumnName("DistrictId");
+                                .HasColumnName("DistrictId")
+                                .HasComment("İlçe kimliği (system.districts.Id referansı; modüller arası gevşek bağlı).");
 
                             b1.Property<string>("DoorNumber")
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
-                                .HasColumnName("DoorNumber");
+                                .HasColumnName("DoorNumber")
+                                .HasComment("Daire / iç kapı numarası.");
 
                             b1.Property<string>("Line")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)")
-                                .HasColumnName("AddressLine");
+                                .HasColumnName("AddressLine")
+                                .HasComment("Açık adres satırı.");
 
                             b1.Property<string>("Neighborhood")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Neighborhood");
+                                .HasColumnName("Neighborhood")
+                                .HasComment("Mahalle adı.");
 
                             b1.Property<string>("PostalCode")
                                 .HasMaxLength(5)
                                 .HasColumnType("character varying(5)")
-                                .HasColumnName("PostalCode");
+                                .HasColumnName("PostalCode")
+                                .HasComment("5 haneli posta kodu.");
 
                             b1.Property<string>("Street")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Street");
+                                .HasColumnName("Street")
+                                .HasComment("Cadde / sokak adı.");
                         });
 
                     b.ComplexProperty<Dictionary<string, object>>("Contact", "Customers.Domain.Entities.CustomerBranch.Contact#ContactInfo", b1 =>
@@ -284,22 +341,26 @@ namespace Customers.Infrastructure.Data.Migrations
                             b1.Property<string>("Email")
                                 .HasMaxLength(150)
                                 .HasColumnType("character varying(150)")
-                                .HasColumnName("Email");
+                                .HasColumnName("Email")
+                                .HasComment("İletişim e-posta adresi.");
 
                             b1.Property<string>("Fax")
                                 .HasMaxLength(30)
                                 .HasColumnType("character varying(30)")
-                                .HasColumnName("Fax");
+                                .HasColumnName("Fax")
+                                .HasComment("Faks numarası.");
 
                             b1.Property<string>("Phone")
                                 .HasMaxLength(30)
                                 .HasColumnType("character varying(30)")
-                                .HasColumnName("Phone");
+                                .HasColumnName("Phone")
+                                .HasComment("Telefon numarası.");
 
                             b1.Property<string>("Website")
                                 .HasMaxLength(250)
                                 .HasColumnType("character varying(250)")
-                                .HasColumnName("Website");
+                                .HasColumnName("Website")
+                                .HasComment("Web sitesi adresi.");
                         });
 
                     b.HasKey("Id");
@@ -308,44 +369,56 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_branches", "customers");
+                    b.ToTable("customer_branches", "customers", t =>
+                        {
+                            t.HasComment("Cariye ait şube veya teslimat adresleri (irsaliye ve sevkiyat seçimi için).");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerContact", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<string>("Email")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("E-posta adresi.");
 
                     b.Property<string>("Gsm")
                         .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Cep telefonu numarası.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("İlgili kişinin adı.");
 
                     b.Property<string>("Surname")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("İlgili kişinin soyadı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("Title")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Görevi veya unvanı.");
 
                     b.HasKey("Id");
 
@@ -353,58 +426,74 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_contacts", "customers");
+                    b.ToTable("customer_contacts", "customers", t =>
+                        {
+                            t.HasComment("Cari bünyesindeki yetkili/ilgili kişi kayıtları.");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerDocument", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Dosyanın MIME içerik tipi.");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Belge hakkında kısa açıklama.");
 
                     b.Property<int>("DocumentType")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Belge türü (0: Fiyat Listesi / PriceList, 1: Teklif / Quotation, 2: Sözleşme / Contract, 3: Vergi Levhası / TaxPlate, 4: İmza Sirküleri / SignatureCircular, 5: Diğer / Other).");
 
                     b.Property<string>("ObjectKey")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Dosyanın nesne depolamadaki (MinIO/S3) benzersiz anahtarı.");
 
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                        .HasColumnType("character varying(255)")
+                        .HasComment("Yüklenen dosyanın orijinal adı.");
 
                     b.Property<long>("SizeBytes")
-                        .HasColumnType("bigint");
+                        .HasColumnType("bigint")
+                        .HasComment("Dosya boyutu (bayt).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Belge başlığı.");
 
                     b.Property<DateOnly?>("ValidUntil")
-                        .HasColumnType("date");
+                        .HasColumnType("date")
+                        .HasComment("Varsa belgenin geçerlilik bitiş tarihi (örn. sözleşme/yetki belgesi).");
 
                     b.HasKey("Id");
 
@@ -414,33 +503,43 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "CustomerId", "CreatedAt");
 
-                    b.ToTable("customer_documents", "customers");
+                    b.ToTable("customer_documents", "customers", t =>
+                        {
+                            t.HasComment("Cariye eklenen sözleşme, fiyat listesi, vergi levhası, imza sirküleri vb. dosya üst verileri (dosya içeriği MinIO/S3'te saklanır).");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerEInvoiceAlias", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("Alias")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("GİB posta kutusu (PK) veya gönderici birim etiketi (örn. urn:mail:defaultpk@...).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<int>("DocumentKind")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Belge türü (1: E-Fatura / EInvoice, 2: E-İrsaliye / EDespatch).");
 
                     b.Property<bool>("IsDefault")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Bu belge türü için varsayılan etiket olup olmadığı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -449,37 +548,48 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_einvoice_aliases", "customers");
+                    b.ToTable("customer_einvoice_aliases", "customers", t =>
+                        {
+                            t.HasComment("Carinin GİB e-Fatura ve e-İrsaliye posta kutusu (PK) etiket tanımları.");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerNote", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<DateTime?>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
+                        .HasColumnType("character varying(256)")
+                        .HasComment("Kaydı oluşturan kullanıcı kimliği veya e-posta bilgisi.");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<DateTime>("Date")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Notun ilgili olduğu işlem/hatırlatma tarihi (UTC).");
 
                     b.Property<string>("Note")
                         .IsRequired()
                         .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                        .HasColumnType("character varying(2000)")
+                        .HasComment("Not metni.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -487,30 +597,39 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_notes", "customers");
+                    b.ToTable("customer_notes", "customers", t =>
+                        {
+                            t.HasComment("Cari kartına eklenen tarihçeli kullanıcı notları.");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerNumber", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı cari kimliği (customers.customers.Id).");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("İlgili numara değeri veya açıklaması.");
 
                     b.Property<int>("NumberType")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Numara türü (1: TAPDK, 2: MERSİS, 3: EPDK, 4: Müşteri No / CustomerNo).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -518,7 +637,10 @@ namespace Customers.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("customer_numbers", "customers");
+                    b.ToTable("customer_numbers", "customers", t =>
+                        {
+                            t.HasComment("Cariye ait sektörel veya özel sicil/abone numaraları (TAPDK, MERSİS, EPDK vb.).");
+                        });
                 });
 
             modelBuilder.Entity("Customers.Domain.Entities.CustomerBankAccount", b =>

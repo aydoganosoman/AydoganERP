@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Data;
 using BuildingBlocks.Infrastructure.Inbox;
 using BuildingBlocks.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -193,5 +194,8 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
                 .HasForeignKey(e => e.TenantId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.ApplyMasterDatabaseComments();
+        modelBuilder.ApplyCommonColumnComments();
     }
 }

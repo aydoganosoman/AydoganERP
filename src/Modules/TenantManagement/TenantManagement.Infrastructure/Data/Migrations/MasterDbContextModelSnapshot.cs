@@ -25,54 +25,69 @@ namespace TenantManagement.Infrastructure.Data.Migrations
             modelBuilder.Entity("BuildingBlocks.Infrastructure.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("MessageId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Tüketilen entegrasyon mesajının benzersiz kimliği (UUID).");
 
                     b.Property<string>("Consumer")
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Mesajı işleyen RabbitMQ tüketici sınıfının tam adı.");
 
                     b.Property<DateTime>("ProcessedOn")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Mesajın başarıyla işlendiği zaman (UTC).");
 
                     b.HasKey("MessageId", "Consumer");
 
                     b.HasIndex("ProcessedOn");
 
-                    b.ToTable("inbox_messages", "master");
+                    b.ToTable("inbox_messages", "master", t =>
+                        {
+                            t.HasComment("Idempotent Inbox tablosu; tüketilen RabbitMQ entegrasyon mesajlarının aynı tüketici tarafından tekrar işlenmesini engeller.");
+                        });
                 });
 
             modelBuilder.Entity("BuildingBlocks.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Outbox mesajının benzersiz kimliği (UUID).");
 
                     b.Property<string>("Error")
-                        .HasColumnType("text");
+                        .HasColumnType("text")
+                        .HasComment("Son başarısız denemenin hata mesajı veya istisna detayı.");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Entegrasyon olayının tam .NET tip adı (AssemblyQualifiedName).");
 
                     b.Property<DateTime?>("FailedOn")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Maksimum deneme sayısı aşıldığında kalıcı hata zamanı (UTC).");
 
                     b.Property<DateTime?>("LockedUntil")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Çalışan arka plan işleyicinin mesaj üzerindeki geçici kilit bitiş zamanı (UTC).");
 
                     b.Property<DateTime>("OccurredOn")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Olayın üretildiği ve kuyruğa yazıldığı zaman (UTC).");
 
                     b.Property<string>("Payload")
                         .IsRequired()
-                        .HasColumnType("jsonb");
+                        .HasColumnType("jsonb")
+                        .HasComment("RabbitMQ'ya yayınlanacak serileştirilmiş olay verisi (JSONB).");
 
                     b.Property<DateTime?>("ProcessedOn")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Olayın RabbitMQ'ya başarıyla yayınlandığı zaman (UTC); NULL ise henüz işlenmedi.");
 
                     b.Property<int>("RetryCount")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Başarısız yayınlama deneme sayısı.");
 
                     b.HasKey("Id");
 
@@ -82,100 +97,127 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.HasIndex("ProcessedOn")
                         .HasFilter("\"ProcessedOn\" IS NOT NULL");
 
-                    b.ToTable("outbox_messages", "master");
+                    b.ToTable("outbox_messages", "master", t =>
+                        {
+                            t.HasComment("Transactional Outbox mesaj kuyruğu; veritabanı işlemiyle atomik olarak kaydedilip RabbitMQ'ya yayınlanacak entegrasyon olaylarını tutar.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.Company", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("AddressLine")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Yazışma / açık adres satırı.");
 
                     b.Property<decimal>("Capital")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Şirketin ödenmiş/kayıtlı sermaye tutarı.");
 
                     b.Property<Guid?>("CityId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("İl kimliği (AppDb system.cities.Id referansı; veritabanları arası gevşek bağlı).");
 
                     b.Property<int>("CompanyType")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Şirket tipi (0: Tüzel/Kurumsal / Corporate, 1: Şahıs/Bireysel / Individual).");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Şirketin ana muhasebe para birimi ISO 4217 kodu (örn. TRY).");
 
                     b.Property<Guid?>("DistrictId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("İlçe kimliği (AppDb system.districts.Id referansı; veritabanları arası gevşek bağlı).");
 
                     b.Property<string>("Email")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şirket iletişim e-posta adresi.");
 
                     b.Property<DateTime?>("EstablishmentDate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Şirket kuruluş tarihi.");
 
                     b.Property<string>("Fax")
                         .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Şirket faks numarası.");
 
                     b.Property<string>("HeadquartersAddress")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Şirket merkez adresi (ticaret sicil adresi).");
 
                     b.Property<bool>("IsDefault")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Kiracının varsayılan şirketi olup olmadığı (kiracı başına en fazla 1 adet true).");
 
                     b.Property<string>("MersisNo")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("MERSİS numarası.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Şirketin resmi tam unvanı.");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Şirket telefon numarası.");
 
                     b.Property<string>("ShortName")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Arayüzde kullanılan kısa firma adı.");
 
                     b.Property<int>("Status")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Şirket durumu (0: Aktif / Active, 1: Askıda / Suspended).");
 
                     b.Property<string>("TapdkNo")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Varsa TAPDK belge numarası.");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Vergi kimlik numarası (VKN) veya şahıs firmasında TCKN.");
 
                     b.Property<string>("TaxOffice")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Şirketin bağlı olduğu vergi dairesi adı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("TradeRegisterNo")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Ticaret sicil numarası.");
 
                     b.Property<string>("TradeRegisterTitle")
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Ticaret sicil gazetesindeki resmi unvan.");
 
                     b.Property<string>("Website")
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Şirket web sitesi adresi.");
 
                     b.HasKey("Id");
 
@@ -186,126 +228,160 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
 
-                    b.ToTable("companies", "master");
+                    b.ToTable("companies", "master", t =>
+                        {
+                            t.HasComment("Bir kiracıya bağlı yasal şirket/firma kartları; ERP içindeki operasyonel veriler TenantId + CompanyId ile şirket bazında izole edilir.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.CompanyEInvoiceSettings", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("ConnectorGuid")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Varsa entegratör konnektör veya şube GUID tanımlayıcısı.");
 
                     b.Property<string>("EncryptedPassword")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("character varying(1000)")
+                        .HasComment("Uygulama şifrelemesi ile saklanan entegratör servis parolası/API anahtarı.");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("E-Belge entegrasyon ayarının aktif olup olmadığı.");
 
                     b.Property<bool>("IsTestMode")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Test/sandbox ortamına bağlanılıp bağlanılmadığı.");
 
                     b.Property<int>("Provider")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("E-Belge özel entegratörü (1: MySoft, 2: Bien, 3: AydoganGateway).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
 
                     b.Property<Guid>("UpdatedByUserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Ayarı son güncelleyen kullanıcı kimliği (master.users.Id referansı).");
 
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Entegratör servis kullanıcı adı.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId")
                         .IsUnique();
 
-                    b.ToTable("company_einvoice_settings", "master");
+                    b.ToTable("company_einvoice_settings", "master", t =>
+                        {
+                            t.HasComment("Şirket bazlı e-Fatura / e-Arşiv / e-İrsaliye özel entegratör bağlantı ve şifreli kimlik bilgileri.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<int?>("CompanyLimitOverride")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Plan varsayılanını ezen maksimum şirket sayısı; NULL ise plan limiti geçerlidir.");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<string>("CustomDomain")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Varsa kiracının tanımladığı özel alan adı (benzersiz).");
 
                     b.Property<int>("GracePeriodDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
-                        .HasDefaultValue(7);
+                        .HasDefaultValue(7)
+                        .HasComment("Lisans bitişinden sonra tanınan ek kullanım süresi (gün).");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Kiracının sistem genelinde aktif olup olmadığı (false ise erişim kapalı).");
 
                     b.Property<DateTime?>("LicenseEndsAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Aktif lisans döneminin bitiş zamanı (UTC).");
 
                     b.Property<DateTime?>("LicenseStartsAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Aktif lisans döneminin başlangıç zamanı (UTC).");
 
                     b.Property<int>("LicenseStatus")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
-                        .HasDefaultValue(1);
+                        .HasDefaultValue(1)
+                        .HasComment("Lisans durumu (0: Deneme / Trial, 1: Aktif / Active, 2: Ek Süre / GracePeriod, 3: Süresi Doldu / Expired, 4: Askıda / Suspended).");
 
                     b.Property<int?>("MonthlyEInvoiceLimitOverride")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Plan varsayılanını ezen aylık e-belge kotası; NULL ise plan limiti geçerlidir.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kiracı organizasyonun görünen adı.");
 
                     b.Property<string>("Plan")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
-                        .HasDefaultValue("Basic");
+                        .HasDefaultValue("Basic")
+                        .HasComment("Abonelik plan kodu (örn. Basic, Pro, Enterprise).");
 
                     b.Property<int?>("StorageQuotaMbOverride")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Plan varsayılanını ezen depolama kotası (MB); NULL ise plan limiti geçerlidir.");
 
                     b.Property<string>("Subdomain")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Kiracıya özel alt alan adı (benzersiz; örn. firma.aydogerp.com).");
 
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Kiracı askıya alındıysa yönetici tarafından girilen gerekçe.");
 
                     b.Property<DateTime?>("TrialEndsAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Deneme süresinin bitiş zamanı (UTC).");
 
                     b.Property<int?>("UserLimitOverride")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Plan varsayılanını ezen özel maksimum kullanıcı sayısı; NULL ise plan limiti geçerlidir.");
 
                     b.HasKey("Id");
 
@@ -318,242 +394,309 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.HasIndex("Subdomain")
                         .IsUnique();
 
-                    b.ToTable("tenants", "master");
+                    b.ToTable("tenants", "master", t =>
+                        {
+                            t.HasComment("Platformdaki kiracı (abone müşteri/organizasyon) tanımları, abonelik planı, kota üst sınırları ve lisans yaşam döngüsü bilgileri.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.TenantBillingProfile", b =>
                 {
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı kiracı kimliği (master.tenants.Id; birincil anahtar).");
 
                     b.Property<string>("AddressLine")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Açık fatura adresi.");
 
                     b.Property<string>("AdminNotes")
                         .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("character varying(1000)")
+                        .HasComment("Platform yöneticilerinin tuttuğu iç notlar.");
 
                     b.Property<string>("BillingCurrency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Faturalama para birimi ISO 4217 kodu (örn. TRY, USD, EUR).");
 
                     b.Property<int>("BillingCycle")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Faturalama dönemi (0: Aylık / Monthly, 1: Yıllık / Yearly, 2: Özel / Custom).");
 
                     b.Property<string>("BillingEmail")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Abonelik faturalarının gönderileceği e-posta adresi.");
 
                     b.Property<Guid?>("CityId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("İl kimliği (AppDb system.cities.Id referansı; veritabanları arası gevşek bağlı).");
 
                     b.Property<string>("ContactName")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Faturalandırma iletişim kişisi adı soyadı.");
 
                     b.Property<string>("ContractNo")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Varsa abonelik sözleşme numarası.");
 
                     b.Property<string>("Country")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
-                        .HasDefaultValue("Türkiye");
+                        .HasDefaultValue("Türkiye")
+                        .HasComment("Fatura adresi ülkesi.");
 
                     b.Property<int>("CustomerType")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Müşteri tipi (0: Kurumsal / Corporate, 1: Bireysel / Individual).");
 
                     b.Property<Guid?>("DistrictId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("İlçe kimliği (AppDb system.districts.Id referansı; veritabanları arası gevşek bağlı).");
 
                     b.Property<string>("EInvoiceAlias")
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("character varying(200)")
+                        .HasComment("E-Fatura posta kutusu (PK) etiketi.");
 
                     b.Property<bool>("IsEInvoiceTaxpayer")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Kiracının GİB e-Fatura mükellefi olup olmadığı.");
 
                     b.Property<string>("LegalTitle")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Fatura kesilecek resmi ticari unvan veya ad-soyad.");
 
                     b.Property<string>("MersisNo")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("MERSİS numarası.");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Faturalandırma iletişim telefon numarası.");
 
                     b.Property<string>("PostalCode")
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Fatura adresi posta kodu.");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Vergi kimlik numarası (VKN) veya T.C. kimlik numarası (TCKN).");
 
                     b.Property<string>("TaxOffice")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Bağlı bulunulan vergi dairesi adı.");
 
                     b.Property<string>("TradeRegisterNo")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Ticaret sicil numarası.");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
 
                     b.HasKey("TenantId");
 
                     b.HasIndex("TaxNumber");
 
-                    b.ToTable("tenant_billing_profiles", "master");
+                    b.ToTable("tenant_billing_profiles", "master", t =>
+                        {
+                            t.HasComment("Kiracının abonelik faturalandırması için kullanılan resmi unvan, vergi, e-fatura ve iletişim profili (1-1 tenants ilişkisi).");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.TenantBillingRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("KDV hariç abonelik tutarı.");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<Guid?>("CreatedByUserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydı oluşturan kullanıcı kimliği (master.users.Id referansı).");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Para birimi ISO 4217 kodu (örn. TRY, USD, EUR).");
 
                     b.Property<string>("Ettn")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("E-Fatura/E-Arşiv evrensel tekil tanımlama numarası (ETTN).");
 
                     b.Property<string>("InvoiceNumber")
                         .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Kesilen abonelik faturasının numarası.");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Fatura veya ödeme ile ilgili ek notlar.");
 
                     b.Property<DateTime?>("PaidAt")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Ödemenin tahsil edildiği zaman (UTC).");
 
                     b.Property<int>("PaymentMethod")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Ödeme yöntemi (0: Havale/EFT / BankTransfer, 1: Kredi Kartı / CreditCard, 2: Nakit / Cash, 3: Ücretsiz-Demo / CompOrDemo).");
 
                     b.Property<int>("PaymentStatus")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Ödeme durumu (0: Bekliyor / Pending, 1: Ödendi / Paid, 2: Gecikmiş / Overdue, 3: Feragat Edildi / Waived).");
 
                     b.Property<DateTime>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Faturalanan abonelik döneminin bitiş tarihi (UTC).");
 
                     b.Property<DateTime>("PeriodStart")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Faturalanan abonelik döneminin başlangıç tarihi (UTC).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("KDV dahil toplam abonelik tutarı.");
 
                     b.Property<decimal>("VatRate")
                         .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
+                        .HasColumnType("numeric(5,2)")
+                        .HasComment("Uygulanan KDV oranı (%).");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "PeriodEnd");
 
-                    b.ToTable("tenant_billing_records", "master");
+                    b.ToTable("tenant_billing_records", "master", t =>
+                        {
+                            t.HasComment("Platformun kiracıya kestiği abonelik dönem faturaları ve tahsilat/ödeme kayıtları.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.TenantFeature", b =>
                 {
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<string>("FeatureKey")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Özellik veya modül anahtarı (örn. module.finance, module.inventory.serial_tracking).");
 
                     b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Özelliğin bu kiracı için açık (true) veya kapalı (false) olduğu bilgisi.");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
 
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Ayarı son güncelleyen yönetici e-posta/kimlik bilgisi.");
 
                     b.HasKey("TenantId", "FeatureKey");
 
-                    b.ToTable("tenant_features", "master");
+                    b.ToTable("tenant_features", "master", t =>
+                        {
+                            t.HasComment("Kiracı bazlı modül/özellik açma-kapama (feature flag) ayarları; plan varsayılanlarını ezmek için kullanılır.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.TenantLicenseEvent", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                        .HasDefaultValueSql("now()")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
+                        .HasColumnType("character varying(60)")
+                        .HasComment("Olay tipi kodu (örn. PlanChanged, LicenseExtended, Suspended).");
 
                     b.Property<string>("NewValue")
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Değişiklik sonrası değer.");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("İşlemle ilgili ek açıklama veya gerekçe.");
 
                     b.Property<string>("OldValue")
                         .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Değişiklik öncesi değer.");
 
                     b.Property<Guid?>("PerformedByUserId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("İşlemi yapan kullanıcı kimliği (master.users.Id referansı).");
 
                     b.Property<string>("Summary")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                        .HasColumnType("character varying(300)")
+                        .HasComment("Olayın kısa okunabilir özeti.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CreatedAt");
 
-                    b.ToTable("tenant_license_events", "master");
+                    b.ToTable("tenant_license_events", "master", t =>
+                        {
+                            t.HasComment("Kiracı lisans, plan, kota ve durum değişikliklerinin denetim (audit) geçmişi.");
+                        });
                 });
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.Company", b =>

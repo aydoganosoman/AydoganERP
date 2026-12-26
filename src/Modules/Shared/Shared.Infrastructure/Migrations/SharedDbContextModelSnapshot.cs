@@ -26,31 +26,39 @@ namespace Shared.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Kategori açıklaması.");
 
                     b.Property<Guid?>("GroupId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı olduğu üst grup kimliği (shared.groups.Id); NULL ise tüm alanlarda önerilir.");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Kategorinin yeni kayıtlarda seçilebilir olup olmadığı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kategori adı.");
 
                     b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Hiyerarşideki üst kategori kimliği (shared.categories.Id); NULL ise kök kategoridir.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -58,96 +66,124 @@ namespace Shared.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("categories", "shared");
+                    b.ToTable("categories", "shared", t =>
+                        {
+                            t.HasComment("Cari, ürün ve belgelerde ortak kullanılan hiyerarşik kategori ağacı.");
+                        });
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.Folder", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Klasörün aktif olup olmadığı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Klasör adı.");
 
                     b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Üst klasör kimliği (shared.folders.Id); NULL ise kök klasördür.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("folders", "shared");
+                    b.ToTable("folders", "shared", t =>
+                        {
+                            t.HasComment("Fatura, irsaliye ve ticari fişlerin arşivlenmesi/gruplanması için hiyerarşik klasör yapısı.");
+                        });
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.Group", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Grup açıklaması.");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Grubun aktif olup olmadığı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kategori grubu adı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<int>("UsageArea")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Bit maskesi olarak kullanım alanı (0: Hiçbiri / None, 1: Cari / Customer, 2: Stok / Stock, 4: Belge / Document; toplamlar birleşimi ifade eder).");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("groups", "shared");
+                    b.ToTable("groups", "shared", t =>
+                        {
+                            t.HasComment("Kategorileri modül kullanım alanına göre gruplayan üst sınıflandırma tanımları.");
+                        });
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.Tag", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<string>("Color")
                         .HasMaxLength(7)
-                        .HasColumnType("character varying(7)");
+                        .HasColumnType("character varying(7)")
+                        .HasComment("Arayüz gösterim rengi (Hex kodu; örn. #FF5733).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Etiket adı.");
 
                     b.Property<Guid>("TagGroupId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı olduğu etiket grubu kimliği (shared.tag_groups.Id).");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.HasKey("Id");
 
@@ -155,37 +191,49 @@ namespace Shared.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("tags", "shared");
+                    b.ToTable("tags", "shared", t =>
+                        {
+                            t.HasComment("Belge ve finansal hareketlere çoklu olarak atanabilen renkli etiket tanımları.");
+                        });
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.TagGroup", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
+                        .HasColumnType("boolean")
+                        .HasComment("Etiket grubunun aktif olup olmadığı.");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Etiket grubu adı.");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
 
                     b.Property<int>("UsageArea")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Bit maskesi olarak kullanım alanı (0: Hiçbiri / None, 1: Cari / Customer, 2: Stok / Stock, 4: Belge / Document; toplamlar birleşimi ifade eder).");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
-                    b.ToTable("tag_groups", "shared");
+                    b.ToTable("tag_groups", "shared", t =>
+                        {
+                            t.HasComment("Etiketlerin (Tag) ait olduğu grup ve kullanım alanı tanımları.");
+                        });
                 });
 
             modelBuilder.Entity("Shared.Domain.Entities.Category", b =>

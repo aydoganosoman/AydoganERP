@@ -25,54 +25,67 @@ namespace BuildingBlocks.Infrastructure.Idempotency.Migrations
             modelBuilder.Entity("BuildingBlocks.Infrastructure.Idempotency.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
                     b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın temizleme servisi tarafından silinebileceği son geçerlilik zamanı (UTC).");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                        .HasColumnType("character varying(128)")
+                        .HasComment("İstemcinin gönderdiği benzersiz Idempotency-Key başlık değeri (genellikle UUID v4).");
 
                     b.Property<DateTime>("LockExpiresAtUtc")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("İşleniyor (InProgress) durumundaki kaydın kilidinin düşeceği zaman (UTC).");
 
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasColumnType("character varying(10)")
+                        .HasComment("HTTP metodu (örn. POST, PATCH).");
 
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                        .HasColumnType("character varying(300)")
+                        .HasComment("İstek yapılan API uç noktası yolu.");
 
                     b.Property<string>("RequestHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasColumnType("character varying(64)")
+                        .HasComment("İstek gövdesinin SHA-256 özeti; aynı anahtarla farklı gövde gönderilmesini tespit etmek için kullanılır.");
 
                     b.Property<string>("ResponseBody")
-                        .HasColumnType("text");
+                        .HasColumnType("text")
+                        .HasComment("Tekrar eden isteklerde aynı sonucu döndürmek için saklanan HTTP yanıt gövdesi.");
 
                     b.Property<string>("ResponseContentType")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Kaydedilen HTTP yanıtının Content-Type başlığı.");
 
                     b.Property<int?>("ResponseStatusCode")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasComment("Kaydedilen HTTP yanıt durum kodu (örn. 200, 201, 400).");
 
                     b.Property<string>("ScopeKey")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
+                        .HasColumnType("character varying(120)")
+                        .HasComment("Kiracı/şirket ve kullanıcı bağlamını ayıran kapsam anahtarı.");
 
                     b.Property<short>("Status")
-                        .HasColumnType("smallint");
+                        .HasColumnType("smallint")
+                        .HasComment("İstek işlenme durumu (0: İşleniyor / InProgress, 1: Tamamlandı / Completed).");
 
                     b.HasKey("Id");
 
@@ -81,7 +94,10 @@ namespace BuildingBlocks.Infrastructure.Idempotency.Migrations
                     b.HasIndex("ScopeKey", "Method", "Path", "IdempotencyKey")
                         .IsUnique();
 
-                    b.ToTable("idempotency_records", "idempotency");
+                    b.ToTable("idempotency_records", "idempotency", t =>
+                        {
+                            t.HasComment("HTTP Idempotency-Key kayıtları; kritik POST/PATCH isteklerinin ağ tekrarında veya çift tıklamada ikinci kez çalıştırılmasını önleyip ilk yanıtı yeniden döndürür.");
+                        });
                 });
 #pragma warning restore 612, 618
         }
