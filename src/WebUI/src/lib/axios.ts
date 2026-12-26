@@ -1,6 +1,13 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/auth';
 import router from '@/router';
+
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+    _retry?: boolean;
+}
+
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = ['/identity/login', '/identity/refresh', '/identity/logout'];
+const USER_SCOPED_ENDPOINTS = ['/identity/memberships', '/identity/token'];
 
 const api = axios.create({
     baseURL: '/api',
@@ -25,7 +32,37 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const auth = useAuthStore();
+        const config = error.config as RetryableRequestConfig | undefined;
+        const url = config?.url ?? '';
+
         if (error.response?.status === 401) {
+            const skipRefresh =
+                !config ||
+                config._retry ||
+                AUTH_ENDPOINTS_WITHOUT_REFRESH.some((path) => url.includes(path)) ||
+                !auth.refreshToken;
+
+            if (!skipRefresh && config) {
+                config._retry = true;
+                try {
+                    const refreshed = await auth.refreshSession();
+                    if (refreshed) {
+                        const useUserToken = USER_SCOPED_ENDPOINTS.some((path) => url.includes(path)) || !auth.tenantToken;
+                        const nextToken = useUserToken ? auth.userToken : auth.tenantToken;
+                        if (nextToken) {
+                            config.headers.Authorization = `Bearer ${nextToken}`;
+                            return api(config);
+                        }
+                    }
+                } catch (refreshError: any) {
+                    if (refreshError?.tenantBlocked) {
+                        const expired = refreshError?.code === 'tenant_license_expired';
+                        router.push({ name: 'select-tenant', query: expired ? { expired: '1' } : { suspended: '1' } });
+                        return Promise.reject(refreshError);
+                    }
+                }
+            }
+
             auth.logout();
             router.push({ name: 'login' });
         } else if (error.response?.status === 403 && auth.tenantToken && isTenantAccessBlocked(error.response.data)) {

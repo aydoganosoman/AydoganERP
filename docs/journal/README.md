@@ -12,6 +12,7 @@ Bu klasör, projede gün bazlı tamamlanan fazları, mimari kararları, migratio
 | [2026-12-26](./2026-12-26.md) | Depo Yönetimi (Faz 1–4), Modüller Arası Sorgu Kuralları / OpenAPI `[ApiField]`, Alış/Satış & Perakende Fişleri (Faz 1) ve 5 Hata Düzeltmesi (P0–P2) | Tamamlandı |
 | [2026-12-26 (Bölüm 2)](./2026-12-26-part2.md) | PostgreSQL Veri Sözlüğü (9 şema, 89 tablo, 1.107 sütun Türkçe `COMMENT ON` + 10 migration + danışman SQL'i) | Tamamlandı |
 | [2026-12-26 (Bölüm 3)](./2026-12-26-part3.md) | Çoklu Şube / İşyeri (`Branch`) Yönetimi — Backend (6 modül, 4 katmanlı RLS, JWT/RBAC, 6 migration, Read-Model Snapshot) | Tamamlandı |
+| [2026-12-26 (Bölüm 4)](./2026-12-26-part4.md) | Identity: Refresh Token Rotasyonu, Reuse Detection, Oturum Yönetimi ve Giriş Geçmişi (`UserLoginHistory`) + WebUI | Tamamlandı |
 
 ## Ertelenen Faz 4 Maddeleri (Notlar)
 

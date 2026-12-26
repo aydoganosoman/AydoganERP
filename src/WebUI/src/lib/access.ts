@@ -14,6 +14,21 @@ export interface TenantUser {
     email: string;
     status: string;
     assignments: UserAssignment[];
+    lastLoginAt?: string | null;
+    lastLoginIp?: string | null;
+    lastLoginDevice?: string | null;
+}
+
+export interface LoginHistoryItem {
+    id: string;
+    userId: string | null;
+    email: string;
+    isSuccess: boolean;
+    failureReason: string | null;
+    occurredAt: string;
+    ipAddress: string | null;
+    deviceName: string | null;
+    userAgent: string | null;
 }
 
 export interface Invitation {
@@ -51,6 +66,8 @@ export const TENANT_ADMIN = 'TenantAdmin';
 
 export const accessApi = {
     users: () => api.get<TenantUser[]>('/users').then((r) => r.data),
+    userLoginHistory: (userId: string, limit = 50) =>
+        api.get<LoginHistoryItem[]>(`/users/${userId}/login-history`, { params: { limit } }).then((r) => r.data),
     setAssignments: (userId: string, assignments: RoleAssignment[]) => api.put(`/users/${userId}/assignments`, { assignments }),
     setStatus: (userId: string, status: 'Active' | 'Suspended') => api.patch(`/users/${userId}/status`, { status }),
     invitations: () => api.get<Invitation[]>('/invitations').then((r) => r.data),

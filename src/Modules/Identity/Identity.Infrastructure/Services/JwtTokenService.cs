@@ -20,6 +20,15 @@ public class JwtTokenService : IJwtTokenService
         _configuration = configuration;
     }
 
+    public TimeSpan UserTokenLifetime =>
+        TimeSpan.FromMinutes(Math.Max(1, _configuration.GetValue("Jwt:UserTokenExpiryMinutes", 60)));
+
+    public TimeSpan TenantTokenLifetime =>
+        TimeSpan.FromMinutes(Math.Max(1, _configuration.GetValue("Jwt:ExpiryMinutes", 60)));
+
+    public TimeSpan RefreshTokenLifetime =>
+        TimeSpan.FromDays(Math.Max(1, _configuration.GetValue("Jwt:RefreshTokenExpiryDays", 14)));
+
     public string GenerateUserToken(User user)
     {
         var claims = new List<Claim>
@@ -29,7 +38,7 @@ public class JwtTokenService : IJwtTokenService
             new("is_global_superadmin", user.IsGlobalSuperAdmin.ToString().ToLowerInvariant())
         };
 
-        return CreateToken(claims, 60); // 1 hour for user login token
+        return CreateToken(claims, UserTokenLifetime);
     }
 
     public string GenerateTenantToken(
@@ -88,11 +97,10 @@ public class JwtTokenService : IJwtTokenService
             claims.Add(new Claim("tenant_permission", permission));
         }
 
-        var expiryMinutes = _configuration.GetValue("Jwt:ExpiryMinutes", 60);
-        return CreateToken(claims, expiryMinutes);
+        return CreateToken(claims, TenantTokenLifetime);
     }
 
-    private string CreateToken(List<Claim> claims, int expiryMinutes)
+    private string CreateToken(List<Claim> claims, TimeSpan lifetime)
     {
         var secretKey = _configuration["Jwt:Secret"]
             ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
@@ -106,7 +114,7 @@ public class JwtTokenService : IJwtTokenService
             issuer: issuer,
             audience: audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(expiryMinutes),
+            expires: DateTime.UtcNow.Add(lifetime),
             signingCredentials: creds
         );
 

@@ -25,7 +25,15 @@ public class ListUsersQueryHandler : IQueryHandler<ListUsersQuery, IReadOnlyList
             .AsNoTracking()
             .Where(tu => tu.TenantId == tenantId)
             .OrderBy(tu => tu.User.Email)
-            .Select(tu => new { tu.UserId, tu.User.Email, tu.Status })
+            .Select(tu => new
+            {
+                tu.UserId,
+                tu.User.Email,
+                tu.Status,
+                tu.User.LastLoginAt,
+                tu.User.LastLoginIp,
+                tu.User.LastLoginDevice
+            })
             .ToListAsync(cancellationToken);
 
         var assignments = (await _db.UserRoles
@@ -35,6 +43,15 @@ public class ListUsersQueryHandler : IQueryHandler<ListUsersQuery, IReadOnlyList
                 .ToListAsync(cancellationToken))
             .ToLookup(a => a.UserId, a => new UserAssignmentDto(a.RoleId, a.Name, a.CompanyId, a.BranchId));
 
-        return members.Select(m => new TenantUserDto(m.UserId, m.Email, m.Status, assignments[m.UserId].ToList())).ToList();
+        return members
+            .Select(m => new TenantUserDto(
+                m.UserId,
+                m.Email,
+                m.Status,
+                assignments[m.UserId].ToList(),
+                m.LastLoginAt,
+                m.LastLoginIp,
+                m.LastLoginDevice))
+            .ToList();
     }
 }

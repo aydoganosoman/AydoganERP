@@ -4,6 +4,10 @@ namespace Identity.Application.Abstractions;
 
 public interface IJwtTokenService
 {
+    TimeSpan UserTokenLifetime { get; }
+    TimeSpan TenantTokenLifetime { get; }
+    TimeSpan RefreshTokenLifetime { get; }
+
     string GenerateUserToken(User user);
     string GenerateTenantToken(
         User user,

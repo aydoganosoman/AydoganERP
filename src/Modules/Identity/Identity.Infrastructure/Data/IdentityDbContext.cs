@@ -22,6 +22,8 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserLoginHistory> UserLoginHistories => Set<UserLoginHistory>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -72,6 +74,9 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
             entity.Property(e => e.PasswordHash).IsRequired();
             entity.Property(e => e.IsGlobalSuperAdmin).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.LastLoginIp).HasMaxLength(64);
+            entity.Property(e => e.LastLoginDevice).HasMaxLength(200);
+            entity.Property(e => e.LastLoginUserAgent).HasMaxLength(512);
 
             entity.HasIndex(e => e.Email).IsUnique();
         });
@@ -202,6 +207,60 @@ public class IdentityDbContext : DbContext, IIdentityDbContext, IInboxDbContext
                 .WithMany()
                 .HasForeignKey(e => e.TenantId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Map RefreshToken
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("refresh_tokens", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.FamilyId).IsRequired();
+            entity.Property(e => e.TokenHash).HasMaxLength(RefreshToken.MaxTokenHashLength).IsRequired();
+            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.ExpiresAt).IsRequired();
+            entity.Property(e => e.RevokedAt).IsConcurrencyToken();
+            entity.Property(e => e.RevokedReason).HasMaxLength(RefreshToken.MaxRevokedReasonLength);
+            entity.Property(e => e.CreatedByIp).HasMaxLength(RefreshToken.MaxIpAddressLength);
+            entity.Property(e => e.LastUsedByIp).HasMaxLength(RefreshToken.MaxIpAddressLength);
+            entity.Property(e => e.DeviceName).HasMaxLength(RefreshToken.MaxDeviceNameLength);
+            entity.Property(e => e.UserAgent).HasMaxLength(RefreshToken.MaxUserAgentLength);
+
+            entity.Ignore(e => e.IsExpired);
+            entity.Ignore(e => e.IsRevoked);
+            entity.Ignore(e => e.IsActive);
+
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.FamilyId);
+            entity.HasIndex(e => new { e.UserId, e.RevokedAt, e.ExpiresAt });
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Map UserLoginHistory
+        modelBuilder.Entity<UserLoginHistory>(entity =>
+        {
+            entity.ToTable("user_login_histories", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Email).HasMaxLength(UserLoginHistory.MaxEmailLength).IsRequired();
+            entity.Property(e => e.IsSuccess).IsRequired();
+            entity.Property(e => e.FailureReason).HasMaxLength(UserLoginHistory.MaxFailureReasonLength);
+            entity.Property(e => e.OccurredAt).IsRequired();
+            entity.Property(e => e.IpAddress).HasMaxLength(UserLoginHistory.MaxIpAddressLength);
+            entity.Property(e => e.DeviceName).HasMaxLength(UserLoginHistory.MaxDeviceNameLength);
+            entity.Property(e => e.UserAgent).HasMaxLength(UserLoginHistory.MaxUserAgentLength);
+
+            entity.HasIndex(e => new { e.UserId, e.OccurredAt });
+            entity.HasIndex(e => new { e.Email, e.OccurredAt });
 
             entity.HasOne<User>()
                 .WithMany()
