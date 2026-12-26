@@ -37,11 +37,15 @@ public class StockVouchersEndpoints : ICarterModule
                 new ListStockVouchersQuery(voucherType, status, warehouseId, from, to, q,
                     page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50),
                 ct)))
-            .RequireAnyPermission("product.read", "inventory.movements.read");
+            .RequireAnyPermission("product.read", "inventory.movements.read")
+            .WithSummary("Stok fişlerini listele")
+            .WithDescription("Ambar, sarf, fire, devir ve transfer fişlerini sayfalı olarak listeler. Fiş türü, durum, depo, tarih aralığı ve arama metni (`q`) ile filtrelenebilir.");
 
         vouchers.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetStockVoucherByIdQuery(id), ct)))
-            .RequireAnyPermission("product.read", "inventory.movements.read");
+            .RequireAnyPermission("product.read", "inventory.movements.read")
+            .WithSummary("Stok fişi detayını getir")
+            .WithDescription("Kimliği (`id`) verilen stok fişinin başlık, depo ve satır kalemlerini döndürür.");
 
         vouchers.MapPost("/", async (CreateStockVoucherCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -49,38 +53,52 @@ public class StockVouchersEndpoints : ICarterModule
             return TypedResults.Created($"/api/stock-vouchers/{voucher.Id}", voucher);
         })
         .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
-        .RequireIdempotencyKey();
+        .RequireIdempotencyKey()
+        .WithSummary("Yeni stok fişi taslağı oluştur")
+        .WithDescription("Giriş, çıkış, düzeltme veya depolar arası transfer için yeni bir taslak stok fişi oluşturur. `Idempotency-Key` zorunludur.");
 
         vouchers.MapPut("/{id:guid}", async (Guid id, UpdateStockVoucherCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage");
+            .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
+            .WithSummary("Taslak stok fişini güncelle")
+            .WithDescription("Henüz onaylanmamış (taslak) stok fişinin başlık ve satır kalemlerini günceller.");
 
         vouchers.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteStockVoucherCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage");
+        }).RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
+            .WithSummary("Taslak stok fişini sil")
+            .WithDescription("Henüz işlenmemiş taslak stok fişini kalıcı olarak siler.");
 
         vouchers.MapPost("/{id:guid}/post", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new PostStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Stok fişini onayla (işle)")
+            .WithDescription("Taslak stok fişini kesinleştirerek ilgili stok hareketlerini oluşturur ve depo bakiyelerini günceller. `Idempotency-Key` zorunludur.");
 
         vouchers.MapPost("/{id:guid}/dispatch", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new DispatchStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.transfers.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Transfer fişini sevk et")
+            .WithDescription("İki aşamalı depolar arası transferde ürünleri kaynak depodan çıkarıp yolda (in-transit) durumuna alır. `Idempotency-Key` zorunludur.");
 
         vouchers.MapPost("/{id:guid}/receive", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ReceiveStockVoucherCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.transfers.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Transfer fişini teslim al")
+            .WithDescription("Yoldaki transfer fişinin ürünlerini hedef depoya giriş yaparak transferi tamamlar. `Idempotency-Key` zorunludur.");
 
         vouchers.MapPost("/{id:guid}/cancel", async (
             Guid id, [FromBody] CancelStockVoucherRequest? body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new CancelStockVoucherCommand(id, body?.Reason), ct)))
             .RequireAnyPermission("product.update", "inventory.movements.create", "inventory.transfers.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Stok fişini iptal et")
+            .WithDescription("Stok fişini iptal durumuna alır ve varsa ilgili stok etkisini geri çevirir. `Idempotency-Key` zorunludur.");
     }
 }
 

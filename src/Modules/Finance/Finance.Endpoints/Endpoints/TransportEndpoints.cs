@@ -29,23 +29,31 @@ public class TransportEndpoints : ICarterModule
 
         drivers.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false) =>
             TypedResults.Ok(await sender.Send(new ListDriversQuery(activeOnly), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Sürücüleri listele")
+            .WithDescription("E-İrsaliye oluştururken seçilebilen kayıtlı sürücü listesini döndürür. Yalnızca aktif kayıtlar için `activeOnly=true` gönderilebilir.");
 
         drivers.MapPost("/", async (CreateDriverCommand command, ISender sender, CancellationToken ct) =>
         {
             var driver = await sender.Send(command, ct);
             return TypedResults.Created($"/api/finance/drivers/{driver.Id}", driver);
-        }).RequirePermission("finance.create");
+        }).RequirePermission("finance.create")
+            .WithSummary("Yeni sürücü ekle")
+            .WithDescription("İrsaliye sevkiyatlarında kullanılmak üzere şirketin kayıtlı sürücü listesine yeni kişi ekler.");
 
         drivers.MapPut("/{id:guid}", async (Guid id, UpdateDriverCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("Sürücü bilgisini güncelle")
+            .WithDescription("Mevcut bir sürücü kaydının ad, kimlik ve aktiflik bilgilerini günceller.");
 
         drivers.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteDriverCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("finance.update");
+        }).RequirePermission("finance.update")
+            .WithSummary("Sürücüyü sil")
+            .WithDescription("Belirtilen sürücü kaydını şirketin tanım listesinden kaldırır.");
 
         var vehicles = app.MapGroup("/api/finance/vehicles")
             .RequireFeature(FeatureKeys.Finance)
@@ -53,22 +61,30 @@ public class TransportEndpoints : ICarterModule
 
         vehicles.MapGet("/", async (ISender sender, CancellationToken ct, bool activeOnly = false, VehicleKind? kind = null) =>
             TypedResults.Ok(await sender.Send(new ListVehiclesQuery(activeOnly, kind), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Araç ve dorseleri listele")
+            .WithDescription("İrsaliyelerde seçilebilen kayıtlı araç/dorse listesini döndürür. `activeOnly` ve araç türü (`kind`) ile filtrelenebilir.");
 
         vehicles.MapPost("/", async (CreateVehicleCommand command, ISender sender, CancellationToken ct) =>
         {
             var vehicle = await sender.Send(command, ct);
             return TypedResults.Created($"/api/finance/vehicles/{vehicle.Id}", vehicle);
-        }).RequirePermission("finance.create");
+        }).RequirePermission("finance.create")
+            .WithSummary("Yeni araç veya dorse ekle")
+            .WithDescription("İrsaliye sevkiyatlarında kullanılmak üzere plaka ve araç türü bilgisiyle yeni kayıt ekler.");
 
         vehicles.MapPut("/{id:guid}", async (Guid id, UpdateVehicleCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("Araç bilgisini güncelle")
+            .WithDescription("Mevcut bir araç veya dorse kaydının plaka, tür ve aktiflik bilgilerini günceller.");
 
         vehicles.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteVehicleCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("finance.update");
+        }).RequirePermission("finance.update")
+            .WithSummary("Aracı sil")
+            .WithDescription("Belirtilen araç veya dorse kaydını tanım listesinden kaldırır.");
     }
 }

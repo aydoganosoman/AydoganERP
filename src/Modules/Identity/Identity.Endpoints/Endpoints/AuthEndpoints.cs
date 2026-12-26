@@ -35,14 +35,18 @@ public class AuthEndpoints : ICarterModule
                     result.TenantId,
                     result.TenantProvisioning))
             };
-        }).AllowAnonymous();
+        }).AllowAnonymous()
+            .WithSummary("Yeni kullanıcı ve kiracı kaydı oluştur")
+            .WithDescription("Yeni bir kullanıcı hesabı kaydeder ve isteğe bağlı kiracı bilgileri verilmişse yeni kiracı (tenant) sağlama sürecini başlatır. Anonim olarak erişilebilir.");
 
         group.MapPost("/login", async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult>> (
             LoginUserCommand command, ISender sender, CancellationToken ct) =>
         {
             var response = await sender.Send(command, ct);
             return response is null ? TypedResults.Unauthorized() : TypedResults.Ok(response);
-        }).AllowAnonymous();
+        }).AllowAnonymous()
+            .WithSummary("E-posta ve parola ile giriş yap")
+            .WithDescription("Kullanıcı kimlik bilgilerini doğrulayarak kullanıcı kapsamlı JWT token'ı (`userToken`) ve üye olunan kiracı listesini döndürür. Kiracı kapsamlı erişim için ardından `POST /api/identity/token` çağrılmalıdır.");
 
         group.MapGet("/memberships", [Authorize] async Task<Results<Ok<IReadOnlyList<TenantMembershipDto>>, UnauthorizedHttpResult>> (
             HttpContext context, ISender sender, CancellationToken ct) =>
@@ -54,7 +58,9 @@ public class AuthEndpoints : ICarterModule
             }
 
             return TypedResults.Ok(await sender.Send(new GetCurrentUserMembershipsQuery(userId), ct));
-        });
+        })
+            .WithSummary("Mevcut kullanıcının kiracı üyeliklerini getir")
+            .WithDescription("Kimliği doğrulanmış kullanıcının erişebildiği aktif kiracı ve şirket üyeliklerini listeler. Token değişimi öncesinde kiracı seçim ekranını beslemek için kullanılır.");
 
         group.MapPost("/token", [Authorize] async Task<Results<Ok<TokenExchangeResponse>, UnauthorizedHttpResult, ForbidHttpResult, BadRequest<string>, ProblemHttpResult>> (
             TokenExchangeRequest request, HttpContext context, ISender sender, CancellationToken ct) =>
@@ -80,7 +86,9 @@ public class AuthEndpoints : ICarterModule
                     }),
                 _ => TypedResults.Ok(result.Response)
             };
-        });
+        })
+            .WithSummary("Kiracı ve şirket kapsamlı token üret")
+            .WithDescription("Geçerli kullanıcı token'ı ile seçilen kiracı (`tenantId`) ve isteğe bağlı şirket (`companyId`) için `tenant_id` ve `company_id` claim'lerini içeren erişim JWT'si döndürür. Kiracı askıya alınmış veya lisans süresi dolmuşsa `403` döner.");
     }
 }
 

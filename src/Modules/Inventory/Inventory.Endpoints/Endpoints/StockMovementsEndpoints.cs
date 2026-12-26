@@ -28,12 +28,16 @@ public class StockMovementsEndpoints : ICarterModule
             TypedResults.Ok(await sender.Send(
                 new ListStockMovementsQuery(productId, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50,
                     warehouseId, movementType, from, to, voucherId), ct)))
-            .RequireAnyPermission("product.read", "inventory.movements.read");
+            .RequireAnyPermission("product.read", "inventory.movements.read")
+            .WithSummary("Stok hareketlerini listele")
+            .WithDescription("Giriş, çıkış ve transfer stok hareketlerini sayfalı olarak listeler. Ürün, depo, hareket türü (`movementType`), tarih aralığı ve fiş kimliği (`voucherId`) ile filtrelenebilir.");
 
         movements.MapPost("/", async (CreateStockMovementCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
             return TypedResults.Created($"/api/stock-movements/{result.Id}", result);
-        }).RequireAnyPermission("product.update", "inventory.movements.create");
+        }).RequireAnyPermission("product.update", "inventory.movements.create")
+            .WithSummary("Doğrudan stok hareketi oluştur")
+            .WithDescription("Belirtilen ürün ve depo için manuel bir stok giriş veya çıkış hareketi kaydeder.");
     }
 }

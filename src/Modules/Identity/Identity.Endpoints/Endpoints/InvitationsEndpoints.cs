@@ -19,22 +19,30 @@ public class InvitationsEndpoints : ICarterModule
 
         invitations.MapGet("/", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListInvitationsQuery(), ct)))
-            .RequirePermission("user.read");
+            .RequirePermission("user.read")
+            .WithSummary("Kullanıcı davetlerini listele")
+            .WithDescription("Aktif kiracıya ait bekleyen ve geçmiş kullanıcı davet kayıtlarını listeler.");
 
         invitations.MapPost("/", async (InviteUserCommand command, ISender sender, CancellationToken ct) =>
         {
             var invitation = await sender.Send(command, ct);
             return TypedResults.Created($"/api/invitations/{invitation.Id}", invitation);
-        }).RequirePermission("user.invite");
+        }).RequirePermission("user.invite")
+            .WithSummary("Kiracıya kullanıcı davet et")
+            .WithDescription("Belirtilen e-posta adresi ve rol/şirket atamalarıyla yeni bir kullanıcı daveti oluşturur.");
 
         invitations.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new RevokeInvitationCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("user.invite");
+        }).RequirePermission("user.invite")
+            .WithSummary("Kullanıcı davetini iptal et")
+            .WithDescription("Henüz kabul edilmemiş bir kullanıcı davetini geçersiz kılar.");
 
         invitations.MapPost("/accept", async (AcceptInvitationCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command, ct)))
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithSummary("Kullanıcı davetini kabul et")
+            .WithDescription("Davet belirteci ve parola bilgileriyle kullanıcının kiracıya katılımını tamamlar. Anonim olarak erişilebilir.");
     }
 }

@@ -25,12 +25,16 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
 
         group.MapGet("/balances", async (Guid customerId, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetCustomerBalancesQuery(customerId), ct)))
-            .RequirePermission("finance.ledger.read");
+            .RequirePermission("finance.ledger.read")
+            .WithSummary("Cari bakiyelerini getir")
+            .WithDescription("Belirtilen carinin para birimi bazında güncel borç/alacak ve net bakiye özetini döndürür.");
 
         group.MapGet("/statement", async (Guid customerId, ISender sender, CancellationToken ct,
                 string currency = CurrencyCodes.Default, DateOnly? from = null, DateOnly? to = null) =>
             TypedResults.Ok(await sender.Send(new GetCustomerStatementQuery(customerId, currency, from, to), ct)))
-            .RequirePermission("finance.ledger.read");
+            .RequirePermission("finance.ledger.read")
+            .WithSummary("Cari hesap ekstresini getir")
+            .WithDescription("Seçilen carinin belirli para birimi ve tarih aralığındaki (`from`/`to`) tüm hareketlerini ve yürüyen bakiyesini döndürür.");
 
         group.MapGet("/statement/export", async (Guid customerId, ISender sender, CancellationToken ct,
                 string currency = CurrencyCodes.Default, DateOnly? from = null, DateOnly? to = null) =>
@@ -38,7 +42,9 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
             var file = await sender.Send(new ExportCustomerStatementQuery(customerId, currency, from, to), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("finance.ledger.read")
-            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv")
+            .WithSummary("Cari ekstresini CSV olarak dışa aktar")
+            .WithDescription("Seçilen carinin belirtilen para birimi ve tarih aralığındaki hesap ekstresini CSV dosyası olarak indirir.");
 
         group.MapPost("/opening-balance", async (Guid customerId, CreateOpeningBalanceRequest body,
                 ISender sender, CancellationToken ct) =>
@@ -52,7 +58,9 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
                 body.DocumentNumber,
                 body.Description), ct)))
             .RequirePermission("finance.ledger.write")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Cari açılış bakiyesi fişi oluştur")
+            .WithDescription("Cari hesap için devir/açılış borç veya alacak hareketi kaydeder. Mükerrer açılış kaydını önlemek için `Idempotency-Key` zorunludur.");
     }
 }
 

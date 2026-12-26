@@ -32,7 +32,9 @@ public class CustomersEndpoints : ICarterModule
                 CustomerType? type = null,
                 CustomerStatus? status = null) =>
                 TypedResults.Ok(await sender.Send(new ListCustomersQuery(page, pageSize, q, type, status), cancellationToken)))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Cari kartları listele")
+            .WithDescription("Müşteri, tedarikçi veya her iki türdeki cari kartları sayfalı olarak listeler. Arama metni (`q`), cari türü (`type`) ve durum (`status`) ile filtrelenebilir.");
 
         group.MapGet("/lookup", async (
                 ISender sender,
@@ -41,7 +43,9 @@ public class CustomersEndpoints : ICarterModule
                 Guid? id = null,
                 CustomerType? type = null) =>
                 TypedResults.Ok(await sender.Send(new LookupCustomersQuery(q, id, type), cancellationToken)))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Cari seçim listesi (lookup) getir")
+            .WithDescription("Fatura, irsaliye ve tahsilat formlarındaki arama/seçim kutuları için hafif cari kart listesi döndürür. İsteğe bağlı olarak metin (`q`), belirli kimlik (`id`) veya cari türüne (`type`) göre daraltılabilir.");
 
         group.MapGet("/check-code", async (
                 string code,
@@ -49,36 +53,48 @@ public class CustomersEndpoints : ICarterModule
                 ISender sender,
                 CancellationToken cancellationToken) =>
                 TypedResults.Ok(await sender.Send(new CheckCustomerCodeQuery(code, excludeCustomerId), cancellationToken)))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Cari kodu müsaitlik kontrolü yap")
+            .WithDescription("Verilen cari kodunun şirket içinde başka bir cari kartta kullanılıp kullanılmadığını kontrol eder. Güncelleme sırasında mevcut kaydı hariç tutmak için `excludeCustomerId` gönderilebilir.");
 
         group.MapGet("/next-code", async (
                 ISender sender,
                 CancellationToken cancellationToken,
                 string prefix = "CRI") =>
                 TypedResults.Ok(new NextCustomerCodeResponse(await sender.Send(new GetNextCustomerCodeQuery(prefix), cancellationToken))))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Sıradaki cari kodunu öner")
+            .WithDescription("Belirtilen öneke (`prefix`, varsayılan: `CRI`) göre kullanılabilecek bir sonraki cari kodunu hesaplar. Yeni cari kart oluşturma ekranında otomatik kod önerisi için kullanılır.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await sender.Send(new GetCustomerByIdQuery(id), cancellationToken)))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Cari kart detayını getir")
+            .WithDescription("Kimliği (`id`) verilen müşteri veya tedarikçi kartının iletişim, vergi ve adres dahil tüm detay bilgilerini döndürür.");
 
         group.MapPost("/", async (CreateCustomerCommand command, ISender sender, CancellationToken cancellationToken) =>
             {
                 var customer = await sender.Send(command, cancellationToken);
                 return TypedResults.Created($"/api/customers/{customer.Id}", customer);
             })
-            .RequirePermission("customer.create");
+            .RequirePermission("customer.create")
+            .WithSummary("Yeni cari kart oluştur")
+            .WithDescription("Aktif şirket altında yeni bir müşteri, tedarikçi veya çift yönlü cari kart oluşturur. Oluşturulan kaydı ve `Location` başlığını `201 Created` olarak döndürür.");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateCustomerCommand command, ISender sender, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await sender.Send(command with { Id = id }, cancellationToken)))
-            .RequirePermission("customer.update");
+            .RequirePermission("customer.update")
+            .WithSummary("Cari kartı güncelle")
+            .WithDescription("Belirtilen cari kartın unvan, vergi, iletişim, adres ve ticari bilgilerini günceller. Rota üzerindeki `id` değeri komut gövdesiyle eşleştirilir.");
 
         group.MapPatch("/{id:guid}/status", async (Guid id, ChangeStatusRequest request, ISender sender, CancellationToken cancellationToken) =>
             {
                 await sender.Send(new ChangeCustomerStatusCommand(id, request.Status), cancellationToken);
                 return TypedResults.NoContent();
             })
-            .RequirePermission("customer.update");
+            .RequirePermission("customer.update")
+            .WithSummary("Cari kart durumunu değiştir")
+            .WithDescription("Cari kartı aktif veya pasif duruma alır. Pasif yapılan cariler geçmiş belgelerini korur ancak yeni işlem seçimlerinde gizlenebilir.");
     }
 }
 

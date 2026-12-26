@@ -19,19 +19,25 @@ public class UsersEndpoints : ICarterModule
 
         users.MapGet("/", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListUsersQuery(), ct)))
-            .RequirePermission("user.read");
+            .RequirePermission("user.read")
+            .WithSummary("Kiracı kullanıcılarını listele")
+            .WithDescription("Aktif kiracıya bağlı kullanıcıları, durumlarını ve şirket/rol atamalarını döndürür.");
 
         users.MapPut("/{userId:guid}/assignments", async (Guid userId, AssignmentsRequest request, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new SetUserAssignmentsCommand(userId, request.Assignments), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("user.manage");
+        }).RequirePermission("user.manage")
+            .WithSummary("Kullanıcı rol ve şirket atamalarını güncelle")
+            .WithDescription("Belirtilen kullanıcının şirket bazlı rol atamalarını gönderilen listeyle değiştirir.");
 
         users.MapPatch("/{userId:guid}/status", async (Guid userId, UserStatusRequest request, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new ChangeUserStatusCommand(userId, request.Status), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("user.manage");
+        }).RequirePermission("user.manage")
+            .WithSummary("Kullanıcı durumunu değiştir")
+            .WithDescription("Belirtilen kullanıcının kiracı üyelik durumunu (ör. aktif veya askıya alınmış) günceller.");
     }
 }
 

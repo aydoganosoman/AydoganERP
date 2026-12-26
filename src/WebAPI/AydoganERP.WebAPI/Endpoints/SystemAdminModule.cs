@@ -35,13 +35,17 @@ public sealed class SystemAdminModule : ICarterModule
                     .ToList());
 
             return TypedResults.Ok(payload);
-        });
+        })
+        .WithSummary("Ayrıntılı sistem sağlık raporunu getir")
+        .WithDescription("PostgreSQL (MasterDb/AppDb), MinIO ve outbox dahil tüm sağlık kontrollerinin durumunu, süresini ve hata ayrıntılarını döndürür. Operasyonel izleme amacıyla yalnızca SuperAdmin erişebilir.");
 
         group.MapGet("/info", (
             SystemInfoProvider infoProvider,
             IHostEnvironment environment,
             IOptions<OpenTelemetryOptions> otelOptions) =>
-            TypedResults.Ok(infoProvider.GetInfo(environment, otelOptions.Value)));
+            TypedResults.Ok(infoProvider.GetInfo(environment, otelOptions.Value)))
+        .WithSummary("Sistem ve çalışma ortamı bilgisini getir")
+        .WithDescription("Uygulama sürümü, çalışma ortamı, .NET/işletim sistemi bilgileri ve OpenTelemetry yapılandırma özetini döndürür. Yalnızca SuperAdmin erişebilir.");
 
         group.MapGet("/telemetry", (
             TelemetrySnapshotStore telemetryStore,
@@ -51,7 +55,9 @@ public sealed class SystemAdminModule : ICarterModule
             TypedResults.Ok(telemetryStore.GetSnapshot(
                 traceLimit ?? 50,
                 endpointLimit ?? 20,
-                otelOptions.Value)));
+                otelOptions.Value)))
+        .WithSummary("Bellek içi telemetri anlık görüntüsünü getir")
+        .WithDescription("Son HTTP isteklerine ait özet metrikleri, en sık/en yavaş uç noktaları ve son trace kayıtlarını döndürür. `traceLimit` ve `endpointLimit` ile sonuç sayıları sınırlandırılabilir; yalnızca SuperAdmin erişebilir.");
     }
 }
 

@@ -33,37 +33,51 @@ public class DespatchesEndpoints : ICarterModule
                 bool? invoiced = null, Guid? categoryId = null, Guid? folderId = null, string? tagIds = null) =>
             TypedResults.Ok(await sender.Send(new ListDespatchesQuery(page, pageSize, status, search, from, to, invoiced, categoryId,
                 folderId, Classifications.ParseIds(tagIds, "tagIds")), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("İrsaliyeleri listele")
+            .WithDescription("Giden sevk irsaliyelerini sayfalı olarak listeler. Durum, arama, tarih aralığı (`from`/`to`), faturalanma durumu (`invoiced`) ve sınıflandırma filtrelerini destekler.");
 
         // Bills the selected issued despatches of one receiver on a new sales invoice draft.
         despatches.MapPost("/invoice", async (InvoiceDespatchesCommand command, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command, ct);
             return TypedResults.Created($"/api/finance/invoices/{result.InvoiceId}", result);
-        }).RequirePermission("finance.create");
+        }).RequirePermission("finance.create")
+            .WithSummary("Seçili irsaliyeleri faturalaştır")
+            .WithDescription("Aynı alıcıya ait kesilmiş irsaliyeleri tek bir yeni satış faturası taslağına dönüştürür ve oluşturulan fatura bağlantısını döndürür.");
 
         despatches.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetDespatchByIdQuery(id), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("İrsaliye detayını getir")
+            .WithDescription("Kimliği (`id`) verilen irsaliyenin başlık, sevkiyat, sürücü/araç ve satır bilgilerini döndürür.");
 
         despatches.MapPost("/", async (CreateDespatchCommand command, ISender sender, CancellationToken ct) =>
         {
             var despatch = await sender.Send(command, ct);
             return TypedResults.Created($"/api/finance/despatches/{despatch.Id}", despatch);
-        }).RequirePermission("finance.create");
+        }).RequirePermission("finance.create")
+            .WithSummary("Yeni irsaliye taslağı oluştur")
+            .WithDescription("Sevkiyat, alıcı, sürücü/araç ve satır kalemleriyle yeni bir taslak irsaliye oluşturur.");
 
         despatches.MapPut("/{id:guid}", async (Guid id, UpdateDespatchCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("Taslak irsaliyeyi güncelle")
+            .WithDescription("Henüz kesilmemiş (taslak durumundaki) bir irsaliyenin bilgilerini ve satırlarını günceller.");
 
         despatches.MapPost("/{id:guid}/issue", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new IssueDespatchCommand(id), ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("İrsaliyeyi kes (onayla)")
+            .WithDescription("Taslak irsaliyeyi kesinleştirerek numara atar ve e-irsaliye gönderimine hazır hale getirir.");
 
         despatches.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new DeleteDespatchCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("finance.update");
+        }).RequirePermission("finance.update")
+            .WithSummary("Taslak irsaliyeyi sil")
+            .WithDescription("Henüz kesilmemiş taslak irsaliyeyi kaldırır.");
     }
 }

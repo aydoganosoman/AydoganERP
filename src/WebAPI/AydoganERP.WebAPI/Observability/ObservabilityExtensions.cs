@@ -101,11 +101,15 @@ public static class ObservabilityExtensions
     {
         app.MapGet("/health", () => TypedResults.Ok(new HealthStatusResponse("Healthy")))
             .AllowAnonymous()
-            .WithTags("System - Health");
+            .WithTags("System - Health")
+            .WithSummary("Genel sağlık kontrolü")
+            .WithDescription("API sürecinin ayakta olduğunu doğrulayan hafif ve anonim sağlık kontrolü uç noktasıdır. Yük dengeleyici ve temel erişim kontrolleri için kullanılır.");
 
         app.MapGet("/health/live", () => TypedResults.Ok(new HealthLiveResponse("Healthy", DateTime.UtcNow)))
             .AllowAnonymous()
-            .WithTags("System - Health");
+            .WithTags("System - Health")
+            .WithSummary("Canlılık (liveness) kontrolü")
+            .WithDescription("Uygulamanın yanıt verebilir durumda olduğunu ve sunucu UTC zamanını döndüren anonim kontroldür. Konteyner orkestrasyonunda liveness probe olarak kullanılır.");
 
         app.MapGet("/health/ready", async (HealthCheckService healthChecks, CancellationToken ct) =>
         {
@@ -131,7 +135,9 @@ public static class ObservabilityExtensions
             .AllowAnonymous()
             .Produces<HealthReadyResponse>(StatusCodes.Status200OK)
             .Produces<HealthReadyResponse>(StatusCodes.Status503ServiceUnavailable)
-            .WithTags("System - Health");
+            .WithTags("System - Health")
+            .WithSummary("Hazırlık (readiness) kontrolü")
+            .WithDescription("PostgreSQL ve MinIO gibi `ready` etiketli bağımlılıkları denetler. Tüm bağımlılıklar sağlıklıysa `200 OK`, herhangi biri erişilemezse `503 Service Unavailable` döndürür.");
 
         return app;
     }

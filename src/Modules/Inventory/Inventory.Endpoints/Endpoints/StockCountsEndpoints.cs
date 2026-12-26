@@ -32,11 +32,15 @@ public class StockCountsEndpoints : ICarterModule
             TypedResults.Ok(await sender.Send(
                 new ListStockCountsQuery(warehouseId, status, from, to, q,
                     page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50), ct)))
-            .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read");
+            .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read")
+            .WithSummary("Stok sayımlarını listele")
+            .WithDescription("Depo sayım belgelerini sayfalı olarak listeler. Depo, durum, tarih aralığı ve arama metni (`q`) ile filtrelenebilir.");
 
         counts.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetStockCountByIdQuery(id), ct)))
-            .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read");
+            .RequireAnyPermission("product.read", "inventory.counts.manage", "inventory.movements.read")
+            .WithSummary("Stok sayımı detayını getir")
+            .WithDescription("Kimliği (`id`) verilen sayımın sistem miktarları, sayılan miktarlar ve fark satırlarını döndürür.");
 
         counts.MapPost("/", async (CreateStockCountCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -44,23 +48,31 @@ public class StockCountsEndpoints : ICarterModule
             return TypedResults.Created($"/api/stock-counts/{result.Id}", result);
         })
         .RequireAnyPermission("product.update", "inventory.counts.manage")
-        .RequireIdempotencyKey();
+        .RequireIdempotencyKey()
+        .WithSummary("Yeni stok sayımı başlat")
+        .WithDescription("Seçilen depo için anlık stok durumunu esas alan yeni bir sayım oturumu oluşturur. `Idempotency-Key` zorunludur.");
 
         counts.MapPut("/{id:guid}/lines", async (
             Guid id, RecordStockCountLinesRequest body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new RecordStockCountLinesCommand(id, body.Lines), ct)))
-            .RequireAnyPermission("product.update", "inventory.counts.manage");
+            .RequireAnyPermission("product.update", "inventory.counts.manage")
+            .WithSummary("Sayım satırlarını kaydet")
+            .WithDescription("Devam eden stok sayımına fiili sayılan miktarları işler veya günceller.");
 
         counts.MapPost("/{id:guid}/post", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new PostStockCountCommand(id), ct)))
             .RequireAnyPermission("product.update", "inventory.counts.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Stok sayımını onayla ve farkları işle")
+            .WithDescription("Sayımı tamamlayarak sistem ve fiili miktar farkları için otomatik düzeltme hareketleri oluşturur. `Idempotency-Key` zorunludur.");
 
         counts.MapPost("/{id:guid}/cancel", async (
             Guid id, [FromBody] CancelStockCountRequest? body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new CancelStockCountCommand(id, body?.Reason), ct)))
             .RequireAnyPermission("product.update", "inventory.counts.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Stok sayımını iptal et")
+            .WithDescription("Açık stok sayımını isteğe bağlı gerekçeyle (`reason`) iptal eder; stok bakiyelerinde değişiklik yapmaz. `Idempotency-Key` zorunludur.");
     }
 }
 

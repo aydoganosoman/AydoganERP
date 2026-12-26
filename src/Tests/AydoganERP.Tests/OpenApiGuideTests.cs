@@ -225,6 +225,49 @@ public class OpenApiGuideTests
     }
 
     [Fact]
+    public async Task OpenApiSpec_AllOperationsHaveSummaryAndDescription()
+    {
+        await using var app = await CreateFullCarterTestAppAsync();
+        var client = app.GetTestClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var jsonDoc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = jsonDoc.RootElement.GetProperty("paths");
+        var issues = new List<string>();
+        var totalOperations = 0;
+
+        foreach (var pathProp in paths.EnumerateObject())
+        {
+            foreach (var opProp in pathProp.Value.EnumerateObject())
+            {
+                totalOperations++;
+                var opKey = $"{opProp.Name.ToUpperInvariant()} {pathProp.Name}";
+                var summary = opProp.Value.TryGetProperty("summary", out var sProp) ? sProp.GetString() : null;
+                var description = opProp.Value.TryGetProperty("description", out var dProp) ? dProp.GetString() : null;
+
+                if (string.IsNullOrWhiteSpace(summary))
+                {
+                    issues.Add($"{opKey}: missing summary");
+                }
+
+                if (string.IsNullOrWhiteSpace(description))
+                {
+                    issues.Add($"{opKey}: missing description");
+                }
+                else if (string.Equals(summary?.Trim(), description.Trim(), StringComparison.Ordinal))
+                {
+                    issues.Add($"{opKey}: description duplicates summary");
+                }
+            }
+        }
+
+        Assert.True(totalOperations >= 280, $"Expected at least 280 operations, found {totalOperations}.");
+        Assert.True(issues.Count == 0, $"Operations missing summary/description ({issues.Count}):\n" + string.Join("\n", issues));
+    }
+
+    [Fact]
     public async Task OpenApiSpec_ExposesRichDtoAndEnumSchemas_WithValidRefsAndStandardErrors()
     {
         await using var app = await CreateFullCarterTestAppAsync();

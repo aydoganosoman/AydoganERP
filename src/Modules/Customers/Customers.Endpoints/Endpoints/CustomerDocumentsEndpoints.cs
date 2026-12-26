@@ -24,7 +24,9 @@ public class CustomerDocumentsEndpoints : ICarterModule
 
         group.MapGet("/", async (Guid customerId, CustomerDocumentType? documentType, ISender sender, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await sender.Send(new ListCustomerDocumentsQuery(customerId, documentType), cancellationToken)))
-            .RequirePermission("customer.read");
+            .RequirePermission("customer.read")
+            .WithSummary("Cari belgelerini listele")
+            .WithDescription("Belirtilen cari karta eklenmiş sözleşme, vergi levhası ve benzeri belgeleri listeler. İsteğe bağlı olarak belge türüne (`documentType`) göre filtrelenebilir.");
 
         group.MapPost("/", async Task<Results<Created<CustomerDocumentDto>, BadRequest<ErrorTitleResponse>>> (
                 Guid customerId, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
@@ -65,7 +67,9 @@ public class CustomerDocumentsEndpoints : ICarterModule
             })
             .RequirePermission("customer.update")
             .Accepts<UploadCustomerDocumentFormRequest>("multipart/form-data")
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithSummary("Cari kartına belge yükle")
+            .WithDescription("`multipart/form-data` ile cari karta dosya ve üst veri (`documentType`, `title`, `description`, `validUntil`) yükleyerek MinIO depolamasına kaydeder. `file` alanı zorunludur.");
 
         group.MapGet("/{documentId:guid}", async (
                 Guid customerId,
@@ -86,14 +90,18 @@ public class CustomerDocumentsEndpoints : ICarterModule
                     inline: canInline);
             })
             .RequirePermission("customer.read")
-            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream");
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .WithSummary("Cari belgesini indir veya görüntüle")
+            .WithDescription("Belirtilen cari belgesinin dosya içeriğini döndürür. Görsel ve PDF dosyaları varsayılan olarak tarayıcı içinde (`inline`) açılır; indirmek için `download=true` gönderilebilir.");
 
         group.MapDelete("/{documentId:guid}", async (Guid customerId, Guid documentId, ISender sender, CancellationToken cancellationToken) =>
             {
                 await sender.Send(new DeleteCustomerDocumentCommand(customerId, documentId), cancellationToken);
                 return TypedResults.NoContent();
             })
-            .RequirePermission("customer.update");
+            .RequirePermission("customer.update")
+            .WithSummary("Cari belgesini sil")
+            .WithDescription("Belirtilen cari belgesinin veritabanı kaydını ve ilişkili depolama dosyasının silinme sürecini başlatır.");
     }
 }
 

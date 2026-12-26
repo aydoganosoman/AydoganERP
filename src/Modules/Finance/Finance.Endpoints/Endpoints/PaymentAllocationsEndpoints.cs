@@ -30,18 +30,24 @@ public sealed class PaymentAllocationsEndpoints : ICarterModule
                 string? currency = null,
                 DateOnly? asOf = null) =>
             TypedResults.Ok(await sender.Send(new ListOpenInvoicesQuery(customerId, invoiceType, currency, asOf), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Açık (ödenmemiş) faturaları listele")
+            .WithDescription("Ödeme/tahsilat eşleştirme (kapama) ekranları için kalan bakiyesi bulunan faturaları döndürür. Cari, fatura türü, para birimi ve tarih (`asOf`) ile filtrelenebilir.");
 
         group.MapPost("/", async (AllocatePaymentCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command, ct)))
             .RequirePermission("finance.allocations.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Ödeme/tahsilatı faturaya eşleştir")
+            .WithDescription("Bir finansal hareketi bir veya daha fazla açık fatura ile eşleştirerek fatura kapanışını kaydeder. `Idempotency-Key` zorunludur.");
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new RemoveAllocationCommand(id), ct);
             return TypedResults.NoContent();
         })
-            .RequirePermission("finance.allocations.manage");
+            .RequirePermission("finance.allocations.manage")
+            .WithSummary("Ödeme-fatura eşleştirmesini kaldır")
+            .WithDescription("Daha önce yapılmış bir ödeme/tahsilat kapama kaydını kaldırarak faturayı yeniden açık bakiyeye döndürür.");
     }
 }
