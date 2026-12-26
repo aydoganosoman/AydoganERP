@@ -23,14 +23,32 @@ public sealed class ReverseTransactionCommandHandler : ICommandHandler<ReverseTr
             .FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(FinancialTransaction), request.Id);
 
-        var reversal = await TransactionPostingService.PostReversalAsync(
-            _db,
-            original,
-            request.ReversalDate ?? DateTime.UtcNow,
-            request.Reason,
-            cancellationToken);
-
-        await _db.SaveChangesAsync(cancellationToken);
+        var isCrossBranch = original.TargetBranchId.HasValue && original.TargetBranchId != original.BranchId;
+        FinancialTransaction reversal;
+        if (isCrossBranch)
+        {
+            reversal = await _db.ExecuteWithCompanyBranchScopeAsync(async () =>
+            {
+                var r = await TransactionPostingService.PostReversalAsync(
+                    _db,
+                    original,
+                    request.ReversalDate ?? DateTime.UtcNow,
+                    request.Reason,
+                    cancellationToken);
+                await _db.SaveChangesAsync(cancellationToken);
+                return r;
+            }, cancellationToken);
+        }
+        else
+        {
+            reversal = await TransactionPostingService.PostReversalAsync(
+                _db,
+                original,
+                request.ReversalDate ?? DateTime.UtcNow,
+                request.Reason,
+                cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
 
         return FinancialTransactionDto.From(reversal);
     }
