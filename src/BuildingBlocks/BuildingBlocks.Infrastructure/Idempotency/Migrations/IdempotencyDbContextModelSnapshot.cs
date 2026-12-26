@@ -79,8 +79,8 @@ namespace BuildingBlocks.Infrastructure.Idempotency.Migrations
 
                     b.Property<string>("ScopeKey")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasComment("Kiracı/şirket ve kullanıcı bağlamını ayıran kapsam anahtarı.");
 
                     b.Property<short>("Status")

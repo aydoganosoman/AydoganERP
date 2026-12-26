@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AydoganERP.Tests;
@@ -226,6 +227,67 @@ public class IdempotencyTests
     }
 
     [Fact]
+    public async Task FullBranchContextScopeKey_FitsWithinDbMaxLength_AndIsolatesBranches()
+    {
+        var store = new InMemoryIdempotencyStore();
+        var tenantId = Guid.NewGuid();
+        var companyId = Guid.NewGuid();
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var calls = 0;
+
+        await using var app = await CreateAppAsync(store, endpoints =>
+        {
+            endpoints.MapPost("/api/test/branch-scoped", () =>
+            {
+                var n = Interlocked.Increment(ref calls);
+                return Results.Ok(new { Call = n });
+            });
+        }, ctx =>
+        {
+            var tenant = ctx.RequestServices.GetRequiredService<ITenantContext>();
+            tenant.SetTenant(tenantId);
+            tenant.SetCompany(companyId);
+            if (ctx.Request.Headers.TryGetValue("X-Test-Branch", out var b) && Guid.TryParse(b, out var branchId))
+            {
+                tenant.SetBranch(branchId);
+            }
+            var user = (FakeCurrentUserService)ctx.RequestServices.GetRequiredService<ICurrentUserService>();
+            user.UserId = userId;
+        });
+
+        var client = app.GetTestClient();
+        const string key = "shared-branch-key-001";
+
+        using var reqA = CreateJsonRequest(HttpMethod.Post, "/api/test/branch-scoped", "{}", key);
+        reqA.Headers.Add("X-Test-Branch", branchA.ToString());
+        var resA = await client.SendAsync(reqA);
+
+        using var reqB = CreateJsonRequest(HttpMethod.Post, "/api/test/branch-scoped", "{}", key);
+        reqB.Headers.Add("X-Test-Branch", branchB.ToString());
+        var resB = await client.SendAsync(reqB);
+
+        Assert.Equal(HttpStatusCode.OK, resA.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, resB.StatusCode);
+        Assert.Equal(2, calls);
+        Assert.Equal(2, store.RecordedScopeKeys.Count);
+        Assert.NotEqual(store.RecordedScopeKeys[0], store.RecordedScopeKeys[1]);
+
+        var dbOptions = new DbContextOptionsBuilder<IdempotencyDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new IdempotencyDbContext(dbOptions);
+        var maxLength = db.Model.FindEntityType(typeof(IdempotencyRecord))!
+            .FindProperty(nameof(IdempotencyRecord.ScopeKey))!
+            .GetMaxLength();
+
+        Assert.Equal(200, maxLength);
+        Assert.All(store.RecordedScopeKeys, scopeKey => Assert.True(scopeKey.Length <= maxLength,
+            $"ScopeKey length {scopeKey.Length} exceeds maxLength {maxLength}."));
+    }
+
+    [Fact]
     public async Task RequireIdempotencyKey_RejectsMissingHeader_AndInvalidFormatReturns400()
     {
         var store = new InMemoryIdempotencyStore();
@@ -346,7 +408,7 @@ public class IdempotencyTests
     {
         public string Ip => "127.0.0.1";
         public string UserEmail => "test@local";
-        public Guid? UserId => null;
+        public Guid? UserId { get; set; }
         public bool IsSuperAdmin => false;
         public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
         public IReadOnlySet<string> TenantPermissions { get; } = new HashSet<string>();
@@ -358,6 +420,7 @@ public class IdempotencyTests
         private readonly object _lock = new();
         private readonly ConcurrentDictionary<string, IdempotencyRecord> _byKey = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<Guid, string> _keyById = new();
+        public List<string> RecordedScopeKeys { get; } = [];
 
         public void Seed(IdempotencyRecord record)
         {
@@ -380,6 +443,7 @@ public class IdempotencyTests
 
             lock (_lock)
             {
+                RecordedScopeKeys.Add(scopeKey);
                 if (_byKey.TryGetValue(composite, out var existing))
                 {
                     if (existing.IsExpired(now) || existing.IsLockExpired(now))

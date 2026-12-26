@@ -41,9 +41,10 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 DateOnly? dueTo = null,
                 string? q = null,
                 int page = 1,
-                int pageSize = 20) =>
+                int pageSize = 20,
+                Guid? branchId = null) =>
             TypedResults.Ok(await sender.Send(
-                new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize),
+                new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize, branchId),
                 ct)))
             .RequirePermission("finance.checks.read")
             .WithSummary("Çek ve senetleri listele")

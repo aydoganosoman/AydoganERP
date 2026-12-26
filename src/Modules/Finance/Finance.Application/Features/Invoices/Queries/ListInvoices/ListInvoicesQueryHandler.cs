@@ -33,7 +33,7 @@ public class ListInvoicesQueryHandler : IQueryHandler<ListInvoicesQuery, PagedRe
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        var items = await InvoiceList.ToSummariesAsync(_eDocuments, _classifications, invoices, cancellationToken);
+        var items = await InvoiceList.ToSummariesAsync(_db, _eDocuments, _classifications, invoices, cancellationToken);
         return new PagedResult<InvoiceSummaryDto>(items, request.Page, request.PageSize, total);
     }
 }

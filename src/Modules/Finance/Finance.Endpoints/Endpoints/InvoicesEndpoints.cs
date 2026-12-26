@@ -114,9 +114,10 @@ public record InvoiceListParameters(
     Guid? CategoryId,
     Guid? FolderId,
     string? TagIds,
-    bool? IsReturn = null)
+    bool? IsReturn = null,
+    Guid? BranchId = null)
 {
     public InvoiceListFilter ToFilter() =>
         new(InvoiceType ?? Type, From, To, Q, Status, EDocumentStatus, DocumentType, Scenario, Kind, Currency, MinTotal, MaxTotal,
-            CategoryId, FolderId, Classifications.ParseIds(TagIds, "tagIds"), IsReturn);
+            CategoryId, FolderId, Classifications.ParseIds(TagIds, "tagIds"), IsReturn, BranchId);
 }
