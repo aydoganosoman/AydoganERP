@@ -10,6 +10,7 @@ public sealed class OpenApiEnumRegistry
 {
     private readonly ConcurrentDictionary<string, Type> _allEnums = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _nonNullableEnums = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Type> _referencedEnums = new(StringComparer.Ordinal);
 
     public void RegisterNonNullable(Type enumType)
     {
@@ -30,7 +31,10 @@ public sealed class OpenApiEnumRegistry
         }
 
         _allEnums.TryAdd(enumType.Name, enumType);
+        _referencedEnums.TryAdd(enumType.Name, enumType);
     }
+
+    public IReadOnlyDictionary<string, Type> GetReferencedEnums() => _referencedEnums;
 
     public IReadOnlyDictionary<string, Type> GetNullableOnlyEnums() =>
         _allEnums

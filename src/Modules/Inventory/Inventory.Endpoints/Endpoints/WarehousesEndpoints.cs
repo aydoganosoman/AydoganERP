@@ -8,6 +8,7 @@ using Inventory.Application.Features.Warehouses.Commands.SetWarehouseStockThresh
 using Inventory.Application.Features.Warehouses.Commands.ToggleWarehouseActive;
 using Inventory.Application.Features.Warehouses.Commands.UpdateWarehouse;
 using Inventory.Application.Features.Warehouses.Queries.GetWarehouseById;
+using Inventory.Application.Features.Warehouses.Queries.ListTransferTargetWarehouses;
 using Inventory.Application.Features.Warehouses.Queries.ListWarehouses;
 using Inventory.Application.Features.Warehouses.Queries.ListWarehouseStocks;
 using Inventory.Domain.Entities;
@@ -26,11 +27,17 @@ public class WarehousesEndpoints : ICarterModule
             .RequireFeature(FeatureKeys.Inventory)
             .WithTags("Inventory - Warehouses");
 
-        warehouses.MapGet("/", async (bool? isActive, WarehouseType? type, string? q, ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new ListWarehousesQuery(isActive, type, q), ct)))
+        warehouses.MapGet("/", async (bool? isActive, WarehouseType? type, string? q, Guid? branchId, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ListWarehousesQuery(isActive, type, q, branchId), ct)))
             .RequireAnyPermission("product.read", "inventory.warehouses.read")
             .WithSummary("Depoları listele")
-            .WithDescription("Aktif şirketin depo tanımlarını döndürür. Aktiflik, depo türü (`type`) ve arama metni (`q`) ile filtrelenebilir.");
+            .WithDescription("Aktif şirketin depo tanımlarını döndürür. Aktiflik, depo türü (`type`), şube (`branchId`) ve arama metni (`q`) ile filtrelenebilir.");
+
+        warehouses.MapGet("/transfer-targets", async (string? q, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ListTransferTargetWarehousesQuery(q), ct)))
+            .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.transfers.manage")
+            .WithSummary("Transfer hedef depolarını listele")
+            .WithDescription("Şubeler arası stok transferinde hedef seçimi için şirketin tüm aktif depolarını (şube bilgisiyle) döndürür.");
 
         warehouses.MapGet("/stocks", async (
             Guid? warehouseId, Guid? productId, bool? lowStockOnly, bool? nonZeroOnly, string? q,

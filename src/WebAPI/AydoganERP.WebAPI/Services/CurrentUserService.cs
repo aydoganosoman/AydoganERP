@@ -27,5 +27,8 @@ public class CurrentUserService : ICurrentUserService
     public IReadOnlySet<string> TenantPermissions =>
         User?.FindAll(EndpointAuthorizationExtensions.TenantPermissionClaimType).Select(c => c.Value).ToHashSet() ?? new HashSet<string>();
 
+    public bool CanAccessAllBranches =>
+        IsSuperAdmin || User?.HasClaim("can_access_all_branches", "true") == true;
+
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 }

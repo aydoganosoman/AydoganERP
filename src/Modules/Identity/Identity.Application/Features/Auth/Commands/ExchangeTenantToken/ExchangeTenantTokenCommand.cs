@@ -3,7 +3,12 @@ using Identity.Application.Features.Auth.Dtos;
 
 namespace Identity.Application.Features.Auth.Commands.ExchangeTenantToken;
 
-public record ExchangeTenantTokenCommand(Guid UserId, Guid TenantId, Guid? CompanyId = null)
+public record ExchangeTenantTokenCommand(
+    Guid UserId,
+    Guid TenantId,
+    Guid? CompanyId = null,
+    Guid? BranchId = null,
+    bool? AllBranches = null)
     : ICommand<ExchangeTenantTokenResult>;
 
 public record ExchangeTenantTokenResult(

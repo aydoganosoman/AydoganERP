@@ -8,11 +8,12 @@ namespace Finance.Domain.Entities;
 /// <summary>
 /// Aggregate root for received and issued checks and promissory notes with strict state-machine transitions.
 /// </summary>
-public class CheckNote : ICompanyEntity
+public class CheckNote : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public CheckNoteKind Kind { get; private set; }
     public CheckNoteDirection Direction { get; private set; }
     public CheckNoteStatus Status { get; private set; }

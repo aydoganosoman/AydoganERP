@@ -34,6 +34,11 @@ public sealed class ListAccountsQueryHandler : IQueryHandler<ListAccountsQuery, 
             query = query.Where(a => a.IsActive == request.IsActive.Value);
         }
 
+        if (request.BranchId.HasValue)
+        {
+            query = query.Where(a => a.BranchId == request.BranchId.Value || a.BranchId == null);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Q))
         {
             var term = request.Q.Trim().ToLowerInvariant();

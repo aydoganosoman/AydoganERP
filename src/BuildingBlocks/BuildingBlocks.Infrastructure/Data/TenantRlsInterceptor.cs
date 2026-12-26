@@ -17,7 +17,10 @@ namespace BuildingBlocks.Infrastructure.Data;
 public class TenantRlsInterceptor : DbTransactionInterceptor
 {
     private const string SetTenantSql =
-        "SELECT set_config('app.current_tenant_id', @tenantId, true), set_config('app.current_company_id', @companyId, true);";
+        "SELECT set_config('app.current_tenant_id', @tenantId, true), " +
+        "set_config('app.current_company_id', @companyId, true), " +
+        "set_config('app.current_branch_id', @branchId, true), " +
+        "set_config('app.current_branch_scope', @branchScope, true);";
 
     private readonly ITenantContext _tenantContext;
 
@@ -55,6 +58,18 @@ public class TenantRlsInterceptor : DbTransactionInterceptor
 
         AddParameter(command, "tenantId", _tenantContext.TenantId);
         AddParameter(command, "companyId", _tenantContext.CompanyId);
+        AddParameter(command, "branchId", _tenantContext.BranchId);
+
+        var branchScope = _tenantContext.IsAllBranchesScope
+            ? "all"
+            : _tenantContext.BranchId.HasValue
+                ? "branch"
+                : string.Empty;
+        var scopeParam = command.CreateParameter();
+        scopeParam.ParameterName = "branchScope";
+        scopeParam.DbType = DbType.String;
+        scopeParam.Value = branchScope;
+        command.Parameters.Add(scopeParam);
 
         return command;
     }

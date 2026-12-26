@@ -44,6 +44,10 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(150)")
                         .HasComment("Banka adı.");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<string>("BranchName")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
@@ -83,7 +87,7 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "CompanyId", "Iban")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.ToTable("bank_accounts", "company_settings", t =>
                         {
@@ -183,6 +187,10 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                         .HasColumnType("uuid")
                         .HasComment("Kaydın benzersiz kimliği (UUID).");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
@@ -212,11 +220,13 @@ namespace CompanySettings.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CompanyId", "DocumentType")
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "DocumentType", "BranchId")
                         .IsUnique()
                         .HasFilter("\"IsDefault\"");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "CompanyId", "DocumentType", "BranchId"), false);
 
                     b.HasIndex("TenantId", "CompanyId", "DocumentType", "Prefix")
                         .IsUnique();

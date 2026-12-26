@@ -72,6 +72,7 @@ public class SendInvoiceCommandHandler : ICommandHandler<SendInvoiceCommand, Sub
         var awaitsAnswer = document is { DocumentKind: EDocumentKind.EInvoice, Scenario: DocumentScenario.Commercial };
         var submission = EInvoiceSubmission.Create(document.InvoiceId, account.ProviderKey, document.Ettn,
             document.DocumentNumber, (int)document.DocumentKind, awaitsAnswer, now);
+        submission.BranchId = document.BranchId;
 
         _db.Submissions.Add(submission);
         await _db.SaveChangesAsync(cancellationToken);

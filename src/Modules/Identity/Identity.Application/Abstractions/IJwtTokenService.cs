@@ -11,5 +11,8 @@ public interface IJwtTokenService
         List<string> roles,
         List<string> permissions,
         Guid? companyId = null,
-        IEnumerable<string>? tenantPermissions = null);
+        IEnumerable<string>? tenantPermissions = null,
+        Guid? branchId = null,
+        bool isAllBranchesScope = false,
+        bool canAccessAllBranches = false);
 }

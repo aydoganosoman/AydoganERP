@@ -8,4 +8,5 @@ public static class FeatureKeys
     public const string Finance = "module.finance";
     public const string EInvoice = "module.einvoice";
     public const string MultiCompany = "module.multi_company";
+    public const string MultiBranch = "module.multi_branch";
 }

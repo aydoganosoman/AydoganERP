@@ -6,11 +6,12 @@ using Inventory.Domain.Enums;
 namespace Inventory.Domain.Entities;
 
 /// <summary>Physical inventory count session for a single warehouse with snapshot balances and variance posting.</summary>
-public class StockCount : ICompanyEntity
+public class StockCount : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public string CountNumber { get; private set; } = null!;
     public Guid WarehouseId { get; private set; }
     public StockCountStatus Status { get; private set; }

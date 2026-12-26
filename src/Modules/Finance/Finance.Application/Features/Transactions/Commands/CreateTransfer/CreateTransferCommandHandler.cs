@@ -1,21 +1,23 @@
+using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Interfaces;
 using Finance.Application.Abstractions;
+using Finance.Application.Common;
 using Finance.Application.Features.Transactions.Common;
 using Finance.Application.Features.Transactions.Dtos;
 using Finance.Domain.Entities;
 using Finance.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
+using TenantManagement.Contracts;
 
 namespace Finance.Application.Features.Transactions.Commands.CreateTransfer;
 
-public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransferCommand, FinancialTransactionDto>
+public sealed class CreateTransferCommandHandler(
+    IFinanceDbContext db,
+    ITenantContext context,
+    ICurrentUserService user,
+    IBranchDirectory branches) : ICommandHandler<CreateTransferCommand, FinancialTransactionDto>
 {
-    private readonly IFinanceDbContext _db;
-
-    public CreateTransferCommandHandler(IFinanceDbContext db)
-    {
-        _db = db;
-    }
-
     public async Task<FinancialTransactionDto> Handle(CreateTransferCommand request, CancellationToken cancellationToken)
     {
         var sourceMoney = MoneyAmount.Create(request.SourceAmount, request.SourceCurrency, request.SourceExchangeRate);
@@ -35,8 +37,15 @@ public sealed class CreateTransferCommandHandler : ICommandHandler<CreateTransfe
             request.Description,
             classification);
 
-        await TransactionPostingService.PostTransferAsync(_db, tx, sourceMoney, targetMoney, cancellationToken);
-        await _db.SaveChangesAsync(cancellationToken);
+        var sourceBranchId = await db.FinancialAccounts.AsNoTracking()
+            .Where(a => a.Id == request.SourceAccountId)
+            .Select(a => a.BranchId)
+            .FirstOrDefaultAsync(cancellationToken);
+        tx.BranchId = sourceBranchId
+            ?? await BranchScopeResolver.ResolveRequiredBranchAsync(context, user, branches, request.BranchId, cancellationToken);
+
+        await TransactionPostingService.PostTransferAsync(db, tx, sourceMoney, targetMoney, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
 
         return FinancialTransactionDto.From(tx);
     }

@@ -15,4 +15,9 @@ public record TokenExchangeResponse(
     DateTime? LicenseEndsAt = null,
     DateTime? TrialEndsAt = null,
     int? RemainingDays = null,
-    IReadOnlyList<string>? Features = null);
+    IReadOnlyList<string>? Features = null,
+    Guid? BranchId = null,
+    string? BranchName = null,
+    bool IsAllBranchesScope = false,
+    bool CanAccessAllBranches = false,
+    IReadOnlyList<BranchInfo>? Branches = null);

@@ -14,5 +14,6 @@ public record ListStockMovementsQuery(
     StockMovementType? MovementType = null,
     DateTime? From = null,
     DateTime? To = null,
-    Guid? VoucherId = null)
+    Guid? VoucherId = null,
+    Guid? BranchId = null)
     : IQuery<IReadOnlyList<StockMovementDto>>, IInventoryRequest;

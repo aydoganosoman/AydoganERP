@@ -40,6 +40,7 @@ public sealed class BounceCheckNoteCommandHandler : ICommandHandler<BounceCheckN
             note.DocumentNumber,
             request.Notes ?? $"Karşılıksız {kindLabel} ({note.DocumentNumber})");
 
+        ledgerEntry.BranchId = note.BranchId;
         await CustomerLedgerPoster.PostEntryAsync(_db, ledgerEntry, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 

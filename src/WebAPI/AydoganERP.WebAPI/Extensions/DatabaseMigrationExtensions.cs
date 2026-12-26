@@ -74,6 +74,8 @@ public static partial class DatabaseMigrationExtensions
             Migrate<IdempotencyDbContext>(services, appMigrationsConnection);
         }
 
+        await BranchSnapshotBackfill.RunAsync(masterMigrationsConnection, appMigrationsConnection);
+
         if (ShouldGrantRuntimeRole(appMigrationsConnection, appRuntimeConnection, out var runtimeRole))
         {
             await EnsureRuntimeRoleGrantsAsync(appMigrationsConnection, runtimeRole, AppDbSchemas);

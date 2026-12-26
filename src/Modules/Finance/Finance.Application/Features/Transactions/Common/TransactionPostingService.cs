@@ -24,6 +24,10 @@ public static class TransactionPostingService
         bool isOfficial = true)
     {
         var account = await LockAndRequireActiveAccountAsync(db, tx.AccountId, money.Currency, ct);
+        if (tx.BranchId == Guid.Empty && account.BranchId.HasValue)
+        {
+            tx.BranchId = account.BranchId.Value;
+        }
         db.FinancialTransactions.Add(tx);
         PostMovement(db, account, tx, AccountMovementDirection.In, money, tx.TransactionDate, tx.Description);
 
@@ -37,6 +41,7 @@ public static class TransactionPostingService
             tx.DocumentNumber,
             tx.Description ?? "Tahsilat",
             isOfficial: isOfficial);
+        ledgerEntry.BranchId = tx.BranchId;
         await CustomerLedgerPoster.PostEntryAsync(db, ledgerEntry, ct);
     }
 
@@ -48,6 +53,10 @@ public static class TransactionPostingService
         bool isOfficial = true)
     {
         var account = await LockAndRequireActiveAccountAsync(db, tx.AccountId, money.Currency, ct);
+        if (tx.BranchId == Guid.Empty && account.BranchId.HasValue)
+        {
+            tx.BranchId = account.BranchId.Value;
+        }
         db.FinancialTransactions.Add(tx);
         PostMovement(db, account, tx, AccountMovementDirection.Out, money, tx.TransactionDate, tx.Description);
 
@@ -61,6 +70,7 @@ public static class TransactionPostingService
             tx.DocumentNumber,
             tx.Description ?? "Ödeme",
             isOfficial: isOfficial);
+        ledgerEntry.BranchId = tx.BranchId;
         await CustomerLedgerPoster.PostEntryAsync(db, ledgerEntry, ct);
     }
 
@@ -76,6 +86,12 @@ public static class TransactionPostingService
 
         var source = await RequireActiveAccountAsync(db, tx.AccountId, sourceMoney.Currency, ct);
         var target = await RequireActiveAccountAsync(db, tx.CounterAccountId!.Value, targetMoney.Currency, ct);
+
+        if (tx.BranchId == Guid.Empty && source.BranchId.HasValue)
+        {
+            tx.BranchId = source.BranchId.Value;
+        }
+        tx.TargetBranchId = target.BranchId;
 
         db.FinancialTransactions.Add(tx);
         PostMovement(
@@ -134,6 +150,8 @@ public static class TransactionPostingService
             .ToListAsync(ct);
 
         var reversal = original.CreateReversal(reversalDate, reason);
+        reversal.BranchId = original.BranchId;
+        reversal.TargetBranchId = original.TargetBranchId;
         db.FinancialTransactions.Add(reversal);
 
         foreach (var mov in originalMovements)
@@ -169,6 +187,7 @@ public static class TransactionPostingService
                     reversal.Description,
                     reversalOfId: originalLedger.Id,
                     isOfficial: originalLedger.IsOfficial);
+                reversalEntry.BranchId = originalLedger.BranchId;
                 await CustomerLedgerPoster.PostEntryAsync(db, reversalEntry, ct);
             }
         }
@@ -232,6 +251,7 @@ public static class TransactionPostingService
             tx.DocumentNumber,
             description,
             reversalOfMovementId);
+        movement.BranchId = account.BranchId ?? tx.BranchId;
 
         db.AccountMovements.Add(movement);
     }

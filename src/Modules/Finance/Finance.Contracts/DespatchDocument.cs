@@ -39,7 +39,8 @@ public record DespatchDocument(
     DespatchDocumentTransport Transport,
     string? Notes,
     IReadOnlyList<DespatchDocumentLine> Lines,
-    string? DeliveryPostalCode = null);
+    string? DeliveryPostalCode = null,
+    Guid BranchId = default);
 
 /// <summary>Read access to issued despatch advices for the module that sends them. Runs under the current company.</summary>
 public interface IDespatchDocumentReader

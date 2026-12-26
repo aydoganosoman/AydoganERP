@@ -26,7 +26,8 @@ public sealed record CheckNoteDto(
     Guid? SettlementTransactionId,
     string? Notes,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc)
+    DateTime UpdatedAtUtc,
+    Guid? BranchId = null)
 {
     public static CheckNoteDto From(CheckNote note) =>
         new(
@@ -52,5 +53,6 @@ public sealed record CheckNoteDto(
             note.SettlementTransactionId,
             note.Notes,
             note.CreatedAtUtc,
-            note.UpdatedAtUtc);
+            note.UpdatedAtUtc,
+            note.BranchId);
 }

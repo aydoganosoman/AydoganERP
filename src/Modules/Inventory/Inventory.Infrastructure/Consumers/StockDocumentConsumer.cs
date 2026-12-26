@@ -35,7 +35,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
             (true, true) => StockMovementType.ReturnFromCustomer
         };
 
-        Enter(m.TenantId, m.CompanyId);
+        Enter(m.TenantId, m.CompanyId, m.BranchId);
         return db.TryExecuteInboxAsync(
             context.MessageId,
             nameof(StockDocumentConsumer),
@@ -47,7 +47,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     public Task Consume(ConsumeContext<InvoiceCancelledIntegrationEvent> context)
     {
         var m = context.Message;
-        Enter(m.TenantId, m.CompanyId);
+        Enter(m.TenantId, m.CompanyId, m.BranchId);
         return db.TryExecuteInboxAsync(
             context.MessageId,
             nameof(StockDocumentConsumer),
@@ -58,7 +58,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     public Task Consume(ConsumeContext<DespatchIssuedIntegrationEvent> context)
     {
         var m = context.Message;
-        Enter(m.TenantId, m.CompanyId);
+        Enter(m.TenantId, m.CompanyId, m.BranchId);
         return db.TryExecuteInboxAsync(
             context.MessageId,
             nameof(StockDocumentConsumer),
@@ -78,7 +78,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
             (true, true) => StockMovementType.ReturnToSupplier
         };
 
-        Enter(m.TenantId, m.CompanyId);
+        Enter(m.TenantId, m.CompanyId, m.BranchId);
         return db.TryExecuteInboxAsync(
             context.MessageId,
             nameof(StockDocumentConsumer),
@@ -96,7 +96,7 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     public Task Consume(ConsumeContext<CommercialReceiptCancelledIntegrationEvent> context)
     {
         var m = context.Message;
-        Enter(m.TenantId, m.CompanyId);
+        Enter(m.TenantId, m.CompanyId, m.BranchId);
         return db.TryExecuteInboxAsync(
             context.MessageId,
             nameof(StockDocumentConsumer),
@@ -109,10 +109,18 @@ public class StockDocumentConsumer(ITenantContext tenant, ISender sender, Invent
     }
 
     // There is no request here: the message says whose data this is, and row-level security works from that.
-    private void Enter(Guid tenantId, Guid companyId)
+    private void Enter(Guid tenantId, Guid companyId, Guid branchId)
     {
         tenant.SetTenant(tenantId);
         tenant.SetCompany(companyId);
+        if (branchId != Guid.Empty)
+        {
+            tenant.SetBranch(branchId);
+        }
+        else
+        {
+            tenant.SetAllBranchesScope();
+        }
     }
 
     private static List<StockDocumentLine> Lines(IEnumerable<DocumentProductLine> lines) =>

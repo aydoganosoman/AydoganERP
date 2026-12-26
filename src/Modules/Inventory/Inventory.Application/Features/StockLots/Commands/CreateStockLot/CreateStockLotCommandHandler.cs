@@ -32,6 +32,7 @@ public class CreateStockLotCommandHandler(IInventoryDbContext db)
             onHandQuantity: 0m, locationId: request.LocationId,
             manufactureDate: request.ManufactureDate, expiryDate: request.ExpiryDate,
             unitCost: request.UnitCost, notes: request.Notes, isQuarantined: request.IsQuarantined);
+        lot.BranchId = warehouse.BranchId;
 
         db.StockLots.Add(lot);
         await db.SaveChangesAsync(cancellationToken);

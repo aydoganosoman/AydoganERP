@@ -40,6 +40,7 @@ public sealed class EndorseCheckNoteCommandHandler : ICommandHandler<EndorseChec
             note.DocumentNumber,
             request.Notes ?? $"{kindLabel} ciro ({note.DocumentNumber})");
 
+        ledgerEntry.BranchId = note.BranchId;
         await CustomerLedgerPoster.PostEntryAsync(_db, ledgerEntry, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 

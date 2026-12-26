@@ -27,6 +27,9 @@ public class ListStockVouchersQueryHandler(IInventoryDbContext db)
         if (request.WarehouseId.HasValue)
             query = query.Where(v => v.WarehouseId == request.WarehouseId.Value || v.TargetWarehouseId == request.WarehouseId.Value);
 
+        if (request.BranchId.HasValue)
+            query = query.Where(v => v.BranchId == request.BranchId.Value || v.TargetBranchId == request.BranchId.Value);
+
         if (request.From.HasValue)
             query = query.Where(v => v.VoucherDate >= DateTime.SpecifyKind(request.From.Value, DateTimeKind.Utc));
 
@@ -43,12 +46,12 @@ public class ListStockVouchersQueryHandler(IInventoryDbContext db)
         }
 
         var total = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(v => v.VoucherDate)
-            .ThenByDescending(v => v.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(v => new StockVoucherListItemDto(
+        var items = await (
+            from v in query
+            join b in db.BranchSnapshots.AsNoTracking() on v.BranchId equals b.Id into branches
+            from branch in branches.DefaultIfEmpty()
+            orderby v.VoucherDate descending, v.CreatedAt descending
+            select new StockVoucherListItemDto(
                 v.Id,
                 v.VoucherNumber,
                 v.VoucherType,
@@ -62,7 +65,13 @@ public class ListStockVouchersQueryHandler(IInventoryDbContext db)
                 v.Lines.Count,
                 v.DispatchedAt,
                 v.PostedAt,
-                v.CancelledAt))
+                v.CancelledAt,
+                v.BranchId,
+                branch != null ? branch.Code : null,
+                branch != null ? branch.Name : null,
+                v.TargetBranchId))
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
         return new PagedResult<StockVoucherListItemDto>(items, page, pageSize, total);

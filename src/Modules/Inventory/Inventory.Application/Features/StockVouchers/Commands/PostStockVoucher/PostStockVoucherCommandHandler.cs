@@ -1,3 +1,5 @@
+using BuildingBlocks.Application.Common.Exceptions;
+using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using CompanySettings.Contracts;
@@ -11,7 +13,7 @@ using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockVouchers.Commands.PostStockVoucher;
 
-public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettings settings)
+public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettings settings, ICurrentUserService user)
     : ICommandHandler<PostStockVoucherCommand, StockVoucherDto>
 {
     public async Task<StockVoucherDto> Handle(PostStockVoucherCommand request, CancellationToken cancellationToken)
@@ -26,6 +28,32 @@ public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettin
         Guard.Against(voucher.Status != StockVoucherStatus.Draft, "Yalnızca taslak durumundaki fiş onaylanabilir.");
         Guard.Against(voucher.Lines.Count == 0, "Fişte en az bir kalem bulunmalıdır.");
 
+        var isCrossBranch = voucher.TargetBranchId.HasValue && voucher.TargetBranchId.Value != voucher.BranchId;
+        if (isCrossBranch && !user.CanAccessAllBranches)
+        {
+            throw new ForbiddenAccessException();
+        }
+
+        var warnings = new List<string>();
+        if (isCrossBranch)
+        {
+            await db.ExecuteWithCompanyBranchScopeAsync(async () =>
+            {
+                await PostCoreAsync(voucher, warnings, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }, cancellationToken);
+        }
+        else
+        {
+            await PostCoreAsync(voucher, warnings, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return StockVoucherDto.From(voucher, warnings);
+    }
+
+    private async Task PostCoreAsync(StockVoucher voucher, List<string> warnings, CancellationToken cancellationToken)
+    {
         var warehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, voucher.WarehouseId, cancellationToken);
         Warehouse? targetWarehouse = voucher.TargetWarehouseId.HasValue
             ? await StockLedgerService.ResolveActiveWarehouseAsync(db, voucher.TargetWarehouseId.Value, cancellationToken)
@@ -50,7 +78,6 @@ public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettin
             : await StockLedgerService.ResolveNegativeStockPolicyAsync(
                 targetWarehouse, settings, db.CurrentDbTransaction, cancellationToken);
 
-        var warnings = new List<string>();
         var movementType = MapMovementType(voucher.VoucherType);
         var reference = voucher.ReferenceDocument ?? voucher.VoucherNumber;
 
@@ -79,9 +106,8 @@ public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettin
                 await StockTraceabilityService.ValidateLocationAsync(db, warehouse.Id, line.LocationId, cancellationToken);
                 await StockTraceabilityService.ValidateLocationAsync(db, targetWarehouse!.Id, line.TargetLocationId, cancellationToken);
 
-                // Carry the source warehouse's average cost when the line omits an explicit unit cost.
                 var sourceStock = await StockLedgerService.GetOrCreateWarehouseStockAsync(
-                    db, warehouse.Id, product.Id, cancellationToken);
+                    db, warehouse.Id, product.Id, cancellationToken, warehouse.BranchId);
                 var transferUnitCost = line.UnitCost ?? (sourceStock.AverageUnitCost > 0 ? sourceStock.AverageUnitCost : null);
 
                 var sourceLotId = await StockTraceabilityService.ApplyLotAsync(
@@ -92,7 +118,6 @@ public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettin
                     db, product, warehouse.Id, targetWarehouse.Id, line.TargetLocationId, targetLotId, baseQty, line.SerialNumbers, cancellationToken);
                 var singleSerial = line.SerialNumbers.Count == 1 ? line.SerialNumbers[0] : null;
 
-                // One-step atomic transfer: deduct from source warehouse and add to target warehouse.
                 var outResult = await StockLedgerService.ApplyMovementAsync(
                     db, product, warehouse, -baseQty, StockMovementType.Transfer, sourcePolicy, throwOnBlock: true,
                     referenceDocument: reference, notes: line.Notes ?? voucher.Notes,
@@ -146,9 +171,6 @@ public class PostStockVoucherCommandHandler(IInventoryDbContext db, IStockSettin
         }
 
         voucher.MarkPosted(DateTime.UtcNow);
-        await db.SaveChangesAsync(cancellationToken);
-
-        return StockVoucherDto.From(voucher, warnings);
     }
 
     private static StockMovementType MapMovementType(StockVoucherType voucherType) => voucherType switch

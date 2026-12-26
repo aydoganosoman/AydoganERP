@@ -24,11 +24,15 @@ public interface IInventoryDbContext
     DbSet<StockMovement> StockMovements { get; }
     DbSet<BarcodeSequence> BarcodeSequences { get; }
     DbSet<StockDocument> StockDocuments { get; }
+    DbSet<BranchSnapshot> BranchSnapshots { get; }
     DbSet<Inventory.Domain.Entities.SerialInventory> SerialInventories { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
     Guid? CurrentTenantId { get; }
     Guid? CurrentCompanyId { get; }
+    Guid? CurrentBranchId { get; }
+    Task<T> ExecuteWithCompanyBranchScopeAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default);
+    Task ExecuteWithCompanyBranchScopeAsync(Func<Task> action, CancellationToken cancellationToken = default);
     /// <summary>Enqueues an integration event into inventory.outbox_messages inside the current transaction.</summary>
     void AddOutboxEvent(object integrationEvent);
     /// <summary>Makes requests about one document take turns until the transaction ends.</summary>

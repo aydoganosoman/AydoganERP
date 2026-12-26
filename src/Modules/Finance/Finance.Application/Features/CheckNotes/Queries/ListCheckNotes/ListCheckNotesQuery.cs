@@ -17,5 +17,6 @@ public sealed record ListCheckNotesQuery(
     DateOnly? DueTo = null,
     string? Q = null,
     int Page = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? BranchId = null
 ) : IQuery<PagedResult<CheckNoteDto>>, IFinanceRequest;

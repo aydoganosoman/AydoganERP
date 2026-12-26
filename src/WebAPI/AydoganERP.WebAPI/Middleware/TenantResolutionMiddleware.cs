@@ -52,6 +52,30 @@ public class TenantResolutionMiddleware
             if (Guid.TryParse(context.User.FindFirst("company_id")?.Value, out var companyId))
             {
                 tenantContext.SetCompany(companyId);
+
+                var branchScope = context.User.FindFirst("branch_scope")?.Value;
+                var branchIdClaim = context.User.FindFirst("branch_id")?.Value;
+                if (string.Equals(branchScope, "all", StringComparison.Ordinal))
+                {
+                    tenantContext.SetAllBranchesScope();
+                }
+                else if (Guid.TryParse(branchIdClaim, out var branchId))
+                {
+                    tenantContext.SetBranch(branchId);
+                }
+                else
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    var problem = new ProblemDetails
+                    {
+                        Status = StatusCodes.Status401Unauthorized,
+                        Title = "Oturumunuzda şube bağlamı eksik. Lütfen yeniden token alın."
+                    };
+                    problem.Extensions["code"] = "branch_context_missing";
+                    await context.Response.WriteAsJsonAsync(problem,
+                        typeof(ProblemDetails), options: null, "application/problem+json", context.RequestAborted);
+                    return;
+                }
             }
         }
 

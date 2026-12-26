@@ -26,7 +26,10 @@ public interface IFinanceDbContext
     DbSet<CommercialReceiptLine> CommercialReceiptLines { get; }
     DbSet<CommercialReceiptPayment> CommercialReceiptPayments { get; }
     DbSet<CommercialReceiptSequence> CommercialReceiptSequences { get; }
+    DbSet<BranchSnapshot> BranchSnapshots { get; }
     DatabaseFacade Database { get; }
+    Task<T> ExecuteWithCompanyBranchScopeAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default);
+    Task ExecuteWithCompanyBranchScopeAsync(Func<Task> action, CancellationToken cancellationToken = default);
 
     /// <summary>The open request transaction, for services that must write inside it (document numbering).</summary>
     DbTransaction? CurrentDbTransaction { get; }

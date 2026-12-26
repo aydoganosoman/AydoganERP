@@ -31,15 +31,15 @@ public class StockVouchersEndpoints : ICarterModule
 
         vouchers.MapGet("/", async (
             StockVoucherType? voucherType, StockVoucherStatus? status, Guid? warehouseId,
-            DateTime? from, DateTime? to, string? q, int? page, int? pageSize,
+            DateTime? from, DateTime? to, string? q, int? page, int? pageSize, Guid? branchId,
             ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(
                 new ListStockVouchersQuery(voucherType, status, warehouseId, from, to, q,
-                    page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50),
+                    page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50, branchId),
                 ct)))
             .RequireAnyPermission("product.read", "inventory.movements.read")
             .WithSummary("Stok fişlerini listele")
-            .WithDescription("Ambar, sarf, fire, devir ve transfer fişlerini sayfalı olarak listeler. Fiş türü, durum, depo, tarih aralığı ve arama metni (`q`) ile filtrelenebilir.");
+            .WithDescription("Ambar, sarf, fire, devir ve transfer fişlerini sayfalı olarak listeler. Fiş türü, durum, depo, şube (`branchId`), tarih aralığı ve arama metni (`q`) ile filtrelenebilir.");
 
         vouchers.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetStockVoucherByIdQuery(id), ct)))

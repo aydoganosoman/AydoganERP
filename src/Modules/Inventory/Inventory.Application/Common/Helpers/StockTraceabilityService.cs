@@ -58,6 +58,8 @@ internal static class StockTraceabilityService
         {
             if (lot is null)
             {
+                var branchId = db.Warehouses.Local.FirstOrDefault(w => w.Id == warehouseId)?.BranchId
+                    ?? await db.Warehouses.AsNoTracking().Where(w => w.Id == warehouseId).Select(w => w.BranchId).FirstOrDefaultAsync(cancellationToken);
                 lot = StockLot.Create(
                     Guid.NewGuid(),
                     product.Id,
@@ -67,6 +69,7 @@ internal static class StockTraceabilityService
                     locationId: locationId,
                     expiryDate: expiryDate,
                     unitCost: unitCost ?? 0m);
+                lot.BranchId = branchId;
                 db.StockLots.Add(lot);
             }
 
@@ -107,10 +110,16 @@ internal static class StockTraceabilityService
             .FirstOrDefaultAsync(cancellationToken);
         Guard.Against(existing is not null, $"'{existing}' seri numarası zaten kayıtlı.");
 
+        var branchId = db.Warehouses.Local.FirstOrDefault(w => w.Id == warehouseId)?.BranchId
+            ?? await db.Warehouses.AsNoTracking().Where(w => w.Id == warehouseId).Select(w => w.BranchId).FirstOrDefaultAsync(cancellationToken);
+
         foreach (var serial in normalized)
         {
             db.SerialInventories.Add(new Domain.Entities.SerialInventory(
-                Guid.NewGuid(), product.Id, serial, warehouseId, locationId, lotId));
+                Guid.NewGuid(), product.Id, serial, warehouseId, locationId, lotId)
+            {
+                BranchId = branchId
+            });
         }
     }
 
@@ -159,11 +168,15 @@ internal static class StockTraceabilityService
         var normalized = NormalizeSerials(serialNumbers);
         var records = await LoadRequiredSerialsAsync(db, product.Id, normalized, cancellationToken);
 
+        var targetBranchId = db.Warehouses.Local.FirstOrDefault(w => w.Id == targetWarehouseId)?.BranchId
+            ?? await db.Warehouses.AsNoTracking().Where(w => w.Id == targetWarehouseId).Select(w => w.BranchId).FirstOrDefaultAsync(cancellationToken);
+
         foreach (var serial in records)
         {
             Guard.Against(serial.WarehouseId != sourceWarehouseId, $"'{serial.SerialNumber}' seri numarası kaynak depoda değil.");
             Guard.Against(serial.Status != SerialStatus.Available, $"'{serial.SerialNumber}' seri numarası transfere uygun değil.");
             serial.MoveToWarehouse(targetWarehouseId);
+            if (targetBranchId != Guid.Empty) serial.BranchId = targetBranchId;
             serial.MoveToLocation(targetLocationId);
             if (targetLotId.HasValue)
             {
@@ -214,10 +227,14 @@ internal static class StockTraceabilityService
         var normalized = NormalizeSerials(serialNumbers);
         var records = await LoadRequiredSerialsAsync(db, product.Id, normalized, cancellationToken);
 
+        var targetBranchId = db.Warehouses.Local.FirstOrDefault(w => w.Id == targetWarehouseId)?.BranchId
+            ?? await db.Warehouses.AsNoTracking().Where(w => w.Id == targetWarehouseId).Select(w => w.BranchId).FirstOrDefaultAsync(cancellationToken);
+
         foreach (var serial in records)
         {
             Guard.Against(serial.Status != SerialStatus.Reserved, $"'{serial.SerialNumber}' seri numarası yolda (Reserved) durumunda değil.");
             serial.MoveToWarehouse(targetWarehouseId);
+            if (targetBranchId != Guid.Empty) serial.BranchId = targetBranchId;
             serial.MoveToLocation(targetLocationId);
             if (targetLotId.HasValue)
             {

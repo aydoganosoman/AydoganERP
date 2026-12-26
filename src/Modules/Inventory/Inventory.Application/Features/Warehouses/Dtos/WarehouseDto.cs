@@ -1,3 +1,5 @@
+using BuildingBlocks.Application.Enums;
+using BuildingBlocks.Application.OpenApi;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
 
@@ -20,9 +22,12 @@ public record WarehouseDto(
     bool? AllowNegativeStock,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    [property: ApiField(Filterable = true)] Guid? BranchId = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null)
 {
-    public static WarehouseDto From(Warehouse w) =>
+    public static WarehouseDto From(Warehouse w, string? branchCode = null, string? branchName = null) =>
         new(
             w.Id,
             w.Code,
@@ -40,5 +45,8 @@ public record WarehouseDto(
             w.AllowNegativeStock,
             w.IsActive,
             w.CreatedAt,
-            w.UpdatedAt);
+            w.UpdatedAt,
+            w.BranchId,
+            branchCode,
+            branchName);
 }

@@ -25,6 +25,7 @@ public class ListDocumentSeriesQueryHandler : IQueryHandler<ListDocumentSeriesQu
                 s.IsActive,
                 _db.DocumentSeriesCounters.Any(c => c.SeriesId == s.Id && c.LastNumber >= c.StartNumber),
                 _db.DocumentSeriesCounters.Where(c => c.SeriesId == s.Id).OrderBy(c => c.Year)
-                    .Select(c => new SeriesYearDto(c.Year, c.LastNumber + 1)).ToList()))
+                    .Select(c => new SeriesYearDto(c.Year, c.LastNumber + 1)).ToList(),
+                s.BranchId))
             .ToListAsync(cancellationToken);
 }

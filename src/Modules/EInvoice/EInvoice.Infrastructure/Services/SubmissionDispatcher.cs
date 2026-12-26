@@ -92,6 +92,7 @@ public class SubmissionDispatcher : BackgroundService
             var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
             tenant.SetTenant(item.TenantId);
             tenant.SetCompany(item.CompanyId);
+            tenant.SetAllBranchesScope();
 
             await scope.ServiceProvider.GetRequiredService<SubmissionProcessor>().ProcessAsync(item.Id, cancellationToken);
         }

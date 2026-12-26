@@ -21,11 +21,12 @@ public static class StockMovementTypes
         type.Direction() is { } direction ? Math.Abs(entered) * direction : entered;
 }
 
-public class StockMovement : ICompanyEntity
+public class StockMovement : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid ProductId { get; private set; }
     public Guid WarehouseId { get; private set; }
     public Guid? LocationId { get; private set; }

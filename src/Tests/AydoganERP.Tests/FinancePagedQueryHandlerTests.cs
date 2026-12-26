@@ -87,9 +87,15 @@ public class FinancePagedQueryHandlerTests
     {
         public Guid? TenantId { get; } = tenantId;
         public Guid? CompanyId { get; } = companyId;
+        public Guid? BranchId { get; private set; } = Guid.NewGuid();
+        public bool IsAllBranchesScope { get; private set; }
 
         public void SetTenant(Guid id) { }
 
         public void SetCompany(Guid id) { }
+
+        public void SetBranch(Guid id) { BranchId = id; IsAllBranchesScope = false; }
+
+        public void SetAllBranchesScope() { BranchId = null; IsAllBranchesScope = true; }
     }
 }

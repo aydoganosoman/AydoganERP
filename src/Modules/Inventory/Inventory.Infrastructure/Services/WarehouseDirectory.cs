@@ -30,7 +30,7 @@ public class WarehouseDirectory : IWarehouseDirectory
         {
             return await _db.Warehouses.AsNoTracking()
                 .Where(w => ids.Contains(w.Id))
-                .Select(w => new WarehouseInfo(w.Id, w.Code, w.Name, w.IsDefault, w.IsActive))
+                .Select(w => new WarehouseInfo(w.Id, w.Code, w.Name, w.IsDefault, w.IsActive, w.BranchId))
                 .ToListAsync(cancellationToken);
         }
         finally
@@ -51,7 +51,7 @@ public class WarehouseDirectory : IWarehouseDirectory
         {
             return await _db.Warehouses.AsNoTracking()
                 .Where(w => w.IsDefault && w.IsActive)
-                .Select(w => new WarehouseInfo(w.Id, w.Code, w.Name, w.IsDefault, w.IsActive))
+                .Select(w => new WarehouseInfo(w.Id, w.Code, w.Name, w.IsDefault, w.IsActive, w.BranchId))
                 .FirstOrDefaultAsync(cancellationToken);
         }
         finally

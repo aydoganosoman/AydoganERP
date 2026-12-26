@@ -16,6 +16,7 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
     public DbSet<TenantLicenseEvent> TenantLicenseEvents => Set<TenantLicenseEvent>();
     public DbSet<TenantBillingRecord> TenantBillingRecords => Set<TenantBillingRecord>();
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<CompanyEInvoiceSettings> EInvoiceSettings => Set<CompanyEInvoiceSettings>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
@@ -62,6 +63,30 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(e => new { e.TenantId, e.Name }).IsUnique();
             entity.HasIndex(e => e.TenantId).IsUnique().HasFilter("\"IsDefault\"");
+        });
+
+        modelBuilder.Entity<Branch>(entity =>
+        {
+            entity.ToTable("branches", schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Code).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Type).IsRequired();
+            entity.Property(e => e.Status).IsRequired();
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.AddressLine).HasMaxLength(500);
+            entity.Property(e => e.Phone).HasMaxLength(30);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.ManagerName).HasMaxLength(150);
+            entity.Property(e => e.Version).IsRequired().HasDefaultValue(1L);
+            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.Ignore(e => e.IsActive);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique().HasFilter("\"IsDefault\"");
         });
 
         modelBuilder.Entity<CompanyEInvoiceSettings>(entity =>

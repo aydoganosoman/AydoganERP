@@ -37,6 +37,7 @@ public sealed class PayCheckNoteCommandHandler : ICommandHandler<PayCheckNoteCom
             money,
             note.DocumentNumber,
             request.Notes ?? $"{kindLabel} ödemesi ({note.DocumentNumber})");
+        tx.BranchId = note.BranchId;
 
         var history = note.MarkPaid(request.BankAccountId, tx.Id, request.EventDate, request.Notes);
         await TransactionPostingService.PostAccountOnlyAsync(_db, tx, AccountMovementDirection.Out, money, cancellationToken);

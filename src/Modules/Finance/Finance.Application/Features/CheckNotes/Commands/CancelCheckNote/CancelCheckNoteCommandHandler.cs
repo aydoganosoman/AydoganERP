@@ -43,6 +43,7 @@ public sealed class CancelCheckNoteCommandHandler : ICommandHandler<CancelCheckN
             note.DocumentNumber,
             request.Notes ?? $"{kindLabel} iptali ({note.DocumentNumber})");
 
+        ledgerEntry.BranchId = note.BranchId;
         await CustomerLedgerPoster.PostEntryAsync(_db, ledgerEntry, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 

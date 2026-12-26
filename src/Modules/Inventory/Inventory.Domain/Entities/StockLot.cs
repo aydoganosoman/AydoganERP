@@ -5,11 +5,12 @@ using BuildingBlocks.Domain.Interfaces;
 namespace Inventory.Domain.Entities;
 
 /// <summary>Lot/batch balance per warehouse and product with optional expiry date and quarantine flag.</summary>
-public class StockLot : ICompanyEntity
+public class StockLot : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid ProductId { get; private set; }
     public Guid WarehouseId { get; private set; }
     public Guid? LocationId { get; private set; }

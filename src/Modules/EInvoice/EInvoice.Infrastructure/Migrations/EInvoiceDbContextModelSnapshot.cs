@@ -88,6 +88,10 @@ namespace EInvoice.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasComment("Ticari e-faturada alıcıdan kabul/red yanıtı beklenip beklenmediği.");
 
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şube/işyeri kimliği — şube bazlı PostgreSQL RLS izolasyon anahtarı.");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
@@ -175,10 +179,10 @@ namespace EInvoice.Infrastructure.Migrations
                     b.HasIndex("NextAttemptAt")
                         .HasFilter("\"NextAttemptAt\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "CompanyId", "Id");
-
                     b.HasIndex("TenantId", "CompanyId", "InvoiceId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
                     b.ToTable("submissions", "einvoice", t =>
                         {

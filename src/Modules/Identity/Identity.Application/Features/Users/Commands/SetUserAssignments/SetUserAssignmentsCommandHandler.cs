@@ -40,7 +40,7 @@ public class SetUserAssignmentsCommandHandler : ICommandHandler<SetUserAssignmen
             await _db.SaveChangesAsync(cancellationToken);
 
             _db.UserRoles.AddRange(request.Assignments.Distinct()
-                .Select(a => new UserRole(request.UserId, a.RoleId, tenantId, a.CompanyId)));
+                .Select(a => new UserRole(request.UserId, a.RoleId, tenantId, a.CompanyId, a.BranchId)));
             await _db.SaveChangesAsync(cancellationToken);
 
             await _guard.EnsureAdministratorRemainsAsync(tenantId, cancellationToken);

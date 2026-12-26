@@ -11,6 +11,7 @@ public interface ITenantManagementDbContext
     DbSet<TenantLicenseEvent> TenantLicenseEvents { get; }
     DbSet<TenantBillingRecord> TenantBillingRecords { get; }
     DbSet<Company> Companies { get; }
+    DbSet<Branch> Branches { get; }
     DbSet<CompanyEInvoiceSettings> EInvoiceSettings { get; }
     void EnqueueOutboxMessage<TMessage>(TMessage message) where TMessage : class;
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

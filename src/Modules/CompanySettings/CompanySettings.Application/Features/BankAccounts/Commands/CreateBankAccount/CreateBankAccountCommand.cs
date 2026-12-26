@@ -14,4 +14,5 @@ public record CreateBankAccountCommand(
     string? AccountNo = null,
     string? AccountName = null,
     string? SwiftCode = null,
-    bool IsActive = true) : ICommand<BankAccountDto>, ICompanySettingsRequest, IBankAccountDetails;
+    bool IsActive = true,
+    Guid? BranchId = null) : ICommand<BankAccountDto>, ICompanySettingsRequest, IBankAccountDetails;

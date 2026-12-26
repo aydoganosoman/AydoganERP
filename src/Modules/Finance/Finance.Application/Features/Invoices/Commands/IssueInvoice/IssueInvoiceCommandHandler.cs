@@ -88,7 +88,7 @@ public class IssueInvoiceCommandHandler : ICommandHandler<IssueInvoiceCommand, I
         var transaction = _db.CurrentDbTransaction
             ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
         var year = TurkeyTime.FromUtc(invoice.InvoiceDate).Year;
-        return _numbers.AllocateAsync(documentType, year, transaction, invoice.DocumentSeriesId, cancellationToken);
+        return _numbers.AllocateAsync(documentType, year, transaction, invoice.DocumentSeriesId, invoice.BranchId, cancellationToken);
     }
 
     private async Task CarryOverReceiptAllocationsAsync(

@@ -22,4 +22,5 @@ public sealed record CreateCollectionCommand(
     Guid? CategoryId = null,
     Guid? FolderId = null,
     IReadOnlyList<Guid>? TagIds = null,
-    IReadOnlyList<AllocationItem>? Allocations = null) : ICommand<FinancialTransactionDto>, IFinanceRequest;
+    IReadOnlyList<AllocationItem>? Allocations = null,
+    Guid? BranchId = null) : ICommand<FinancialTransactionDto>, IFinanceRequest;

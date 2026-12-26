@@ -160,7 +160,7 @@ public static class OpenApiExtensions
         ResolveInternalJsonPointerRefs(document);
         var pendingSchemaIds = CollectPendingSchemaIds(document);
 
-        foreach (var (name, enumType) in enumRegistry.GetNullableOnlyEnums())
+        foreach (var (name, enumType) in enumRegistry.GetReferencedEnums())
         {
             if (!pendingSchemaIds.Contains(name) && !document.Components.Schemas.ContainsKey(name))
             {

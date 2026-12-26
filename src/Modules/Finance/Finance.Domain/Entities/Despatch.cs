@@ -60,7 +60,7 @@ public sealed record DespatchHeader(
 /// An outgoing e-despatch advice (e-irsaliye): goods leaving the company, sent to GİB through the integrator.
 /// It carries quantities; a price is optional and only printed.
 /// </summary>
-public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
+public class Despatch : IBranchEntity, IClassifiedDocument, IEntity
 {
     private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
 
@@ -71,6 +71,7 @@ public class Despatch : ICompanyEntity, IClassifiedDocument, IEntity
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public string? DocumentNumber { get; private set; }
     public DespatchStatus Status { get; private set; }
     public Guid? Ettn { get; private set; }

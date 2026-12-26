@@ -41,7 +41,7 @@ public sealed record InvoiceHeader(
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
 
-public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
+public class Invoice : IBranchEntity, IClassifiedDocument, IEntity
 {
     private readonly ConcurrentQueue<IDomainEvent> _domainEvents = new();
 
@@ -52,6 +52,7 @@ public class Invoice : ICompanyEntity, IClassifiedDocument, IEntity
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public string? DocumentNumber { get; private set; }
     public InvoiceType InvoiceType { get; private set; }
     public InvoiceStatus Status { get; private set; }

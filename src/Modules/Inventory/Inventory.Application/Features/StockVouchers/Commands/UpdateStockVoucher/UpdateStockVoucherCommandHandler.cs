@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using Inventory.Application.Abstractions;
@@ -9,7 +10,7 @@ using Inventory.Domain.Enums;
 
 namespace Inventory.Application.Features.StockVouchers.Commands.UpdateStockVoucher;
 
-public class UpdateStockVoucherCommandHandler(IInventoryDbContext db)
+public class UpdateStockVoucherCommandHandler(IInventoryDbContext db, ICurrentUserService user)
     : ICommandHandler<UpdateStockVoucherCommand, StockVoucherDto>
 {
     public async Task<StockVoucherDto> Handle(UpdateStockVoucherCommand request, CancellationToken cancellationToken)
@@ -19,11 +20,17 @@ public class UpdateStockVoucherCommandHandler(IInventoryDbContext db)
             ?? throw new KeyNotFoundException($"{request.Id} numaralı stok fişi bulunamadı.");
 
         var warehouse = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.WarehouseId, cancellationToken);
-        Guid? targetWarehouseId = null;
+        Warehouse? targetWarehouse = null;
         if (request.TargetWarehouseId.HasValue)
         {
-            var target = await StockLedgerService.ResolveActiveWarehouseAsync(db, request.TargetWarehouseId.Value, cancellationToken);
-            targetWarehouseId = target.Id;
+            targetWarehouse = await db.ExecuteWithCompanyBranchScopeAsync(
+                () => StockLedgerService.ResolveActiveWarehouseAsync(db, request.TargetWarehouseId.Value, cancellationToken),
+                cancellationToken);
+            if (targetWarehouse.BranchId != warehouse.BranchId && request.AutoReceive && !user.CanAccessAllBranches)
+            {
+                throw new DomainException(
+                    "Farklı şubeler arası transferde tek adımlı otomatik teslim alma yalnızca şirket geneli yetkililer tarafından kullanılabilir; iki adımlı (sevkiyat + teslim alma) transfer seçin.");
+            }
         }
 
         var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
@@ -41,9 +48,11 @@ public class UpdateStockVoucherCommandHandler(IInventoryDbContext db)
         var service = products.FirstOrDefault(p => p.ProductType != ProductType.Goods);
         Guard.Against(service is not null, $"'{service?.Sku}' hizmet kartıdır; stok fişine eklenemez.");
 
+        voucher.BranchId = warehouse.BranchId;
+        voucher.TargetBranchId = targetWarehouse?.BranchId;
         voucher.UpdateHeader(
             warehouse.Id,
-            targetWarehouseId,
+            targetWarehouse?.Id,
             request.AutoReceive,
             request.VoucherDate,
             request.ReasonCode,

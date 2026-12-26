@@ -1,6 +1,7 @@
 using System.Data.Common;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Inbox;
 using BuildingBlocks.Infrastructure.Outbox;
 using Finance.Contracts.Events;
 using Finance.Domain.Events;
@@ -15,7 +16,7 @@ using Finance.Domain.Enums;
 
 namespace Finance.Infrastructure.Data;
 
-public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbContext
+public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbContext, IInboxDbContext
 {
     private const string Schema = "finance";
 
@@ -38,6 +39,8 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     public DbSet<CommercialReceiptLine> CommercialReceiptLines => Set<CommercialReceiptLine>();
     public DbSet<CommercialReceiptPayment> CommercialReceiptPayments => Set<CommercialReceiptPayment>();
     public DbSet<CommercialReceiptSequence> CommercialReceiptSequences => Set<CommercialReceiptSequence>();
+    public DbSet<BranchSnapshot> BranchSnapshots => Set<BranchSnapshot>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
@@ -118,15 +121,15 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
                 TurkeyTime.InstantOf(invoice.InvoiceDate, invoice.IssueTime),
                 invoice.Lines.Where(l => l.ProductId.HasValue)
                     .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? invoice.WarehouseId)).ToList(),
-                invoice.WarehouseId)),
+                invoice.WarehouseId, invoice.BranchId)),
             InvoiceCancelled(var invoice) => OutboxMessage.Create(new InvoiceCancelledIntegrationEvent(
-                tenantId, companyId, invoice.Id, invoice.DocumentNumber, DateTime.UtcNow)),
+                tenantId, companyId, invoice.Id, invoice.DocumentNumber, DateTime.UtcNow, invoice.BranchId)),
             DespatchIssued(var despatch) => OutboxMessage.Create(new DespatchIssuedIntegrationEvent(
                 tenantId, companyId, despatch.Id, despatch.DocumentNumber,
                 DateTime.SpecifyKind(despatch.DespatchDate, DateTimeKind.Utc),
                 despatch.Lines.Where(l => l.ProductId.HasValue)
                     .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? despatch.WarehouseId)).ToList(),
-                despatch.WarehouseId)),
+                despatch.WarehouseId, despatch.BranchId)),
             FinancialTransactionPosted(var tx) => OutboxMessage.Create(new FinancialTransactionPostedIntegrationEvent(
                 tenantId, companyId, tx.Id, (short)tx.TransactionType, tx.AccountId, tx.CounterAccountId,
                 tx.CustomerId, tx.Amount, tx.Currency, tx.TryAmount, tx.TransactionDate)),
@@ -139,9 +142,9 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
                 TurkeyTime.InstantOf(receipt.ReceiptDate, receipt.IssueTime),
                 receipt.Lines.Where(l => l.ProductId.HasValue)
                     .Select(l => new DocumentProductLine(l.ProductId!.Value, l.UnitCode, l.Quantity, l.WarehouseId ?? receipt.WarehouseId)).ToList(),
-                receipt.WarehouseId)),
+                receipt.WarehouseId, receipt.BranchId)),
             CommercialReceiptCancelled(var receipt) => OutboxMessage.Create(new CommercialReceiptCancelledIntegrationEvent(
-                tenantId, companyId, receipt.Id, receipt.ReceiptNumber, receipt.CancelledAtUtc ?? DateTime.UtcNow)),
+                tenantId, companyId, receipt.Id, receipt.ReceiptNumber, receipt.CancelledAtUtc ?? DateTime.UtcNow, receipt.BranchId)),
             _ => throw new InvalidOperationException($"No integration event for {domainEvent.GetType().Name}.")
         };
     }
@@ -152,6 +155,24 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
 
         // No tenant column and no row-level security: the background processor publishes every company's messages.
         modelBuilder.ConfigureOutbox(Schema);
+        modelBuilder.ConfigureInbox(Schema);
+
+        modelBuilder.Entity<BranchSnapshot>(entity =>
+        {
+            entity.ToTable("branch_snapshots", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Code).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.Version).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code });
+        });
 
         modelBuilder.Entity<SupplierProduct>(entity =>
         {

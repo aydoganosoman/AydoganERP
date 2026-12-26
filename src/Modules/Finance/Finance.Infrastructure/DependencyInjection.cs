@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Inbox;
 using BuildingBlocks.Infrastructure.Outbox;
 using Finance.Application.Abstractions;
 using Finance.Contracts;
@@ -20,6 +21,7 @@ public static class DependencyInjection
 
         services.AddScoped<IFinanceDbContext>(provider => provider.GetRequiredService<FinanceDbContext>());
         services.AddModuleOutbox<FinanceDbContext>("finance");
+        services.AddModuleInbox<FinanceDbContext>();
 
         services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
         services.AddScoped<IPurchaseInvoiceImporter, PurchaseInvoiceImporter>();

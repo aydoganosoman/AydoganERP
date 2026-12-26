@@ -437,6 +437,17 @@ internal static class FinanceDatabaseComments
             entity.Property(e => e.Year).HasComment("Sayacın ait olduğu takvim yılı.");
             entity.Property(e => e.LastValue).HasComment("En son üretilen sıra numarası.");
         });
+        modelBuilder.CommentTable<BranchSnapshot>(
+            "TenantManagement şube kartlarının Finance modülündeki eventual read-model kopyası (sıralama/filtreleme için)."
+        );
+        modelBuilder.Entity<BranchSnapshot>(entity =>
+        {
+            entity.Property(e => e.Code).HasComment("Şube kodu (master.branches.Code kopyası).");
+            entity.Property(e => e.Name).HasComment("Şube adı (master.branches.Name kopyası).");
+            entity.Property(e => e.IsDefault).HasComment("Şirketin varsayılan şubesi olup olmadığı.");
+            entity.Property(e => e.IsActive).HasComment("Şubenin aktif olup olmadığı.");
+            entity.Property(e => e.Version).HasComment("Eski olayların yeni veriyi ezmesini önleyen sürüm numarası.");
+        });
     }
 
     private static void CommentParty<TOwner>(OwnedNavigationBuilder<TOwner, InvoiceParty> party)

@@ -40,7 +40,7 @@ public class IssueDespatchCommandHandler : ICommandHandler<IssueDespatchCommand,
         var transaction = _db.CurrentDbTransaction
             ?? throw new InvalidOperationException("Issuing must run inside the request transaction.");
         var number = await _numbers.AllocateAsync(DocumentType.EWaybill, TurkeyTime.FromUtc(despatch.DespatchDate).Year,
-            transaction, cancellationToken: cancellationToken);
+            transaction, branchId: despatch.BranchId, cancellationToken: cancellationToken);
 
         despatch.Issue(number);
         await _db.SaveChangesAsync(cancellationToken);

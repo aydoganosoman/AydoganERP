@@ -3,11 +3,12 @@ using Inventory.Domain.Enums;
 
 namespace Inventory.Domain.Entities;
 
-public class SerialInventory : ICompanyEntity
+public class SerialInventory : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid ProductId { get; private set; }
     public Guid? WarehouseId { get; private set; }
     public Guid? LocationId { get; private set; }

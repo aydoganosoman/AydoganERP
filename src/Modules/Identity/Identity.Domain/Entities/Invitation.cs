@@ -9,13 +9,15 @@ public class InvitationAssignment
 {
     public Guid RoleId { get; private set; }
     public Guid? CompanyId { get; private set; }
+    public Guid? BranchId { get; private set; }
 
     private InvitationAssignment() { }
 
-    public InvitationAssignment(Guid roleId, Guid? companyId)
+    public InvitationAssignment(Guid roleId, Guid? companyId, Guid? branchId = null)
     {
         RoleId = roleId;
         CompanyId = companyId;
+        BranchId = branchId;
     }
 }
 

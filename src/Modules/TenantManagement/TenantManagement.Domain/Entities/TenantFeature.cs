@@ -42,7 +42,12 @@ public static class FeatureCatalog
             FeatureKeys.MultiCompany,
             "Çoklu Firma Yönetimi",
             "Tek kiracı altında birden fazla firma oluşturma ve yönetme.",
-            [TenantPlans.Standard, TenantPlans.Enterprise])
+            [TenantPlans.Standard, TenantPlans.Enterprise]),
+        new FeatureDefinition(
+            FeatureKeys.MultiBranch,
+            "Çoklu Şube / İşyeri Yönetimi",
+            "Firma altında şube ve işyeri tanımlama, kullanıcı bazlı şube izolasyonu ve konsolide yönetim.",
+            [TenantPlans.Basic, TenantPlans.Standard, TenantPlans.Enterprise])
     ];
 
     public static FeatureDefinition? Find(string key) =>

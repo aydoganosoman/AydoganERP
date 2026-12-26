@@ -43,6 +43,11 @@ public sealed class ListCheckNotesQueryHandler : IQueryHandler<ListCheckNotesQue
             query = query.Where(c => c.CustomerId == customerId || c.EndorsedToCustomerId == customerId);
         }
 
+        if (request.BranchId is { } branchId)
+        {
+            query = query.Where(c => c.BranchId == branchId);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Currency))
         {
             var currency = request.Currency.Trim().ToUpperInvariant();

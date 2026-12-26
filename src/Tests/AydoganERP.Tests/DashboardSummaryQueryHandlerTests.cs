@@ -93,15 +93,22 @@ public class DashboardSummaryQueryHandlerTests
         public bool IsSuperAdmin => false;
         public IReadOnlySet<string> Permissions => permissions;
         public IReadOnlySet<string> TenantPermissions => new HashSet<string>();
+        public bool CanAccessAllBranches => true;
     }
 
     private sealed class FixedTenantContext(Guid tenantId, Guid companyId) : ITenantContext
     {
         public Guid? TenantId { get; } = tenantId;
         public Guid? CompanyId { get; } = companyId;
+        public Guid? BranchId { get; private set; }
+        public bool IsAllBranchesScope { get; private set; } = true;
 
         public void SetTenant(Guid id) { }
 
         public void SetCompany(Guid id) { }
+
+        public void SetBranch(Guid id) { BranchId = id; IsAllBranchesScope = false; }
+
+        public void SetAllBranchesScope() { BranchId = null; IsAllBranchesScope = true; }
     }
 }

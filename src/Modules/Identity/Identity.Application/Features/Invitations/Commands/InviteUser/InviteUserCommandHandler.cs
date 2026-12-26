@@ -55,7 +55,7 @@ public class InviteUserCommandHandler : ICommandHandler<InviteUserCommand, Creat
         open.ForEach(i => i.Revoke());
 
         var (invitation, token) = Invitation.Create(tenantId, email, _guard.CurrentUserId,
-            request.Assignments.Distinct().Select(a => new InvitationAssignment(a.RoleId, a.CompanyId)));
+            request.Assignments.Distinct().Select(a => new InvitationAssignment(a.RoleId, a.CompanyId, a.BranchId)));
 
         _db.Invitations.Add(invitation);
         await _db.SaveChangesAsync(cancellationToken);

@@ -150,8 +150,9 @@ public sealed partial class IdempotencyMiddleware
     {
         var tenant = tenantContext.TenantId?.ToString("N") ?? "-";
         var company = tenantContext.CompanyId?.ToString("N") ?? "-";
+        var branch = tenantContext.IsAllBranchesScope ? "all" : tenantContext.BranchId?.ToString("N") ?? "-";
         var user = currentUser.UserId?.ToString("N") ?? "-";
-        return $"{tenant}:{company}:{user}";
+        return $"{tenant}:{company}:{branch}:{user}";
     }
 
     private static string BuildNormalizedPath(HttpRequest request)

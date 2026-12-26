@@ -11,8 +11,9 @@ public record BankAccountDto(
     string Iban,
     string? SwiftCode,
     string Currency,
-    bool IsActive)
+    bool IsActive,
+    Guid? BranchId = null)
 {
     public static BankAccountDto From(CompanyBankAccount a) =>
-        new(a.Id, a.BankName, a.BranchName, a.AccountNo, a.AccountName, a.Iban, a.SwiftCode, a.Currency, a.IsActive);
+        new(a.Id, a.BankName, a.BranchName, a.AccountNo, a.AccountName, a.Iban, a.SwiftCode, a.Currency, a.IsActive, a.BranchId);
 }

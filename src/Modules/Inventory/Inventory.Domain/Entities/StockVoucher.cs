@@ -32,11 +32,13 @@ public sealed record StockVoucherLineData(
     IReadOnlyList<string>? SerialNumbers = null);
 
 /// <summary>A multi-line inventory voucher supporting receipts, issues, adjustments, openings, and 1-step or 2-step warehouse transfers.</summary>
-public class StockVoucher : ICompanyEntity
+public class StockVoucher : ICrossBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
+    public Guid? TargetBranchId { get; set; }
     public string VoucherNumber { get; private set; } = null!;
     public StockVoucherType VoucherType { get; private set; }
     public StockVoucherStatus Status { get; private set; }

@@ -69,6 +69,7 @@ public class InboxSyncWorker : BackgroundService
             var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
             tenant.SetTenant(tenantId);
             tenant.SetCompany(companyId);
+            tenant.SetAllBranchesScope();
 
             await scope.ServiceProvider.GetRequiredService<InboxService>().SyncAsync(force: false, cancellationToken);
         }

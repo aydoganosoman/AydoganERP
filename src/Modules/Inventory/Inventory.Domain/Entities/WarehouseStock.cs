@@ -5,11 +5,12 @@ using BuildingBlocks.Domain.Interfaces;
 namespace Inventory.Domain.Entities;
 
 /// <summary>Materialized stock balance per warehouse and product, kept in the product's base unit.</summary>
-public class WarehouseStock : ICompanyEntity
+public class WarehouseStock : IBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid WarehouseId { get; private set; }
     public Guid ProductId { get; private set; }
     public decimal OnHandQuantity { get; private set; }

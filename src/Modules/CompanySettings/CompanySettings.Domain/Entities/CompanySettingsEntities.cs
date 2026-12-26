@@ -5,11 +5,12 @@ using CompanySettings.Contracts.Enums;
 
 namespace CompanySettings.Domain.Entities;
 
-public class CompanyBankAccount : ICompanyEntity
+public class CompanyBankAccount : IOptionalBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid? BranchId { get; set; }
     public string BankName { get; private set; } = null!;
     public string? BranchName { get; private set; }
     public string? AccountNo { get; private set; }
@@ -41,11 +42,12 @@ public class CompanyBankAccount : ICompanyEntity
     }
 }
 
-public class DocumentSeries : ICompanyEntity
+public class DocumentSeries : IOptionalBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid? BranchId { get; set; }
     public DocumentType DocumentType { get; private set; }
     public string Prefix { get; private set; } = null!;
     public bool IsDefault { get; private set; }

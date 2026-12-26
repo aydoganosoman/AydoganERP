@@ -72,6 +72,7 @@ public class SendDespatchCommandHandler : ICommandHandler<SendDespatchCommand, S
         // The receiver may answer with a receipt advice, but nothing waits on it.
         var submission = EInvoiceSubmission.Create(document.DespatchId, account.ProviderKey, document.Ettn,
             document.DocumentNumber, (int)EDocumentKind.EDespatch, false, now);
+        submission.BranchId = document.BranchId;
 
         _db.Submissions.Add(submission);
         await _db.SaveChangesAsync(cancellationToken);

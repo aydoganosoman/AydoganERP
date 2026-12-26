@@ -116,6 +116,7 @@ public class InvoiceDocumentReader : IInvoiceDocumentReader
             invoice is { OrderNumber: { } order, OrderDate: { } orderDate }
                 ? new InvoiceDocumentReference(order, orderDate)
                 : null,
-            export);
+            export,
+            invoice.BranchId);
     }
 }

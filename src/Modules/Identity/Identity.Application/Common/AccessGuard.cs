@@ -19,13 +19,20 @@ public class AccessGuard
     private readonly ITenantContext _tenantContext;
     private readonly ICurrentUserService _currentUser;
     private readonly ITenantDirectory _directory;
+    private readonly IBranchDirectory _branches;
 
-    public AccessGuard(IIdentityDbContext db, ITenantContext tenantContext, ICurrentUserService currentUser, ITenantDirectory directory)
+    public AccessGuard(
+        IIdentityDbContext db,
+        ITenantContext tenantContext,
+        ICurrentUserService currentUser,
+        ITenantDirectory directory,
+        IBranchDirectory branches)
     {
         _db = db;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _directory = directory;
+        _branches = branches;
     }
 
     public Guid TenantId => _tenantContext.TenantId ?? throw new ForbiddenAccessException();
@@ -82,6 +89,23 @@ public class AccessGuard
             throw Rejected("Assignments", "Firmalardan bir veya birkaçı bu kiracıya ait değil.");
         }
 
+        if (assignments.Any(a => a.BranchId.HasValue && !a.CompanyId.HasValue))
+        {
+            throw Rejected("Assignments", "Şube ataması için firma seçimi zorunludur.");
+        }
+
+        if (assignments.Any(a => a.BranchId.HasValue))
+        {
+            var branchesById = (await _branches.GetActiveBranchesForTenantAsync(tenantId, cancellationToken))
+                .ToDictionary(b => b.Id, b => b.CompanyId);
+
+            if (assignments.Any(a => a.BranchId.HasValue &&
+                (!branchesById.TryGetValue(a.BranchId.Value, out var branchCompanyId) || branchCompanyId != a.CompanyId)))
+            {
+                throw Rejected("Assignments", "Şubelerden bir veya birkaçı seçili firmaya ait değil veya aktif değil.");
+            }
+        }
+
         await RequireCoversRolesAsync(roleIds, cancellationToken);
     }
 
@@ -90,6 +114,7 @@ public class AccessGuard
         var activeAdminExists = await _db.UserRoles.AnyAsync(ur =>
             ur.TenantId == tenantId &&
             ur.CompanyId == null &&
+            ur.BranchId == null &&
             ur.Role.Name == TenantAdminRole &&
             _db.TenantUsers.Any(tu => tu.TenantId == tenantId && tu.UserId == ur.UserId && tu.Status == TenantUserStatus.Active),
             cancellationToken);

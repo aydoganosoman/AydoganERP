@@ -17,5 +17,6 @@ public sealed record ListTransactionsQuery(
     bool IncludeReversed = false,
     string? Q = null,
     int Page = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? BranchId = null
 ) : IQuery<PagedResult<FinancialTransactionDto>>, IFinanceRequest;

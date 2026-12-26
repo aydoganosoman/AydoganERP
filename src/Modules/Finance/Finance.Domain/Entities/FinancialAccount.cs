@@ -9,11 +9,12 @@ namespace Finance.Domain.Entities;
 /// A company's cash box, bank account, POS terminal, corporate credit card, or meal card settlement account.
 /// Currency, account type, and opening balance are fixed at creation to preserve ledger integrity.
 /// </summary>
-public class FinancialAccount : ICompanyEntity
+public class FinancialAccount : IOptionalBranchEntity
 {
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid? BranchId { get; set; }
     public string Name { get; private set; } = null!;
     public string? Code { get; private set; }
     public FinancialAccountType AccountType { get; private set; }

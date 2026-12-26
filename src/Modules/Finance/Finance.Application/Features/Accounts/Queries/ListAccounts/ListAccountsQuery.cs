@@ -10,5 +10,6 @@ public sealed record ListAccountsQuery(
     FinancialAccountType? AccountType = null,
     string? Currency = null,
     bool? IsActive = null,
-    string? Q = null
+    string? Q = null,
+    Guid? BranchId = null
 ) : IQuery<IReadOnlyList<FinancialAccountDto>>, IFinanceRequest;

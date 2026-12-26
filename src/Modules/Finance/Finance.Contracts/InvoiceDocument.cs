@@ -82,7 +82,8 @@ public record InvoiceDocument(
     string? PaymentNote = null,
     IReadOnlyList<InvoiceDocumentReference>? DespatchReferences = null,
     InvoiceDocumentReference? OrderReference = null,
-    InvoiceDocumentExport? Export = null);
+    InvoiceDocumentExport? Export = null,
+    Guid BranchId = default);
 
 /// <summary>Read access to issued e-documents for the module that sends them. Runs under the current company.</summary>
 public interface IInvoiceDocumentReader

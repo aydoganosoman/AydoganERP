@@ -14,12 +14,18 @@ public class AcceptInvitationCommandHandler : ICommandHandler<AcceptInvitationCo
     private readonly IIdentityDbContext _db;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITenantDirectory _directory;
+    private readonly IBranchDirectory _branches;
 
-    public AcceptInvitationCommandHandler(IIdentityDbContext db, IPasswordHasher passwordHasher, ITenantDirectory directory)
+    public AcceptInvitationCommandHandler(
+        IIdentityDbContext db,
+        IPasswordHasher passwordHasher,
+        ITenantDirectory directory,
+        IBranchDirectory branches)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _directory = directory;
+        _branches = branches;
     }
 
     public async Task<AcceptedInvitationDto> Handle(AcceptInvitationCommand request, CancellationToken cancellationToken)
@@ -62,7 +68,7 @@ public class AcceptInvitationCommandHandler : ICommandHandler<AcceptInvitationCo
 
             _db.TenantUsers.Add(new TenantUser(tenantId, user.Id, TenantUserStatus.Active));
             var assignments = await GetStillValidAssignmentsAsync(invitation, cancellationToken);
-            _db.UserRoles.AddRange(assignments.Select(a => new UserRole(user.Id, a.RoleId, tenantId, a.CompanyId)));
+            _db.UserRoles.AddRange(assignments.Select(a => new UserRole(user.Id, a.RoleId, tenantId, a.CompanyId, a.BranchId)));
 
             invitation.Accept();
             await _db.SaveChangesAsync(cancellationToken);
@@ -76,9 +82,15 @@ public class AcceptInvitationCommandHandler : ICommandHandler<AcceptInvitationCo
         var roleIds = invitation.Assignments.Select(a => a.RoleId).ToList();
         var roles = (await _db.Roles.Where(r => roleIds.Contains(r.Id)).Select(r => r.Id).ToListAsync(cancellationToken)).ToHashSet();
         var companies = (await _directory.GetActiveCompaniesAsync(invitation.TenantId, cancellationToken)).Select(c => c.Id).ToHashSet();
+        var activeBranches = (await _branches.GetActiveBranchesForTenantAsync(invitation.TenantId, cancellationToken))
+            .ToDictionary(b => b.Id, b => b.CompanyId);
 
         return invitation.Assignments
-            .Where(a => roles.Contains(a.RoleId) && (a.CompanyId == null || companies.Contains(a.CompanyId.Value)))
+            .Where(a => roles.Contains(a.RoleId)
+                && (a.CompanyId == null || companies.Contains(a.CompanyId.Value))
+                && (a.BranchId == null || (a.CompanyId.HasValue
+                    && activeBranches.TryGetValue(a.BranchId.Value, out var branchCompanyId)
+                    && branchCompanyId == a.CompanyId.Value)))
             .ToList();
     }
 

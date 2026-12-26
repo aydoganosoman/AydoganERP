@@ -8,7 +8,7 @@ namespace EInvoice.Domain;
 /// The journey of one issued invoice to its integrator and GİB. There is one per invoice: retries reuse it,
 /// and the ETTN never changes, so a resend after a lost answer is recognised rather than duplicated.
 /// </summary>
-public class EInvoiceSubmission : ICompanyEntity
+public class EInvoiceSubmission : IBranchEntity
 {
     public const int MaxSendAttempts = 8;
 
@@ -23,6 +23,7 @@ public class EInvoiceSubmission : ICompanyEntity
     public Guid Id { get; private set; }
     public Guid TenantId { get; set; }
     public Guid CompanyId { get; set; }
+    public Guid BranchId { get; set; }
     public Guid InvoiceId { get; private set; }
     public string ProviderKey { get; private set; } = null!;
     public Guid Ettn { get; private set; }
