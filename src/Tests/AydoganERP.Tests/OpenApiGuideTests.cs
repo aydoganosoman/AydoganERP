@@ -68,7 +68,8 @@ public class OpenApiGuideTests
 
         Assert.Contains(
             document.SecurityRequirements,
-            req => req.Keys.Any(k => k.Reference?.Id == OpenApiExtensions.BearerSchemeId));
+            req => req.Keys.Any(k => k.Reference?.Id == OpenApiExtensions.BearerSchemeId)
+        );
     }
 
     [Fact]
@@ -113,7 +114,8 @@ public class OpenApiGuideTests
 
         Assert.Equal(
             ["Customers - Customers", "Finance - Despatches", "Finance - Invoices", "System - Health"],
-            document.Tags.Select(t => t.Name).ToArray());
+            document.Tags.Select(t => t.Name).ToArray()
+        );
 
         Assert.True(document.Extensions.TryGetValue("x-tagGroups", out var rawGroups));
         var tagGroups = Assert.IsType<OpenApiArray>(rawGroups);
@@ -121,13 +123,17 @@ public class OpenApiGuideTests
 
         var customersGroup = Assert.IsType<OpenApiObject>(tagGroups[0]);
         Assert.Equal("Customers", ((OpenApiString)customersGroup["name"]).Value);
-        Assert.Equal(["Customers - Customers"], ((OpenApiArray)customersGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value));
+        Assert.Equal(
+            ["Customers - Customers"],
+            ((OpenApiArray)customersGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value)
+        );
 
         var financeGroup = Assert.IsType<OpenApiObject>(tagGroups[1]);
         Assert.Equal("Finance", ((OpenApiString)financeGroup["name"]).Value);
         Assert.Equal(
             ["Finance - Despatches", "Finance - Invoices"],
-            ((OpenApiArray)financeGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value));
+            ((OpenApiArray)financeGroup["tags"]).Cast<OpenApiString>().Select(s => s.Value)
+        );
 
         var systemGroup = Assert.IsType<OpenApiObject>(tagGroups[2]);
         Assert.Equal("System", ((OpenApiString)systemGroup["name"]).Value);
@@ -179,7 +185,11 @@ public class OpenApiGuideTests
                     Assert.Fail($"Operation {opProp.Name.ToUpperInvariant()} {pathProp.Name} has no tags.");
                 }
 
-                var tags = tagsProp.EnumerateArray().Select(t => t.GetString()).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+                var tags = tagsProp
+                    .EnumerateArray()
+                    .Select(t => t.GetString())
+                    .Where(t => !string.IsNullOrWhiteSpace(t))
+                    .ToList();
                 Assert.NotEmpty(tags);
 
                 foreach (var tag in tags)
@@ -199,9 +209,7 @@ public class OpenApiGuideTests
         Assert.True(usedTags.SetEquals(docTags), "Document tags must match the exact set of operation tags.");
 
         var tagGroups = root.GetProperty("x-tagGroups").EnumerateArray().ToList();
-        var moduleNames = tagGroups
-            .Select(g => g.GetProperty("name").GetString()!)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var moduleNames = tagGroups.Select(g => g.GetProperty("name").GetString()!).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         string[] expectedModules =
         [
@@ -368,7 +376,8 @@ public class OpenApiGuideTests
         Assert.True(typeSchema.TryGetProperty("nullable", out var nullableProp) && nullableProp.GetBoolean());
         Assert.Contains(
             typeSchema.GetProperty("allOf").EnumerateArray(),
-            item => item.TryGetProperty("$ref", out var r) && r.GetString() == "#/components/schemas/CustomerType");
+            item => item.TryGetProperty("$ref", out var r) && r.GetString() == "#/components/schemas/CustomerType"
+        );
 
         // Every $ref to #/components/schemas/* must resolve.
         var allRefs = new List<string>();
@@ -405,46 +414,54 @@ public class OpenApiGuideTests
                     {
                         Assert.True(
                             okResp.TryGetProperty("content", out var content) && content.EnumerateObject().Any(),
-                            $"Operation {method} {pathProp.Name} response {code} is missing typed content schema.");
+                            $"Operation {method} {pathProp.Name} response {code} is missing typed content schema."
+                        );
                     }
                 }
 
                 Assert.True(
                     responses.TryGetProperty("500", out var err500) && ReferencesSchema(err500, "ProblemDetails"),
-                    $"Operation {method} {pathProp.Name} missing 500 ProblemDetails response.");
+                    $"Operation {method} {pathProp.Name} missing 500 ProblemDetails response."
+                );
 
                 var isAnonymous = op.TryGetProperty("x-anonymous", out var anonProp) && anonProp.GetBoolean();
                 if (!isAnonymous)
                 {
                     Assert.True(
                         responses.TryGetProperty("401", out var err401) && ReferencesSchema(err401, "ProblemDetails"),
-                        $"Operation {method} {pathProp.Name} missing 401 ProblemDetails response.");
+                        $"Operation {method} {pathProp.Name} missing 401 ProblemDetails response."
+                    );
                     Assert.True(
                         responses.TryGetProperty("403", out var err403) && ReferencesSchema(err403, "ProblemDetails"),
-                        $"Operation {method} {pathProp.Name} missing 403 ProblemDetails response.");
+                        $"Operation {method} {pathProp.Name} missing 403 ProblemDetails response."
+                    );
                 }
 
                 if (method == "POST")
                 {
                     var hasBody = op.TryGetProperty("requestBody", out _);
-                    var hasNonHeaderParams = op.TryGetProperty("parameters", out var opParams)
+                    var hasNonHeaderParams =
+                        op.TryGetProperty("parameters", out var opParams)
                         && opParams.EnumerateArray().Any(p => p.GetProperty("in").GetString() != "header");
                     if (hasBody || hasNonHeaderParams)
                     {
                         Assert.True(
                             responses.TryGetProperty("400", out var err400)
-                            && err400.TryGetProperty("content", out var err400Content)
-                            && err400Content.EnumerateObject().Any(),
-                            $"Operation {method} {pathProp.Name} missing typed 400 error response.");
+                                && err400.TryGetProperty("content", out var err400Content)
+                                && err400Content.EnumerateObject().Any(),
+                            $"Operation {method} {pathProp.Name} missing typed 400 error response."
+                        );
                     }
                     Assert.True(
                         responses.TryGetProperty("409", out var err409)
-                        && err409.TryGetProperty("content", out var err409Content)
-                        && err409Content.EnumerateObject().Any(),
-                        $"Operation {method} {pathProp.Name} missing typed 409 error response.");
+                            && err409.TryGetProperty("content", out var err409Content)
+                            && err409Content.EnumerateObject().Any(),
+                        $"Operation {method} {pathProp.Name} missing typed 409 error response."
+                    );
                     Assert.True(
                         responses.TryGetProperty("422", out var err422) && ReferencesSchema(err422, "ProblemDetails"),
-                        $"Operation {method} {pathProp.Name} missing 422 ProblemDetails response.");
+                        $"Operation {method} {pathProp.Name} missing 422 ProblemDetails response."
+                    );
                 }
             }
         }
@@ -459,9 +476,7 @@ public class OpenApiGuideTests
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddAuthorization(options =>
         {
-            options.FallbackPolicy = new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .Build();
+            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
         });
 
         await using var app = builder.Build();
@@ -518,9 +533,10 @@ public class OpenApiGuideTests
         Assert.True(paths.TryGetProperty("/api/protected-sample", out var protectedPath));
         Assert.True(protectedPath.GetProperty("get").TryGetProperty("security", out _));
         Assert.True(protectedPath.GetProperty("post").TryGetProperty("parameters", out var postParams));
-        Assert.Contains(postParams.EnumerateArray(), p =>
-            p.GetProperty("name").GetString() == "Idempotency-Key"
-            && p.GetProperty("in").GetString() == "header");
+        Assert.Contains(
+            postParams.EnumerateArray(),
+            p => p.GetProperty("name").GetString() == "Idempotency-Key" && p.GetProperty("in").GetString() == "header"
+        );
 
         var protectedResponse = await client.GetAsync("/api/protected-sample");
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
@@ -537,11 +553,7 @@ public class OpenApiGuideTests
 
         await using var app = builder.Build();
         app.MapAydoganOpenApi();
-        app.MapGet("/api/test-api-fields", () => Results.Ok(new ApiFieldSampleDto(
-            Guid.NewGuid(),
-            "C-001",
-            125.50m,
-            "Active")))
+        app.MapGet("/api/test-api-fields", () => Results.Ok(new ApiFieldSampleDto(Guid.NewGuid(), "C-001", 125.50m, "Active")))
             .Produces<ApiFieldSampleDto>()
             .AllowAnonymous();
 
@@ -589,12 +601,98 @@ public class OpenApiGuideTests
         Assert.False(statusLabelProp.TryGetProperty("x-freshness", out _));
     }
 
+    [Fact]
+    public async Task OpenApiSpec_ApiFieldOnEnumProperties_DoesNotMutateSharedEnumComponentSchemas()
+    {
+        await using var app = await CreateFullCarterTestAppAsync();
+        var client = app.GetTestClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var jsonDoc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var schemas = jsonDoc.RootElement.GetProperty("components").GetProperty("schemas");
+        var schemaMap = schemas.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+
+        string[] apiFieldExtensions = ["x-filterable", "x-sortable", "x-source-module", "x-freshness", "x-sort-key"];
+        var pollutedEnums = new List<string>();
+
+        foreach (var (name, schema) in schemaMap)
+        {
+            if (!schema.TryGetProperty("enum", out _))
+            {
+                continue;
+            }
+
+            foreach (var ext in apiFieldExtensions)
+            {
+                if (schema.TryGetProperty(ext, out _))
+                {
+                    pollutedEnums.Add($"{name} has {ext}");
+                }
+            }
+        }
+
+        Assert.True(
+            pollutedEnums.Count == 0,
+            "Shared component enum schemas must not carry ApiField x-* extensions:\n" + string.Join("\n", pollutedEnums)
+        );
+
+        var duplicateEnumSchemas = schemaMap
+            .Where(kvp => kvp.Value.TryGetProperty("enum", out _) && char.IsDigit(kvp.Key[^1]))
+            .Select(kvp => kvp.Key)
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToList();
+        Assert.True(
+            duplicateEnumSchemas.Count == 0,
+            "Duplicate numbered enum schemas found:\n" + string.Join("\n", duplicateEnumSchemas)
+        );
+
+        var receiptSummary = schemaMap["CommercialReceiptSummaryDto"].GetProperty("properties");
+        (string PropName, string EnumName)[] expectedEnumProps =
+        [
+            ("receiptType", "CommercialReceiptType"),
+            ("channel", "CommercialReceiptChannel"),
+            ("status", "CommercialReceiptStatus"),
+            ("paymentStatus", "InvoicePaymentStatus")
+        ];
+
+        foreach (var (propName, enumName) in expectedEnumProps)
+        {
+            Assert.True(schemaMap.ContainsKey(enumName), $"Expected clean component schema '{enumName}'.");
+            var propSchema = receiptSummary.GetProperty(propName);
+            Assert.True(
+                propSchema.TryGetProperty("x-filterable", out var filterable) && filterable.GetBoolean(),
+                $"CommercialReceiptSummaryDto.{propName} must emit x-filterable: true."
+            );
+            Assert.True(
+                propSchema.TryGetProperty("allOf", out var allOf)
+                    && allOf
+                        .EnumerateArray()
+                        .Any(item =>
+                            item.TryGetProperty("$ref", out var r) && r.GetString() == $"#/components/schemas/{enumName}"
+                        ),
+                $"CommercialReceiptSummaryDto.{propName} must reference #/components/schemas/{enumName} via allOf."
+            );
+            Assert.False(
+                propSchema.TryGetProperty("enum", out _),
+                $"CommercialReceiptSummaryDto.{propName} must not inline enum values on the property wrapper."
+            );
+        }
+    }
+
     private sealed record ApiFieldSampleDto(
         Guid Id,
         [property: ApiField(Sortable = true, Filterable = true)] string Code,
-        [property: ApiField(SourceModule = "Finance", Freshness = DataFreshness.Eventual, Sortable = true, SortKey = "currentBalance")]
-        decimal Balance,
-        [ApiField(Filterable = true)] string StatusLabel);
+        [property: ApiField(
+            SourceModule = "Finance",
+            Freshness = DataFreshness.Eventual,
+            Sortable = true,
+            SortKey = "currentBalance"
+        )]
+            decimal Balance,
+        [ApiField(Filterable = true)] string StatusLabel
+    );
 
     private static async Task<WebApplication> CreateFullCarterTestAppAsync()
     {
@@ -660,9 +758,11 @@ public class OpenApiGuideTests
 
         foreach (var media in content.EnumerateObject())
         {
-            if (media.Value.TryGetProperty("schema", out var schema)
+            if (
+                media.Value.TryGetProperty("schema", out var schema)
                 && schema.TryGetProperty("$ref", out var refProp)
-                && refProp.GetString() == $"#/components/schemas/{schemaId}")
+                && refProp.GetString() == $"#/components/schemas/{schemaId}"
+            )
             {
                 return true;
             }
@@ -696,37 +796,46 @@ public class OpenApiGuideTests
     {
         public Guid? TenantId { get; private set; }
         public Guid? CompanyId { get; private set; }
+
         public void SetTenant(Guid tenantId) => TenantId = tenantId;
+
         public void SetCompany(Guid companyId) => CompanyId = companyId;
     }
 
     private sealed class ThrowingTenantDirectory : ITenantDirectory
     {
-        public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called for anonymous requests.");
+        public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called for anonymous requests.");
 
-        public Task<TenantLicenseAccess?> GetLicenseAccessAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called for anonymous requests.");
+        public Task<TenantLicenseAccess?> GetLicenseAccessAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called for anonymous requests.");
 
-        public Task<int?> GetUserLimitAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<int?> GetUserLimitAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called.");
 
-        public Task<int?> GetCompanyLimitAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<int?> GetCompanyLimitAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called.");
 
-        public Task<int?> GetStorageQuotaMbAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<int?> GetStorageQuotaMbAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called.");
 
-        public Task<int?> GetMonthlyEInvoiceLimitAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<int?> GetMonthlyEInvoiceLimitAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Should not be called.");
 
-        public Task<IReadOnlyList<string>> GetEnabledFeaturesAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<IReadOnlyList<string>> GetEnabledFeaturesAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken = default
+        ) => throw new InvalidOperationException("Should not be called.");
 
-        public Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(Guid tenantId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken = default
+        ) => throw new InvalidOperationException("Should not be called.");
 
-        public Task<CompanyProfile?> GetCompanyProfileAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("Should not be called.");
+        public Task<CompanyProfile?> GetCompanyProfileAsync(
+            Guid tenantId,
+            Guid companyId,
+            CancellationToken cancellationToken = default
+        ) => throw new InvalidOperationException("Should not be called.");
     }
 }

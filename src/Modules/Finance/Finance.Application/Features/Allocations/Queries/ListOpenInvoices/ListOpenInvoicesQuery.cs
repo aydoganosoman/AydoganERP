@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Messaging;
+using Finance.Application.Abstractions;
 using Finance.Application.Features.Allocations.Dtos;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
@@ -9,4 +10,5 @@ public sealed record ListOpenInvoicesQuery(
     Guid? CustomerId = null,
     InvoiceType? InvoiceType = null,
     string? Currency = null,
-    DateOnly? AsOf = null) : IQuery<IReadOnlyList<OpenInvoiceDto>>;
+    DateOnly? AsOf = null
+) : IQuery<IReadOnlyList<OpenInvoiceDto>>, IFinanceRequest;

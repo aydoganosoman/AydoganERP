@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Common.Models;
 using BuildingBlocks.Application.Messaging;
+using Finance.Application.Abstractions;
 using Finance.Application.Features.Transactions.Dtos;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
@@ -16,4 +17,5 @@ public sealed record ListTransactionsQuery(
     bool IncludeReversed = false,
     string? Q = null,
     int Page = 1,
-    int PageSize = 20) : IQuery<PagedResult<FinancialTransactionDto>>;
+    int PageSize = 20
+) : IQuery<PagedResult<FinancialTransactionDto>>, IFinanceRequest;

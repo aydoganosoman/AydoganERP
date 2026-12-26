@@ -44,5 +44,6 @@ public record DashboardSummaryDto(
     PeriodTotalsDto? ThisMonthSales,
     PeriodTotalsDto? ThisMonthPurchases,
     IReadOnlyList<MonthlyCountsDto> Monthly,
-    IReadOnlyList<RecentDocumentDto> Recent
+    IReadOnlyList<RecentDocumentDto> Recent,
+    FinanceCashOverview? CashOverview = null
 );
