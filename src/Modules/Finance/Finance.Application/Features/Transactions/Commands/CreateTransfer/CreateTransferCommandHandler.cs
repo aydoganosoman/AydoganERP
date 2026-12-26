@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Interfaces;
@@ -20,6 +21,12 @@ public sealed class CreateTransferCommandHandler(
 {
     public async Task<FinancialTransactionDto> Handle(CreateTransferCommand request, CancellationToken cancellationToken)
     {
+        var sourceAccount = await db.FinancialAccounts.AsNoTracking()
+            .Where(a => a.Id == request.SourceAccountId)
+            .Select(a => new { a.Id, a.BranchId })
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException(nameof(FinancialAccount), request.SourceAccountId);
+
         var sourceMoney = MoneyAmount.Create(request.SourceAmount, request.SourceCurrency, request.SourceExchangeRate);
         var targetMoney = MoneyAmount.Create(
             request.TargetAmount ?? request.SourceAmount,
@@ -37,15 +44,14 @@ public sealed class CreateTransferCommandHandler(
             request.Description,
             classification);
 
-        var sourceBranchId = await db.FinancialAccounts.AsNoTracking()
-            .Where(a => a.Id == request.SourceAccountId)
-            .Select(a => a.BranchId)
-            .FirstOrDefaultAsync(cancellationToken);
-        tx.BranchId = sourceBranchId
+        tx.BranchId = sourceAccount.BranchId
             ?? await BranchScopeResolver.ResolveRequiredBranchAsync(context, user, branches, request.BranchId, cancellationToken);
 
-        await TransactionPostingService.PostTransferAsync(db, tx, sourceMoney, targetMoney, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.ExecuteWithCompanyBranchScopeAsync(async () =>
+        {
+            await TransactionPostingService.PostTransferAsync(db, tx, sourceMoney, targetMoney, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
 
         return FinancialTransactionDto.From(tx);
     }
