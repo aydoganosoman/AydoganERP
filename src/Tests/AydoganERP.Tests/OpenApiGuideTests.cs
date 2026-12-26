@@ -4,7 +4,9 @@ using AydoganERP.WebAPI.Extensions;
 using AydoganERP.WebAPI.Middleware;
 using AydoganERP.WebAPI.Observability;
 using AydoganERP.WebAPI.OpenApi;
+using BuildingBlocks.Application.Enums;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Application.OpenApi;
 using BuildingBlocks.Domain.Interfaces;
 using Carter;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -53,6 +55,8 @@ public class OpenApiGuideTests
         Assert.Equal("v1", document.Info.Version);
         Assert.Contains("JWT Bearer", document.Info.Description);
         Assert.Contains("TenantResolutionMiddleware", document.Info.Description);
+        Assert.Contains("x-sortable", document.Info.Description);
+        Assert.Contains("x-source-module", document.Info.Description);
 
         Assert.NotNull(document.Components);
         Assert.True(document.Components.SecuritySchemes.TryGetValue(OpenApiExtensions.BearerSchemeId, out var scheme));
@@ -521,6 +525,76 @@ public class OpenApiGuideTests
         var protectedResponse = await client.GetAsync("/api/protected-sample");
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task OpenApiDocument_EmitsApiFieldExtensions_OnlyForAnnotatedProperties()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddAydoganOpenApi();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        builder.Services.AddAuthorization();
+
+        await using var app = builder.Build();
+        app.MapAydoganOpenApi();
+        app.MapGet("/api/test-api-fields", () => Results.Ok(new ApiFieldSampleDto(
+            Guid.NewGuid(),
+            "C-001",
+            125.50m,
+            "Active")))
+            .Produces<ApiFieldSampleDto>()
+            .AllowAnonymous();
+
+        await app.StartAsync();
+        var client = app.GetTestClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var jsonDoc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var schemas = jsonDoc.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty(nameof(ApiFieldSampleDto), out var dtoSchema));
+
+        var props = dtoSchema.GetProperty("properties");
+
+        // Plain property has no x-* ApiField extensions.
+        var idProp = props.GetProperty("id");
+        Assert.False(idProp.TryGetProperty("x-source-module", out _));
+        Assert.False(idProp.TryGetProperty("x-freshness", out _));
+        Assert.False(idProp.TryGetProperty("x-sortable", out _));
+        Assert.False(idProp.TryGetProperty("x-sort-key", out _));
+        Assert.False(idProp.TryGetProperty("x-filterable", out _));
+
+        // Sortable & filterable property emits only those flags.
+        var codeProp = props.GetProperty("code");
+        Assert.True(codeProp.GetProperty("x-sortable").GetBoolean());
+        Assert.True(codeProp.GetProperty("x-filterable").GetBoolean());
+        Assert.False(codeProp.TryGetProperty("x-source-module", out _));
+        Assert.False(codeProp.TryGetProperty("x-freshness", out _));
+        Assert.False(codeProp.TryGetProperty("x-sort-key", out _));
+
+        // Cross-module eventual property emits all configured metadata.
+        var balanceProp = props.GetProperty("balance");
+        Assert.Equal("Finance", balanceProp.GetProperty("x-source-module").GetString());
+        Assert.Equal("eventual", balanceProp.GetProperty("x-freshness").GetString());
+        Assert.True(balanceProp.GetProperty("x-sortable").GetBoolean());
+        Assert.Equal("currentBalance", balanceProp.GetProperty("x-sort-key").GetString());
+        Assert.False(balanceProp.TryGetProperty("x-filterable", out _));
+
+        // Record primary-constructor parameter without "property:" target is resolved via constructor fallback.
+        var statusLabelProp = props.GetProperty("statusLabel");
+        Assert.True(statusLabelProp.GetProperty("x-filterable").GetBoolean());
+        Assert.False(statusLabelProp.TryGetProperty("x-sortable", out _));
+        Assert.False(statusLabelProp.TryGetProperty("x-source-module", out _));
+        Assert.False(statusLabelProp.TryGetProperty("x-freshness", out _));
+    }
+
+    private sealed record ApiFieldSampleDto(
+        Guid Id,
+        [property: ApiField(Sortable = true, Filterable = true)] string Code,
+        [property: ApiField(SourceModule = "Finance", Freshness = DataFreshness.Eventual, Sortable = true, SortKey = "currentBalance")]
+        decimal Balance,
+        [ApiField(Filterable = true)] string StatusLabel);
 
     private static async Task<WebApplication> CreateFullCarterTestAppAsync()
     {

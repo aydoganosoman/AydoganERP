@@ -9,7 +9,7 @@ Bu klasör, projede gün bazlı tamamlanan fazları, mimari kararları, migratio
 | Tarih | Başlık | Durum |
 | --- | --- | --- |
 | [2026-12-25](./2026-12-25.md) | ISO 4217 Döviz, Gözlemlenebilirlik, Idempotency-Key ve Finans Faz 1–4 (Kısmi) | Tamamlandı |
-| [2026-12-26](./2026-12-26.md) | Depo Yönetimi & Stok Hareketleri (Faz 1–4, Backend/API + Migrations + Testler) | Tamamlandı |
+| [2026-12-26](./2026-12-26.md) | Depo Yönetimi & Stok Hareketleri (Faz 1–4) ve Modüller Arası Sorgu Kuralları / OpenAPI `[ApiField]` Meta Verileri | Tamamlandı |
 
 ## Ertelenen Faz 4 Maddeleri (Notlar)
 

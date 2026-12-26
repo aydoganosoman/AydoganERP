@@ -29,6 +29,9 @@ Detailed binding rules are split into focused documents (all `.md` files must st
 - **Messaging (Transactional Outbox & Inbox):** [docs/rules/messaging-outbox-inbox.md](docs/rules/messaging-outbox-inbox.md)
   - Never call `IPublishEndpoint.Publish(...)` directly; always persist to `OutboxMessages` in the same DB transaction.
   - Every `IConsumer<T>` must wrap execution in `db.TryExecuteInboxAsync(...)`.
+- **Cross-Module Queries & Read Models:** [docs/rules/cross-module-queries.md](docs/rules/cross-module-queries.md)
+  - Use an Outbox/Inbox-fed RLS read-model snapshot for sortable/filterable cross-module list data; use batch `<Module>.Contracts` readers for real-time lookups (never cross-module `DbContext`/schema joins or N+1 calls).
+  - Annotate cross-module, sortable, or filterable DTO properties with `[ApiField(...)]` so OpenAPI emits `x-source-module`, `x-freshness`, `x-sortable`, `x-sort-key`, and `x-filterable`.
 - **HTTP Idempotency-Key:** [docs/rules/http-idempotency.md](docs/rules/http-idempotency.md)
   - All new side-effecting `POST`/`PATCH` endpoints must support `Idempotency-Key` via `IdempotencyMiddleware`; critical financial, monetary, and stock-mutating `POST` endpoints must chain `.RequireIdempotencyKey()`.
   - Only stateless/read-like `POST` endpoints may opt out via `.DisableIdempotency()`.
@@ -38,6 +41,9 @@ Detailed binding rules are split into focused documents (all `.md` files must st
   - Strictly one enum per `<EnumName>.cs` file — never embedded in entities, services, helpers, commands, queries, or bundled `*Enums.cs` files.
   - Place Domain, Contracts, and library enums in `Enums/` with folder-matching namespaces (`<Project>.Enums`).
 - **Multi-Tenant Architecture & RLS:** [architecture.md](architecture.md)
+- **Development Journal:** [docs/journal/README.md](docs/journal/README.md)
+  - After completing any feature, architectural/rule change, migration, or multi-step phase, record a concise entry in `docs/journal/YYYY-MM-DD.md` (using the current date) and keep the index table in `docs/journal/README.md` up to date.
+  - Include a Mermaid `flowchart` for multi-step/phased work and split into a follow-up file (`YYYY-MM-DD-part2.md`) if a day's log would exceed 200 lines.
 - **Markdown Documentation Rule:** Keep every `.md` file at or under **200 lines**. When a document grows beyond 200 lines, split it into focused files under `docs/` and link them from an index `.md` file.
 
 ## Development Commands

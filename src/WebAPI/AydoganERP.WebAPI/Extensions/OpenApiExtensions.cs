@@ -47,6 +47,7 @@ public static class OpenApiExtensions
 
             options.AddSchemaTransformer<AydoganEnumSchemaTransformer>();
             options.AddSchemaTransformer<AydoganXmlDocSchemaTransformer>();
+            options.AddSchemaTransformer<AydoganApiFieldSchemaTransformer>();
             options.AddOperationTransformer<AydoganTagOperationTransformer>();
             options.AddOperationTransformer<AydoganSecurityOperationTransformer>();
             options.AddOperationTransformer<AydoganIdempotencyOperationTransformer>();
@@ -118,7 +119,13 @@ public static class OpenApiExtensions
                 "| `500` | `ProblemDetails` | Beklenmeyen sunucu hatası |\n\n" +
                 "### Enum Değerleri\n" +
                 "Tüm enum alanları JSON üzerinde sayısal (`integer`: `0, 1, 2, ...`) olarak serileştirilir. " +
-                "İsim-değer eşleşmeleri her enum şemasında `x-enumNames`, `x-enum-varnames` ve `description` alanlarında listelenir."
+                "İsim-değer eşleşmeleri her enum şemasında `x-enumNames`, `x-enum-varnames` ve `description` alanlarında listelenir.\n\n" +
+                "### Alan Meta Verileri (`x-*` Uzantıları)\n" +
+                "`[ApiField]` ile işaretlenen DTO alanlarında OpenAPI şeması şu uzantıları yayınlar:\n" +
+                "- `x-source-module`: Verinin asıl sahibi olan modül (ör. `Finance`).\n" +
+                "- `x-freshness`: Veri gecikmeli bir okuma modelinden geliyorsa `eventual` değerini alır.\n" +
+                "- `x-sortable`: `true` ise sunucu tarafında sıralama desteklenir (`x-sort-key` varsa kabul edilen anahtar adı belirtilir).\n" +
+                "- `x-filterable`: `true` ise sunucu tarafında filtreleme desteklenir."
         };
 
         document.Components ??= new OpenApiComponents();
