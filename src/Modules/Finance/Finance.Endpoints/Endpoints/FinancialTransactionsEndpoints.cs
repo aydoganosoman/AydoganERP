@@ -43,11 +43,15 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
             TypedResults.Ok(await sender.Send(
                 new ListTransactionsQuery(transactionType, accountId, customerId, currency, from, to, includeReversed, q, page, pageSize),
                 ct)))
-            .RequirePermission("finance.transactions.read");
+            .RequirePermission("finance.transactions.read")
+            .WithSummary("Finansal hareketleri listele")
+            .WithDescription("Tahsilat, ödeme, virman ve gelir/gider işlemlerini sayfalı olarak listeler. İşlem türü, hesap, cari, para birimi, tarih aralığı, ters kayıtlar (`includeReversed`) ve arama ile filtrelenebilir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetTransactionByIdQuery(id), ct)))
-            .RequirePermission("finance.transactions.read");
+            .RequirePermission("finance.transactions.read")
+            .WithSummary("Finansal hareket detayını getir")
+            .WithDescription("Kimliği (`id`) verilen finansal işlemin hesap, cari ve fatura kapama ayrıntılarını döndürür.");
 
         group.MapPost("/collections", async (CreateCollectionCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -55,7 +59,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Tahsilat kaydı oluştur")
+            .WithDescription("Cariden kasa/banka hesabına para girişi (tahsilat) kaydeder ve cari/hesap bakiyelerini günceller. Mükerrer kaydı önlemek için `Idempotency-Key` zorunludur.");
 
         group.MapPost("/payments", async (CreatePaymentCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -63,7 +69,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Ödeme kaydı oluştur")
+            .WithDescription("Kasa/banka hesabından cariye para çıkışı (ödeme) kaydeder ve cari/hesap bakiyelerini günceller. Mükerrer kaydı önlemek için `Idempotency-Key` zorunludur.");
 
         group.MapPost("/transfers", async (CreateTransferCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -71,7 +79,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Hesaplar arası virman yap")
+            .WithDescription("Bir finansal hesaptan diğerine bakiye transferi (virman) kaydeder. Mükerrer transferi önlemek için `Idempotency-Key` zorunludur.");
 
         group.MapPost("/income-expense", async (CreateIncomeExpenseCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -79,7 +89,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/transactions/{tx.Id}", tx);
         })
             .RequirePermission("finance.transactions.create")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Gelir veya gider kaydı oluştur")
+            .WithDescription("Cari bağlantısı olmayan doğrudan gelir veya gider hareketini ilgili finansal hesaba işler. Mükerrer kaydı önlemek için `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/reverse", async (
                 Guid id,
@@ -88,7 +100,9 @@ public sealed class FinancialTransactionsEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ReverseTransactionCommand(id, body?.ReversalDate, body?.Reason), ct)))
             .RequirePermission("finance.transactions.reverse")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Finansal hareketi ters kayıtla iptal et")
+            .WithDescription("Mevcut bir finansal hareketi silmek yerine ters kayıt oluşturarak etkisini geri alır. Mükerrer ters kaydı önlemek için `Idempotency-Key` zorunludur.");
     }
 }
 

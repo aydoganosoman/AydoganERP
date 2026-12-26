@@ -45,11 +45,15 @@ public sealed class CheckNotesEndpoints : ICarterModule
             TypedResults.Ok(await sender.Send(
                 new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize),
                 ct)))
-            .RequirePermission("finance.checks.read");
+            .RequirePermission("finance.checks.read")
+            .WithSummary("Çek ve senetleri listele")
+            .WithDescription("Alınan/verilen çek ve senetleri sayfalı olarak listeler. Belge türü, yön, durum, cari, para birimi, vade aralığı (`dueFrom`/`dueTo`) ve arama metni ile filtrelenebilir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetCheckNoteByIdQuery(id), ct)))
-            .RequirePermission("finance.checks.read");
+            .RequirePermission("finance.checks.read")
+            .WithSummary("Çek/senet detayını getir")
+            .WithDescription("Kimliği (`id`) verilen çek veya senedin güncel durumu, vadesi ve işlem geçmişini döndürür.");
 
         group.MapPost("/", async (CreateCheckNoteCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -57,7 +61,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/checks/{note.Id}", note);
         })
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Yeni çek veya senet kaydet")
+            .WithDescription("Portföye alınan veya cariye verilen yeni bir çek/senet kaydı oluşturur. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/deposit", async (
                 Guid id,
@@ -66,7 +72,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new DepositCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi bankaya tahsile ver")
+            .WithDescription("Portföydeki alınan çek veya senedi belirtilen banka hesabına tahsil amaçlı teslim olarak işaretler. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/collect", async (
                 Guid id,
@@ -75,7 +83,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new CollectCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi tahsil et")
+            .WithDescription("Alınan çek veya senedin tahsilatını tamamlayarak tutarı ilgili banka hesabına işler. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/pay", async (
                 Guid id,
@@ -84,7 +94,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new PayCheckNoteCommand(id, body.BankAccountId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Verilen çek/senedi öde")
+            .WithDescription("Şirket tarafından verilen çek veya senedin belirtilen banka hesabından ödendiğini kaydeder. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/endorse", async (
                 Guid id,
@@ -93,7 +105,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new EndorseCheckNoteCommand(id, body.TargetCustomerId, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi ciro et")
+            .WithDescription("Portföydeki müşteri çek veya senedini hedef cariye (`targetCustomerId`) ciro ederek borç mahsubunu işler. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/bounce", async (
                 Guid id,
@@ -102,7 +116,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new BounceCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi karşılıksız işaretle")
+            .WithDescription("Tahsil edilemeyen çek veya senedi karşılıksız (bounced) durumuna geçirir ve gerekli cari düzeltmelerini uygular. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/return", async (
                 Guid id,
@@ -111,7 +127,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ReturnCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi iade et")
+            .WithDescription("Alınan çek veya senedin ilgili cariye iade edildiğini kaydeder ve cari etkisini günceller. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/cancel", async (
                 Guid id,
@@ -120,7 +138,9 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new CancelCheckNoteCommand(id, body.EventDate, body.Notes), ct)))
             .RequirePermission("finance.checks.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Çek/senedi iptal et")
+            .WithDescription("Uygun durumdaki çek veya senedi iptal durumuna alır. `Idempotency-Key` zorunludur.");
     }
 }
 

@@ -29,11 +29,15 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
         group.MapGet("/", async (FinancialAccountType? accountType, string? currency, bool? isActive, string? q,
                 ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q), ct)))
-            .RequirePermission("finance.accounts.read");
+            .RequirePermission("finance.accounts.read")
+            .WithSummary("Kasa ve banka hesaplarını listele")
+            .WithDescription("Finansal hesapları (kasa, banka, POS vb.) güncel bakiyeleriyle listeler. Hesap türü (`accountType`), para birimi, aktiflik ve arama metni (`q`) ile filtrelenebilir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetAccountByIdQuery(id), ct)))
-            .RequirePermission("finance.accounts.read");
+            .RequirePermission("finance.accounts.read")
+            .WithSummary("Finansal hesap detayını getir")
+            .WithDescription("Kimliği (`id`) verilen kasa, banka veya POS hesabının tanım ve bakiye bilgilerini döndürür.");
 
         group.MapPost("/", async (CreateAccountCommand command, ISender sender, CancellationToken ct) =>
         {
@@ -41,23 +45,31 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/accounts/{account.Id}", account);
         })
             .RequirePermission("finance.accounts.manage")
-            .RequireIdempotencyKey();
+            .RequireIdempotencyKey()
+            .WithSummary("Yeni finansal hesap oluştur")
+            .WithDescription("Yeni bir kasa, banka veya POS hesabı (isteğe bağlı açılış bakiyesiyle) tanımlar. Mükerrer hesap oluşturmayı önlemek için `Idempotency-Key` zorunludur.");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateAccountCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequirePermission("finance.accounts.manage");
+            .RequirePermission("finance.accounts.manage")
+            .WithSummary("Finansal hesabı güncelle")
+            .WithDescription("Belirtilen kasa, banka veya POS hesabının ad, IBAN ve açıklama gibi üst verilerini günceller.");
 
         group.MapPatch("/{id:guid}/active", async (Guid id, SetAccountActiveRequest body, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new SetAccountActiveCommand(id, body.IsActive), ct);
             return TypedResults.NoContent();
         })
-            .RequirePermission("finance.accounts.manage");
+            .RequirePermission("finance.accounts.manage")
+            .WithSummary("Finansal hesabın aktiflik durumunu değiştir")
+            .WithDescription("Belirtilen finansal hesabı aktif veya pasif duruma getirir.");
 
         group.MapGet("/{id:guid}/statement", async (Guid id, ISender sender, CancellationToken ct,
                 DateOnly? from = null, DateOnly? to = null) =>
             TypedResults.Ok(await sender.Send(new GetAccountStatementQuery(id, from, to), ct)))
-            .RequirePermission("finance.transactions.read");
+            .RequirePermission("finance.transactions.read")
+            .WithSummary("Finansal hesap ekstresini getir")
+            .WithDescription("Seçilen hesabın belirtilen tarih aralığındaki (`from`/`to`) giriş/çıkış hareketlerini ve yürüyen bakiyesini döndürür.");
 
         group.MapGet("/{id:guid}/statement/export", async (Guid id, ISender sender, CancellationToken ct,
                 DateOnly? from = null, DateOnly? to = null) =>
@@ -65,7 +77,9 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             var file = await sender.Send(new ExportAccountStatementQuery(id, from, to), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("finance.transactions.read")
-            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv")
+            .WithSummary("Hesap ekstresini CSV olarak dışa aktar")
+            .WithDescription("Belirtilen finansal hesabın seçili tarih aralığındaki ekstresini Excel uyumlu CSV dosyası olarak indirir.");
     }
 }
 

@@ -29,11 +29,15 @@ public class CompanyDefaultsEndpoints : ICarterModule
         defaults
             .MapGet("/", async (ISender sender, CancellationToken ct) =>
                 TypedResults.Ok(await sender.Send(new GetCompanyDefaultsQuery(), ct)))
-            .RequireAnyPermission(Readers);
+            .RequireAnyPermission(Readers)
+            .WithSummary("Şirket varsayılan ayarlarını getir")
+            .WithDescription("JWT içindeki aktif şirketin varsayılan para birimi, KDV ve belge tercihlerini döndürür. Fatura ve ürün oluşturma ekranlarında ön değerleri doldurmak için kullanılır.");
 
         defaults
             .MapPut("/", async (SaveCompanyDefaultsCommand command, ISender sender, CancellationToken ct) =>
                 TypedResults.Ok(await sender.Send(command, ct)))
-            .RequirePermission("company.update");
+            .RequirePermission("company.update")
+            .WithSummary("Şirket varsayılan ayarlarını kaydet")
+            .WithDescription("Aktif şirketin varsayılan para birimi, KDV, belge ve işlem tercihlerini oluşturur veya günceller.");
     }
 }

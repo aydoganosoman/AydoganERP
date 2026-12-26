@@ -30,7 +30,9 @@ public class CompanyLogoEndpoints : ICarterModule
 
         logo.MapGet("/meta", async (ISender sender, CancellationToken ct) =>
                 TypedResults.Ok(await sender.Send(new GetCompanyLogoMetaQuery(), ct)))
-            .RequireAnyPermission(Readers);
+            .RequireAnyPermission(Readers)
+            .WithSummary("Şirket logosu bilgisini getir")
+            .WithDescription("Aktif şirkete tanımlı logonun dosya adı, içerik türü ve boyut gibi üst verilerini döndürür.");
 
         logo.MapGet("/", async (HttpContext httpContext, ISender sender, CancellationToken ct) =>
             {
@@ -41,7 +43,9 @@ public class CompanyLogoEndpoints : ICarterModule
             })
             .RequireAnyPermission(Readers)
             .Produces<byte[]>(StatusCodes.Status200OK, contentType: "application/octet-stream")
-            .Produces(StatusCodes.Status404NotFound);
+            .Produces(StatusCodes.Status404NotFound)
+            .WithSummary("Şirket logosunu indir veya görüntüle")
+            .WithDescription("Aktif şirketin logosunu `inline` olarak döndürür. Logo henüz yüklenmemişse `404 Not Found` döner.");
 
         logo.MapPost("/", async (IFormFile file, ISender sender, CancellationToken ct) =>
             {
@@ -52,13 +56,17 @@ public class CompanyLogoEndpoints : ICarterModule
                         ct));
             })
             .RequirePermission("company.update")
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithSummary("Şirket logosu yükle")
+            .WithDescription("`multipart/form-data` ile şirket logosu yükler; mevcut logo varsa üzerine günceller. E-belge ve yazdırma şablonlarında kullanılmak üzere MinIO'ya kaydedilir.");
 
         logo.MapDelete("/", async (ISender sender, CancellationToken ct) =>
             {
                 await sender.Send(new DeleteCompanyLogoCommand(), ct);
                 return TypedResults.NoContent();
             })
-            .RequirePermission("company.update");
+            .RequirePermission("company.update")
+            .WithSummary("Şirket logosunu sil")
+            .WithDescription("Aktif şirketin kayıtlı logosunu ve depolama dosyasını kaldırır.");
     }
 }

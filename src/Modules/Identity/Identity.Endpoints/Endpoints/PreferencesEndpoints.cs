@@ -19,16 +19,22 @@ public class PreferencesEndpoints : ICarterModule
             .WithTags("Identity - Preferences");
 
         preferences.MapGet("/", async (ISender sender, CancellationToken ct, string? prefix = null, bool globalOnly = false) =>
-            TypedResults.Ok(await sender.Send(new ListUserPreferencesQuery(prefix, globalOnly), ct)));
+            TypedResults.Ok(await sender.Send(new ListUserPreferencesQuery(prefix, globalOnly), ct)))
+            .WithSummary("Kullanıcı tercihlerini listele")
+            .WithDescription("Oturum açmış kullanıcının arayüz ve tablo tercihlerini (filtre, sütun, tema vb.) döndürür. Anahtar öneki (`prefix`) veya yalnızca global tercihler (`globalOnly`) ile filtrelenebilir.");
 
         preferences.MapPut("/{key}", async (string key, SavePreferenceRequest request, ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new SaveUserPreferenceCommand(key, request.Value, request.IsGlobal), ct)));
+            TypedResults.Ok(await sender.Send(new SaveUserPreferenceCommand(key, request.Value, request.IsGlobal), ct)))
+            .WithSummary("Kullanıcı tercihini kaydet")
+            .WithDescription("Belirtilen anahtar (`key`) için JSON formatındaki kullanıcı tercihini oluşturur veya günceller. `isGlobal` true ise şirket bağımsız saklanır.");
 
         preferences.MapDelete("/{key}", async (string key, ISender sender, CancellationToken ct, bool isGlobal = false) =>
         {
             await sender.Send(new DeleteUserPreferenceCommand(key, isGlobal), ct);
             return TypedResults.NoContent();
-        });
+        })
+            .WithSummary("Kullanıcı tercihini sil")
+            .WithDescription("Belirtilen anahtara (`key`) ait kayıtlı kullanıcı tercihini kaldırır. Global tercihi silmek için `isGlobal=true` gönderilmelidir.");
     }
 }
 

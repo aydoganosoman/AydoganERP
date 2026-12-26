@@ -35,7 +35,9 @@ public class InvoicesEndpoints : ICarterModule
         group.MapGet("/", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct,
                 int page = 1, int pageSize = 20) =>
             TypedResults.Ok(await sender.Send(new ListInvoicesQuery(filter.ToFilter(), page, pageSize), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Faturaları listele")
+            .WithDescription("Alış ve satış faturalarını sayfalı olarak listeler. Tür (`invoiceType`/`type`), tarih aralığı (`from`/`to`), arama (`q`), durum, e-belge durumu, senaryo, para birimi, tutar aralığı ve sınıflandırma (kategori/klasör/etiket) ile filtrelenebilir.");
 
         // The same filters, every matching invoice, as CSV for Excel.
         group.MapGet("/export", async ([AsParameters] InvoiceListParameters filter, ISender sender, CancellationToken ct) =>
@@ -43,38 +45,52 @@ public class InvoicesEndpoints : ICarterModule
             var file = await sender.Send(new ExportInvoicesQuery(filter.ToFilter()), ct);
             return Results.File(file.Content, file.ContentType, file.FileName);
         }).RequirePermission("finance.read")
-            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv");
+            .Produces<byte[]>(StatusCodes.Status200OK, contentType: "text/csv")
+            .WithSummary("Faturaları CSV olarak dışa aktar")
+            .WithDescription("Fatura listesiyle aynı filtreleri kullanarak eşleşen tüm faturaları Excel uyumlu UTF-8 CSV dosyası olarak indirir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetInvoiceByIdQuery(id), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Fatura detayını getir")
+            .WithDescription("Kimliği (`id`) verilen faturanın başlık, cari, satır kalemleri, vergiler ve toplam bilgilerini döndürür.");
 
         // What an outgoing draft would be numbered if issued now; nothing is taken.
         group.MapGet("/next-number", async (ISender sender, CancellationToken ct, InvoiceType invoiceType = InvoiceType.Outgoing,
                 EDocumentType documentType = EDocumentType.EInvoice, Guid? seriesId = null, DateTime? invoiceDate = null) =>
             TypedResults.Ok(await sender.Send(new GetNextInvoiceNumberQuery(invoiceType, documentType, seriesId, invoiceDate), ct)))
-            .RequirePermission("finance.read");
+            .RequirePermission("finance.read")
+            .WithSummary("Sıradaki fatura numarasını önizle")
+            .WithDescription("Bir taslak giden fatura şimdi kesilirse hangi belge numarasını alacağını hesaplar; sayaçtan numara tüketmez.");
 
         group.MapPost("/", async (CreateInvoiceCommand command, ISender sender, CancellationToken ct) =>
         {
             var invoice = await sender.Send(command, ct);
             return TypedResults.Created($"/api/finance/invoices/{invoice.Id}", invoice);
-        }).RequirePermission("finance.create");
+        }).RequirePermission("finance.create")
+            .WithSummary("Yeni fatura taslağı oluştur")
+            .WithDescription("Belirtilen cari, satırlar, para birimi ve e-belge bilgileriyle yeni bir taslak alış veya satış faturası oluşturur.");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateInvoiceCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("Taslak faturayı güncelle")
+            .WithDescription("Henüz kesilmemiş (taslak durumundaki) bir faturanın başlık ve satır kalemlerini günceller.");
 
         // The body is optional: only incoming invoices carry the supplier's number.
         group.MapPost("/{id:guid}/issue", async (Guid id, [FromBody] IssueInvoiceRequest? body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
-            .RequirePermission("finance.update");
+            .RequirePermission("finance.update")
+            .WithSummary("Faturayı kes (onayla)")
+            .WithDescription("Taslak faturayı kesinleştirir ve belge numarası atayarak cari/stok etkilerini tetikler. Gövde isteğe bağlıdır; alış faturalarında tedarikçi belge numarası (`documentNumber`) ile gönderilebilir.");
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {
             await sender.Send(new CancelInvoiceCommand(id), ct);
             return TypedResults.NoContent();
-        }).RequirePermission("finance.update");
+        }).RequirePermission("finance.update")
+            .WithSummary("Faturayı iptal et")
+            .WithDescription("Uygun durumdaki bir faturayı iptal durumuna alır ve varsa ilgili yerel etkilerini tersine çevirir.");
     }
 }
 

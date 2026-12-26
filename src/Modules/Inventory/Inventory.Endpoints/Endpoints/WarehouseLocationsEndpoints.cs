@@ -24,7 +24,9 @@ public class WarehouseLocationsEndpoints : ICarterModule
 
         locations.MapGet("/", async (Guid warehouseId, bool? isActive, string? q, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListWarehouseLocationsQuery(warehouseId, isActive, q), ct)))
-            .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.locations.manage");
+            .RequireAnyPermission("product.read", "inventory.warehouses.read", "inventory.locations.manage")
+            .WithSummary("Depo raf ve lokasyonlarını listele")
+            .WithDescription("Belirtilen depodaki raf/bölge/lokasyon tanımlarını döndürür. Aktiflik (`isActive`) ve arama metni (`q`) ile filtrelenebilir.");
 
         locations.MapPost("/", async (
             Guid warehouseId, CreateWarehouseLocationRequest body, ISender sender, CancellationToken ct) =>
@@ -33,19 +35,25 @@ public class WarehouseLocationsEndpoints : ICarterModule
                 new CreateWarehouseLocationCommand(warehouseId, body.Code, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
                 ct);
             return TypedResults.Created($"/api/warehouses/{warehouseId}/locations/{result.Id}", result);
-        }).RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
+        }).RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage")
+            .WithSummary("Depoya yeni lokasyon ekle")
+            .WithDescription("Belirtilen depo içinde kod, ad, lokasyon türü, üst lokasyon ve barkod bilgileriyle yeni raf/bölge tanımlar.");
 
         locations.MapPut("/{locationId:guid}", async (
             Guid warehouseId, Guid locationId, UpdateWarehouseLocationRequest body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(
                 new UpdateWarehouseLocationCommand(warehouseId, locationId, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
                 ct)))
-            .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
+            .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage")
+            .WithSummary("Depo lokasyonunu güncelle")
+            .WithDescription("Mevcut bir depo lokasyonunun ad, tür, üst lokasyon, barkod ve toplanabilirlik (`isPickable`) ayarlarını günceller.");
 
         locations.MapPost("/{locationId:guid}/toggle-active", async (
             Guid warehouseId, Guid locationId, ToggleWarehouseLocationActiveRequest body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ToggleWarehouseLocationActiveCommand(warehouseId, locationId, body.IsActive), ct)))
-            .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage");
+            .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage")
+            .WithSummary("Depo lokasyonunun aktifliğini değiştir")
+            .WithDescription("Belirtilen depo raf/lokasyonunu aktif veya pasif duruma getirir.");
     }
 }
 

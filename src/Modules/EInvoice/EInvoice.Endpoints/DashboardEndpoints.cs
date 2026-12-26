@@ -18,6 +18,8 @@ public class DashboardEndpoints : ICarterModule
                 async (ISender sender, CancellationToken ct) => TypedResults.Ok(await sender.Send(new GetDashboardSummaryQuery(), ct))
             )
             .RequireAnyPermission("finance.read", "einvoice.read")
-            .WithTags("EInvoice - Dashboard");
+            .WithTags("EInvoice - Dashboard")
+            .WithSummary("Dashboard özet verilerini getir")
+            .WithDescription("Kullanıcının sahip olduğu izinlere göre doldurulan ana panel özetini döndürür. `finance.read` fatura ve irsaliye toplamlarını, `einvoice.read` ise gelen kutusu ve gönderim sayaçlarını doldurur.");
     }
 }
