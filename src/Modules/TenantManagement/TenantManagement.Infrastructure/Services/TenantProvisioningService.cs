@@ -30,8 +30,10 @@ public class TenantProvisioningService : ITenantProvisioningService
     public async Task<Guid?> CreateTenantAsync(NewTenant request, DbTransaction? sharedTransaction = null,
         CancellationToken cancellationToken = default)
     {
+        string? previousConnectionString = null;
         if (sharedTransaction != null)
         {
+            previousConnectionString = _db.Database.GetConnectionString();
             _db.Database.SetDbConnection(sharedTransaction.Connection);
             await _db.Database.UseTransactionAsync(sharedTransaction, cancellationToken);
         }
@@ -66,6 +68,18 @@ public class TenantProvisioningService : ITenantProvisioningService
         {
             _db.ChangeTracker.Clear();
             return null;
+        }
+        finally
+        {
+            if (sharedTransaction != null)
+            {
+                await _db.Database.UseTransactionAsync(null, CancellationToken.None);
+                _db.Database.SetDbConnection(null);
+                if (!string.IsNullOrWhiteSpace(previousConnectionString))
+                {
+                    _db.Database.SetConnectionString(previousConnectionString);
+                }
+            }
         }
     }
 }

@@ -34,7 +34,11 @@ public sealed class SmtpEmailSender : IEmailSender
         }
 
         using var mimeMessage = BuildMimeMessage(_options, message);
-        using var client = new SmtpClient { Timeout = _options.Smtp.TimeoutSeconds * 1000 };
+        using var client = new SmtpClient
+        {
+            Timeout = _options.Smtp.TimeoutSeconds * 1000,
+            CheckCertificateRevocation = _options.Smtp.CheckCertificateRevocation
+        };
 
         var socketOptions = MapSecurity(_options.Smtp.Security);
         await client.ConnectAsync(_options.Smtp.Host, _options.Smtp.Port, socketOptions, cancellationToken);
