@@ -19,7 +19,8 @@ public sealed record BranchDto(
     string? Email,
     string? ManagerName,
     DateTime CreatedAt,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    Guid? DefaultCashAccountId = null)
 {
     public static BranchDto From(Branch b) => new(
         b.Id,
@@ -36,5 +37,6 @@ public sealed record BranchDto(
         b.Email,
         b.ManagerName,
         b.CreatedAt,
-        b.UpdatedAt);
+        b.UpdatedAt,
+        b.DefaultCashAccountId);
 }

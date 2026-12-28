@@ -7,7 +7,7 @@ public class CreateCustomerCommandValidator : CustomerDetailsValidator<CreateCus
 {
     public CreateCustomerCommandValidator()
     {
-        RuleFor(c => c.Code).NotEmpty().MaximumLength(50);
+        RuleFor(c => c.Code).MaximumLength(50).When(c => !string.IsNullOrWhiteSpace(c.Code));
         RuleForEach(c => c.BankAccounts).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
         RuleForEach(c => c.Branches).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");
         RuleForEach(c => c.Contacts).Must(i => i.Id == null).WithMessage("Yeni kayıtların Id değeri olamaz.");

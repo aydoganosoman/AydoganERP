@@ -3,7 +3,12 @@ using Inventory.Domain.Entities;
 namespace Inventory.Application.Features.Products.Dtos;
 
 /// <summary>One unit a product is sold in, for a line's unit picker: the base unit has multiplier 1.</summary>
-public record ProductUnitLookupDto(string UnitCode, decimal Multiplier, decimal SalesPrice, decimal PurchasePrice);
+public record ProductUnitLookupDto(
+    string UnitCode,
+    decimal Multiplier,
+    decimal SalesPrice,
+    decimal PurchasePrice,
+    IReadOnlyList<ProductPriceDto>? Prices = null);
 
 /// <summary>One barcode of a product and the unit code it selects when chosen.</summary>
 public record ProductBarcodeLookupDto(string Value, string UnitCode, bool IsPrimary);
@@ -25,7 +30,8 @@ public record ProductLookupDto(
     string Currency,
     decimal StockQuantity,
     IReadOnlyList<ProductUnitLookupDto> Units,
-    IReadOnlyList<ProductBarcodeLookupDto> Barcodes
+    IReadOnlyList<ProductBarcodeLookupDto> Barcodes,
+    IReadOnlyList<ProductPriceDto>? Prices = null
 )
 {
     /// <summary>
@@ -40,7 +46,8 @@ public record ProductLookupDto(
         decimal salesPrice,
         decimal purchasePrice,
         IEnumerable<ProductUnit> units,
-        IEnumerable<ProductBarcode>? barcodes = null
+        IEnumerable<ProductBarcode>? barcodes = null,
+        IEnumerable<ProductPrice>? prices = null
     )
     {
         var unitList = units as IReadOnlyList<ProductUnit> ?? units.ToList();
@@ -53,6 +60,14 @@ public record ProductLookupDto(
                 b.ProductUnitId is { } unitId && unitCodesById.TryGetValue(unitId, out var code) ? code : p.UnitCode,
                 b.IsPrimary
             ))
+            .ToList();
+
+        var priceDtos = (prices ?? p.Prices)
+            .OrderBy(pr => pr.UnitCode)
+            .ThenBy(pr => pr.Direction)
+            .ThenByDescending(pr => pr.IsDefault)
+            .ThenBy(pr => pr.PriceName)
+            .Select(ProductPriceDto.From)
             .ToList();
 
         return new(
@@ -71,10 +86,21 @@ public record ProductLookupDto(
             p.Currency,
             p.StockQuantity,
             unitList
-                .Select(u => new ProductUnitLookupDto(u.UnitCode, u.Multiplier, u.SalesPrice, u.PurchasePrice))
-                .Prepend(new ProductUnitLookupDto(p.UnitCode, 1, p.SalesPrice, p.PurchasePrice))
+                .Select(u => new ProductUnitLookupDto(
+                    u.UnitCode,
+                    u.Multiplier,
+                    u.SalesPrice,
+                    u.PurchasePrice,
+                    priceDtos.Where(pr => pr.UnitId == u.Id).ToList()))
+                .Prepend(new ProductUnitLookupDto(
+                    p.UnitCode,
+                    1,
+                    p.SalesPrice,
+                    p.PurchasePrice,
+                    priceDtos.Where(pr => pr.UnitId is null).ToList()))
                 .ToList(),
-            barcodeDtos
+            barcodeDtos,
+            priceDtos
         );
     }
 }

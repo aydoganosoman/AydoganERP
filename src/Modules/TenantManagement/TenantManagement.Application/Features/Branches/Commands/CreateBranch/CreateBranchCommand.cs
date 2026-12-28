@@ -13,4 +13,5 @@ public sealed record CreateBranchCommand(
     string? AddressLine = null,
     string? Phone = null,
     string? Email = null,
-    string? ManagerName = null) : ICommand<BranchDto>;
+    string? ManagerName = null,
+    Guid? DefaultCashAccountId = null) : ICommand<BranchDto>;

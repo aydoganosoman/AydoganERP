@@ -27,6 +27,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
+    public DbSet<CompanyBank> CompanyBanks => Set<CompanyBank>();
     public DbSet<FinancialAccount> FinancialAccounts => Set<FinancialAccount>();
     public DbSet<CustomerLedgerEntry> CustomerLedgerEntries => Set<CustomerLedgerEntry>();
     public DbSet<CustomerBalance> CustomerBalances => Set<CustomerBalance>();
@@ -95,7 +96,7 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
     /// Saves, putting the integration event of every domain event raised into the outbox first, so a document and the news
     /// of it commit together.
     /// </summary>
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         foreach (var entity in ChangeTracker.Entries<IEntity>().Select(e => e.Entity).ToList())
         {
@@ -105,7 +106,88 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             }
         }
 
-        return base.SaveChangesAsync(cancellationToken);
+        await EnqueueCustomerBalanceSnapshotsAsync(cancellationToken);
+
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnqueueCustomerBalanceSnapshotsAsync(CancellationToken cancellationToken)
+    {
+        if (_tenantContext.TenantId is not { } tenantId || _tenantContext.CompanyId is not { } companyId)
+        {
+            return;
+        }
+
+        var addedEntries = ChangeTracker.Entries<CustomerLedgerEntry>()
+            .Where(e => e.State == EntityState.Added)
+            .Select(e => e.Entity)
+            .ToList();
+
+        if (addedEntries.Count == 0)
+        {
+            return;
+        }
+
+        var addedIds = addedEntries.Select(e => e.Id).ToHashSet();
+        var affectedCustomerIds = addedEntries.Select(e => e.CustomerId).Distinct().ToList();
+        var nowUtc = DateTime.UtcNow;
+
+        foreach (var customerId in affectedCustomerIds)
+        {
+            var persistedLedger = await CustomerLedgerEntries
+                .AsNoTracking()
+                .Where(e => e.CustomerId == customerId)
+                .Select(e => new { e.Id, e.Direction, e.TryAmount })
+                .ToListAsync(cancellationToken);
+
+            var debitTotal = persistedLedger
+                .Where(e => !addedIds.Contains(e.Id) && e.Direction == LedgerDirection.Debit)
+                .Sum(e => e.TryAmount)
+                + addedEntries
+                    .Where(e => e.CustomerId == customerId && e.Direction == LedgerDirection.Debit)
+                    .Sum(e => e.TryAmount);
+
+            var creditTotal = persistedLedger
+                .Where(e => !addedIds.Contains(e.Id) && e.Direction == LedgerDirection.Credit)
+                .Sum(e => e.TryAmount)
+                + addedEntries
+                    .Where(e => e.CustomerId == customerId && e.Direction == LedgerDirection.Credit)
+                    .Sum(e => e.TryAmount);
+
+            var localBalances = ChangeTracker.Entries<CustomerBalance>()
+                .Where(e => e.Entity.CustomerId == customerId && e.State != EntityState.Deleted)
+                .Select(e => e.Entity)
+                .ToDictionary(b => b.Currency, StringComparer.OrdinalIgnoreCase);
+
+            var persistedBalances = await CustomerBalances
+                .AsNoTracking()
+                .Where(b => b.CustomerId == customerId)
+                .ToListAsync(cancellationToken);
+
+            foreach (var b in persistedBalances)
+            {
+                localBalances.TryAdd(b.Currency, b);
+            }
+
+            var currencyItems = localBalances.Values
+                .OrderBy(b => b.Currency, StringComparer.Ordinal)
+                .Select(b => new CustomerCurrencyBalanceItem(b.Currency, b.DebitTotal, b.CreditTotal, b.Balance))
+                .ToList();
+
+            debitTotal = Math.Round(debitTotal, 2, MidpointRounding.AwayFromZero);
+            creditTotal = Math.Round(creditTotal, 2, MidpointRounding.AwayFromZero);
+
+            OutboxMessages.Add(OutboxMessage.Create(new CustomerBalanceChangedIntegrationEvent(
+                tenantId,
+                companyId,
+                customerId,
+                debitTotal,
+                creditTotal,
+                Math.Round(debitTotal - creditTotal, 2, MidpointRounding.AwayFromZero),
+                currencyItems,
+                nowUtc.Ticks,
+                nowUtc)));
+        }
     }
 
     private OutboxMessage ToOutbox(IDomainEvent domainEvent)
@@ -365,6 +447,28 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             }
         });
 
+        modelBuilder.Entity<CompanyBank>(entity =>
+        {
+            entity.ToTable("company_banks", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.BankCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.BankName).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.BranchName).HasMaxLength(150);
+            entity.Property(e => e.BranchCode).HasMaxLength(30);
+            entity.Property(e => e.OfficerName).HasMaxLength(150);
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.CreditLimit).HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.PosLimit).HasColumnType("numeric(18,2)").IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.BankCode }).IsUnique();
+        });
+
         modelBuilder.Entity<FinancialAccount>(entity =>
         {
             entity.ToTable("financial_accounts", Schema);
@@ -375,7 +479,9 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
             entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.OpeningBalance).HasColumnType("numeric(18,2)");
             entity.Property(e => e.CurrentBalance).HasColumnType("numeric(18,2)");
+            entity.Property(e => e.IsDefault).HasDefaultValue(false).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.BankProfileId);
             entity.Property(e => e.BankCode).HasMaxLength(10);
             entity.Property(e => e.AcquirerId).HasMaxLength(16);
             entity.Property(e => e.CommissionRate).HasColumnType("numeric(5,2)");
@@ -384,6 +490,11 @@ public class FinanceDbContext : TenantDbContext, IFinanceDbContext, IOutboxDbCon
                 .IsUnique()
                 .HasFilter("\"Code\" IS NOT NULL");
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.AccountType, e.IsActive });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.BranchId, e.AccountType, e.Currency })
+                .IsUnique()
+                .AreNullsDistinct(false)
+                .HasFilter("\"IsDefault\" = true");
+            entity.HasOne<CompanyBank>().WithMany().HasForeignKey(e => e.BankProfileId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<CustomerLedgerEntry>(entity =>

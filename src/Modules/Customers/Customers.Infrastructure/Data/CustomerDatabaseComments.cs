@@ -27,6 +27,7 @@ internal static class CustomerDatabaseComments
             entity.Property(e => e.CategoryId1).HasComment("1. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
             entity.Property(e => e.CategoryId2).HasComment("2. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
             entity.Property(e => e.CategoryId3).HasComment("3. cari sınıflandırma kategorisi (shared.categories.Id referansı; modüller arası gevşek bağlı).");
+            entity.Property(e => e.PriceListId).HasComment("Carinin varsayılan fiyat listesi kimliği (inventory.price_lists.Id referansı; modüller arası gevşek bağlı).");
 
             entity.ComplexProperty(e => e.TaxInfo, tax =>
             {
@@ -119,6 +120,19 @@ internal static class CustomerDatabaseComments
             entity.Property(e => e.CustomerId).HasComment("Bağlı cari kimliği (customers.customers.Id).");
             entity.Property(e => e.Date).HasComment("Notun ilgili olduğu işlem/hatırlatma tarihi (UTC).");
             entity.Property(e => e.Note).HasComment("Not metni.");
+        });
+
+        modelBuilder.CommentTable<CustomerBalanceSnapshot>(
+            "Finance modülündeki cari borç/alacak/bakiye toplamlarının Customers modülündeki eventual read-model kopyası."
+        );
+        modelBuilder.Entity<CustomerBalanceSnapshot>(entity =>
+        {
+            entity.Property(e => e.CustomerId).HasComment("Cari kimliği (customers.customers.Id; birincil anahtar).");
+            entity.Property(e => e.DebitTotal).HasComment("Tüm para birimlerinin TRY karşılığı toplam borç tutarı.");
+            entity.Property(e => e.CreditTotal).HasComment("Tüm para birimlerinin TRY karşılığı toplam alacak tutarı.");
+            entity.Property(e => e.Balance).HasComment("Net TRY bakiye (Borç - Alacak; pozitif = cari bize borçlu).");
+            entity.Property(e => e.CurrencyBalancesJson).HasComment("Para birimi bazlı borç/alacak/bakiye özeti (JSONB dizi).");
+            entity.Property(e => e.Version).HasComment("Eski/tekrarlanan olayların yeni veriyi ezmesini önleyen sürüm damgası.");
         });
     }
 

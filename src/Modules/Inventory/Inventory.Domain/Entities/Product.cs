@@ -24,7 +24,8 @@ public sealed record ProductData(
     ProductType ProductType = ProductType.Goods,
     Guid? CategoryId = null,
     bool TrackSerial = false,
-    bool TrackLot = false
+    bool TrackLot = false,
+    Guid? BrandId = null
 );
 
 public partial class Product : ICompanyEntity
@@ -49,6 +50,7 @@ public partial class Product : ICompanyEntity
     public string UnitCode { get; private set; } = DefaultUnitCode;
     public ProductType ProductType { get; private set; }
     public Guid? CategoryId { get; private set; }
+    public Guid? BrandId { get; private set; }
     public string? Brand { get; private set; }
 
     /// <summary>Gümrük tarife istatistik pozisyonu, up to 12 digits without separators.</summary>
@@ -94,6 +96,8 @@ public partial class Product : ICompanyEntity
     public void Update(ProductData data) => Apply(data);
 
     public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void ClearBrandId() => BrandId = null;
 
     public void UpdatePrice(decimal newPrice)
     {
@@ -150,6 +154,7 @@ public partial class Product : ICompanyEntity
         UnitCode = unitCode;
         ProductType = data.ProductType;
         CategoryId = data.CategoryId;
+        BrandId = data.BrandId == Guid.Empty ? null : data.BrandId;
         Brand = Clean(data.Brand);
         // A service does not cross customs, so it carries no tariff code.
         Gtip = data.ProductType == ProductType.Service ? null : gtip;

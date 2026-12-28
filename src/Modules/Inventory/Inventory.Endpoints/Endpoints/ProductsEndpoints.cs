@@ -10,11 +10,13 @@ using Inventory.Application.Features.ProductImages.Queries.DownloadProductImage;
 using Inventory.Application.Features.ProductImages.Queries.ListProductImages;
 using Inventory.Application.Features.Products.Commands.CreateProduct;
 using Inventory.Application.Features.Products.Commands.UpdateProduct;
+using Inventory.Application.Features.Products.Queries.GetNextProductCode;
 using Inventory.Application.Features.Products.Queries.GetProductById;
 using Inventory.Application.Features.Products.Queries.ListProducts;
 using Inventory.Application.Features.Products.Queries.LookupProducts;
 using Inventory.Application.Features.Products.Queries.ScanProduct;
 using Inventory.Application.Features.Warehouses.Queries.GetProductStocksByWarehouse;
+using Inventory.Domain.Enums;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -29,19 +31,29 @@ public class ProductsEndpoints : ICarterModule
             .RequireFeature(FeatureKeys.Inventory)
             .WithTags("Inventory - Products");
 
-        products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId, ISender sender, CancellationToken ct,
-                int page = 1, int pageSize = 20) =>
-            TypedResults.Ok(await sender.Send(new ListProductsQuery(q, isActive, trackSerial, page, pageSize, categoryId), ct)))
+        products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId,
+                ProductType? productType, string? brand, Guid? brandId, string? unitCode, string? stockState, bool? trackLot,
+                string? sortBy, ISender sender, CancellationToken ct,
+                bool sortDesc = false, int page = 1, int pageSize = 20) =>
+            TypedResults.Ok(await sender.Send(new ListProductsQuery(
+                q, isActive, trackSerial, page, pageSize, categoryId,
+                productType, brand, unitCode, stockState, trackLot, sortBy, sortDesc, brandId), ct)))
             .RequirePermission("product.read")
             .WithSummary("Ürün ve hizmetleri listele")
-            .WithDescription("Ürün/hizmet kartlarını sayfalı olarak listeler. Arama metni (`q`), aktiflik, seri takibi (`trackSerial`) ve kategori (`categoryId`) ile filtrelenebilir.");
+            .WithDescription("Ürün/hizmet kartlarını sayfalı olarak listeler. Arama metni (`q`), aktiflik, seri takibi (`trackSerial`), lot takibi (`trackLot`), kategori (`categoryId`), ürün türü (`productType`), marka (`brand` / `brandId`), birim kodu (`unitCode`) ve stok durumu (`stockState`: `instock`|`outstock`) ile filtrelenebilir; `sortBy` (`sku`, `name`, `brand`, `stockQuantity`, `salesPrice`, `purchasePrice`, `isActive`) ve `sortDesc` ile sıralanabilir.");
+
+        products.MapGet("/next-code", async (ISender sender, CancellationToken ct, string? prefix = null) =>
+            TypedResults.Ok(new NextProductCodeResponse(await sender.Send(new GetNextProductCodeQuery(prefix), ct))))
+            .RequirePermission("product.read")
+            .WithSummary("Sıradaki stok kodunu öner")
+            .WithDescription("Şirketin stok kod sayacına veya verilen öneke (`prefix`) göre kullanılabilecek bir sonraki stok kodunu (SKU) hesaplar.");
 
         // For invoice and despatch line pickers: active products only, at most 20.
-        products.MapGet("/lookup", async (string? q, ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new LookupProductsQuery(q), ct)))
+        products.MapGet("/lookup", async (string? q, Guid? priceListId, PriceDirection? direction, string? currency, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new LookupProductsQuery(q, priceListId, direction, currency), ct)))
             .RequirePermission("product.read")
             .WithSummary("Ürün seçim listesi (lookup) getir")
-            .WithDescription("Fatura ve irsaliye satır seçicileri için yalnızca aktif ürünleri (en fazla 20 kayıt) hafif biçimde döndürür.");
+            .WithDescription("Fatura ve irsaliye satır seçicileri için yalnızca aktif ürünleri (en fazla 20 kayıt) birimler, barkodlar ve opsiyonel fiyat listesi/yön/döviz filtresine göre birim bazlı adlandırılmış fiyatlarla (`prices`) döndürür.");
 
         // A scanned barcode: the product and the unit it belongs to, 404 when no active product has it.
         products.MapGet("/scan", async (string code, ISender sender, CancellationToken ct) =>
@@ -123,3 +135,5 @@ public class ProductsEndpoints : ICarterModule
             .WithDescription("Belirtilen ürün görselinin kaydını ve depolama dosyasını kaldırır.");
     }
 }
+
+public sealed record NextProductCodeResponse(string Code);

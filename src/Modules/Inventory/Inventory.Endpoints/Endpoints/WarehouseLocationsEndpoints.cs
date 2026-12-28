@@ -32,21 +32,21 @@ public class WarehouseLocationsEndpoints : ICarterModule
             Guid warehouseId, CreateWarehouseLocationRequest body, ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(
-                new CreateWarehouseLocationCommand(warehouseId, body.Code, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
+                new CreateWarehouseLocationCommand(warehouseId, body.Code, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable, body.Latitude, body.Longitude),
                 ct);
             return TypedResults.Created($"/api/warehouses/{warehouseId}/locations/{result.Id}", result);
         }).RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage")
             .WithSummary("Depoya yeni lokasyon ekle")
-            .WithDescription("Belirtilen depo içinde kod, ad, lokasyon türü, üst lokasyon ve barkod bilgileriyle yeni raf/bölge tanımlar.");
+            .WithDescription("Belirtilen depo içinde kod, ad, lokasyon türü, üst lokasyon, barkod ve opsiyonel GPS koordinatlarıyla yeni raf/bölge tanımlar.");
 
         locations.MapPut("/{locationId:guid}", async (
             Guid warehouseId, Guid locationId, UpdateWarehouseLocationRequest body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(
-                new UpdateWarehouseLocationCommand(warehouseId, locationId, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable),
+                new UpdateWarehouseLocationCommand(warehouseId, locationId, body.Name, body.Type, body.ParentLocationId, body.Barcode, body.IsPickable, body.Latitude, body.Longitude),
                 ct)))
             .RequireAnyPermission("product.update", "inventory.warehouses.manage", "inventory.locations.manage")
             .WithSummary("Depo lokasyonunu güncelle")
-            .WithDescription("Mevcut bir depo lokasyonunun ad, tür, üst lokasyon, barkod ve toplanabilirlik (`isPickable`) ayarlarını günceller.");
+            .WithDescription("Mevcut bir depo lokasyonunun ad, tür, üst lokasyon, barkod, GPS koordinatları ve toplanabilirlik (`isPickable`) ayarlarını günceller.");
 
         locations.MapPost("/{locationId:guid}/toggle-active", async (
             Guid warehouseId, Guid locationId, ToggleWarehouseLocationActiveRequest body, ISender sender, CancellationToken ct) =>
@@ -63,13 +63,17 @@ public record CreateWarehouseLocationRequest(
     LocationType Type = LocationType.Standard,
     Guid? ParentLocationId = null,
     string? Barcode = null,
-    bool IsPickable = true);
+    bool IsPickable = true,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public record UpdateWarehouseLocationRequest(
     string Name,
     LocationType Type = LocationType.Standard,
     Guid? ParentLocationId = null,
     string? Barcode = null,
-    bool IsPickable = true);
+    bool IsPickable = true,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public record ToggleWarehouseLocationActiveRequest(bool IsActive);

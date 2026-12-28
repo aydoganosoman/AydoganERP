@@ -21,7 +21,7 @@ public sealed class CreateOpeningBalanceCommandHandler(
 {
     public async Task<CustomerBalanceDto> Handle(CreateOpeningBalanceCommand request, CancellationToken cancellationToken)
     {
-        var branchId = await BranchScopeResolver.ResolveRequiredBranchAsync(
+        var branchId = await BranchScopeResolver.ResolveRequiredOrDefaultBranchAsync(
             context, user, branches, request.BranchId, cancellationToken);
         var money = MoneyAmount.Create(request.Amount, request.Currency, request.ExchangeRate);
         var entry = CustomerLedgerEntry.Create(

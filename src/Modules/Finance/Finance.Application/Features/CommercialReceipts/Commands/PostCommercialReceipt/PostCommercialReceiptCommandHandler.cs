@@ -29,7 +29,7 @@ public sealed class PostCommercialReceiptCommandHandler
             ?? throw new NotFoundException(nameof(CommercialReceipt), request.Id);
 
         await CommercialReceiptPoster.PostAsync(
-            _db, receipt, request.Payments, _time.GetUtcNow().UtcDateTime, cancellationToken);
+            _db, receipt, request.Payments, _time.GetUtcNow().UtcDateTime, cancellationToken, request.ReceiptNumber);
 
         await _db.SaveChangesAsync(cancellationToken);
         return CommercialReceiptDto.From(receipt);

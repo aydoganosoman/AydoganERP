@@ -57,6 +57,8 @@ Log.Logger = new LoggerConfiguration()
 builder.Host.UseSerilog();
 
 builder.Services.AddAydoganOpenApi();
+builder.Services.AddAydoganCors(builder.Configuration);
+builder.Services.AddAydoganCompression();
 
 // Application pipeline. Order matters: logging wraps validation, which runs before any transaction.
 builder.Services.AddRequestPipeline(
@@ -113,6 +115,8 @@ builder.Services.AddMassTransit(x =>
 {
     x.SetKebabCaseEndpointNameFormatter();
     x.AddConsumers(typeof(Identity.Infrastructure.Consumers.TenantCreatedConsumer).Assembly);
+    x.AddConsumers(typeof(Customers.Infrastructure.Consumers.CustomerBalanceSnapshotConsumer).Assembly);
+    x.AddConsumers(typeof(CompanySettings.Infrastructure.Consumers.CompanySettingsProvisioningConsumer).Assembly);
     x.AddConsumers(typeof(Inventory.Infrastructure.Consumers.StockDocumentConsumer).Assembly);
     x.AddConsumers(typeof(Finance.Infrastructure.Consumers.BranchSnapshotConsumer).Assembly);
     x.AddConsumers(typeof(TenantManagement.Infrastructure.Consumers.TenantStorageProvisioningConsumer).Assembly);
@@ -171,8 +175,10 @@ app.Services.GetRequiredService<ISecretProtector>();
 
 app.MapAydoganOpenApi();
 
-app.UseExceptionHandler();
 app.UseHttpsRedirection();
+app.UseCors(CorsAndCompressionExtensions.PolicyName);
+app.UseResponseCompression();
+app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<TenantResolutionMiddleware>();

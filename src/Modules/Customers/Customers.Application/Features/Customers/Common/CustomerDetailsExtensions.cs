@@ -17,6 +17,7 @@ public static class CustomerDetailsExtensions
     {
         customer.SetDueDays(details.SalesDueDays, details.PurchaseDueDays);
         customer.SetCategories(details.CategoryId1, details.CategoryId2, details.CategoryId3);
+        customer.SetPriceList(details.PriceListId);
     }
 
     public static void SyncChildren(this Customer customer, ICustomerDetails details, NoteAuthor author)

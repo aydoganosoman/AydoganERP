@@ -8,6 +8,8 @@ using Finance.Application.Features.CustomerLedger.Common;
 using Finance.Application.Features.CustomerLedger.Queries.ExportCustomerStatement;
 using Finance.Application.Features.CustomerLedger.Queries.GetCustomerBalances;
 using Finance.Application.Features.CustomerLedger.Queries.GetCustomerStatement;
+using Finance.Application.Features.Reports.Queries.GetCustomerProductReport;
+using Finance.Application.Features.Reports.Queries.GetCustomerProfitabilityReport;
 using Finance.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -60,11 +62,50 @@ public sealed class CustomerLedgerEndpoints : ICarterModule
                 body.Currency ?? CurrencyCodes.Default,
                 body.ExchangeRate ?? 1m,
                 body.DocumentNumber,
-                body.Description), ct)))
+                body.Description,
+                body.BranchId), ct)))
             .RequirePermission("finance.ledger.write")
             .RequireIdempotencyKey()
             .WithSummary("Cari açılış bakiyesi fişi oluştur")
-            .WithDescription("Cari hesap için devir/açılış borç veya alacak hareketi kaydeder. Mükerrer açılış kaydını önlemek için `Idempotency-Key` zorunludur.");
+            .WithDescription("Cari hesap için devir/açılış borç veya alacak hareketi kaydeder. Tüm şubeler görünümünde `branchId` verilmezse varsayılan (Merkez) şubeye işlenir. Mükerrer açılış kaydını önlemek için `Idempotency-Key` zorunludur.");
+
+        group.MapGet("/reports/products", async (
+                Guid customerId,
+                ISender sender,
+                CancellationToken ct,
+                CustomerProductReportType reportType = CustomerProductReportType.Sold,
+                DateOnly? from = null,
+                DateOnly? to = null,
+                string? currency = null,
+                Guid? warehouseId = null,
+                string? sortBy = null,
+                bool sortDesc = true,
+                int page = 1,
+                int pageSize = 20) =>
+            TypedResults.Ok(await sender.Send(
+                new GetCustomerProductReportQuery(customerId, reportType, from, to, currency, warehouseId, sortBy, sortDesc, page, pageSize),
+                ct)))
+            .RequirePermission("finance.reports.read")
+            .WithSummary("Cari ürün kırılım raporunu getir")
+            .WithDescription("Seçilen carinin satılan, alınan, alıştan iade veya satıştan iade edilen ürünlerini fatura ve faturalandırılmamış fiş satırlarını birleştirerek sayfalı raporlar.");
+
+        group.MapGet("/reports/profitability", async (
+                Guid customerId,
+                ISender sender,
+                CancellationToken ct,
+                DateOnly? from = null,
+                DateOnly? to = null,
+                string? currency = null,
+                Guid? warehouseId = null,
+                string? groupBy = null,
+                string? sortBy = null,
+                bool sortDesc = true) =>
+            TypedResults.Ok(await sender.Send(
+                new GetCustomerProfitabilityReportQuery(customerId, from, to, currency, warehouseId, groupBy, sortBy, sortDesc),
+                ct)))
+            .RequirePermission("finance.reports.read")
+            .WithSummary("Cari satış kârlılık raporunu getir")
+            .WithDescription("Seçilen cariye yapılan satış ve satış iadeleri üzerinden stok hareket birim maliyeti (yoksa ürün alış fiyatı fallback) ile COGS, brüt kâr ve marj raporunu döviz veya ürün bazında döndürür.");
     }
 }
 
@@ -75,4 +116,5 @@ public sealed record CreateOpeningBalanceRequest(
     string? Currency = CurrencyCodes.Default,
     decimal? ExchangeRate = 1m,
     string? DocumentNumber = null,
-    string? Description = null);
+    string? Description = null,
+    Guid? BranchId = null);

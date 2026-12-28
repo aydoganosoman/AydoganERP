@@ -38,7 +38,8 @@ public record CustomerDto(
     IReadOnlyList<CustomerBranchDto> Branches,
     IReadOnlyList<CustomerContactDto> Contacts,
     IReadOnlyList<CustomerNumberDto> Numbers,
-    IReadOnlyList<CustomerNoteDto> Notes)
+    IReadOnlyList<CustomerNoteDto> Notes,
+    Guid? PriceListId = null)
 {
     public static CustomerDto From(Customer c) =>
         new(
@@ -74,5 +75,6 @@ public record CustomerDto(
             c.Notes.OrderByDescending(n => n.Date)
                 .ThenByDescending(n => n.CreatedAt)
                 .Select(n => new CustomerNoteDto(n.Id, n.Date, n.Note, n.CreatedBy, n.CreatedAt))
-                .ToList());
+                .ToList(),
+            c.PriceListId);
 }

@@ -2939,6 +2939,125 @@ namespace SystemReference.Infrastructure.Data.Migrations
                         },
                         new
                         {
+                            Code = "026102",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Mahmudiye Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026103",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Mihalıççık Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026104",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Sarıcakaya Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026105",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Seyitgazi Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026107",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Alpu Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026108",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Beylikova Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026109",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "İnönü Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026110",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Günyüzü Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026111",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Han Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026112",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Mihalgazi Malmüdürlüğü"
+                        },
+                        new
+                        {
+                            Code = "026201",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Çifteler"
+                        },
+                        new
+                        {
+                            Code = "026202",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Sivrihisar"
+                        },
+                        new
+                        {
+                            Code = "026250",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Eskişehir"
+                        },
+                        new
+                        {
+                            Code = "026252",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Yunusemre"
+                        },
+                        new
+                        {
+                            Code = "026253",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "2 Eylül"
+                        },
+                        new
+                        {
+                            Code = "026254",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Battalgazi"
+                        },
+                        new
+                        {
+                            Code = "026255",
+                            CityName = "Eskişehir",
+                            CityPlateCode = "26",
+                            Name = "Taşbaşı"
+                        },
+                        new
+                        {
                             Code = "027202",
                             CityName = "Gaziantep",
                             CityPlateCode = "27",

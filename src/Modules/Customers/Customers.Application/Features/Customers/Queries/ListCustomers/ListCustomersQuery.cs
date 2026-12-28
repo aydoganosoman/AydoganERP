@@ -12,4 +12,9 @@ public record ListCustomersQuery(
     int PageSize = 20,
     string? Q = null,
     CustomerType? Type = null,
-    CustomerStatus? Status = null) : IQuery<PagedResult<CustomerSummaryDto>>, ICustomerRequest;
+    CustomerStatus? Status = null,
+    Guid? CityId = null,
+    string? BalanceStatus = null,
+    PartyType? PartyType = null,
+    string? SortBy = null,
+    bool SortDesc = false) : IQuery<PagedResult<CustomerSummaryDto>>, ICustomerRequest;

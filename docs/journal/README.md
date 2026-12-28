@@ -13,7 +13,12 @@ Bu klasör, projede gün bazlı tamamlanan fazları, mimari kararları, migratio
 | [2026-12-26 (Bölüm 2)](./2026-12-26-part2.md) | PostgreSQL Veri Sözlüğü (9 şema, 89 tablo, 1.107 sütun Türkçe `COMMENT ON` + 10 migration + danışman SQL'i) | Tamamlandı |
 | [2026-12-26 (Bölüm 3)](./2026-12-26-part3.md) | Çoklu Şube / İşyeri (`Branch`) Yönetimi — Backend (6 modül, 4 katmanlı RLS, JWT/RBAC, 6 migration, Read-Model Snapshot) | Tamamlandı |
 | [2026-12-26 (Bölüm 4)](./2026-12-26-part4.md) | Identity: Refresh Token Rotasyonu, Reuse Detection, Oturum Yönetimi ve Giriş Geçmişi (`UserLoginHistory`) + WebUI | Tamamlandı |
-| [2026-12-28](./2026-12-28.md) | SMTP E-Posta Altyapısı (`BuildingBlocks` + `MailKit`) ve Kiracı Hoş Geldin HTML E-Postası (Outbox/Inbox + AES-GCM) | Tamamlandı |
+| [2026-12-28](./2026-12-28.md) | SMTP E-Posta Altyapısı, Kiracı Hoş Geldin E-Postası, Faz 1 (8 Madde) ve CORS/Compression | Tamamlandı |
+| [2026-12-28 (Bölüm 2)](./2026-12-28-part2.md) | Arayüz Backend Gereksinimleri — Faz 2 (Depo GPS/İl-İlçe, KDV Oranları, Kod Sayaçları, 81 İl Vergi Daireleri, 3 Migration, 659 Test) | Tamamlandı |
+| [2026-12-28 (Bölüm 3)](./2026-12-28-part3.md) | Arayüz Backend Gereksinimleri — Faz 3 (Cari Bakiye Snapshot, Ana Banka Kartı, Şube–Kasa Eşleştirmesi, Ürün/Kârlılık Raporları, 3 Migration, 666 Test) | Tamamlandı |
+| [2026-12-28 (Bölüm 4)](./2026-12-28-part4.md) | Arayüz Backend Gereksinimleri — Faz 4 (Marka Kataloğu `/api/brands`, Fiyat Listeleri `/api/price-lists`, Çoklu Birim Fiyatları, `Customer.PriceListId`, 2 Migration, 670 Test) | Tamamlandı |
+| [2026-12-28 (Bölüm 5)](./2026-12-28-part5.md) | Arayüz Backend Gereksinimleri — Faz 5 (Küresel Navigasyon Modül Kataloğu, Kiracı Menü Geçersiz Kılmaları, Canlı ERP Yan Menüsü `/api/navigation/menu`, 1 Migration, 673 Test) | Tamamlandı |
+| [2026-12-29](./2026-12-29.md) | Alt Ajan Delegasyon Kuralı (`Gemini Helium`) ve Yerel E2E Test Fazları 0–4 (24/24 E2E, 673/673 Birim, 4 Üretim Düzeltmesi) | Tamamlandı |
 
 ## Ertelenen Faz 4 Maddeleri (Notlar)
 

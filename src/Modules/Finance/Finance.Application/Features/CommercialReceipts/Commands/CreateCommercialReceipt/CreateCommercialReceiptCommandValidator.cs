@@ -11,6 +11,8 @@ public sealed class CreateCommercialReceiptCommandValidator : AbstractValidator<
         RuleFor(x => x.PriceMode).IsInEnum().When(x => x.PriceMode.HasValue);
         RuleFor(x => x.ExchangeRate).GreaterThan(0m);
         RuleFor(x => x.Currency).NotEmpty().MaximumLength(3);
+        RuleFor(x => x.ReceiptNumber).MaximumLength(32);
+        RuleFor(x => x.ExternalDocumentNumber).MaximumLength(64);
         RuleFor(x => x.RoundingAmount).InclusiveBetween(-1m, 1m);
         RuleFor(x => x.ReceiptDiscountRate).InclusiveBetween(0m, 100m).When(x => x.ReceiptDiscountRate.HasValue);
         RuleFor(x => x.ReceiptDiscountAmount).GreaterThanOrEqualTo(0m).When(x => x.ReceiptDiscountAmount.HasValue);

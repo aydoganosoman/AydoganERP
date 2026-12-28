@@ -42,7 +42,8 @@ public sealed class CreateBranchCommandHandler(
                 request.AddressLine,
                 request.Phone,
                 request.Email,
-                request.ManagerName));
+                request.ManagerName,
+                request.DefaultCashAccountId));
 
         db.Branches.Add(branch);
         db.EnqueueOutboxMessage(BranchAccess.ToCreatedEvent(branch));

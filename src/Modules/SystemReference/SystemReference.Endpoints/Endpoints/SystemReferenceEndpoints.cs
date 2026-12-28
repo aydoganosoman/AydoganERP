@@ -17,6 +17,9 @@ using SystemReference.Application.Features.GibCodes.Queries.ListVatExemptionCode
 using SystemReference.Application.Features.GibCodes.Queries.ListWithholdingCodes;
 using SystemReference.Application.Features.Places.Queries.ListCities;
 using SystemReference.Application.Features.Places.Queries.ListDistrictsByCity;
+using SystemReference.Application.Features.TaxOffices.Commands.CreateTaxOffice;
+using SystemReference.Application.Features.TaxOffices.Commands.SyncTaxOffices;
+using SystemReference.Application.Features.TaxOffices.Commands.UpdateTaxOffice;
 using SystemReference.Application.Features.TaxOffices.Queries.SearchTaxOffices;
 using SystemReference.Domain.Enums;
 
@@ -30,21 +33,25 @@ public class SystemReferenceEndpoints : ICarterModule
 
         group.MapGet("/cities", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListCitiesQuery(), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("İlleri listele")
             .WithDescription("Adres ve vergi dairesi seçimlerinde kullanılan Türkiye il referans listesini döndürür.");
 
         group.MapGet("/cities/{cityId:guid}/districts", async (Guid cityId, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListDistrictsByCityQuery(cityId), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("İle göre ilçeleri listele")
             .WithDescription("Belirtilen il kimliğine (`cityId`) bağlı ilçe referans kayıtlarını döndürür.");
 
         group.MapGet("/unit-codes", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListUnitCodesQuery(), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("GİB ölçü birim kodlarını listele")
             .WithDescription("Ürün, fatura ve e-belge satırlarında kullanılan standart UN/ECE (GİB) ölçü birim kodlarını döndürür.");
 
         group.MapGet("/currencies", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListCurrenciesQuery(), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("Para birimlerini listele")
             .WithDescription("Belgelerde ve finansal hesaplarda desteklenen ISO para birimi tanımlarını döndürür.");
 
@@ -69,22 +76,61 @@ public class SystemReferenceEndpoints : ICarterModule
 
         group.MapGet("/banks", async (BankKind? kind, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListBanksQuery(kind), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("Banka referans listesini getir")
             .WithDescription("Banka hesabı ve çek/senet tanımlarında kullanılan banka referans listesini döndürür. İsteğe bağlı olarak banka türüne (`kind`) göre filtrelenebilir.");
 
         group.MapGet("/vat-exemption-codes", async (string? kind, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListVatExemptionCodesQuery(kind), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("KDV istisna kodlarını listele")
             .WithDescription("E-Fatura ve e-Arşiv satırlarında kullanılan GİB KDV istisna/muafiyet kodlarını döndürür. İsteğe bağlı olarak türe (`kind`) göre filtrelenebilir.");
 
         group.MapGet("/withholding-codes", async (ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListWithholdingCodesQuery(), ct)))
+            .AddEndpointFilter(CacheFor(1800))
             .WithSummary("Tevkifat kodlarını listele")
             .WithDescription("Tevkifatlı faturalarda kullanılan GİB KDV tevkifat kodlarını ve oranlarını döndürür.");
 
         group.MapGet("/tax-offices", async (string? q, string? cityPlateCode, Guid? cityId, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new SearchTaxOfficesQuery(q, cityPlateCode, cityId), ct)))
+            .AddEndpointFilter(CacheFor(300))
             .WithSummary("Vergi dairelerinde ara")
             .WithDescription("Türkiye vergi daireleri referans listesinde arama yapar. Ada/koda göre (`q`), plaka koduna (`cityPlateCode`) veya il kimliğine (`cityId`) göre filtrelenebilir.");
+
+        group.MapPost("/tax-offices", async (CreateTaxOfficeCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var office = await sender.Send(command, ct);
+            return TypedResults.Created($"/api/system-reference/tax-offices/{office.Code}", office);
+        })
+            .RequireSuperAdmin()
+            .WithSummary("Yeni vergi dairesi ekle")
+            .WithDescription("Sistem referans vergi daireleri kataloğuna 6 haneli GİB koduyla yeni bir vergi dairesi ekler. Yalnızca SuperAdmin erişebilir.");
+
+        group.MapPut("/tax-offices/{code}", async (string code, UpdateTaxOfficeRequest body, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new UpdateTaxOfficeCommand(code, body.Name, body.CityPlateCode, body.CityName), ct)))
+            .RequireSuperAdmin()
+            .WithSummary("Vergi dairesi bilgisini güncelle")
+            .WithDescription("Belirtilen 6 haneli koda sahip vergi dairesinin ad, il plaka kodu ve il adı bilgilerini günceller. Yalnızca SuperAdmin erişebilir.");
+
+        group.MapPost("/tax-offices/sync", async (SyncTaxOfficesCommand command, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(command, ct)))
+            .RequireSuperAdmin()
+            .WithSummary("Vergi daireleri listesini toplu senkronize et")
+            .WithDescription("Güncel GİB vergi daireleri listesini (1–1500 kayıt) tek seferde ekleyip güncelleyerek referans tablosunu senkronize eder. Yalnızca SuperAdmin erişebilir.");
     }
+
+    private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> CacheFor(int seconds) =>
+        async (context, next) =>
+        {
+            var result = await next(context);
+            if (context.HttpContext.Response.StatusCode < 400)
+            {
+                context.HttpContext.Response.Headers.CacheControl = $"private, max-age={seconds}";
+            }
+
+            return result;
+        };
 }
+
+public sealed record UpdateTaxOfficeRequest(string Name, string CityPlateCode, string? CityName = null);

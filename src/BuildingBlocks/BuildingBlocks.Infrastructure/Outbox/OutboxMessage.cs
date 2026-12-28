@@ -23,11 +23,12 @@ public class OutboxMessage
 
     public static OutboxMessage Create<TEvent>(TEvent integrationEvent) where TEvent : class
     {
+        var runtimeType = integrationEvent.GetType();
         return new OutboxMessage
         {
             Id = Guid.NewGuid(),
-            EventType = typeof(TEvent).AssemblyQualifiedName!,
-            Payload = JsonSerializer.Serialize(integrationEvent),
+            EventType = runtimeType.AssemblyQualifiedName!,
+            Payload = JsonSerializer.Serialize(integrationEvent, runtimeType),
             OccurredOn = DateTime.UtcNow
         };
     }

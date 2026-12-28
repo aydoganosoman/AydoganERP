@@ -63,5 +63,31 @@ internal static class CompanySettingsDatabaseComments
             entity.Property(e => e.LogoFileName).HasComment("Yüklenen logo dosyasının orijinal adı.");
             entity.Property(e => e.LogoContentType).HasComment("Yüklenen logo dosyasının MIME tipi (örn. image/png).");
         });
+
+        modelBuilder.CommentTable<CompanyVatRate>(
+            "Şirket bazında yönetilebilir KDV oranları tablosu (yeni şirkette %0, %1, %10, %20 otomatik tanımlanır)."
+        );
+        modelBuilder.Entity<CompanyVatRate>(entity =>
+        {
+            entity.Property(e => e.Code).HasComment("Şirket içinde benzersiz KDV tanım kodu (örn. KDV0, KDV1, KDV10, KDV20).");
+            entity.Property(e => e.Name).HasComment("KDV oranı görünen adı (örn. %20 KDV).");
+            entity.Property(e => e.Rate).HasComment("KDV yüzdesi (0..100).");
+            entity.Property(e => e.OkcDepartmentNo).HasComment("Opsiyonel ÖKC/yazarkasa departman numarası (1..99).");
+            entity.Property(e => e.IsDefault).HasComment("Yeni kart ve satırlarda varsayılan KDV oranı olup olmadığı.");
+            entity.Property(e => e.IsActive).HasComment("KDV oranının aktif/seçilebilir olup olmadığı.");
+            entity.Property(e => e.SortOrder).HasComment("Listeleme sıralama numarası.");
+        });
+
+        modelBuilder.CommentTable<CodeCounter>(
+            "Stok (SKU) ve cari kart kodları için şirket bazlı atomik sıra numarası sayaç ayarları."
+        );
+        modelBuilder.Entity<CodeCounter>(entity =>
+        {
+            entity.Property(e => e.CounterType).HasComment("Sayaç türü (0: Stok/Ürün / Product, 1: Cari / Customer).");
+            entity.Property(e => e.Prefix).HasComment("Kod ön eki (örn. STK-, CRI-).");
+            entity.Property(e => e.DigitLength).HasComment("Sayısal bölümün sıfır dolgulu hane uzunluğu (1..12).");
+            entity.Property(e => e.LastNumber).HasComment("Son kullanılan veya başlangıç öncesi son sıra numarası.");
+            entity.Property(e => e.AutoGenerate).HasComment("Yeni kayıtlarda kod boş bırakıldığında otomatik üretilip üretilmeyeceği.");
+        });
     }
 }

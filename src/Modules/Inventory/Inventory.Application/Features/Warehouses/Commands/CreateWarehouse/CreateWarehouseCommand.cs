@@ -20,9 +20,14 @@ public record CreateWarehouseCommand(
     bool IsDefault = false,
     bool UseLocations = false,
     bool? AllowNegativeStock = null,
-    Guid? BranchId = null)
+    Guid? BranchId = null,
+    Guid? CityId = null,
+    Guid? DistrictId = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null)
     : ICommand<WarehouseDto>, IInventoryRequest
 {
     public WarehouseData ToData() =>
-        new(Name, Type, Description, City, District, AddressLine, PostalCode, ManagerName, Phone, UseLocations, AllowNegativeStock);
+        new(Name, Type, Description, City, District, AddressLine, PostalCode, ManagerName, Phone,
+            UseLocations, AllowNegativeStock, CityId, DistrictId, Latitude, Longitude);
 }

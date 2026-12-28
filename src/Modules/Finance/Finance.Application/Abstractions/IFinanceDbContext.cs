@@ -14,6 +14,7 @@ public interface IFinanceDbContext
     DbSet<Driver> Drivers { get; }
     DbSet<Vehicle> Vehicles { get; }
     DbSet<SupplierProduct> SupplierProducts { get; }
+    DbSet<CompanyBank> CompanyBanks { get; }
     DbSet<FinancialAccount> FinancialAccounts { get; }
     DbSet<CustomerLedgerEntry> CustomerLedgerEntries { get; }
     DbSet<CustomerBalance> CustomerBalances { get; }

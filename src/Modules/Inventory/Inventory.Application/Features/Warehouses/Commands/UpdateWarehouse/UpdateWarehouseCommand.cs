@@ -18,9 +18,14 @@ public record UpdateWarehouseCommand(
     string? ManagerName = null,
     string? Phone = null,
     bool UseLocations = false,
-    bool? AllowNegativeStock = null)
+    bool? AllowNegativeStock = null,
+    Guid? CityId = null,
+    Guid? DistrictId = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null)
     : ICommand<WarehouseDto>, IInventoryRequest
 {
     public WarehouseData ToData() =>
-        new(Name, Type, Description, City, District, AddressLine, PostalCode, ManagerName, Phone, UseLocations, AllowNegativeStock);
+        new(Name, Type, Description, City, District, AddressLine, PostalCode, ManagerName, Phone,
+            UseLocations, AllowNegativeStock, CityId, DistrictId, Latitude, Longitude);
 }

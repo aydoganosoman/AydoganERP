@@ -30,11 +30,18 @@ public class CustomersEndpoints : ICarterModule
                 int pageSize = 20,
                 string? q = null,
                 CustomerType? type = null,
-                CustomerStatus? status = null) =>
-                TypedResults.Ok(await sender.Send(new ListCustomersQuery(page, pageSize, q, type, status), cancellationToken)))
+                CustomerStatus? status = null,
+                Guid? cityId = null,
+                string? balanceStatus = null,
+                PartyType? partyType = null,
+                string? sortBy = null,
+                bool sortDesc = false) =>
+                TypedResults.Ok(await sender.Send(
+                    new ListCustomersQuery(page, pageSize, q, type, status, cityId, balanceStatus, partyType, sortBy, sortDesc),
+                    cancellationToken)))
             .RequirePermission("customer.read")
             .WithSummary("Cari kartları listele")
-            .WithDescription("Müşteri, tedarikçi veya her iki türdeki cari kartları sayfalı olarak listeler. Arama metni (`q`), cari türü (`type`) ve durum (`status`) ile filtrelenebilir.");
+            .WithDescription("Müşteri, tedarikçi veya her iki türdeki cari kartları borç/alacak/bakiye özetleriyle sayfalı listeler. Arama (`q`), tür (`type`), durum (`status`), il (`cityId`), bakiye durumu (`balanceStatus`: `debit`|`credit`|`zero`) ve kişi/kurum türü (`partyType`) ile filtrelenebilir; `sortBy` (`code`, `customerName`, `cityName`, `debitTotal`, `creditTotal`, `balance`, `status`) ve `sortDesc` ile sıralanabilir.");
 
         group.MapGet("/lookup", async (
                 ISender sender,
@@ -60,11 +67,11 @@ public class CustomersEndpoints : ICarterModule
         group.MapGet("/next-code", async (
                 ISender sender,
                 CancellationToken cancellationToken,
-                string prefix = "CRI") =>
+                string? prefix = null) =>
                 TypedResults.Ok(new NextCustomerCodeResponse(await sender.Send(new GetNextCustomerCodeQuery(prefix), cancellationToken))))
             .RequirePermission("customer.read")
             .WithSummary("Sıradaki cari kodunu öner")
-            .WithDescription("Belirtilen öneke (`prefix`, varsayılan: `CRI`) göre kullanılabilecek bir sonraki cari kodunu hesaplar. Yeni cari kart oluşturma ekranında otomatik kod önerisi için kullanılır.");
+            .WithDescription("Şirketin cari kod sayacına veya verilen öneke (`prefix`) göre kullanılabilecek bir sonraki cari kodunu hesaplar. Yeni cari kart oluşturma ekranında otomatik kod önerisi için kullanılır.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await sender.Send(new GetCustomerByIdQuery(id), cancellationToken)))

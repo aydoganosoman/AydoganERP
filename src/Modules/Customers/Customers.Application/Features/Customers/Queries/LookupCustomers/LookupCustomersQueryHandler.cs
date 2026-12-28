@@ -92,7 +92,8 @@ public class LookupCustomersQueryHandler : IQueryHandler<LookupCustomersQuery, I
                         Name(b.Address.DistrictId),
                         b.Contact.Email,
                         b.Contact.Phone))
-                    .ToList()))
+                    .ToList(),
+                c.PriceListId))
             .ToList();
     }
 }

@@ -15,18 +15,24 @@ public record StockMovementDto(
     DateTime MovedAt,
     string? UnitCode = null,
     decimal? UnitQuantity = null,
-    Guid? WarehouseId = null,
+    [property: ApiField(Filterable = true)] Guid? WarehouseId = null,
     Guid? CounterWarehouseId = null,
     Guid? VoucherId = null,
     decimal? UnitCost = null,
     string? ReasonCode = null,
     decimal? BalanceAfter = null,
-    Guid? LocationId = null,
+    [property: ApiField(Filterable = true)] Guid? LocationId = null,
     Guid? LotId = null,
     string? SerialNumber = null,
     [property: ApiField(Filterable = true)] Guid? BranchId = null,
     [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
-    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null)
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null,
+    string? WarehouseCode = null,
+    string? WarehouseName = null,
+    string? CounterWarehouseCode = null,
+    string? CounterWarehouseName = null,
+    string? LocationCode = null,
+    string? LocationName = null)
 {
     public static StockMovementDto From(StockMovement sm) =>
         new(sm.Id, sm.ProductId, sm.Quantity, sm.MovementType,

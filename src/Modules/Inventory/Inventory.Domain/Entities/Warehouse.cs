@@ -17,7 +17,11 @@ public sealed record WarehouseData(
     string? ManagerName = null,
     string? Phone = null,
     bool UseLocations = false,
-    bool? AllowNegativeStock = null);
+    bool? AllowNegativeStock = null,
+    Guid? CityId = null,
+    Guid? DistrictId = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public partial class Warehouse : IBranchEntity
 {
@@ -34,6 +38,10 @@ public partial class Warehouse : IBranchEntity
     public string? Description { get; private set; }
     public string? City { get; private set; }
     public string? District { get; private set; }
+    public Guid? CityId { get; private set; }
+    public Guid? DistrictId { get; private set; }
+    public decimal? Latitude { get; private set; }
+    public decimal? Longitude { get; private set; }
     public string? AddressLine { get; private set; }
     public string? PostalCode { get; private set; }
     public string? ManagerName { get; private set; }
@@ -107,12 +115,19 @@ public partial class Warehouse : IBranchEntity
         Guard.Against(string.IsNullOrWhiteSpace(data.Name), "Depo adı boş olamaz.");
         Guard.Against(data.Name.Trim().Length > 150, "Depo adı en fazla 150 karakter olabilir.");
         Guard.Against(!Enum.IsDefined(data.Type), "Depo türü geçersiz.");
+        Guard.Against(data.Latitude.HasValue != data.Longitude.HasValue, "Enlem ve boylam birlikte girilmelidir.");
+        Guard.Against(data.Latitude is < -90m or > 90m, "Enlem -90 ile 90 arasında olmalıdır.");
+        Guard.Against(data.Longitude is < -180m or > 180m, "Boylam -180 ile 180 arasında olmalıdır.");
 
         Name = data.Name.Trim();
         Type = data.Type;
         Description = Clean(data.Description);
         City = Clean(data.City);
         District = Clean(data.District);
+        CityId = data.CityId;
+        DistrictId = data.DistrictId;
+        Latitude = data.Latitude.HasValue ? Math.Round(data.Latitude.Value, 6, MidpointRounding.AwayFromZero) : null;
+        Longitude = data.Longitude.HasValue ? Math.Round(data.Longitude.Value, 6, MidpointRounding.AwayFromZero) : null;
         AddressLine = Clean(data.AddressLine);
         PostalCode = Clean(data.PostalCode);
         ManagerName = Clean(data.ManagerName);

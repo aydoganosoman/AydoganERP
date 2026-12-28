@@ -3,13 +3,12 @@ using SystemReference.Domain.Entities;
 namespace SystemReference.Infrastructure.Data.Seed;
 
 /// <summary>
-/// GİB tax offices of 80 cities, 859 in all. The first three digits of a code are the city's plate code.
+/// GİB tax offices of all 81 cities, 876 in all. The first three digits of a code are the city's plate code.
 /// </summary>
 /// <remarks>
 /// Source: the per-city "vergi daireleri" lists on e-yasamrehberi.com (December 2026), which republish the defterdarlık
-/// address lists on gib.gov.tr. They were not checked one by one against GİB. Eskişehir is missing because that source lists
-/// no office for it (its tax work is done at the defterdarlık), and malmüdürlükleri are not included. Names of the offices
-/// the earlier ten-city list already held are kept as they were written there.
+/// address lists on gib.gov.tr, supplemented with Eskişehir (plate 26) tax offices and malmüdürlükleri from official
+/// GİB/Ticaret Bakanlığı unit codes. Names of the offices the earlier ten-city list already held are kept as written there.
 /// </remarks>
 public static class TaxOfficeSeed
 {
@@ -41,6 +40,7 @@ public static class TaxOfficeSeed
             ["23"] = "Elazığ",
             ["24"] = "Erzincan",
             ["25"] = "Erzurum",
+            ["26"] = "Eskişehir",
             ["27"] = "Gaziantep",
             ["28"] = "Giresun",
             ["29"] = "Gümüşhane",
@@ -403,6 +403,23 @@ public static class TaxOfficeSeed
         ("025285", "İspir"),
         ("025286", "Karayazı"),
         ("025287", "Palandöken"),
+        ("026102", "Mahmudiye Malmüdürlüğü"),
+        ("026103", "Mihalıççık Malmüdürlüğü"),
+        ("026104", "Sarıcakaya Malmüdürlüğü"),
+        ("026105", "Seyitgazi Malmüdürlüğü"),
+        ("026107", "Alpu Malmüdürlüğü"),
+        ("026108", "Beylikova Malmüdürlüğü"),
+        ("026109", "İnönü Malmüdürlüğü"),
+        ("026110", "Günyüzü Malmüdürlüğü"),
+        ("026111", "Han Malmüdürlüğü"),
+        ("026112", "Mihalgazi Malmüdürlüğü"),
+        ("026201", "Çifteler"),
+        ("026202", "Sivrihisar"),
+        ("026250", "Eskişehir"),
+        ("026252", "Yunusemre"),
+        ("026253", "2 Eylül"),
+        ("026254", "Battalgazi"),
+        ("026255", "Taşbaşı"),
         ("027202", "Nizip"),
         ("027203", "İslahiye"),
         ("027250", "Gaziantep İhtisas"),

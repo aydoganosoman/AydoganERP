@@ -38,7 +38,11 @@ public class ListWarehousesQueryHandler(IInventoryDbContext db)
                 w.IsActive, w.CreatedAt, w.UpdatedAt,
                 w.BranchId,
                 branch != null ? branch.Code : null,
-                branch != null ? branch.Name : null))
+                branch != null ? branch.Name : null,
+                w.CityId,
+                w.DistrictId,
+                w.Latitude,
+                w.Longitude))
             .ToListAsync(cancellationToken);
     }
 }

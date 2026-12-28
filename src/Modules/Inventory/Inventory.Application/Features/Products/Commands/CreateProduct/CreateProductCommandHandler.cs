@@ -1,5 +1,8 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
+using CompanySettings.Contracts;
+using CompanySettings.Contracts.Enums;
+using FluentValidation.Results;
 using Inventory.Application.Abstractions;
 using Inventory.Application.Common.Helpers;
 using Inventory.Application.Features.Products.Dtos;
@@ -7,10 +10,14 @@ using Inventory.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SystemReference.Contracts;
 using Inventory.Domain.Enums;
+using ValidationException = BuildingBlocks.Application.Common.Exceptions.ValidationException;
 
 namespace Inventory.Application.Features.Products.Commands.CreateProduct;
 
-public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirectory taxCodes)
+public class CreateProductCommandHandler(
+    IInventoryDbContext db,
+    ITaxCodeDirectory taxCodes,
+    ICodeCounterService? codeCounters = null)
     : ICommandHandler<CreateProductCommand, ProductDto>
 {
     public async Task<ProductDto> Handle(CreateProductCommand request, CancellationToken cancellationToken)
@@ -18,8 +25,28 @@ public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
         var problem = await taxCodes.FindProblemAsync([request.VatExemptionCode], [request.WithholdingCode], cancellationToken);
         Guard.Against(problem is not null, problem!);
 
-        var product = new Product(Guid.NewGuid(), request.Sku, request.ToData(), request.StockQuantity);
+        var sku = await ResolveSkuAsync(request.Sku, cancellationToken);
+        var data = request.ToData();
+        if (request.BrandId is { } brandId && brandId != Guid.Empty)
+        {
+            var brand = await db.Brands.AsNoTracking().FirstOrDefaultAsync(b => b.Id == brandId, cancellationToken);
+            Guard.Against(brand is null, "Seçilen marka bulunamadı.");
+            if (string.IsNullOrWhiteSpace(data.Brand))
+            {
+                data = data with { Brand = brand!.Name };
+            }
+        }
+
+        var product = new Product(Guid.NewGuid(), sku, data, request.StockQuantity);
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
+        if (request.Prices is not null)
+        {
+            var plIds = request.Prices.Where(p => p.PriceListId.HasValue).Select(p => p.PriceListId!.Value).Distinct().ToList();
+            var priceLists = plIds.Count == 0
+                ? new Dictionary<Guid, PriceList>()
+                : await db.PriceLists.AsNoTracking().Where(pl => plIds.Contains(pl.Id)).ToDictionaryAsync(pl => pl.Id, cancellationToken);
+            product.ReplacePrices(request.Prices, priceLists);
+        }
 
         Guard.Against(product.ProductType == ProductType.Service && product.StockQuantity != 0, "Hizmet kartında başlangıç stoğu olmaz.");
 
@@ -46,6 +73,40 @@ public class CreateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
         await db.SaveChangesAsync(cancellationToken);
 
         return ProductDto.From(product);
+    }
+
+    private async Task<string> ResolveSkuAsync(string? requestedSku, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(requestedSku))
+        {
+            if (codeCounters is null || db.CurrentDbTransaction is not { } tx)
+            {
+                throw new ValidationException([new ValidationFailure("Sku", "Stok kodu boş olamaz.")]);
+            }
+
+            var config = await codeCounters.GetConfigAsync(CodeCounterType.Product, tx, cancellationToken);
+            if (!config.AutoGenerate)
+            {
+                throw new ValidationException([new ValidationFailure("Sku", "Otomatik stok kodu üretimi kapalı; stok kodu girilmelidir.")]);
+            }
+
+            string candidate;
+            do
+            {
+                candidate = await codeCounters.AllocateNextCodeAsync(CodeCounterType.Product, tx, cancellationToken);
+            }
+            while (await db.Products.AsNoTracking().AnyAsync(p => p.Sku == candidate, cancellationToken));
+
+            return candidate;
+        }
+
+        var normalized = requestedSku.Trim().ToUpperInvariant();
+        if (codeCounters is not null && db.CurrentDbTransaction is { } syncTx)
+        {
+            await codeCounters.SyncLastNumberIfHigherAsync(CodeCounterType.Product, normalized, syncTx, cancellationToken);
+        }
+
+        return normalized;
     }
 
     // A serial-tracked card opens with one serial for every unit it has, so its stock and its serials start equal.

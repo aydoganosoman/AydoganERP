@@ -30,6 +30,9 @@ public class Customer : ICompanyEntity
     public Guid? CategoryId2 { get; private set; }
     public Guid? CategoryId3 { get; private set; }
 
+    /// <summary>Optional default price list id owned by Inventory; no foreign key across modules.</summary>
+    public Guid? PriceListId { get; private set; }
+
     public const int MaxDueDays = 365;
 
     public List<CustomerBankAccount> BankAccounts { get; private set; } = new();
@@ -110,6 +113,8 @@ public class Customer : ICompanyEntity
         CategoryId2 = categoryId2 == Guid.Empty ? null : categoryId2;
         CategoryId3 = categoryId3 == Guid.Empty ? null : categoryId3;
     }
+
+    public void SetPriceList(Guid? priceListId) => PriceListId = priceListId == Guid.Empty ? null : priceListId;
 
     /// <summary>
     /// Makes the mailbox aliases match the given list. An alias may appear once per document kind,

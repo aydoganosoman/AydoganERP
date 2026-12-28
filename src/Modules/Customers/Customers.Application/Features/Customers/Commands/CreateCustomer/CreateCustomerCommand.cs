@@ -8,7 +8,7 @@ using Customers.Domain.Enums;
 namespace Customers.Application.Features.Customers.Commands.CreateCustomer;
 
 public record CreateCustomerCommand(
-    string Code,
+    string? Code,
     string CustomerName,
     string? Name,
     string? SurName,
@@ -39,4 +39,5 @@ public record CreateCustomerCommand(
     IReadOnlyList<BranchItem>? Branches = null,
     IReadOnlyList<ContactItem>? Contacts = null,
     IReadOnlyList<NumberItem>? Numbers = null,
-    IReadOnlyList<NoteItem>? Notes = null) : ICommand<CustomerDto>, ICustomerRequest, ICustomerDetails;
+    IReadOnlyList<NoteItem>? Notes = null,
+    Guid? PriceListId = null) : ICommand<CustomerDto>, ICustomerRequest, ICustomerDetails;

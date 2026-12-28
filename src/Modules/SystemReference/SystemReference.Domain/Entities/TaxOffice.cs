@@ -28,4 +28,16 @@ public class TaxOffice
         CityPlateCode = cityPlateCode.Trim();
         CityName = cityName.Trim();
     }
+
+    public void Update(string name, string cityPlateCode, string cityName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name cannot be empty.", nameof(name));
+        if (string.IsNullOrWhiteSpace(cityPlateCode))
+            throw new ArgumentException("City plate code cannot be empty.", nameof(cityPlateCode));
+
+        Name = name.Trim();
+        CityPlateCode = cityPlateCode.Trim();
+        CityName = cityName.Trim();
+    }
 }

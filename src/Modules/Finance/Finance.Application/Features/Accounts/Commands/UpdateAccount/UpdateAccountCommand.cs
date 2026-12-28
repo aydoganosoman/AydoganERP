@@ -15,4 +15,6 @@ public sealed record UpdateAccountCommand(
     int? TerminalSlotIndex = null,
     Guid? SettlementAccountId = null,
     decimal? CommissionRate = null,
-    int? SettlementDays = null) : ICommand<FinancialAccountDto>, IFinanceRequest;
+    int? SettlementDays = null,
+    Guid? BranchId = null,
+    Guid? BankProfileId = null) : ICommand<FinancialAccountDto>, IFinanceRequest;

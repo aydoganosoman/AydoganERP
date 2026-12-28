@@ -7,6 +7,7 @@ using Finance.Application.Features.CheckNotes.Commands.BounceCheckNote;
 using Finance.Application.Features.CheckNotes.Commands.CancelCheckNote;
 using Finance.Application.Features.CheckNotes.Commands.CollectCheckNote;
 using Finance.Application.Features.CheckNotes.Commands.CreateCheckNote;
+using Finance.Application.Features.CheckNotes.Commands.CreateCheckNotesBatch;
 using Finance.Application.Features.CheckNotes.Commands.DepositCheckNote;
 using Finance.Application.Features.CheckNotes.Commands.EndorseCheckNote;
 using Finance.Application.Features.CheckNotes.Commands.PayCheckNote;
@@ -42,13 +43,15 @@ public sealed class CheckNotesEndpoints : ICarterModule
                 string? q = null,
                 int page = 1,
                 int pageSize = 20,
-                Guid? branchId = null) =>
+                Guid? branchId = null,
+                string? bankCode = null,
+                Guid? bankAccountId = null) =>
             TypedResults.Ok(await sender.Send(
-                new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize, branchId),
+                new ListCheckNotesQuery(kind, direction, status, customerId, currency, dueFrom, dueTo, q, page, pageSize, branchId, bankCode, bankAccountId),
                 ct)))
             .RequirePermission("finance.checks.read")
             .WithSummary("Çek ve senetleri listele")
-            .WithDescription("Alınan/verilen çek ve senetleri sayfalı olarak listeler. Belge türü, yön, durum, cari, para birimi, vade aralığı (`dueFrom`/`dueTo`) ve arama metni ile filtrelenebilir.");
+            .WithDescription("Alınan/verilen çek ve senetleri sayfalı olarak listeler. Belge türü, yön, durum, cari, para birimi, banka kodu (`bankCode`), tahsil/banka hesabı (`bankAccountId`), şube (`branchId`), vade aralığı (`dueFrom`/`dueTo`) ve arama metni ile filtrelenebilir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetCheckNoteByIdQuery(id), ct)))
@@ -65,6 +68,16 @@ public sealed class CheckNotesEndpoints : ICarterModule
             .RequireIdempotencyKey()
             .WithSummary("Yeni çek veya senet kaydet")
             .WithDescription("Portföye alınan veya cariye verilen yeni bir çek/senet kaydı oluşturur. `Idempotency-Key` zorunludur.");
+
+        group.MapPost("/batch", async (CreateCheckNotesBatchCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var notes = await sender.Send(command, ct);
+            return TypedResults.Created("/api/finance/checks", notes);
+        })
+            .RequirePermission("finance.checks.manage")
+            .RequireIdempotencyKey()
+            .WithSummary("Seri (çoklu) çek veya senet kaydet")
+            .WithDescription("Ortak cari, banka ve döviz bilgileriyle 2 ila 60 adet ardışık çek veya senedi tek bir veritabanı transaction'ı içinde atomik olarak oluşturur. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/deposit", async (
                 Guid id,

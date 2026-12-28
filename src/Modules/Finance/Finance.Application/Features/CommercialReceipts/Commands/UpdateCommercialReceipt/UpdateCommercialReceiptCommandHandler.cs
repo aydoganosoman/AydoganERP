@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
 using Finance.Application.Abstractions;
 using Finance.Application.Common.Helpers;
 using Finance.Application.Features.Classification.Common;
@@ -58,7 +59,15 @@ public sealed class UpdateCommercialReceiptCommandHandler
             RoundingAmount: request.RoundingAmount,
             IssueTime: request.IssueTime,
             WarehouseId: request.WarehouseId,
-            ReferenceReceiptId: request.ReferenceReceiptId));
+            ReferenceReceiptId: request.ReferenceReceiptId,
+            ReceiptNumber: request.ReceiptNumber));
+
+        if (receipt.ReceiptNumber is not null)
+        {
+            var duplicate = await _db.CommercialReceipts.AsNoTracking()
+                .AnyAsync(r => r.Id != receipt.Id && r.ReceiptNumber == receipt.ReceiptNumber, cancellationToken);
+            Guard.Against(duplicate, $"'{receipt.ReceiptNumber}' numaralı fiş zaten mevcut.");
+        }
 
         if (request.Lines is not null)
         {

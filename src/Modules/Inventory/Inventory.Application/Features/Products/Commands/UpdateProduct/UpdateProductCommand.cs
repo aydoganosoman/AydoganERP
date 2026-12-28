@@ -31,7 +31,9 @@ public record UpdateProductCommand(
     bool TrackSerial = false,
     bool TrackLot = false,
     IReadOnlyList<ProductUnitInput>? Units = null,
-    IReadOnlyList<ProductBarcodeInput>? Barcodes = null
+    IReadOnlyList<ProductBarcodeInput>? Barcodes = null,
+    Guid? BrandId = null,
+    IReadOnlyList<ProductPriceInput>? Prices = null
 ) : ICommand<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -53,6 +55,7 @@ public record UpdateProductCommand(
             ProductType,
             CategoryId,
             TrackSerial,
-            TrackLot
+            TrackLot,
+            BrandId
         );
 }

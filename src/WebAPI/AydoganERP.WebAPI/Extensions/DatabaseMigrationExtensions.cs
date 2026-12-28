@@ -53,7 +53,8 @@ public static partial class DatabaseMigrationExtensions
         {
             var services = scope.ServiceProvider;
 
-            Migrate<MasterDbContext>(services, masterMigrationsConnection);
+            var masterDb = Migrate<MasterDbContext>(services, masterMigrationsConnection);
+            await NavigationCatalogSeeder.SeedIfEmptyAsync(masterDb);
 
             var identityDb = Migrate<IdentityDbContext>(services, masterMigrationsConnection);
             PermissionSeeder.Seed(identityDb);
@@ -76,6 +77,8 @@ public static partial class DatabaseMigrationExtensions
         }
 
         await BranchSnapshotBackfill.RunAsync(masterMigrationsConnection, appMigrationsConnection);
+        await CompanySettingsBackfill.RunAsync(masterMigrationsConnection, appMigrationsConnection);
+        await CustomerBalanceSnapshotBackfill.RunAsync(appMigrationsConnection);
 
         if (ShouldGrantRuntimeRole(masterMigrationsConnection, masterRuntimeConnection, out var masterRuntimeRole))
         {

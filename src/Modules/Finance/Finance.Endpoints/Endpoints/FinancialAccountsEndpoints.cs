@@ -5,6 +5,7 @@ using BuildingBlocks.Infrastructure.Security;
 using Carter;
 using Finance.Application.Features.Accounts.Commands.CreateAccount;
 using Finance.Application.Features.Accounts.Commands.SetAccountActive;
+using Finance.Application.Features.Accounts.Commands.SetDefaultAccount;
 using Finance.Application.Features.Accounts.Commands.UpdateAccount;
 using Finance.Application.Features.Accounts.Queries.GetAccountById;
 using Finance.Application.Features.Accounts.Queries.ListAccounts;
@@ -27,11 +28,12 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             .WithTags("Finance - Financial Accounts");
 
         group.MapGet("/", async (FinancialAccountType? accountType, string? currency, bool? isActive, string? q,
-                Guid? branchId, ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q, branchId), ct)))
+                Guid? branchId, bool? isDefault, string? sortBy, ISender sender, CancellationToken ct,
+                bool sortDesc = false) =>
+            TypedResults.Ok(await sender.Send(new ListAccountsQuery(accountType, currency, isActive, q, branchId, isDefault, sortBy, sortDesc), ct)))
             .RequirePermission("finance.accounts.read")
             .WithSummary("Kasa ve banka hesaplarını listele")
-            .WithDescription("Finansal hesapları (kasa, banka, POS vb.) güncel bakiyeleriyle listeler. Hesap türü (`accountType`), para birimi, aktiflik ve arama metni (`q`) ile filtrelenebilir.");
+            .WithDescription("Finansal hesapları (kasa, banka, POS, çek/senet vb.) güncel bakiyeleri, şube ve varsayılanlık bilgileriyle listeler. Hesap türü (`accountType`), para birimi, aktiflik, varsayılanlık (`isDefault`), şube (`branchId`) ve arama (`q`) ile filtrelenebilir; `sortBy` (`branchName`, `isDefault`, `name`, `currentBalance`) ve `sortDesc` ile sıralanabilir.");
 
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new GetAccountByIdQuery(id), ct)))
@@ -53,7 +55,14 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.accounts.manage")
             .WithSummary("Finansal hesabı güncelle")
-            .WithDescription("Belirtilen kasa, banka veya POS hesabının ad, IBAN ve açıklama gibi üst verilerini günceller.");
+            .WithDescription("Belirtilen kasa, banka veya POS hesabının ad, şube (`branchId`), banka profili (`bankProfileId`), IBAN bağlantısı ve açıklama gibi üst verilerini günceller.");
+
+        group.MapPost("/{id:guid}/set-default", async (Guid id, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new SetDefaultAccountCommand(id), ct)))
+            .RequirePermission("finance.accounts.manage")
+            .RequireIdempotencyKey()
+            .WithSummary("Hesabı şube varsayılanı yap")
+            .WithDescription("Belirtilen finansal hesabı kendi şubesi, hesap türü ve para birimi için varsayılan hesap olarak işaretler; önceki varsayılanı otomatik kaldırır. `Idempotency-Key` zorunludur.");
 
         group.MapPatch("/{id:guid}/active", async (Guid id, SetAccountActiveRequest body, ISender sender, CancellationToken ct) =>
         {

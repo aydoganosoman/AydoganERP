@@ -5,6 +5,7 @@ using Finance.Application.Features.Transactions.Common;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 using Finance.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Application.Features.CommercialReceipts.Common;
 
@@ -19,7 +20,8 @@ public static class CommercialReceiptPoster
         CommercialReceipt receipt,
         IReadOnlyList<CommercialReceiptPaymentInput>? payments,
         DateTime postedAtUtc,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? overrideReceiptNumber = null)
     {
         var paymentList = payments ?? [];
         var paymentTotal = MoneyAmount.Round2(paymentList.Sum(p => p.Amount));
@@ -32,9 +34,24 @@ public static class CommercialReceiptPoster
             paymentTotal > receipt.PayableTotal,
             $"Toplam ödeme tutarı ({paymentTotal}) fiş toplamını ({receipt.PayableTotal}) aşamaz.");
 
-        var year = TurkeyTime.FromUtc(receipt.ReceiptDate).Year;
-        var prefix = CommercialReceiptPrefixes.For(receipt.ReceiptType, receipt.Channel);
-        var receiptNumber = await db.NextReceiptNumberAsync(prefix, year, cancellationToken);
+        var manualNumber = !string.IsNullOrWhiteSpace(overrideReceiptNumber)
+            ? overrideReceiptNumber.Trim().ToUpperInvariant()
+            : (!string.IsNullOrWhiteSpace(receipt.ReceiptNumber) ? receipt.ReceiptNumber.Trim().ToUpperInvariant() : null);
+
+        string receiptNumber;
+        if (manualNumber is not null)
+        {
+            var duplicate = await db.CommercialReceipts.AsNoTracking()
+                .AnyAsync(r => r.Id != receipt.Id && r.ReceiptNumber == manualNumber, cancellationToken);
+            Guard.Against(duplicate, $"'{manualNumber}' numaralı fiş zaten mevcut.");
+            receiptNumber = manualNumber;
+        }
+        else
+        {
+            var year = TurkeyTime.FromUtc(receipt.ReceiptDate).Year;
+            var prefix = CommercialReceiptPrefixes.For(receipt.ReceiptType, receipt.Channel);
+            receiptNumber = await db.NextReceiptNumberAsync(prefix, year, cancellationToken);
+        }
 
         receipt.Post(receiptNumber, postedAtUtc);
         await CustomerLedgerPoster.PostCommercialReceiptPostedAsync(db, receipt, cancellationToken);

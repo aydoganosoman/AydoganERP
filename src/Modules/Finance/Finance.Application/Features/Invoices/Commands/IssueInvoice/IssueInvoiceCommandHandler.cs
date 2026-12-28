@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Common.Exceptions;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
 using Finance.Application.Features.Allocations.Common;
@@ -39,12 +40,36 @@ public class IssueInvoiceCommandHandler : ICommandHandler<IssueInvoiceCommand, I
             throw new ValidationException(problems.Select(p => new ValidationFailure(nameof(Invoice), p)));
         }
 
-        var number = invoice.InvoiceType == InvoiceType.Outgoing
-            ? await AllocateAsync(invoice, cancellationToken)
-            : request.DocumentNumber ?? throw new ValidationException(new[]
+        var manualNumber = !string.IsNullOrWhiteSpace(request.DocumentNumber)
+            ? request.DocumentNumber.Trim()
+            : (!string.IsNullOrWhiteSpace(invoice.DocumentNumber) ? invoice.DocumentNumber.Trim() : null);
+
+        string number;
+        if (invoice.InvoiceType == InvoiceType.Incoming)
+        {
+            number = manualNumber ?? throw new ValidationException(new[]
             {
                 new ValidationFailure(nameof(request.DocumentNumber), "Gelen faturada tedarikçinin belge numarası gerekli.")
             });
+        }
+        else if (!invoice.IsEDocument)
+        {
+            number = manualNumber ?? throw new ValidationException(new[]
+            {
+                new ValidationFailure(nameof(request.DocumentNumber), "Manuel (e-belge dışı) faturada belge numarası gerekli.")
+            });
+        }
+        else
+        {
+            number = manualNumber ?? await AllocateAsync(invoice, cancellationToken);
+        }
+
+        if (invoice.InvoiceType == InvoiceType.Outgoing)
+        {
+            var duplicate = await _db.Invoices.AsNoTracking()
+                .AnyAsync(i => i.Id != invoice.Id && i.InvoiceType == InvoiceType.Outgoing && i.DocumentNumber == number, cancellationToken);
+            Guard.Against(duplicate, $"'{number}' numaralı giden fatura zaten mevcut.");
+        }
 
         // Despatches or commercial receipts billed on this invoice moved the goods when posted; the event says so.
         var billsDespatches = await _db.Despatches.AnyAsync(d => d.InvoiceId == invoice.Id, cancellationToken);

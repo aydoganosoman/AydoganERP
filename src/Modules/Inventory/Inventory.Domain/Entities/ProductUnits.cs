@@ -13,6 +13,9 @@ public partial class Product
     /// <summary>Barcodes of the base unit and of the additional units.</summary>
     public List<ProductBarcode> Barcodes { get; private set; } = [];
 
+    /// <summary>Named sales/purchase prices attached to the base unit or additional units.</summary>
+    public List<ProductPrice> Prices { get; private set; } = [];
+
     /// <summary>The base unit's primary barcode, if it has one.</summary>
     public string? Barcode => Barcodes.Where(b => b.ProductUnitId is null).OrderByDescending(b => b.IsPrimary).Select(b => b.Value).FirstOrDefault();
 
@@ -36,6 +39,7 @@ public partial class Product
         var removed = Units.Where(u => !ids.Contains(u.Id)).Select(u => u.Id).ToHashSet();
         Units.RemoveAll(u => removed.Contains(u.Id));
         Barcodes.RemoveAll(b => b.ProductUnitId is { } unitId && removed.Contains(unitId));
+        Prices.RemoveAll(p => p.ProductUnitId is { } unitId && removed.Contains(unitId));
 
         foreach (var input in cleaned)
         {
@@ -139,4 +143,142 @@ public partial class Product
             : new[] { new ProductBarcodeInput(null, cleaned, current?.Value == cleaned ? current.Symbology : BarcodeSymbology.Other, true) };
         ReplaceBarcodes(baseBarcodes.Concat(rest).ToList());
     }
+
+    /// <summary>
+    /// Replaces named prices across the base unit and additional units. Existing ids are updated, new rows inserted,
+    /// and omitted rows removed. At most one default price is allowed per (UnitCode, Direction, Currency).
+    /// </summary>
+    public void ReplacePrices(
+        IReadOnlyList<ProductPriceInput> inputs,
+        IReadOnlyDictionary<Guid, PriceList> priceLists)
+    {
+        var resolved = new List<ResolvedPrice>(inputs.Count);
+        var ids = new HashSet<Guid>();
+
+        foreach (var input in inputs)
+        {
+            ProductUnit? unit;
+            string unitCode;
+            if (input.UnitId is { } uid)
+            {
+                unit = Units.FirstOrDefault(u => u.Id == uid)
+                    ?? throw new BuildingBlocks.Domain.Common.DomainException("Fiyat satırındaki birim bu üründe bulunamadı.");
+                unitCode = unit.UnitCode;
+            }
+            else
+            {
+                unit = FindUnit(input.UnitCode);
+                unitCode = unit?.UnitCode ?? UnitCode;
+            }
+
+            PriceList? priceList = null;
+            if (input.PriceListId is { } plId)
+            {
+                Guard.Against(!priceLists.TryGetValue(plId, out priceList), "Seçilen fiyat listesi bulunamadı.");
+            }
+
+            var direction = input.Direction ?? priceList?.Direction ?? PriceDirection.Sales;
+            Guard.Against(!Enum.IsDefined(direction), "Fiyat yönü geçersiz.");
+            Guard.Against(
+                priceList is not null && input.Direction.HasValue && input.Direction.Value != priceList.Direction,
+                $"'{priceList?.Name}' fiyat listesinin yönü ile fiyat satırı yönü uyuşmuyor.");
+
+            var priceName = Clean(input.PriceName) ?? priceList?.Name;
+            Guard.Against(string.IsNullOrWhiteSpace(priceName), "Fiyat adı boş olamaz.");
+            Guard.Against(priceName!.Length > ProductPrice.MaxPriceNameLength,
+                $"Fiyat adı en fazla {ProductPrice.MaxPriceNameLength} karakter olabilir.");
+
+            Guard.Against(input.Amount < 0, "Fiyat tutarı negatif olamaz.");
+            var currency = BuildingBlocks.Domain.Common.CurrencyCodes.Normalize(input.Currency ?? priceList?.Currency ?? Currency);
+            var includesVat = input.PriceIncludesVat ?? priceList?.PriceIncludesVat ?? PriceIncludesVat;
+            Guard.Against(input.MinQuantity is <= 0, "Minimum miktar sıfırdan büyük olmalı.");
+            Guard.Against(input.ValidFrom.HasValue && input.ValidTo.HasValue && input.ValidTo.Value < input.ValidFrom.Value,
+                "Geçerlilik bitiş tarihi başlangıç tarihinden önce olamaz.");
+
+            Guid? targetId = null;
+            if (input.Id is { } existingId && existingId != Guid.Empty)
+            {
+                Guard.Against(!ids.Add(existingId), "Fiyat satırı kimliği tekrarlanıyor.");
+                targetId = existingId;
+            }
+
+            resolved.Add(new ResolvedPrice(
+                targetId,
+                unit?.Id,
+                unitCode,
+                priceList?.Id,
+                priceName,
+                direction,
+                input.Amount,
+                currency,
+                includesVat,
+                input.IsDefault,
+                input.MinQuantity,
+                input.ValidFrom,
+                input.ValidTo));
+        }
+
+        foreach (var group in resolved.Where(r => r.IsDefault).GroupBy(r => (r.UnitCode, r.Direction, r.Currency)))
+        {
+            Guard.Against(group.Count() > 1,
+                $"'{group.Key.UnitCode}' birimi ve '{group.Key.Currency}' para birimi için yalnızca bir varsayılan fiyat belirlenebilir.");
+        }
+
+        var keptIds = resolved.Where(r => r.Id.HasValue).Select(r => r.Id!.Value).ToHashSet();
+        Prices.RemoveAll(p => !keptIds.Contains(p.Id));
+
+        foreach (var r in resolved)
+        {
+            var existing = r.Id.HasValue ? Prices.FirstOrDefault(p => p.Id == r.Id.Value) : null;
+            if (existing is null)
+            {
+                Prices.Add(new ProductPrice(
+                    r.Id ?? Guid.NewGuid(),
+                    Id,
+                    r.UnitId,
+                    r.UnitCode,
+                    r.PriceListId,
+                    r.PriceName,
+                    r.Direction,
+                    r.Amount,
+                    r.Currency,
+                    r.PriceIncludesVat,
+                    r.IsDefault,
+                    r.MinQuantity,
+                    r.ValidFrom,
+                    r.ValidTo));
+            }
+            else
+            {
+                existing.Apply(
+                    r.UnitId,
+                    r.UnitCode,
+                    r.PriceListId,
+                    r.PriceName,
+                    r.Direction,
+                    r.Amount,
+                    r.Currency,
+                    r.PriceIncludesVat,
+                    r.IsDefault,
+                    r.MinQuantity,
+                    r.ValidFrom,
+                    r.ValidTo);
+            }
+        }
+    }
+
+    private sealed record ResolvedPrice(
+        Guid? Id,
+        Guid? UnitId,
+        string UnitCode,
+        Guid? PriceListId,
+        string PriceName,
+        PriceDirection Direction,
+        decimal Amount,
+        string Currency,
+        bool PriceIncludesVat,
+        bool IsDefault,
+        decimal? MinQuantity,
+        DateOnly? ValidFrom,
+        DateOnly? ValidTo);
 }

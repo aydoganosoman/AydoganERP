@@ -21,10 +21,12 @@ public class FinancialAccount : IOptionalBranchEntity
     public string Currency { get; private set; } = CurrencyCodes.Default;
     public decimal OpeningBalance { get; private set; }
     public decimal CurrentBalance { get; private set; }
+    public bool IsDefault { get; private set; }
     public bool IsActive { get; private set; } = true;
     public string? Description { get; private set; }
 
     // Optional links & standard Turkish bank / BKM / YN ÖKC (GMP-3) identifiers.
+    public Guid? BankProfileId { get; private set; }
     public Guid? CompanyBankAccountId { get; private set; }
     public string? BankCode { get; private set; }
     public string? AcquirerId { get; private set; }
@@ -49,7 +51,8 @@ public class FinancialAccount : IOptionalBranchEntity
         int? terminalSlotIndex = null,
         Guid? settlementAccountId = null,
         decimal? commissionRate = null,
-        int? settlementDays = null)
+        int? settlementDays = null,
+        Guid? bankProfileId = null)
     {
         Guard.Against(!Enum.IsDefined(accountType), "Bilinmeyen hesap türü.");
         var normalizedCurrency = CurrencyCodes.Normalize(currency);
@@ -76,7 +79,8 @@ public class FinancialAccount : IOptionalBranchEntity
             terminalSlotIndex,
             settlementAccountId,
             commissionRate,
-            settlementDays);
+            settlementDays,
+            bankProfileId);
 
         return account;
     }
@@ -91,7 +95,8 @@ public class FinancialAccount : IOptionalBranchEntity
         int? terminalSlotIndex = null,
         Guid? settlementAccountId = null,
         decimal? commissionRate = null,
-        int? settlementDays = null) =>
+        int? settlementDays = null,
+        Guid? bankProfileId = null) =>
         ApplyMetadata(
             name,
             code,
@@ -102,9 +107,16 @@ public class FinancialAccount : IOptionalBranchEntity
             terminalSlotIndex,
             settlementAccountId,
             commissionRate,
-            settlementDays);
+            settlementDays,
+            bankProfileId);
 
     public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void SetDefault(bool isDefault)
+    {
+        Guard.Against(isDefault && !IsActive, "Pasif hesap varsayılan yapılamaz.");
+        IsDefault = isDefault;
+    }
 
     public void ApplyBalanceDelta(decimal delta) =>
         CurrentBalance = MoneyAmount.Round2(CurrentBalance + delta);
@@ -119,7 +131,8 @@ public class FinancialAccount : IOptionalBranchEntity
         int? terminalSlotIndex,
         Guid? settlementAccountId,
         decimal? commissionRate,
-        int? settlementDays)
+        int? settlementDays,
+        Guid? bankProfileId)
     {
         Guard.Against(string.IsNullOrWhiteSpace(name), "Hesap adı boş olamaz.");
         Guard.Against(terminalSlotIndex is < 1, "Terminal slot (MX) değeri en az 1 olmalı.");
@@ -130,6 +143,7 @@ public class FinancialAccount : IOptionalBranchEntity
         Name = name.Trim();
         Code = CleanUpper(code);
         Description = Clean(description);
+        BankProfileId = bankProfileId;
         CompanyBankAccountId = companyBankAccountId;
         BankCode = CleanUpper(bankCode);
         AcquirerId = CleanUpper(acquirerId);

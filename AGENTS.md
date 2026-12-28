@@ -41,6 +41,8 @@ Detailed binding rules are split into focused documents (all `.md` files must st
   - Strictly one enum per `<EnumName>.cs` file — never embedded in entities, services, helpers, commands, queries, or bundled `*Enums.cs` files.
   - Place Domain, Contracts, and library enums in `Enums/` with folder-matching namespaces (`<Project>.Enums`).
 - **Multi-Tenant Architecture & RLS:** [architecture.md](architecture.md)
+- **Subagent Delegation (Gemini Helium):** [docs/rules/subagent-delegation.md](docs/rules/subagent-delegation.md)
+  - Delegate implementation, multi-file coding, migration, and test tasks to subagents via `invoke_subagent` using **Gemini Helium** (`Model: "Gemini Helium (High)"` by default, or `"Gemini Helium (Medium)"` for routine tasks) unless the user explicitly specifies another model or direct execution; the main agent plans, coordinates, verifies, and reports.
 - **Development Journal:** [docs/journal/README.md](docs/journal/README.md)
   - After completing any feature, architectural/rule change, migration, or multi-step phase, record a concise entry in `docs/journal/YYYY-MM-DD.md` (using the current date) and keep the index table in `docs/journal/README.md` up to date.
   - Include a Mermaid `flowchart` for multi-step/phased work and split into a follow-up file (`YYYY-MM-DD-part2.md`) if a day's log would exceed 200 lines.

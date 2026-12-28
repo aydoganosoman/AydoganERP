@@ -28,5 +28,6 @@ public sealed record UpdateCommercialReceiptCommand(
     Guid? CategoryId = null,
     Guid? FolderId = null,
     IReadOnlyList<Guid>? TagIds = null,
-    IReadOnlyList<CommercialReceiptLineItem>? Lines = null)
+    IReadOnlyList<CommercialReceiptLineItem>? Lines = null,
+    string? ReceiptNumber = null)
     : ICommand<CommercialReceiptDto>, IFinanceRequest;

@@ -2,11 +2,13 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
 using Identity.Application.Features.Invitations.Commands.AcceptInvitation;
+using Identity.Application.Features.Invitations.Commands.ApproveInvitation;
 using Identity.Application.Features.Invitations.Commands.InviteUser;
 using Identity.Application.Features.Invitations.Commands.RevokeInvitation;
 using Identity.Application.Features.Invitations.Queries.ListInvitations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 namespace Identity.Endpoints.Endpoints;
@@ -44,5 +46,14 @@ public class InvitationsEndpoints : ICarterModule
             .AllowAnonymous()
             .WithSummary("Kullanıcı davetini kabul et")
             .WithDescription("Davet belirteci ve parola bilgileriyle kullanıcının kiracıya katılımını tamamlar. Anonim olarak erişilebilir.");
+
+        invitations.MapPost("/{id:guid}/approve", async (Guid id, [FromBody] ApproveInvitationRequest? body,
+                ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ApproveInvitationCommand(id, body?.Password), ct)))
+            .RequirePermission("user.invite")
+            .WithSummary("Bekleyen daveti manuel onayla")
+            .WithDescription("Yöneticinin davet belirteci (token) gerektirmeden bekleyen kullanıcı davetini tek çağrıda onaylayıp kullanıcıyı aktifleştirmesini sağlar. Yeni kullanıcılar için `password` zorunludur; mevcut kullanıcılarda parola gerekmez.");
     }
 }
+
+public sealed record ApproveInvitationRequest(string? Password = null);
