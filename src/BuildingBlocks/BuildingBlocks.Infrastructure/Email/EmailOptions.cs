@@ -8,6 +8,8 @@ public sealed class EmailOptions
 
     public bool Enabled { get; set; }
     public string FrontendBaseUrl { get; set; } = "http://localhost:5173";
+    public string AcceptInvitationPath { get; set; } = "/auth/accept-invitation";
+    public string LoginPath { get; set; } = "/auth/login";
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = "AydoganERP";
     public SmtpOptions Smtp { get; set; } = new();

@@ -56,6 +56,7 @@ public class EmailServiceTests
         var options = CreateEnabledOptions();
 
         options.Validate();
+        Assert.False(options.Smtp.CheckCertificateRevocation);
     }
 
     [Theory]
@@ -104,6 +105,22 @@ public class EmailServiceTests
             "https://app.aydoganerp.com/auth/accept-invitation?token=abc%2B123%2F%3D",
             builder.BuildAcceptInvitationUrl("abc+123/="));
         Assert.Equal("https://app.aydoganerp.com/auth/login", builder.BuildLoginUrl());
+    }
+
+    [Fact]
+    public void EmailLinkBuilder_SupportsCustomInvitationAndLoginPaths()
+    {
+        var builder = new EmailLinkBuilder(Options.Create(new EmailOptions
+        {
+            FrontendBaseUrl = "https://bulutpars.com/",
+            AcceptInvitationPath = "accept-invitation/",
+            LoginPath = "/login/"
+        }));
+
+        Assert.Equal(
+            "https://bulutpars.com/accept-invitation?token=tok123",
+            builder.BuildAcceptInvitationUrl("tok123"));
+        Assert.Equal("https://bulutpars.com/login", builder.BuildLoginUrl());
     }
 
     [Fact]
