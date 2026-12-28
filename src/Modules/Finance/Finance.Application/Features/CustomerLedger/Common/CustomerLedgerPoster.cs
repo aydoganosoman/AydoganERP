@@ -22,8 +22,9 @@ public static class CustomerLedgerPoster
         db.CustomerLedgerEntries.Add(entry);
 
         var now = DateTime.UtcNow;
-        var balance = await db.CustomerBalances
-            .FirstOrDefaultAsync(
+        var balance = db.CustomerBalances.Local.FirstOrDefault(
+                b => b.CustomerId == entry.CustomerId && b.Currency == entry.Currency)
+            ?? await db.CustomerBalances.FirstOrDefaultAsync(
                 b => b.CustomerId == entry.CustomerId && b.Currency == entry.Currency,
                 cancellationToken);
 

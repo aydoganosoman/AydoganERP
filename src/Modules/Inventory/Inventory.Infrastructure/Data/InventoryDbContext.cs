@@ -14,6 +14,9 @@ namespace Inventory.Infrastructure.Data;
 public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDbContext, IOutboxDbContext
 {
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+    public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
@@ -127,9 +130,79 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.CompanyId).IsRequired();
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Sku }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.BrandId });
+            entity.HasOne<Brand>().WithMany().HasForeignKey(e => e.BrandId).OnDelete(DeleteBehavior.SetNull);
             entity.Ignore(e => e.Barcode);
             entity.HasMany(e => e.Units).WithOne().HasForeignKey(u => u.ProductId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Barcodes).WithOne().HasForeignKey(b => b.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.Prices).WithOne().HasForeignKey(pr => pr.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Brand>(entity =>
+        {
+            entity.ToTable("brands", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(Brand.MaxNameLength).IsRequired();
+            entity.Property(e => e.Code).HasMaxLength(Brand.MaxCodeLength);
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Name }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code })
+                .IsUnique()
+                .HasFilter("\"Code\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<PriceList>(entity =>
+        {
+            entity.ToTable("price_lists", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Code).HasMaxLength(PriceList.MaxCodeLength).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(PriceList.MaxNameLength).IsRequired();
+            entity.Property(e => e.Direction).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.PriceIncludesVat).IsRequired();
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.SortOrder).IsRequired();
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Direction, e.Currency })
+                .IsUnique()
+                .HasFilter("\"IsDefault\" = true");
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Direction, e.SortOrder });
+        });
+
+        modelBuilder.Entity<ProductPrice>(entity =>
+        {
+            entity.ToTable("product_prices", "inventory");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ProductId).IsRequired();
+            entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.PriceName).HasMaxLength(ProductPrice.MaxPriceNameLength).IsRequired();
+            entity.Property(e => e.Direction).IsRequired();
+            entity.Property(e => e.Amount).HasPrecision(18, 4).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.PriceIncludesVat).IsRequired();
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.MinQuantity).HasPrecision(18, 4);
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+
+            entity.HasOne<ProductUnit>().WithMany().HasForeignKey(e => e.ProductUnitId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<PriceList>().WithMany().HasForeignKey(e => e.PriceListId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.ProductId, e.Direction, e.UnitCode });
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.PriceListId });
         });
 
         modelBuilder.Entity<ProductUnit>(entity =>
@@ -194,6 +267,10 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.City).HasMaxLength(100);
             entity.Property(e => e.District).HasMaxLength(100);
+            entity.Property(e => e.CityId);
+            entity.Property(e => e.DistrictId);
+            entity.Property(e => e.Latitude).HasPrecision(9, 6);
+            entity.Property(e => e.Longitude).HasPrecision(9, 6);
             entity.Property(e => e.AddressLine).HasMaxLength(500);
             entity.Property(e => e.PostalCode).HasMaxLength(10);
             entity.Property(e => e.ManagerName).HasMaxLength(150);
@@ -241,6 +318,8 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.Barcode).HasMaxLength(64);
             entity.Property(e => e.IsPickable).IsRequired();
             entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.Latitude).HasPrecision(9, 6);
+            entity.Property(e => e.Longitude).HasPrecision(9, 6);
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
             entity.Property(e => e.TenantId).IsRequired();

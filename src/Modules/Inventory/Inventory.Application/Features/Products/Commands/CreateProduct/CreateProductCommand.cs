@@ -10,7 +10,7 @@ namespace Inventory.Application.Features.Products.Commands.CreateProduct;
 
 public record CreateProductCommand(
     string Name,
-    string Sku,
+    string? Sku = null,
     decimal StockQuantity = 0,
     string? UnitCode = Product.DefaultUnitCode,
     decimal PurchasePrice = 0,
@@ -33,7 +33,9 @@ public record CreateProductCommand(
     IReadOnlyList<ProductUnitInput>? Units = null,
     IReadOnlyList<ProductBarcodeInput>? Barcodes = null,
     IReadOnlyList<string>? SerialNumbers = null,
-    Guid? WarehouseId = null
+    Guid? WarehouseId = null,
+    Guid? BrandId = null,
+    IReadOnlyList<ProductPriceInput>? Prices = null
 ) : ICommand<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -55,6 +57,7 @@ public record CreateProductCommand(
             ProductType,
             CategoryId,
             TrackSerial,
-            TrackLot
+            TrackLot,
+            BrandId
         );
 }

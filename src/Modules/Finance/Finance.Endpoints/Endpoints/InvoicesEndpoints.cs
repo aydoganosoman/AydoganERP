@@ -69,20 +69,20 @@ public class InvoicesEndpoints : ICarterModule
             return TypedResults.Created($"/api/finance/invoices/{invoice.Id}", invoice);
         }).RequirePermission("finance.create")
             .WithSummary("Yeni fatura taslağı oluştur")
-            .WithDescription("Belirtilen cari, satırlar, para birimi ve e-belge bilgileriyle yeni bir taslak alış veya satış faturası oluşturur.");
+            .WithDescription("Belirtilen cari, satırlar, para birimi, isteğe bağlı manuel belge numarası (`documentNumber`) ve e-belge bilgileriyle yeni bir taslak alış veya satış faturası oluşturur.");
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateInvoiceCommand command, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(command with { Id = id }, ct)))
             .RequirePermission("finance.update")
             .WithSummary("Taslak faturayı güncelle")
-            .WithDescription("Henüz kesilmemiş (taslak durumundaki) bir faturanın başlık ve satır kalemlerini günceller.");
+            .WithDescription("Henüz kesilmemiş (taslak durumundaki) bir faturanın başlık, serbest belge numarası (`documentNumber`) ve satır kalemlerini günceller.");
 
-        // The body is optional: only incoming invoices carry the supplier's number.
+        // The body is optional: incoming and manual paper invoices carry a free document number.
         group.MapPost("/{id:guid}/issue", async (Guid id, [FromBody] IssueInvoiceRequest? body, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new IssueInvoiceCommand(id, body?.DocumentNumber), ct)))
             .RequirePermission("finance.update")
             .WithSummary("Faturayı kes (onayla)")
-            .WithDescription("Taslak faturayı kesinleştirir ve belge numarası atayarak cari/stok etkilerini tetikler. Gövde isteğe bağlıdır; alış faturalarında tedarikçi belge numarası (`documentNumber`) ile gönderilebilir.");
+            .WithDescription("Taslak faturayı kesinleştirir ve belge numarası atayarak cari/stok etkilerini tetikler. Gövde isteğe bağlıdır; alış, iade ve e-belge dışı manuel faturalarda serbest belge numarası (`documentNumber`) taslaktan alınır veya bu çağrıda gönderilebilir.");
 
         group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
         {

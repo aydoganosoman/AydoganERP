@@ -33,10 +33,19 @@ public class ListStockMovementsQueryHandler(IInventoryDbContext db)
         if (request.BranchId.HasValue)
             query = query.Where(sm => sm.BranchId == request.BranchId.Value);
 
-        return await (
+        if (request.LocationId.HasValue)
+            query = query.Where(sm => sm.LocationId == request.LocationId.Value);
+
+        var items = await (
             from sm in query
             join b in db.BranchSnapshots.AsNoTracking() on sm.BranchId equals b.Id into branches
             from branch in branches.DefaultIfEmpty()
+            join w in db.Warehouses.AsNoTracking() on sm.WarehouseId equals w.Id into warehouses
+            from warehouse in warehouses.DefaultIfEmpty()
+            join cw in db.Warehouses.AsNoTracking() on sm.CounterWarehouseId equals cw.Id into counterWarehouses
+            from counterWarehouse in counterWarehouses.DefaultIfEmpty()
+            join l in db.WarehouseLocations.AsNoTracking() on sm.LocationId equals l.Id into locations
+            from location in locations.DefaultIfEmpty()
             orderby sm.MovedAt descending
             select new StockMovementDto(
                 sm.Id, sm.ProductId, sm.Quantity, sm.MovementType, sm.ReferenceDocument, sm.Notes, sm.MovedAt,
@@ -44,9 +53,41 @@ public class ListStockMovementsQueryHandler(IInventoryDbContext db)
                 sm.UnitCost, sm.ReasonCode, sm.BalanceAfter, sm.LocationId, sm.LotId, sm.SerialNumber,
                 sm.BranchId,
                 branch != null ? branch.Code : null,
-                branch != null ? branch.Name : null))
+                branch != null ? branch.Name : null,
+                warehouse != null ? warehouse.Code : null,
+                warehouse != null ? warehouse.Name : null,
+                counterWarehouse != null ? counterWarehouse.Code : null,
+                counterWarehouse != null ? counterWarehouse.Name : null,
+                location != null ? location.Code : null,
+                location != null ? location.Name : null))
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
+
+        var missingCounterWarehouseIds = items
+            .Where(x => x.CounterWarehouseId.HasValue && x.CounterWarehouseCode is null)
+            .Select(x => x.CounterWarehouseId!.Value)
+            .Distinct()
+            .ToArray();
+
+        if (missingCounterWarehouseIds.Length == 0)
+        {
+            return items;
+        }
+
+        var crossBranchWarehouses = await db.ExecuteWithCompanyBranchScopeAsync(
+            () => db.Warehouses.AsNoTracking()
+                .Where(w => missingCounterWarehouseIds.Contains(w.Id))
+                .Select(w => new { w.Id, w.Code, w.Name })
+                .ToDictionaryAsync(w => w.Id, cancellationToken),
+            cancellationToken);
+
+        return items.Select(item =>
+            item.CounterWarehouseId.HasValue
+            && item.CounterWarehouseCode is null
+            && crossBranchWarehouses.TryGetValue(item.CounterWarehouseId.Value, out var cw)
+                ? item with { CounterWarehouseCode = cw.Code, CounterWarehouseName = cw.Name }
+                : item)
+            .ToList();
     }
 }

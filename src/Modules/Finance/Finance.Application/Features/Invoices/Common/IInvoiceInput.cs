@@ -34,5 +34,6 @@ public interface IInvoiceInput
     string? IncotermsCode { get; }
     string? TransportModeCode { get; }
     Guid? WarehouseId { get; }
+    string? DocumentNumber { get; }
     IReadOnlyList<InvoiceLineItem>? Lines { get; }
 }

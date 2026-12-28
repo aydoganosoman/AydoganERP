@@ -23,6 +23,31 @@ namespace Customers.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BuildingBlocks.Infrastructure.Inbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasComment("Tüketilen entegrasyon mesajının benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Mesajı işleyen RabbitMQ tüketici sınıfının tam adı.");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Mesajın başarıyla işlendiği zaman (UTC).");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.HasIndex("ProcessedOn");
+
+                    b.ToTable("inbox_messages", "customers", t =>
+                        {
+                            t.HasComment("Idempotent Inbox tablosu; tüketilen RabbitMQ entegrasyon mesajlarının aynı tüketici tarafından tekrar işlenmesini engeller.");
+                        });
+                });
+
             modelBuilder.Entity("Customers.Domain.Entities.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -65,6 +90,10 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.Property<int>("PartyType")
                         .HasColumnType("integer")
                         .HasComment("Kişilik türü (1: Gerçek Kişi / Individual, 2: Tüzel Kişi / Entity).");
+
+                    b.Property<Guid?>("PriceListId")
+                        .HasColumnType("uuid")
+                        .HasComment("Carinin varsayılan fiyat listesi kimliği (inventory.price_lists.Id referansı; modüller arası gevşek bağlı).");
 
                     b.Property<int?>("PurchaseDueDays")
                         .HasColumnType("integer")
@@ -204,6 +233,59 @@ namespace Customers.Infrastructure.Data.Migrations
                     b.ToTable("customers", "customers", t =>
                         {
                             t.HasComment("Cari hesap (müşteri / tedarikçi) ana kartları; vergi, iletişim, merkez adres ve sınıflandırma bilgilerini içerir.");
+                        });
+                });
+
+            modelBuilder.Entity("Customers.Domain.Entities.CustomerBalanceSnapshot", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasComment("Cari kimliği (customers.customers.Id; birincil anahtar).");
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Net TRY bakiye (Borç - Alacak; pozitif = cari bize borçlu).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<decimal>("CreditTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Tüm para birimlerinin TRY karşılığı toplam alacak tutarı.");
+
+                    b.Property<string>("CurrencyBalancesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("CurrencyBalances")
+                        .HasComment("Para birimi bazlı borç/alacak/bakiye özeti (JSONB dizi).");
+
+                    b.Property<decimal>("DebitTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Tüm para birimlerinin TRY karşılığı toplam borç tutarı.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasComment("Eski/tekrarlanan olayların yeni veriyi ezmesini önleyen sürüm damgası.");
+
+                    b.HasKey("CustomerId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Balance");
+
+                    b.ToTable("customer_balance_snapshots", "customers", t =>
+                        {
+                            t.HasComment("Finance modülündeki cari borç/alacak/bakiye toplamlarının Customers modülündeki eventual read-model kopyası.");
                         });
                 });
 

@@ -39,4 +39,5 @@ public record UpdateCustomerCommand(
     IReadOnlyList<BranchItem>? Branches = null,
     IReadOnlyList<ContactItem>? Contacts = null,
     IReadOnlyList<NumberItem>? Numbers = null,
-    IReadOnlyList<NoteItem>? Notes = null) : ICommand<CustomerDto>, ICustomerRequest, ICustomerDetails;
+    IReadOnlyList<NoteItem>? Notes = null,
+    Guid? PriceListId = null) : ICommand<CustomerDto>, ICustomerRequest, ICustomerDetails;

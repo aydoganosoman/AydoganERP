@@ -132,6 +132,10 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasComment("Kaydın oluşturulma zamanı (UTC).");
 
+                    b.Property<Guid?>("DefaultCashAccountId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şubeye bağlı varsayılan nakit kasa kimliği (AppDb finance.financial_accounts.Id; gevşek bağlı).");
+
                     b.Property<Guid?>("DistrictId")
                         .HasColumnType("uuid")
                         .HasComment("İlçe kimliği (AppDb system.districts.Id referansı; veritabanları arası gevşek bağlı).");
@@ -390,6 +394,117 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.ToTable("company_einvoice_settings", "master", t =>
                         {
                             t.HasComment("Şirket bazlı e-Fatura / e-Arşiv / e-İrsaliye özel entegratör bağlantı ve şifreli kimlik bilgileri.");
+                        });
+                });
+
+            modelBuilder.Entity("TenantManagement.Domain.Entities.NavigationGroup", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Modül grubunun benzersiz teknik anahtarı (birincil anahtar; örn. finance, sales_documents).");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Yan menüde üstten alta sıralama önceliği (küçükten büyüğe).");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasComment("Arayüzde kullanılan ikon tanımlayıcısı (örn. wallet, package).");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasComment("Modül grubunun küresel olarak görünür olup olmadığı (false ise tüm kiracılarda gizlenir).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Modül grubunun ERP menüsünde görünen Türkçe başlığı.");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("DisplayOrder");
+
+                    b.ToTable("navigation_groups", "master", t =>
+                        {
+                            t.HasComment("Platform genelindeki ERP yan menü üst modül gruplarının küresel kataloğu (örn. Finans, Satış & Belgeler, Stok & Depo).");
+                        });
+                });
+
+            modelBuilder.Entity("TenantManagement.Domain.Entities.NavigationModule", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Alt modülün benzersiz teknik anahtarı (birincil anahtar; örn. documents.despatches, finance.accounts).");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Üst grup içindeki sıralama önceliği (küçükten büyüğe).");
+
+                    b.Property<string>("GroupKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Alt modülün varsayılan olarak bağlı olduğu üst menü grubu anahtarı (master.navigation_groups.Key referansı).");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasComment("Arayüzde kullanılan ikon tanımlayıcısı.");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasComment("Alt modülün küresel varsayılan görünürlük durumu.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Alt modülün ERP menüsünde görünen Türkçe başlığı.");
+
+                    b.Property<string>("RequiredFeatureKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Menü öğesinin görünmesi için kiracıda açık olması gereken lisanslı özellik anahtarı; NULL ise her planda açıktır.");
+
+                    b.Property<string>("RequiredPermission")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Menü öğesinin görünmesi için kullanıcının sahip olması gereken yetki kodu; NULL ise tüm kiracı kullanıcıları görebilir.");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasComment("Arayüz yönlendirme (SPA route) yolu (örn. /app/despatches).");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("GroupKey", "DisplayOrder");
+
+                    b.ToTable("navigation_modules", "master", t =>
+                        {
+                            t.HasComment("ERP yan menüsündeki alt modül (ekran/sayfa) öğelerinin küresel kataloğu; bağlı olduğu grup, sıra, görünürlük, lisans ve yetki gereksinimlerini tutar.");
                         });
                 });
 
@@ -796,6 +911,49 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TenantManagement.Domain.Entities.TenantNavigationOverride", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Geçersiz kılmanın ait olduğu kiracı kimliği (master.tenants.Id referansı).");
+
+                    b.Property<string>("ModuleKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Geçersiz kılınan alt modül anahtarı (master.navigation_modules.Key referansı).");
+
+                    b.Property<int?>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Kiracıya özel sıralama geçersiz kılması; NULL ise küresel katalog değeri kullanılır.");
+
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Kiracıya özel üst grup taşıma anahtarı; NULL ise küresel katalog grubu kullanılır.");
+
+                    b.Property<bool?>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasComment("Kiracıya özel görünürlük geçersiz kılması; NULL ise küresel katalog değeri kullanılır.");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
+
+                    b.HasKey("TenantId", "ModuleKey");
+
+                    b.HasIndex("ModuleKey");
+
+                    b.ToTable("tenant_navigation_overrides", "master", t =>
+                        {
+                            t.HasComment("Küresel ERP menü kataloğunun belirli bir kiracı için geçersiz kılınan (görünürlük, sıra veya üst grup) sapma kayıtları.");
+                        });
+                });
+
             modelBuilder.Entity("TenantManagement.Domain.Entities.Branch", b =>
                 {
                     b.HasOne("TenantManagement.Domain.Entities.Company", null)
@@ -819,6 +977,15 @@ namespace TenantManagement.Infrastructure.Data.Migrations
                     b.HasOne("TenantManagement.Domain.Entities.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TenantManagement.Domain.Entities.NavigationModule", b =>
+                {
+                    b.HasOne("TenantManagement.Domain.Entities.NavigationGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupKey")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -852,6 +1019,21 @@ namespace TenantManagement.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("TenantManagement.Domain.Entities.TenantLicenseEvent", b =>
                 {
+                    b.HasOne("TenantManagement.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TenantManagement.Domain.Entities.TenantNavigationOverride", b =>
+                {
+                    b.HasOne("TenantManagement.Domain.Entities.NavigationModule", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("TenantManagement.Domain.Entities.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")

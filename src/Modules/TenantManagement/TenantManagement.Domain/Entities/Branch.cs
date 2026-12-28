@@ -13,7 +13,8 @@ public sealed record BranchData(
     string? AddressLine = null,
     string? Phone = null,
     string? Email = null,
-    string? ManagerName = null);
+    string? ManagerName = null,
+    Guid? DefaultCashAccountId = null);
 
 /// <summary>A branch / workplace belonging to one company inside a tenant.</summary>
 public partial class Branch
@@ -35,6 +36,8 @@ public partial class Branch
     public string? Phone { get; private set; }
     public string? Email { get; private set; }
     public string? ManagerName { get; private set; }
+    /// <summary>Optional default cash account id in Finance paired with this branch (loose cross-module reference).</summary>
+    public Guid? DefaultCashAccountId { get; private set; }
     /// <summary>Monotonically incremented on every state change so downstream snapshots ignore stale events.</summary>
     public long Version { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -118,6 +121,7 @@ public partial class Branch
         Phone = Clean(data.Phone, 30);
         Email = Clean(data.Email, 150);
         ManagerName = Clean(data.ManagerName, 150);
+        DefaultCashAccountId = data.DefaultCashAccountId;
     }
 
     private void Touch()

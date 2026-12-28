@@ -25,7 +25,11 @@ public record WarehouseDto(
     DateTime UpdatedAt,
     [property: ApiField(Filterable = true)] Guid? BranchId = null,
     [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
-    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null)
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null,
+    Guid? CityId = null,
+    Guid? DistrictId = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null)
 {
     public static WarehouseDto From(Warehouse w, string? branchCode = null, string? branchName = null) =>
         new(
@@ -48,5 +52,9 @@ public record WarehouseDto(
             w.UpdatedAt,
             w.BranchId,
             branchCode,
-            branchName);
+            branchName,
+            w.CityId,
+            w.DistrictId,
+            w.Latitude,
+            w.Longitude);
 }

@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using Identity.Application.Abstractions;
 using Identity.Application.Common;
+using Identity.Application.Features.Invitations.Common;
 using Identity.Application.Features.Invitations.Dtos;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -67,7 +68,8 @@ public class AcceptInvitationCommandHandler : ICommandHandler<AcceptInvitationCo
             }
 
             _db.TenantUsers.Add(new TenantUser(tenantId, user.Id, TenantUserStatus.Active));
-            var assignments = await GetStillValidAssignmentsAsync(invitation, cancellationToken);
+            var assignments = await InvitationAssignmentFilter.GetStillValidAsync(
+                _db, _directory, _branches, invitation, cancellationToken);
             _db.UserRoles.AddRange(assignments.Select(a => new UserRole(user.Id, a.RoleId, tenantId, a.CompanyId, a.BranchId)));
 
             invitation.Accept();
@@ -75,23 +77,6 @@ public class AcceptInvitationCommandHandler : ICommandHandler<AcceptInvitationCo
         }, cancellationToken);
 
         return new AcceptedInvitationDto(userId, tenantId);
-    }
-
-    private async Task<List<InvitationAssignment>> GetStillValidAssignmentsAsync(Invitation invitation, CancellationToken cancellationToken)
-    {
-        var roleIds = invitation.Assignments.Select(a => a.RoleId).ToList();
-        var roles = (await _db.Roles.Where(r => roleIds.Contains(r.Id)).Select(r => r.Id).ToListAsync(cancellationToken)).ToHashSet();
-        var companies = (await _directory.GetActiveCompaniesAsync(invitation.TenantId, cancellationToken)).Select(c => c.Id).ToHashSet();
-        var activeBranches = (await _branches.GetActiveBranchesForTenantAsync(invitation.TenantId, cancellationToken))
-            .ToDictionary(b => b.Id, b => b.CompanyId);
-
-        return invitation.Assignments
-            .Where(a => roles.Contains(a.RoleId)
-                && (a.CompanyId == null || companies.Contains(a.CompanyId.Value))
-                && (a.BranchId == null || (a.CompanyId.HasValue
-                    && activeBranches.TryGetValue(a.BranchId.Value, out var branchCompanyId)
-                    && branchCompanyId == a.CompanyId.Value)))
-            .ToList();
     }
 
     private static Exception Invalid() => AccessGuard.Rejected("Token", "Davet geçersiz ya da süresi dolmuş.");

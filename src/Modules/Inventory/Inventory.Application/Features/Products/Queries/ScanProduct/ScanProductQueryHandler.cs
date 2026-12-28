@@ -19,6 +19,7 @@ public class ScanProductQueryHandler(IInventoryDbContext db) : IQueryHandler<Sca
             await db.Products.AsNoTracking()
                 .Include(p => p.Units)
                 .Include(p => p.Barcodes)
+                .Include(p => p.Prices)
                 .FirstOrDefaultAsync(p => p.Id == barcode.ProductId && p.IsActive, cancellationToken)
             ?? throw new NotFoundException("Barkod", code);
 
@@ -27,6 +28,6 @@ public class ScanProductQueryHandler(IInventoryDbContext db) : IQueryHandler<Sca
 
         return ProductLookupDto.Of(product, code, unit?.UnitCode ?? product.UnitCode, unit?.SalesPrice ?? product.SalesPrice,
             unit?.PurchasePrice ?? product.PurchasePrice, product.Units.OrderBy(u => u.Multiplier).ToList(),
-            product.Barcodes.OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).ToList());
+            product.Barcodes.OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).ToList(), product.Prices);
     }
 }

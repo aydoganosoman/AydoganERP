@@ -16,5 +16,9 @@ public class UpdateWarehouseCommandValidator : AbstractValidator<UpdateWarehouse
         RuleFor(c => c.PostalCode).MaximumLength(10).When(c => c.PostalCode != null);
         RuleFor(c => c.ManagerName).MaximumLength(150).When(c => c.ManagerName != null);
         RuleFor(c => c.Phone).MaximumLength(50).When(c => c.Phone != null);
+        RuleFor(c => c.Latitude).InclusiveBetween(-90m, 90m).When(c => c.Latitude.HasValue);
+        RuleFor(c => c.Longitude).InclusiveBetween(-180m, 180m).When(c => c.Longitude.HasValue);
+        RuleFor(c => c).Must(c => c.Latitude.HasValue == c.Longitude.HasValue)
+            .WithMessage("Enlem ve boylam birlikte girilmelidir.");
     }
 }

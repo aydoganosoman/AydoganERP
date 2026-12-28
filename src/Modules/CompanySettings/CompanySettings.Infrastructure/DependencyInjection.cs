@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Outbox;
 using CompanySettings.Application.Abstractions;
 using CompanySettings.Contracts;
 using CompanySettings.Infrastructure.Data;
@@ -21,6 +22,9 @@ public static class DependencyInjection
         services.AddScoped<IDocumentNumberAllocator, DocumentNumberAllocator>();
         services.AddScoped<IStockSettings, StockSettings>();
         services.AddScoped<IBarcodeSettings, BarcodeSettings>();
+        services.AddScoped<ICompanyBankAccountReader, CompanyBankAccountReader>();
+        services.AddScoped<ICodeCounterService, CodeCounterService>();
+        services.AddModuleInbox<CompanySettingsDbContext>();
 
         return services;
     }

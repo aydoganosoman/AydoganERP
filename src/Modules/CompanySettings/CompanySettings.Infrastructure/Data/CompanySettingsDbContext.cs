@@ -1,6 +1,7 @@
 using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
+using BuildingBlocks.Infrastructure.Inbox;
 using CompanySettings.Application.Abstractions;
 using CompanySettings.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CompanySettings.Infrastructure.Data;
 
-public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbContext
+public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbContext, IInboxDbContext
 {
     public const string Schema = "company_settings";
 
@@ -16,6 +17,9 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
     public DbSet<CompanyDefaults> CompanyDefaults => Set<CompanyDefaults>();
+    public DbSet<CompanyVatRate> VatRates => Set<CompanyVatRate>();
+    public DbSet<CodeCounter> CodeCounters => Set<CodeCounter>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
@@ -27,6 +31,8 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ConfigureInbox(Schema);
 
         modelBuilder.Entity<CompanyBankAccount>(entity =>
         {
@@ -81,6 +87,37 @@ public class CompanySettingsDbContext : TenantDbContext, ICompanySettingsDbConte
             entity.Property(e => e.LogoFileName).HasMaxLength(255);
             entity.Property(e => e.LogoContentType).HasMaxLength(100);
             entity.HasIndex(e => new { e.TenantId, e.CompanyId }).IsUnique();
+        });
+
+        modelBuilder.Entity<CompanyVatRate>(entity =>
+        {
+            entity.ToTable("vat_rates", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Code).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Rate).HasPrecision(5, 2).IsRequired();
+            entity.Property(e => e.OkcDepartmentNo);
+            entity.Property(e => e.IsDefault).IsRequired();
+            entity.Property(e => e.IsActive).IsRequired();
+            entity.Property(e => e.SortOrder).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Code }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId })
+                .IsUnique()
+                .HasFilter("\"IsDefault\" = true");
+        });
+
+        modelBuilder.Entity<CodeCounter>(entity =>
+        {
+            entity.ToTable("code_counters", Schema);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CounterType).IsRequired();
+            entity.Property(e => e.Prefix).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.DigitLength).IsRequired();
+            entity.Property(e => e.LastNumber).IsRequired();
+            entity.Property(e => e.AutoGenerate).IsRequired();
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.CounterType }).IsUnique();
         });
 
         modelBuilder.ApplyCompanySettingsDatabaseComments();

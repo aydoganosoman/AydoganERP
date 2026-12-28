@@ -38,7 +38,8 @@ public sealed record CommercialReceiptHeader(
     decimal RoundingAmount = 0,
     TimeOnly? IssueTime = null,
     Guid? WarehouseId = null,
-    Guid? ReferenceReceiptId = null);
+    Guid? ReferenceReceiptId = null,
+    string? ReceiptNumber = null);
 
 /// <summary>
 /// Aggregate root for non-official commercial receipts (Alış/Satış Fişi) and retail POS receipts (Perakende Satış Fişi).
@@ -272,6 +273,7 @@ public class CommercialReceipt : IBranchEntity, IClassifiedDocument, IEntity
         Currency = currency;
         ExchangeRate = header.ExchangeRate;
         ExternalDocumentNumber = Clean(header.ExternalDocumentNumber);
+        ReceiptNumber = Clean(header.ReceiptNumber)?.ToUpperInvariant();
         Notes = Clean(header.Notes);
         ReferenceReceiptId = header.ReferenceReceiptId;
 

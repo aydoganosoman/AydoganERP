@@ -66,6 +66,7 @@ public interface ICustomerDetails
     Guid? CategoryId1 { get; }
     Guid? CategoryId2 { get; }
     Guid? CategoryId3 { get; }
+    Guid? PriceListId { get; }
     IReadOnlyList<EInvoiceAliasItem>? EInvoiceAliases { get; }
     IReadOnlyList<BankAccountItem>? BankAccounts { get; }
     IReadOnlyList<BranchItem>? Branches { get; }

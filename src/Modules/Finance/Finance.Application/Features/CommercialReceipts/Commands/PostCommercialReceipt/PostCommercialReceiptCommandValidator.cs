@@ -7,6 +7,7 @@ public sealed class PostCommercialReceiptCommandValidator : AbstractValidator<Po
     public PostCommercialReceiptCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
+        RuleFor(x => x.ReceiptNumber).MaximumLength(32);
         RuleForEach(x => x.Payments).ChildRules(payment =>
         {
             payment.RuleFor(p => p.AccountId).NotEmpty();

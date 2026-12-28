@@ -42,5 +42,6 @@ public record CreateInvoiceCommand(
     string? IncotermsCode = null,
     string? TransportModeCode = null,
     Guid? WarehouseId = null,
-    Guid? BranchId = null)
+    Guid? BranchId = null,
+    string? DocumentNumber = null)
     : ICommand<InvoiceDto>, IFinanceRequest, IInvoiceInput;

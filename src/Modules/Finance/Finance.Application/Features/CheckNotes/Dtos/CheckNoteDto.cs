@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.OpenApi;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 
@@ -17,11 +18,11 @@ public sealed record CheckNoteDto(
     string Currency,
     decimal ExchangeRate,
     decimal TryAmount,
-    string? BankCode,
+    [property: ApiField(Filterable = true)] string? BankCode,
     string? BankName,
     string? BranchName,
     string? DrawerName,
-    Guid? BankAccountId,
+    [property: ApiField(Filterable = true)] Guid? BankAccountId,
     Guid? EndorsedToCustomerId,
     Guid? SettlementTransactionId,
     string? Notes,

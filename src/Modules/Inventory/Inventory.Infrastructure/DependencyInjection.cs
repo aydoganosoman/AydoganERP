@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IStockAvailabilityReader, StockAvailabilityReader>();
         services.AddScoped<IStockReceiptImporter, StockReceiptImporter>();
         services.AddScoped<IBarcodeSequences, BarcodeSequences>();
+        services.AddScoped<IProductCostReader, ProductCostReader>();
 
         return services;
     }

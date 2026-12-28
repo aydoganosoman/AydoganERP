@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Outbox;
 using Customers.Application.Abstractions;
 using Customers.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public static class DependencyInjection
                 npgsql => npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         services.AddScoped<ICustomerDbContext>(provider => provider.GetRequiredService<CustomerDbContext>());
+        services.AddModuleInbox<CustomerDbContext>();
 
         return services;
     }

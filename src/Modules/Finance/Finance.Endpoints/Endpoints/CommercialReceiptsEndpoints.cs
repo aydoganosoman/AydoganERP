@@ -59,11 +59,11 @@ public sealed class CommercialReceiptsEndpoints : ICarterModule
 
         group.MapPost("/{id:guid}/post", async (Guid id, [FromBody] PostCommercialReceiptRequest? body,
                 ISender sender, CancellationToken ct) =>
-            TypedResults.Ok(await sender.Send(new PostCommercialReceiptCommand(id, body?.Payments), ct)))
+            TypedResults.Ok(await sender.Send(new PostCommercialReceiptCommand(id, body?.Payments, body?.ReceiptNumber), ct)))
             .RequirePermission("finance.receipts.manage")
             .RequireIdempotencyKey()
             .WithSummary("Taslak fişi onayla")
-            .WithDescription("Taslak fişe numara atar, cari/kasa/POS ödemelerini işler ve stok hareketi için outbox olayı üretir. `Idempotency-Key` zorunludur.");
+            .WithDescription("Taslak fişe manuel girilmişse o numarayı, boşsa otomatik sayaç numarasını atar; cari/kasa/POS ödemelerini işler ve stok hareketi için outbox olayı üretir. `Idempotency-Key` zorunludur.");
 
         group.MapPost("/{id:guid}/payments", async (Guid id, AddReceiptPaymentRequest body,
                 ISender sender, CancellationToken ct) =>
@@ -93,7 +93,9 @@ public sealed class CommercialReceiptsEndpoints : ICarterModule
     }
 }
 
-public sealed record PostCommercialReceiptRequest(IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null);
+public sealed record PostCommercialReceiptRequest(
+    IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null,
+    string? ReceiptNumber = null);
 
 public sealed record AddReceiptPaymentRequest(IReadOnlyList<CommercialReceiptPaymentInput> Payments);
 

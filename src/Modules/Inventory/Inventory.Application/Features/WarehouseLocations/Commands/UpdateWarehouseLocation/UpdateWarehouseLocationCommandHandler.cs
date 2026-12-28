@@ -29,7 +29,8 @@ public class UpdateWarehouseLocationCommandHandler(IInventoryDbContext db)
                 $"'{barcode}' barkodlu lokasyon zaten mevcut.");
         }
 
-        location.Update(request.Name, request.Type, request.ParentLocationId, request.Barcode, request.IsPickable);
+        location.Update(request.Name, request.Type, request.ParentLocationId, request.Barcode, request.IsPickable,
+            request.Latitude, request.Longitude);
         await db.SaveChangesAsync(cancellationToken);
 
         return WarehouseLocationDto.From(location);

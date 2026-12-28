@@ -17,6 +17,7 @@ public abstract class InvoiceInputValidator<T> : AbstractValidator<T> where T : 
         RuleFor(c => c.Currency).Must(CurrencyCodes.IsValid).WithMessage("Para birimi 3 harfli ISO 4217 kodu olmalı.");
         RuleFor(c => c.ExchangeRate).GreaterThan(0);
         RuleFor(c => c.Notes).MaximumLength(2000);
+        RuleFor(c => c.DocumentNumber).MaximumLength(50);
         RuleFor(c => c.ReturnInvoiceNumber).MaximumLength(50);
         RuleFor(c => c.PaymentIban)
             .Must(iban => Iban.Normalize(iban) is not { } value || Iban.IsValid(value))

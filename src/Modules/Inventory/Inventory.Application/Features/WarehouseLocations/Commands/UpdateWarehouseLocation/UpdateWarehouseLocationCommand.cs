@@ -13,5 +13,7 @@ public record UpdateWarehouseLocationCommand(
     LocationType Type = LocationType.Standard,
     Guid? ParentLocationId = null,
     string? Barcode = null,
-    bool IsPickable = true)
+    bool IsPickable = true,
+    decimal? Latitude = null,
+    decimal? Longitude = null)
     : ICommand<WarehouseLocationDto>, IInventoryRequest;

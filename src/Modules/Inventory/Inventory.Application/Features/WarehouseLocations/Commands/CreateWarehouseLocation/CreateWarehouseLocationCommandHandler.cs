@@ -35,7 +35,8 @@ public class CreateWarehouseLocationCommandHandler(IInventoryDbContext db)
 
         var location = WarehouseLocation.Create(
             Guid.NewGuid(), warehouse.Id, code, request.Name, request.Type,
-            request.ParentLocationId, request.Barcode, request.IsPickable);
+            request.ParentLocationId, request.Barcode, request.IsPickable,
+            request.Latitude, request.Longitude);
         location.BranchId = warehouse.BranchId;
 
         db.WarehouseLocations.Add(location);

@@ -199,6 +199,139 @@ namespace Inventory.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventory.Domain.Entities.Brand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Opsiyonel marka kodu (şirket içinde benzersiz).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasComment("Markanın aktif/seçilebilir olup olmadığı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Marka adı (şirket içinde benzersiz).");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code")
+                        .IsUnique()
+                        .HasFilter("\"Code\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("brands", "inventory", t =>
+                        {
+                            t.HasComment("Şirket bazlı merkezi ürün markaları kataloğu; tüm kullanıcılar arasında ortak kullanılır ve ürün kartlarından referans verilir.");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.PriceList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Fiyat listesi kodu (şirket içinde benzersiz).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Varsayılan para birimi ISO 4217 kodu.");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("integer")
+                        .HasComment("Fiyat yönü (0: Satış / Sales, 1: Alış / Purchase).");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasComment("Fiyat listesinin aktif olup olmadığı.");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("Kendi yön ve para biriminde varsayılan fiyat listesi olup olmadığı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Fiyat listesi adı.");
+
+                    b.Property<bool>("PriceIncludesVat")
+                        .HasColumnType("boolean")
+                        .HasComment("Fiyatlara KDV dahil olup olmadığı.");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme sıralama numarası.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "Direction", "Currency")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true");
+
+                    b.HasIndex("TenantId", "CompanyId", "Direction", "SortOrder");
+
+                    b.ToTable("price_lists", "inventory", t =>
+                        {
+                            t.HasComment("Şirket bazlı adlandırılmış fiyat listesi tanımları (örn. Perakende, Toptan, Bayi).");
+                        });
+                });
+
             modelBuilder.Entity("Inventory.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -210,6 +343,10 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasComment("Ürün markası.");
+
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı merkezi marka kataloğu kimliği (inventory.brands.Id referansı).");
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
@@ -318,6 +455,10 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasComment("Varsayılan GİB tevkifat kodu (system.withholding_codes.Code).");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BrandId");
+
+                    b.HasIndex("TenantId", "CompanyId", "BrandId");
 
                     b.HasIndex("TenantId", "CompanyId", "Id");
 
@@ -446,6 +587,100 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.ToTable("product_images", "inventory", t =>
                         {
                             t.HasComment("Ürün görsellerinin üst verileri (gerçek dosya MinIO/S3 nesne depolamada saklanır).");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasComment("Birim fiyat tutarı (4 ondalık hassasiyet).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasComment("Fiyat para birimi ISO 4217 kodu.");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("integer")
+                        .HasComment("Fiyat yönü (0: Satış / Sales, 1: Alış / Purchase).");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("Aynı birim, yön ve para biriminde varsayılan fiyat olup olmadığı.");
+
+                    b.Property<decimal?>("MinQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasComment("Bu fiyatın geçerli olması için opsiyonel minimum miktar.");
+
+                    b.Property<bool>("PriceIncludesVat")
+                        .HasColumnType("boolean")
+                        .HasComment("Fiyat tutarının KDV dahil olup olmadığı.");
+
+                    b.Property<Guid?>("PriceListId")
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı fiyat listesi tanımı (inventory.price_lists.Id); liste silinirse NULL olur.");
+
+                    b.Property<string>("PriceName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Fiyat adı (örn. Perakende, Toptan, Bayi).");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı ürün kimliği (inventory.products.Id).");
+
+                    b.Property<Guid?>("ProductUnitId")
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı ürün birimi kimliği (inventory.product_units.Id); NULL ise ana birimi temsil eder.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasComment("Fiyatın geçerli olduğu ölçü birimi kodu.");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasComment("Opsiyonel geçerlilik başlangıç tarihi.");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date")
+                        .HasComment("Opsiyonel geçerlilik bitiş tarihi.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceListId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductUnitId");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "PriceListId");
+
+                    b.HasIndex("TenantId", "CompanyId", "ProductId", "Direction", "UnitCode");
+
+                    b.ToTable("product_prices", "inventory", t =>
+                        {
+                            t.HasComment("Ürün ve ölçü birimi bazında birden fazla adlandırılmış satış/alış fiyatı satırı.");
                         });
                 });
 
@@ -1373,6 +1608,10 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasComment("Deponun bulunduğu il adı.");
 
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid")
+                        .HasComment("Deponun bulunduğu il referans kimliği (system.cities.Id).");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1397,6 +1636,10 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasComment("Deponun bulunduğu ilçe adı.");
 
+                    b.Property<Guid?>("DistrictId")
+                        .HasColumnType("uuid")
+                        .HasComment("Deponun bulunduğu ilçe referans kimliği (system.districts.Id).");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasComment("Deponun aktif/işleme açık olup olmadığı.");
@@ -1404,6 +1647,16 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean")
                         .HasComment("Belgede depo seçilmediğinde kullanılan varsayılan depo olup olmadığı.");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasComment("Depo coğrafi enlem koordinatı (WGS84, -90..90).");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasComment("Depo coğrafi boylam koordinatı (WGS84, -180..180).");
 
                     b.Property<string>("ManagerName")
                         .HasMaxLength(150)
@@ -1495,6 +1748,16 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.Property<bool>("IsPickable")
                         .HasColumnType("boolean")
                         .HasComment("Sipariş/sevkiyat toplamasında bu lokasyondan ürün çekilip çekilemeyeceği.");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasComment("Lokasyon coğrafi enlem koordinatı (WGS84, -90..90).");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasComment("Lokasyon coğrafi boylam koordinatı (WGS84, -180..180).");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1622,6 +1885,14 @@ namespace Inventory.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventory.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Inventory.Domain.Entities.ProductBarcode", b =>
                 {
                     b.HasOne("Inventory.Domain.Entities.Product", null)
@@ -1643,6 +1914,25 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Entities.ProductPrice", b =>
+                {
+                    b.HasOne("Inventory.Domain.Entities.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Inventory.Domain.Entities.Product", null)
+                        .WithMany("Prices")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Inventory.Domain.Entities.ProductUnit", null)
+                        .WithMany()
+                        .HasForeignKey("ProductUnitId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Inventory.Domain.Entities.ProductUnit", b =>
@@ -1762,6 +2052,8 @@ namespace Inventory.Infrastructure.Data.Migrations
             modelBuilder.Entity("Inventory.Domain.Entities.Product", b =>
                 {
                     b.Navigation("Barcodes");
+
+                    b.Navigation("Prices");
 
                     b.Navigation("Units");
                 });

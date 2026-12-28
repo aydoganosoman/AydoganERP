@@ -36,7 +36,8 @@ public sealed record InvoiceHeader(
     DateTime? OrderDate = null,
     string? IncotermsCode = null,
     string? TransportModeCode = null,
-    Guid? WarehouseId = null);
+    Guid? WarehouseId = null,
+    string? DocumentNumber = null);
 
 /// <summary>Another document the invoice refers to, by its number and date (a despatch advice, an order).</summary>
 public sealed record DocumentReference(string Number, DateTime Date);
@@ -244,6 +245,7 @@ public class Invoice : IBranchEntity, IClassifiedDocument, IEntity
         IncotermsCode = incoterms;
         TransportModeCode = transportMode;
         WarehouseId = header.WarehouseId;
+        DocumentNumber = Clean(header.DocumentNumber);
     }
 
     /// <summary>UN/EDIFACT 4461 as GİB lists it: 1 to 97, or ZZZ for any other means.</summary>
@@ -345,8 +347,6 @@ public class Invoice : IBranchEntity, IClassifiedDocument, IEntity
     {
         var problems = new List<string>();
         if (Lines.Count == 0) problems.Add("Faturada kalem yok.");
-        if (InvoiceType == InvoiceType.Outgoing && !IsEDocument)
-            problems.Add("Giden fatura e-fatura ya da e-arşiv fatura olmalı.");
         if (Kind == InvoiceKind.Return && (ReturnInvoiceNumber == null || ReturnInvoiceDate == null))
             problems.Add("İade faturasında iade edilen faturanın numarası ve tarihi gerekli.");
 

@@ -1,14 +1,17 @@
+using System.Data.Common;
 using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Data;
+using BuildingBlocks.Infrastructure.Inbox;
 using Customers.Application.Abstractions;
 using Customers.Domain.Entities;
 using Customers.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Customers.Infrastructure.Data;
 
-public class CustomerDbContext : TenantDbContext, ICustomerDbContext
+public class CustomerDbContext : TenantDbContext, ICustomerDbContext, IInboxDbContext
 {
     private const string Schema = "customers";
 
@@ -20,6 +23,10 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
     public DbSet<CustomerNote> Notes => Set<CustomerNote>();
     public DbSet<CustomerEInvoiceAlias> EInvoiceAliases => Set<CustomerEInvoiceAlias>();
     public DbSet<CustomerDocument> Documents => Set<CustomerDocument>();
+    public DbSet<CustomerBalanceSnapshot> BalanceSnapshots => Set<CustomerBalanceSnapshot>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+
+    public DbTransaction? CurrentDbTransaction => Database.CurrentTransaction?.GetDbTransaction();
 
     public CustomerDbContext(DbContextOptions<CustomerDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext) { }
@@ -27,6 +34,8 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ConfigureInbox(Schema);
 
         modelBuilder.Entity<Customer>(entity =>
         {
@@ -144,6 +153,23 @@ public class CustomerDbContext : TenantDbContext, ICustomerDbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Note).HasMaxLength(2000).IsRequired();
             entity.Property(e => e.CreatedBy).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<CustomerBalanceSnapshot>(entity =>
+        {
+            entity.ToTable("customer_balance_snapshots", Schema);
+            entity.HasKey(e => e.CustomerId);
+            entity.Property(e => e.CustomerId).ValueGeneratedNever();
+            entity.Property(e => e.TenantId).IsRequired();
+            entity.Property(e => e.CompanyId).IsRequired();
+            entity.Property(e => e.DebitTotal).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.CreditTotal).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.Balance).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.CurrencyBalancesJson).HasColumnName("CurrencyBalances").HasColumnType("jsonb").IsRequired();
+            entity.Property(e => e.Version).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
+
+            entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Balance });
         });
 
         modelBuilder.ApplyCustomerDatabaseComments();

@@ -65,6 +65,41 @@ internal static class BranchScopeResolver
         return requestedBranchId.Value;
     }
 
+    public static async Task<Guid> ResolveRequiredOrDefaultBranchAsync(
+        ITenantContext context,
+        ICurrentUserService user,
+        IBranchDirectory branches,
+        Guid? requestedBranchId,
+        CancellationToken cancellationToken)
+    {
+        if (!context.IsAllBranchesScope)
+        {
+            return await ResolveRequiredBranchAsync(context, user, branches, requestedBranchId, cancellationToken);
+        }
+
+        if (!user.CanAccessAllBranches)
+        {
+            throw new ForbiddenAccessException();
+        }
+
+        if (requestedBranchId.HasValue && requestedBranchId.Value != Guid.Empty)
+        {
+            return await ResolveRequiredBranchAsync(context, user, branches, requestedBranchId, cancellationToken);
+        }
+
+        var tenantId = context.TenantId ?? throw new ForbiddenAccessException();
+        var companyId = context.CompanyId ?? throw new ForbiddenAccessException();
+        var defaultBranch = await branches.GetDefaultBranchAsync(tenantId, companyId, cancellationToken);
+        if (defaultBranch is { IsActive: true })
+        {
+            return defaultBranch.Id;
+        }
+
+        var activeBranches = await branches.GetActiveBranchesAsync(tenantId, companyId, cancellationToken);
+        return activeBranches.FirstOrDefault(b => b.IsActive)?.Id
+            ?? throw new ValidationException([new ValidationFailure("BranchId", "Şirkete ait aktif bir şube bulunamadı.")]);
+    }
+
     public static async Task<Guid?> ResolveOptionalBranchAsync(
         ITenantContext context,
         ICurrentUserService user,

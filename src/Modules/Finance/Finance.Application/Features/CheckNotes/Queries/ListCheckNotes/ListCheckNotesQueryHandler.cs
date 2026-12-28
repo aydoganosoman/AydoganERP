@@ -48,6 +48,17 @@ public sealed class ListCheckNotesQueryHandler : IQueryHandler<ListCheckNotesQue
             query = query.Where(c => c.BranchId == branchId);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.BankCode))
+        {
+            var bankCode = request.BankCode.Trim().ToUpperInvariant();
+            query = query.Where(c => c.BankCode == bankCode);
+        }
+
+        if (request.BankAccountId is { } bankAccountId)
+        {
+            query = query.Where(c => c.BankAccountId == bankAccountId);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Currency))
         {
             var currency = request.Currency.Trim().ToUpperInvariant();

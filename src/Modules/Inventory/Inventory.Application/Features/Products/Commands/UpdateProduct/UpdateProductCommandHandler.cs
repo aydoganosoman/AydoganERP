@@ -15,14 +15,37 @@ public class UpdateProductCommandHandler(IInventoryDbContext db, ITaxCodeDirecto
     public async Task<ProductDto> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
         var product =
-            await db.Products.Include(p => p.Units).Include(p => p.Barcodes).FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
+            await db.Products
+                .Include(p => p.Units)
+                .Include(p => p.Barcodes)
+                .Include(p => p.Prices)
+                .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Product), request.Id);
 
         var problem = await taxCodes.FindProblemAsync([request.VatExemptionCode], [request.WithholdingCode], cancellationToken);
         Guard.Against(problem is not null, problem!);
 
-        product.Update(request.ToData());
+        var data = request.ToData();
+        if (request.BrandId is { } brandId && brandId != Guid.Empty)
+        {
+            var brand = await db.Brands.AsNoTracking().FirstOrDefaultAsync(b => b.Id == brandId, cancellationToken);
+            Guard.Against(brand is null, "Seçilen marka bulunamadı.");
+            if (string.IsNullOrWhiteSpace(data.Brand))
+            {
+                data = data with { Brand = brand!.Name };
+            }
+        }
+
+        product.Update(data);
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
+        if (request.Prices is not null)
+        {
+            var plIds = request.Prices.Where(p => p.PriceListId.HasValue).Select(p => p.PriceListId!.Value).Distinct().ToList();
+            var priceLists = plIds.Count == 0
+                ? new Dictionary<Guid, PriceList>()
+                : await db.PriceLists.AsNoTracking().Where(pl => plIds.Contains(pl.Id)).ToDictionaryAsync(pl => pl.Id, cancellationToken);
+            product.ReplacePrices(request.Prices, priceLists);
+        }
         product.SetActive(request.IsActive);
 
         await db.SaveChangesAsync(cancellationToken);

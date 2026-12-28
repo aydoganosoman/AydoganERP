@@ -84,7 +84,6 @@ public class InvoiceDomainTests
 
     public static TheoryData<InvoiceHeader, InvoiceLineData, string> BrokenInvoices => new()
     {
-        { Header(EDocumentType.None), Line(), "e-fatura ya da e-arşiv fatura olmalı" },
         { Header(party: Company with { TaxNumber = "123" }), Line(), "10 haneli vergi numarası" },
         { Header(party: Company with { TaxOffice = null }), Line(), "vergi dairesi gerekli" },
         { Header(party: Company with { City = null }), Line(), "ili ve ilçesi" },
@@ -156,6 +155,24 @@ public class InvoiceDomainTests
         invoice.Issue("SUP-42");
 
         Assert.Equal("SUP-42", invoice.DocumentNumber);
+        Assert.Null(invoice.Ettn);
+    }
+
+    [Fact]
+    public void OutgoingManualPaperInvoice_CanBeIssued_WithFreeDocumentNumber_WithoutEttn()
+    {
+        var invoice = Invoice.Create(
+            InvoiceType.Outgoing,
+            Header(EDocumentType.None) with { DocumentNumber = "  MAN-2026-001  " });
+        invoice.ReplaceLines([Line()]);
+
+        Assert.Equal("MAN-2026-001", invoice.DocumentNumber);
+        Assert.Empty(invoice.GetIssueProblems());
+
+        invoice.Issue(invoice.DocumentNumber!);
+
+        Assert.Equal(InvoiceStatus.Issued, invoice.Status);
+        Assert.Equal("MAN-2026-001", invoice.DocumentNumber);
         Assert.Null(invoice.Ettn);
     }
 

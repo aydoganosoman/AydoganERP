@@ -24,13 +24,13 @@ public class StockMovementsEndpoints : ICarterModule
         movements.MapGet("/", async (
             Guid? productId, int? page, int? pageSize,
             Guid? warehouseId, StockMovementType? movementType, DateTime? from, DateTime? to, Guid? voucherId, Guid? branchId,
-            ISender sender, CancellationToken ct) =>
+            Guid? locationId, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(
                 new ListStockMovementsQuery(productId, page is > 0 ? page.Value : 1, pageSize is > 0 ? pageSize.Value : 50,
-                    warehouseId, movementType, from, to, voucherId, branchId), ct)))
+                    warehouseId, movementType, from, to, voucherId, branchId, locationId), ct)))
             .RequireAnyPermission("product.read", "inventory.movements.read")
             .WithSummary("Stok hareketlerini listele")
-            .WithDescription("Giriş, çıkış ve transfer stok hareketlerini sayfalı olarak listeler. Ürün, depo, şube (`branchId`), hareket türü (`movementType`), tarih aralığı ve fiş kimliği (`voucherId`) ile filtrelenebilir.");
+            .WithDescription("Giriş, çıkış ve transfer stok hareketlerini depo, karşı depo ve lokasyon adlarıyla sayfalı olarak listeler. Ürün, depo, lokasyon (`locationId`), şube (`branchId`), hareket türü (`movementType`), tarih aralığı ve fiş kimliği (`voucherId`) ile filtrelenebilir.");
 
         movements.MapPost("/", async (CreateStockMovementCommand command, ISender sender, CancellationToken ct) =>
         {

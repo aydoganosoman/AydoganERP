@@ -3,19 +3,23 @@ using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
+using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
 using Finance.Application.Common;
 using Finance.Application.Features.Accounts.Dtos;
 using Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Finance.Domain.Enums;
+using TenantManagement.Contracts;
 
 namespace Finance.Application.Features.Accounts.Commands.UpdateAccount;
 
 public sealed class UpdateAccountCommandHandler(
     IFinanceDbContext db,
     ICurrentUserService user,
-    ITenantContext context) : ICommandHandler<UpdateAccountCommand, FinancialAccountDto>
+    ITenantContext context,
+    ICompanyBankAccountReader? bankAccountReader = null,
+    IBranchDirectory? branches = null) : ICommandHandler<UpdateAccountCommand, FinancialAccountDto>
 {
     public async Task<FinancialAccountDto> Handle(UpdateAccountCommand request, CancellationToken cancellationToken)
     {
@@ -23,6 +27,21 @@ public sealed class UpdateAccountCommandHandler(
             .FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(FinancialAccount), request.Id);
         BranchScopeResolver.EnsureCanMutateOptionalBranch(user, context, account.BranchId);
+
+        var previousBranchId = account.BranchId;
+        if (request.BranchId != account.BranchId)
+        {
+            if (branches is not null)
+            {
+                account.BranchId = await BranchScopeResolver.ResolveOptionalBranchAsync(
+                    context, user, branches, request.BranchId, cancellationToken);
+            }
+            else if (user.CanAccessAllBranches)
+            {
+                account.BranchId = request.BranchId;
+            }
+        }
+        var branchChanged = account.BranchId != previousBranchId;
 
         var normalizedCode = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim().ToUpperInvariant();
         if (normalizedCode is not null)
@@ -53,10 +72,40 @@ public sealed class UpdateAccountCommandHandler(
             request.TerminalSlotIndex,
             request.SettlementAccountId,
             request.CommissionRate,
-            request.SettlementDays);
+            request.SettlementDays,
+            request.BankProfileId);
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (branchChanged && user.CanAccessAllBranches)
+        {
+            // Moving an account between branches requires company-wide RLS scope for WITH CHECK.
+            await db.ExecuteWithCompanyBranchScopeAsync(
+                () => db.SaveChangesAsync(cancellationToken),
+                cancellationToken);
+        }
+        else
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
-        return FinancialAccountDto.From(account);
+        CompanyBankAccountSummary? bank = null;
+        if (bankAccountReader is not null && account.CompanyBankAccountId is { } bankId)
+        {
+            var map = await bankAccountReader.GetByIdsAsync([bankId], cancellationToken);
+            map.TryGetValue(bankId, out bank);
+        }
+
+        string? branchCode = null;
+        string? branchName = null;
+        if (account.BranchId is { } resolvedBranchId)
+        {
+            var snap = await db.BranchSnapshots.AsNoTracking()
+                .Where(b => b.Id == resolvedBranchId)
+                .Select(b => new { b.Code, b.Name })
+                .FirstOrDefaultAsync(cancellationToken);
+            branchCode = snap?.Code;
+            branchName = snap?.Name;
+        }
+
+        return FinancialAccountDto.From(account, bank, branchCode, branchName);
     }
 }

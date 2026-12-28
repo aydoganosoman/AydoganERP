@@ -31,7 +31,8 @@ public class ListWarehouseLocationsQueryHandler(IInventoryDbContext db)
             .OrderBy(l => l.Code)
             .Select(l => new WarehouseLocationDto(
                 l.Id, l.WarehouseId, l.ParentLocationId, l.Code, l.Name, l.Type,
-                l.Barcode, l.IsPickable, l.IsActive, l.CreatedAt, l.UpdatedAt))
+                l.Barcode, l.IsPickable, l.IsActive, l.CreatedAt, l.UpdatedAt,
+                l.Latitude, l.Longitude))
             .ToListAsync(cancellationToken);
     }
 }

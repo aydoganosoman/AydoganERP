@@ -146,6 +146,7 @@ internal static class MasterDatabaseComments
             entity.Property(e => e.Phone).HasComment("Şube telefon numarası.");
             entity.Property(e => e.Email).HasComment("Şube e-posta adresi.");
             entity.Property(e => e.ManagerName).HasComment("Şube sorumlusu / müdür adı.");
+            entity.Property(e => e.DefaultCashAccountId).HasComment("Şubeye bağlı varsayılan nakit kasa kimliği (AppDb finance.financial_accounts.Id; gevşek bağlı).");
             entity.Property(e => e.Version).HasComment("Outbox/Inbox snapshot senkronizasyonu için artan sürüm numarası.");
         });
 
@@ -161,6 +162,52 @@ internal static class MasterDatabaseComments
             entity.Property(e => e.IsTestMode).HasComment("Test/sandbox ortamına bağlanılıp bağlanılmadığı.");
             entity.Property(e => e.IsActive).HasComment("E-Belge entegrasyon ayarının aktif olup olmadığı.");
             entity.Property(e => e.UpdatedByUserId).HasComment("Ayarı son güncelleyen kullanıcı kimliği (master.users.Id referansı).");
+        });
+
+        modelBuilder.CommentTable<NavigationGroup>(
+            "Platform genelindeki ERP yan menü üst modül gruplarının küresel kataloğu (örn. Finans, Satış & Belgeler, Stok & Depo)."
+        );
+        modelBuilder.Entity<NavigationGroup>(entity =>
+        {
+            entity.Property(e => e.Key).HasComment("Modül grubunun benzersiz teknik anahtarı (birincil anahtar; örn. finance, sales_documents).");
+            entity.Property(e => e.Name).HasComment("Modül grubunun ERP menüsünde görünen Türkçe başlığı.");
+            entity.Property(e => e.Icon).HasComment("Arayüzde kullanılan ikon tanımlayıcısı (örn. wallet, package).");
+            entity.Property(e => e.DisplayOrder).HasComment("Yan menüde üstten alta sıralama önceliği (küçükten büyüğe).");
+            entity.Property(e => e.IsVisible).HasComment("Modül grubunun küresel olarak görünür olup olmadığı (false ise tüm kiracılarda gizlenir).");
+            entity.Property(e => e.UpdatedAt).HasComment("Kaydın son güncellenme zamanı (UTC).");
+            entity.Property(e => e.UpdatedBy).HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
+        });
+
+        modelBuilder.CommentTable<NavigationModule>(
+            "ERP yan menüsündeki alt modül (ekran/sayfa) öğelerinin küresel kataloğu; bağlı olduğu grup, sıra, görünürlük, lisans ve yetki gereksinimlerini tutar."
+        );
+        modelBuilder.Entity<NavigationModule>(entity =>
+        {
+            entity.Property(e => e.Key).HasComment("Alt modülün benzersiz teknik anahtarı (birincil anahtar; örn. documents.despatches, finance.accounts).");
+            entity.Property(e => e.GroupKey).HasComment("Alt modülün varsayılan olarak bağlı olduğu üst menü grubu anahtarı (master.navigation_groups.Key referansı).");
+            entity.Property(e => e.Name).HasComment("Alt modülün ERP menüsünde görünen Türkçe başlığı.");
+            entity.Property(e => e.Route).HasComment("Arayüz yönlendirme (SPA route) yolu (örn. /app/despatches).");
+            entity.Property(e => e.Icon).HasComment("Arayüzde kullanılan ikon tanımlayıcısı.");
+            entity.Property(e => e.DisplayOrder).HasComment("Üst grup içindeki sıralama önceliği (küçükten büyüğe).");
+            entity.Property(e => e.IsVisible).HasComment("Alt modülün küresel varsayılan görünürlük durumu.");
+            entity.Property(e => e.RequiredFeatureKey).HasComment("Menü öğesinin görünmesi için kiracıda açık olması gereken lisanslı özellik anahtarı; NULL ise her planda açıktır.");
+            entity.Property(e => e.RequiredPermission).HasComment("Menü öğesinin görünmesi için kullanıcının sahip olması gereken yetki kodu; NULL ise tüm kiracı kullanıcıları görebilir.");
+            entity.Property(e => e.UpdatedAt).HasComment("Kaydın son güncellenme zamanı (UTC).");
+            entity.Property(e => e.UpdatedBy).HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
+        });
+
+        modelBuilder.CommentTable<TenantNavigationOverride>(
+            "Küresel ERP menü kataloğunun belirli bir kiracı için geçersiz kılınan (görünürlük, sıra veya üst grup) sapma kayıtları."
+        );
+        modelBuilder.Entity<TenantNavigationOverride>(entity =>
+        {
+            entity.Property(e => e.TenantId).HasComment("Geçersiz kılmanın ait olduğu kiracı kimliği (master.tenants.Id referansı).");
+            entity.Property(e => e.ModuleKey).HasComment("Geçersiz kılınan alt modül anahtarı (master.navigation_modules.Key referansı).");
+            entity.Property(e => e.IsVisible).HasComment("Kiracıya özel görünürlük geçersiz kılması; NULL ise küresel katalog değeri kullanılır.");
+            entity.Property(e => e.DisplayOrder).HasComment("Kiracıya özel sıralama geçersiz kılması; NULL ise küresel katalog değeri kullanılır.");
+            entity.Property(e => e.GroupKey).HasComment("Kiracıya özel üst grup taşıma anahtarı; NULL ise küresel katalog grubu kullanılır.");
+            entity.Property(e => e.UpdatedAt).HasComment("Kaydın son güncellenme zamanı (UTC).");
+            entity.Property(e => e.UpdatedBy).HasComment("Kaydı son güncelleyen yönetici e-posta/kimlik bilgisi.");
         });
     }
 }

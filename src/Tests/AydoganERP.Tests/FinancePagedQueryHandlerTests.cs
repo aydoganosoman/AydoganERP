@@ -230,6 +230,7 @@ public class FinancePagedQueryHandlerTests
         public DbSet<Driver> Drivers => inner.Drivers;
         public DbSet<Vehicle> Vehicles => inner.Vehicles;
         public DbSet<SupplierProduct> SupplierProducts => inner.SupplierProducts;
+        public DbSet<CompanyBank> CompanyBanks => inner.CompanyBanks;
         public DbSet<FinancialAccount> FinancialAccounts => inner.FinancialAccounts;
         public DbSet<CustomerLedgerEntry> CustomerLedgerEntries => inner.CustomerLedgerEntries;
         public DbSet<CustomerBalance> CustomerBalances => inner.CustomerBalances;

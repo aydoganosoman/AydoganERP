@@ -1,3 +1,6 @@
+using BuildingBlocks.Application.Enums;
+using BuildingBlocks.Application.OpenApi;
+using CompanySettings.Contracts;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
 
@@ -5,12 +8,12 @@ namespace Finance.Application.Features.Accounts.Dtos;
 
 public sealed record FinancialAccountDto(
     Guid Id,
-    string Name,
+    [property: ApiField(Sortable = true)] string Name,
     string? Code,
     FinancialAccountType AccountType,
     string Currency,
     decimal OpeningBalance,
-    decimal CurrentBalance,
+    [property: ApiField(Sortable = true)] decimal CurrentBalance,
     bool IsActive,
     string? Description,
     Guid? CompanyBankAccountId,
@@ -21,9 +24,19 @@ public sealed record FinancialAccountDto(
     decimal? CommissionRate,
     int? SettlementDays,
     DateTime CreatedAtUtc,
-    Guid? BranchId = null)
+    [property: ApiField(Filterable = true)] Guid? BranchId = null,
+    [property: ApiField(SourceModule = "CompanySettings", Freshness = DataFreshness.Realtime)] string? CompanyBankAccountIban = null,
+    [property: ApiField(SourceModule = "CompanySettings", Freshness = DataFreshness.Realtime)] string? CompanyBankAccountBranchName = null,
+    [property: ApiField(Sortable = true, Filterable = true)] bool IsDefault = false,
+    Guid? BankProfileId = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null)
 {
-    public static FinancialAccountDto From(FinancialAccount a) =>
+    public static FinancialAccountDto From(
+        FinancialAccount a,
+        CompanyBankAccountSummary? bank = null,
+        string? branchCode = null,
+        string? branchName = null) =>
         new(
             a.Id,
             a.Name,
@@ -42,5 +55,11 @@ public sealed record FinancialAccountDto(
             a.CommissionRate,
             a.SettlementDays,
             a.CreatedAtUtc,
-            a.BranchId);
+            a.BranchId,
+            bank?.Iban,
+            bank?.BranchName,
+            a.IsDefault,
+            a.BankProfileId,
+            branchCode,
+            branchName);
 }

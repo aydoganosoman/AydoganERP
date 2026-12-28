@@ -18,6 +18,9 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<CompanyEInvoiceSettings> EInvoiceSettings => Set<CompanyEInvoiceSettings>();
+    public DbSet<NavigationGroup> NavigationGroups => Set<NavigationGroup>();
+    public DbSet<NavigationModule> NavigationModules => Set<NavigationModule>();
+    public DbSet<TenantNavigationOverride> TenantNavigationOverrides => Set<TenantNavigationOverride>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
@@ -79,6 +82,7 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.Property(e => e.Phone).HasMaxLength(30);
             entity.Property(e => e.Email).HasMaxLength(150);
             entity.Property(e => e.ManagerName).HasMaxLength(150);
+            entity.Property(e => e.DefaultCashAccountId);
             entity.Property(e => e.Version).IsRequired().HasDefaultValue(1L);
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
@@ -217,6 +221,68 @@ public class MasterDbContext : DbContext, IDefaultOutboxDbContext, IDefaultInbox
             entity.HasOne<Tenant>()
                 .WithMany()
                 .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NavigationGroup>(entity =>
+        {
+            entity.ToTable("navigation_groups", schema);
+            entity.HasKey(e => e.Key);
+            entity.Property(e => e.Key).HasMaxLength(NavigationKeys.MaxKeyLength);
+            entity.Property(e => e.Name).HasMaxLength(NavigationKeys.MaxNameLength).IsRequired();
+            entity.Property(e => e.Icon).HasMaxLength(NavigationKeys.MaxIconLength);
+            entity.Property(e => e.DisplayOrder).IsRequired();
+            entity.Property(e => e.IsVisible).IsRequired();
+            entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.Property(e => e.UpdatedBy).HasMaxLength(150);
+
+            entity.HasIndex(e => e.DisplayOrder);
+        });
+
+        modelBuilder.Entity<NavigationModule>(entity =>
+        {
+            entity.ToTable("navigation_modules", schema);
+            entity.HasKey(e => e.Key);
+            entity.Property(e => e.Key).HasMaxLength(NavigationKeys.MaxKeyLength);
+            entity.Property(e => e.GroupKey).HasMaxLength(NavigationKeys.MaxKeyLength).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(NavigationKeys.MaxNameLength).IsRequired();
+            entity.Property(e => e.Route).HasMaxLength(NavigationKeys.MaxRouteLength);
+            entity.Property(e => e.Icon).HasMaxLength(NavigationKeys.MaxIconLength);
+            entity.Property(e => e.DisplayOrder).IsRequired();
+            entity.Property(e => e.IsVisible).IsRequired();
+            entity.Property(e => e.RequiredFeatureKey).HasMaxLength(NavigationKeys.MaxFeatureKeyLength);
+            entity.Property(e => e.RequiredPermission).HasMaxLength(NavigationKeys.MaxPermissionLength);
+            entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.Property(e => e.UpdatedBy).HasMaxLength(150);
+
+            entity.HasOne<NavigationGroup>()
+                .WithMany()
+                .HasForeignKey(e => e.GroupKey)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.GroupKey, e.DisplayOrder });
+        });
+
+        modelBuilder.Entity<TenantNavigationOverride>(entity =>
+        {
+            entity.ToTable("tenant_navigation_overrides", schema);
+            entity.HasKey(e => new { e.TenantId, e.ModuleKey });
+            entity.Property(e => e.ModuleKey).HasMaxLength(NavigationKeys.MaxKeyLength).IsRequired();
+            entity.Property(e => e.GroupKey).HasMaxLength(NavigationKeys.MaxKeyLength);
+            entity.Property(e => e.IsVisible);
+            entity.Property(e => e.DisplayOrder);
+            entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.Property(e => e.UpdatedBy).HasMaxLength(150);
+            entity.Ignore(e => e.IsEmpty);
+
+            entity.HasOne<Tenant>()
+                .WithMany()
+                .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<NavigationModule>()
+                .WithMany()
+                .HasForeignKey(e => e.ModuleKey)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

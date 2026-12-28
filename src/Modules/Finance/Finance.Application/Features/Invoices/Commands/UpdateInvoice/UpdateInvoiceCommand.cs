@@ -42,5 +42,6 @@ public record UpdateInvoiceCommand(
     IReadOnlyList<Guid>? TagIds = null,
     string? IncotermsCode = null,
     string? TransportModeCode = null,
-    Guid? WarehouseId = null)
+    Guid? WarehouseId = null,
+    string? DocumentNumber = null)
     : ICommand<InvoiceDto>, IFinanceRequest, IInvoiceInput;

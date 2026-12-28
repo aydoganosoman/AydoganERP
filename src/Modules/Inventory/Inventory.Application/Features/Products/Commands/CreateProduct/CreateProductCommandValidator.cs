@@ -10,7 +10,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         Include(new ProductFieldsValidator());
         RuleFor(c => c.Barcodes).MustFitTheirKind();
-        RuleFor(c => c.Sku).NotEmpty().MaximumLength(50);
+        RuleFor(c => c.Sku).MaximumLength(50).When(c => !string.IsNullOrWhiteSpace(c.Sku));
         RuleFor(c => c.StockQuantity).GreaterThanOrEqualTo(0);
         RuleForEach(c => c.SerialNumbers).MaximumLength(100);
     }

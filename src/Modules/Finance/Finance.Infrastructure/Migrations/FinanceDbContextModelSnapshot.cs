@@ -887,6 +887,95 @@ namespace Finance.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Finance.Domain.Entities.CompanyBank", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("BankCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasComment("TCMB banka kodu (şirket içinde benzersiz; system.banks.Code referansı).");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Banka adı.");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasComment("Şube kodu.");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Çalışılan ana şube adı.");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Banka genel kredi limiti.");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şube veya yetkili e-posta adresi.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasComment("Banka kartının aktif olup olmadığı.");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasComment("Banka kartı notları.");
+
+                    b.Property<string>("OfficerName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Banka müşteri temsilcisi / yetkili adı.");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasComment("Şube veya yetkili telefon numarası.");
+
+                    b.Property<decimal>("PosLimit")
+                        .HasColumnType("numeric(18,2)")
+                        .HasComment("Banka genel POS işlem limiti.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "BankCode")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("company_banks", "finance", t =>
+                        {
+                            t.HasComment("Şirketin çalıştığı ana banka kartları (şube, yetkili, kredi/POS limitleri); alt hesap, POS, kart ve çek/senet hesaplarını gruplar.");
+                        });
+                });
+
             modelBuilder.Entity("Finance.Domain.Entities.CustomerBalance", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1304,7 +1393,7 @@ namespace Finance.Infrastructure.Migrations
 
                     b.Property<int>("AccountType")
                         .HasColumnType("integer")
-                        .HasComment("Hesap türü (0: Kasa / Cash, 1: Banka / Bank, 2: POS / Pos, 3: Kredi Kartı / CreditCard, 4: Yemek Kartı / MealCard).");
+                        .HasComment("Hesap türü (0: Kasa / Cash, 1: Banka / Bank, 2: POS / Pos, 3: Kredi Kartı / CreditCard, 4: Yemek Kartı / MealCard, 5: Tahsil Çek/Senet / CheckCollection, 6: Teminat Çek/Senet / CheckCollateral).");
 
                     b.Property<string>("AcquirerId")
                         .HasMaxLength(16)
@@ -1315,6 +1404,10 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasComment("Banka/yemek kartı kodu (system.banks.Code referansı).");
+
+                    b.Property<Guid?>("BankProfileId")
+                        .HasColumnType("uuid")
+                        .HasComment("Bağlı ana banka kartı kimliği (finance.company_banks.Id referansı).");
 
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid")
@@ -1360,6 +1453,12 @@ namespace Finance.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasComment("Hesabın aktif/işleme açık olup olmadığı.");
 
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasComment("Kendi şubesi, hesap türü ve para birimi için varsayılan hesap olup olmadığı.");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1388,6 +1487,8 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BankProfileId");
+
                     b.HasIndex("TenantId", "CompanyId", "Code")
                         .IsUnique()
                         .HasFilter("\"Code\" IS NOT NULL");
@@ -1396,9 +1497,15 @@ namespace Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "CompanyId", "BranchId", "Id");
 
+                    b.HasIndex("TenantId", "CompanyId", "BranchId", "AccountType", "Currency")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "CompanyId", "BranchId", "AccountType", "Currency"), false);
+
                     b.ToTable("financial_accounts", "finance", t =>
                         {
-                            t.HasComment("Şirketin nakit kasa, banka, POS, kredi kartı ve yemek kartı hesap tanımları ve anlık bakiyeleri.");
+                            t.HasComment("Şirketin nakit kasa, banka, POS, kredi kartı, yemek kartı ve çek/senet hesap tanımları ve anlık bakiyeleri.");
                         });
                 });
 
@@ -2265,6 +2372,14 @@ namespace Finance.Infrastructure.Migrations
                         .HasForeignKey("DespatchId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Domain.Entities.FinancialAccount", b =>
+                {
+                    b.HasOne("Finance.Domain.Entities.CompanyBank", null)
+                        .WithMany()
+                        .HasForeignKey("BankProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Finance.Domain.Entities.Invoice", b =>

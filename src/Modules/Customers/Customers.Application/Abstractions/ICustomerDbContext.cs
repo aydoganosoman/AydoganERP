@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Customers.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -8,7 +9,9 @@ public interface ICustomerDbContext
 {
     DbSet<Customer> Customers { get; }
     DbSet<CustomerDocument> Documents { get; }
+    DbSet<CustomerBalanceSnapshot> BalanceSnapshots { get; }
     DatabaseFacade Database { get; }
+    DbTransaction? CurrentDbTransaction { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

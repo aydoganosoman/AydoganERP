@@ -180,17 +180,37 @@ internal static class FinanceDatabaseComments
             entity.Property(e => e.IsActive).HasComment("Kaydın aktif/seçilebilir olup olmadığı.");
         });
 
+        modelBuilder.CommentTable<CompanyBank>(
+            "Şirketin çalıştığı ana banka kartları (şube, yetkili, kredi/POS limitleri); alt hesap, POS, kart ve çek/senet hesaplarını gruplar."
+        );
+        modelBuilder.Entity<CompanyBank>(entity =>
+        {
+            entity.Property(e => e.BankCode).HasComment("TCMB banka kodu (şirket içinde benzersiz; system.banks.Code referansı).");
+            entity.Property(e => e.BankName).HasComment("Banka adı.");
+            entity.Property(e => e.BranchName).HasComment("Çalışılan ana şube adı.");
+            entity.Property(e => e.BranchCode).HasComment("Şube kodu.");
+            entity.Property(e => e.OfficerName).HasComment("Banka müşteri temsilcisi / yetkili adı.");
+            entity.Property(e => e.Phone).HasComment("Şube veya yetkili telefon numarası.");
+            entity.Property(e => e.Email).HasComment("Şube veya yetkili e-posta adresi.");
+            entity.Property(e => e.CreditLimit).HasComment("Banka genel kredi limiti.");
+            entity.Property(e => e.PosLimit).HasComment("Banka genel POS işlem limiti.");
+            entity.Property(e => e.Notes).HasComment("Banka kartı notları.");
+            entity.Property(e => e.IsActive).HasComment("Banka kartının aktif olup olmadığı.");
+        });
+
         modelBuilder.CommentTable<FinancialAccount>(
-            "Şirketin nakit kasa, banka, POS, kredi kartı ve yemek kartı hesap tanımları ve anlık bakiyeleri."
+            "Şirketin nakit kasa, banka, POS, kredi kartı, yemek kartı ve çek/senet hesap tanımları ve anlık bakiyeleri."
         );
         modelBuilder.Entity<FinancialAccount>(entity =>
         {
             entity.Property(e => e.Name).HasComment("Hesap adı (örn. Merkez TL Kasa, Garanti POS).");
             entity.Property(e => e.Code).HasComment("Opsiyonel şirket içi hesap kodu (şirket içinde benzersiz).");
-            entity.Property(e => e.AccountType).HasComment("Hesap türü (0: Kasa / Cash, 1: Banka / Bank, 2: POS / Pos, 3: Kredi Kartı / CreditCard, 4: Yemek Kartı / MealCard).");
+            entity.Property(e => e.AccountType).HasComment("Hesap türü (0: Kasa / Cash, 1: Banka / Bank, 2: POS / Pos, 3: Kredi Kartı / CreditCard, 4: Yemek Kartı / MealCard, 5: Tahsil Çek/Senet / CheckCollection, 6: Teminat Çek/Senet / CheckCollateral).");
             entity.Property(e => e.Currency).HasComment("Hesap para birimi ISO 4217 kodu (örn. TRY, USD, EUR).");
             entity.Property(e => e.OpeningBalance).HasComment("Hesap açılış bakiyesi.");
             entity.Property(e => e.CurrentBalance).HasComment("Hareketlerle güncellenen anlık hesap bakiyesi.");
+            entity.Property(e => e.IsDefault).HasComment("Kendi şubesi, hesap türü ve para birimi için varsayılan hesap olup olmadığı.");
+            entity.Property(e => e.BankProfileId).HasComment("Bağlı ana banka kartı kimliği (finance.company_banks.Id referansı).");
             entity.Property(e => e.CompanyBankAccountId).HasComment("İlişkili şirket banka IBAN kartı (company_settings.bank_accounts.Id referansı).");
             entity.Property(e => e.BankCode).HasComment("Banka/yemek kartı kodu (system.banks.Code referansı).");
             entity.Property(e => e.AcquirerId).HasComment("POS üye işyeri edinici (acquirer) kimliği.");

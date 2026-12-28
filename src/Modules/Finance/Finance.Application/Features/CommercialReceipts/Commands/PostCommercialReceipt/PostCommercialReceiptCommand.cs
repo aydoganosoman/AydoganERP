@@ -7,5 +7,6 @@ namespace Finance.Application.Features.CommercialReceipts.Commands.PostCommercia
 
 public sealed record PostCommercialReceiptCommand(
     Guid Id,
-    IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null)
+    IReadOnlyList<CommercialReceiptPaymentInput>? Payments = null,
+    string? ReceiptNumber = null)
     : ICommand<CommercialReceiptDto>, IFinanceRequest;

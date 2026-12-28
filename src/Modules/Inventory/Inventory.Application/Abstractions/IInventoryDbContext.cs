@@ -8,6 +8,9 @@ namespace Inventory.Application.Abstractions;
 public interface IInventoryDbContext
 {
     DbSet<Product> Products { get; }
+    DbSet<Brand> Brands { get; }
+    DbSet<PriceList> PriceLists { get; }
+    DbSet<ProductPrice> ProductPrices { get; }
     DbSet<ProductUnit> ProductUnits { get; }
     DbSet<ProductBarcode> ProductBarcodes { get; }
     DbSet<ProductImage> ProductImages { get; }

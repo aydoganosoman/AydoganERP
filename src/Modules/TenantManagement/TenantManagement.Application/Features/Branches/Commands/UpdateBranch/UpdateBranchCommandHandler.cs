@@ -32,7 +32,8 @@ public sealed class UpdateBranchCommandHandler(
             request.AddressLine,
             request.Phone,
             request.Email,
-            request.ManagerName));
+            request.ManagerName,
+            request.DefaultCashAccountId));
 
         db.EnqueueOutboxMessage(BranchAccess.ToUpdatedEvent(branch));
         await db.SaveChangesAsync(cancellationToken);

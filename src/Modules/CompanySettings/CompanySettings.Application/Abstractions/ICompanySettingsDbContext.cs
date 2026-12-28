@@ -11,6 +11,8 @@ public interface ICompanySettingsDbContext
     DbSet<DocumentSeries> DocumentSeries { get; }
     DbSet<DocumentSeriesCounter> DocumentSeriesCounters { get; }
     DbSet<CompanyDefaults> CompanyDefaults { get; }
+    DbSet<CompanyVatRate> VatRates { get; }
+    DbSet<CodeCounter> CodeCounters { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

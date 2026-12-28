@@ -50,4 +50,5 @@ public record CustomerLookupDto(
     int? SalesDueDays,
     int? PurchaseDueDays,
     IReadOnlyList<CustomerLookupAliasDto> Aliases,
-    IReadOnlyList<CustomerLookupBranchDto> Branches);
+    IReadOnlyList<CustomerLookupBranchDto> Branches,
+    Guid? PriceListId = null);

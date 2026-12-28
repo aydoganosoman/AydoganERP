@@ -12,6 +12,8 @@ public class LookupProductsQueryHandler(IInventoryDbContext db) : IQueryHandler<
 
     public async Task<IReadOnlyList<ProductLookupDto>> Handle(LookupProductsQuery request, CancellationToken cancellationToken)
     {
+        var currency = string.IsNullOrWhiteSpace(request.Currency) ? null : request.Currency.Trim().ToUpperInvariant();
+
         var products = await db
             .Products.AsNoTracking()
             .Where(p => p.IsActive)
@@ -24,11 +26,16 @@ public class LookupProductsQueryHandler(IInventoryDbContext db) : IQueryHandler<
                 Barcode = p.Barcodes.Where(b => b.ProductUnitId == null).OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).Select(b => b.Value).FirstOrDefault(),
                 Units = p.Units.OrderBy(u => u.Multiplier).ToList(),
                 Barcodes = p.Barcodes.OrderByDescending(b => b.IsPrimary).ThenBy(b => b.Value).ToList(),
+                Prices = p.Prices.Where(pr =>
+                    (!request.PriceListId.HasValue || pr.PriceListId == request.PriceListId.Value)
+                    && (!request.Direction.HasValue || pr.Direction == request.Direction.Value)
+                    && (currency == null || pr.Currency == currency))
+                    .ToList()
             })
             .ToListAsync(cancellationToken);
 
         return products
-            .Select(p => ProductLookupDto.Of(p.Product, p.Barcode, p.Product.UnitCode, p.Product.SalesPrice, p.Product.PurchasePrice, p.Units, p.Barcodes))
+            .Select(p => ProductLookupDto.Of(p.Product, p.Barcode, p.Product.UnitCode, p.Product.SalesPrice, p.Product.PurchasePrice, p.Units, p.Barcodes, p.Prices))
             .ToList();
     }
 }

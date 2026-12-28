@@ -22,6 +22,80 @@ namespace CompanySettings.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BuildingBlocks.Infrastructure.Inbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasComment("Tüketilen entegrasyon mesajının benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasComment("Mesajı işleyen RabbitMQ tüketici sınıfının tam adı.");
+
+                    b.Property<DateTime>("ProcessedOn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Mesajın başarıyla işlendiği zaman (UTC).");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.HasIndex("ProcessedOn");
+
+                    b.ToTable("inbox_messages", "company_settings", t =>
+                        {
+                            t.HasComment("Idempotent Inbox tablosu; tüketilen RabbitMQ entegrasyon mesajlarının aynı tüketici tarafından tekrar işlenmesini engeller.");
+                        });
+                });
+
+            modelBuilder.Entity("CompanySettings.Domain.Entities.CodeCounter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<bool>("AutoGenerate")
+                        .HasColumnType("boolean")
+                        .HasComment("Yeni kayıtlarda kod boş bırakıldığında otomatik üretilip üretilmeyeceği.");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<int>("CounterType")
+                        .HasColumnType("integer")
+                        .HasComment("Sayaç türü (0: Stok/Ürün / Product, 1: Cari / Customer).");
+
+                    b.Property<int>("DigitLength")
+                        .HasColumnType("integer")
+                        .HasComment("Sayısal bölümün sıfır dolgulu hane uzunluğu (1..12).");
+
+                    b.Property<long>("LastNumber")
+                        .HasColumnType("bigint")
+                        .HasComment("Son kullanılan veya başlangıç öncesi son sıra numarası.");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Kod ön eki (örn. STK-, CRI-).");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId", "CounterType")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("code_counters", "company_settings", t =>
+                        {
+                            t.HasComment("Stok (SKU) ve cari kart kodları için şirket bazlı atomik sıra numarası sayaç ayarları.");
+                        });
+                });
+
             modelBuilder.Entity("CompanySettings.Domain.Entities.CompanyBankAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -178,6 +252,70 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                     b.ToTable("company_defaults", "company_settings", t =>
                         {
                             t.HasComment("Şirket bazlı operasyonel varsayılanlar (KDV, para birimi, vade, negatif stok politikası, barkod öneki ve firma logosu).");
+                        });
+                });
+
+            modelBuilder.Entity("CompanySettings.Domain.Entities.CompanyVatRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Kaydın benzersiz kimliği (UUID).");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasComment("Şirket içinde benzersiz KDV tanım kodu (örn. KDV0, KDV1, KDV10, KDV20).");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasComment("KDV oranının aktif/seçilebilir olup olmadığı.");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("Yeni kart ve satırlarda varsayılan KDV oranı olup olmadığı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("KDV oranı görünen adı (örn. %20 KDV).");
+
+                    b.Property<int?>("OkcDepartmentNo")
+                        .HasColumnType("integer")
+                        .HasComment("Opsiyonel ÖKC/yazarkasa departman numarası (1..99).");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasComment("KDV yüzdesi (0..100).");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme sıralama numarası.");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CompanyId")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true");
+
+                    b.HasIndex("TenantId", "CompanyId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.ToTable("vat_rates", "company_settings", t =>
+                        {
+                            t.HasComment("Şirket bazında yönetilebilir KDV oranları tablosu (yeni şirkette %0, %1, %10, %20 otomatik tanımlanır).");
                         });
                 });
 

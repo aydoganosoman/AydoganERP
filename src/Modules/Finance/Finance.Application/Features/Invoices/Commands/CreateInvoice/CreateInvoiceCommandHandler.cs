@@ -9,7 +9,9 @@ using Finance.Application.Features.Classification.Common;
 using Finance.Application.Features.Invoices.Common;
 using Finance.Application.Features.Invoices.Dtos;
 using Finance.Domain.Entities;
+using Finance.Domain.Enums;
 using Inventory.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
 using SystemReference.Contracts;
 using TenantManagement.Contracts;
@@ -55,6 +57,13 @@ public class CreateInvoiceCommandHandler : ICommandHandler<CreateInvoiceCommand,
         await DocumentWarehouses.EnsureKnownActiveAsync(_warehouses, request.WarehouseId, lines.Select(l => l.WarehouseId), cancellationToken);
 
         var invoice = Invoice.Create(request.InvoiceType, request.ToHeader());
+        if (invoice.InvoiceType == InvoiceType.Outgoing && invoice.DocumentNumber is not null)
+        {
+            var duplicate = await _db.Invoices.AsNoTracking()
+                .AnyAsync(i => i.InvoiceType == InvoiceType.Outgoing && i.DocumentNumber == invoice.DocumentNumber, cancellationToken);
+            Guard.Against(duplicate, $"'{invoice.DocumentNumber}' numaralı giden fatura zaten mevcut.");
+        }
+
         invoice.BranchId = branchId;
         invoice.ReplaceLines(lines);
         var classification = new DocumentClassification(request.CategoryId, request.FolderId, request.TagIds).Normalized();

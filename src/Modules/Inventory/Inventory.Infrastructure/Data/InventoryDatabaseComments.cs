@@ -19,6 +19,7 @@ internal static class InventoryDatabaseComments
             entity.Property(e => e.Description).HasComment("Ürün detaylı açıklaması.");
             entity.Property(e => e.ProductType).HasComment("Kart türü (0: Mal/Ürün / Goods, 1: Hizmet / Service).");
             entity.Property(e => e.UnitCode).HasComment("Ana ölçü birimi kodu (system.unit_codes.Code referansı; örn. C62, KGM).");
+            entity.Property(e => e.BrandId).HasComment("Bağlı merkezi marka kataloğu kimliği (inventory.brands.Id referansı).");
             entity.Property(e => e.Brand).HasComment("Ürün markası.");
             entity.Property(e => e.Gtip).HasComment("Gümrük Tarife İstatistik Pozisyonu (GTİP) kodu.");
             entity.Property(e => e.CategoryId).HasComment("Ürün kategorisi kimliği (shared.categories.Id referansı; modüller arası gevşek bağlı).");
@@ -34,6 +35,55 @@ internal static class InventoryDatabaseComments
             entity.Property(e => e.TrackLot).HasComment("Ürünün lot/parti ve son kullanma tarihi (SKT) takibine tabi olup olmadığı.");
             entity.Property(e => e.TrackSerial).HasComment("Ürünün tekil seri numarası takibine tabi olup olmadığı.");
             entity.Property(e => e.IsActive).HasComment("Ürünün aktif/işlem görebilir olup olmadığı.");
+        });
+
+        modelBuilder.CommentTable<Brand>(
+            "Şirket bazlı merkezi ürün markaları kataloğu; tüm kullanıcılar arasında ortak kullanılır ve ürün kartlarından referans verilir."
+        );
+        modelBuilder.Entity<Brand>(entity =>
+        {
+            entity.Property(e => e.Name).HasComment("Marka adı (şirket içinde benzersiz).");
+            entity.Property(e => e.Code).HasComment("Opsiyonel marka kodu (şirket içinde benzersiz).");
+            entity.Property(e => e.IsActive).HasComment("Markanın aktif/seçilebilir olup olmadığı.");
+            entity.Property(e => e.CreatedAtUtc).HasComment("Kaydın oluşturulma zamanı (UTC).");
+            entity.Property(e => e.UpdatedAtUtc).HasComment("Kaydın son güncellenme zamanı (UTC).");
+        });
+
+        modelBuilder.CommentTable<PriceList>(
+            "Şirket bazlı adlandırılmış fiyat listesi tanımları (örn. Perakende, Toptan, Bayi)."
+        );
+        modelBuilder.Entity<PriceList>(entity =>
+        {
+            entity.Property(e => e.Code).HasComment("Fiyat listesi kodu (şirket içinde benzersiz).");
+            entity.Property(e => e.Name).HasComment("Fiyat listesi adı.");
+            entity.Property(e => e.Direction).HasComment("Fiyat yönü (0: Satış / Sales, 1: Alış / Purchase).");
+            entity.Property(e => e.Currency).HasComment("Varsayılan para birimi ISO 4217 kodu.");
+            entity.Property(e => e.PriceIncludesVat).HasComment("Fiyatlara KDV dahil olup olmadığı.");
+            entity.Property(e => e.IsDefault).HasComment("Kendi yön ve para biriminde varsayılan fiyat listesi olup olmadığı.");
+            entity.Property(e => e.IsActive).HasComment("Fiyat listesinin aktif olup olmadığı.");
+            entity.Property(e => e.SortOrder).HasComment("Listeleme sıralama numarası.");
+            entity.Property(e => e.CreatedAtUtc).HasComment("Kaydın oluşturulma zamanı (UTC).");
+            entity.Property(e => e.UpdatedAtUtc).HasComment("Kaydın son güncellenme zamanı (UTC).");
+        });
+
+        modelBuilder.CommentTable<ProductPrice>(
+            "Ürün ve ölçü birimi bazında birden fazla adlandırılmış satış/alış fiyatı satırı."
+        );
+        modelBuilder.Entity<ProductPrice>(entity =>
+        {
+            entity.Property(e => e.ProductId).HasComment("Bağlı ürün kimliği (inventory.products.Id).");
+            entity.Property(e => e.ProductUnitId).HasComment("Bağlı ürün birimi kimliği (inventory.product_units.Id); NULL ise ana birimi temsil eder.");
+            entity.Property(e => e.UnitCode).HasComment("Fiyatın geçerli olduğu ölçü birimi kodu.");
+            entity.Property(e => e.PriceListId).HasComment("Bağlı fiyat listesi tanımı (inventory.price_lists.Id); liste silinirse NULL olur.");
+            entity.Property(e => e.PriceName).HasComment("Fiyat adı (örn. Perakende, Toptan, Bayi).");
+            entity.Property(e => e.Direction).HasComment("Fiyat yönü (0: Satış / Sales, 1: Alış / Purchase).");
+            entity.Property(e => e.Amount).HasComment("Birim fiyat tutarı (4 ondalık hassasiyet).");
+            entity.Property(e => e.Currency).HasComment("Fiyat para birimi ISO 4217 kodu.");
+            entity.Property(e => e.PriceIncludesVat).HasComment("Fiyat tutarının KDV dahil olup olmadığı.");
+            entity.Property(e => e.IsDefault).HasComment("Aynı birim, yön ve para biriminde varsayılan fiyat olup olmadığı.");
+            entity.Property(e => e.MinQuantity).HasComment("Bu fiyatın geçerli olması için opsiyonel minimum miktar.");
+            entity.Property(e => e.ValidFrom).HasComment("Opsiyonel geçerlilik başlangıç tarihi.");
+            entity.Property(e => e.ValidTo).HasComment("Opsiyonel geçerlilik bitiş tarihi.");
         });
 
         modelBuilder.CommentTable<ProductUnit>(
@@ -85,6 +135,10 @@ internal static class InventoryDatabaseComments
             entity.Property(e => e.Description).HasComment("Depo açıklaması.");
             entity.Property(e => e.City).HasComment("Deponun bulunduğu il adı.");
             entity.Property(e => e.District).HasComment("Deponun bulunduğu ilçe adı.");
+            entity.Property(e => e.CityId).HasComment("Deponun bulunduğu il referans kimliği (system.cities.Id).");
+            entity.Property(e => e.DistrictId).HasComment("Deponun bulunduğu ilçe referans kimliği (system.districts.Id).");
+            entity.Property(e => e.Latitude).HasComment("Depo coğrafi enlem koordinatı (WGS84, -90..90).");
+            entity.Property(e => e.Longitude).HasComment("Depo coğrafi boylam koordinatı (WGS84, -180..180).");
             entity.Property(e => e.AddressLine).HasComment("Depo açık adresi.");
             entity.Property(e => e.PostalCode).HasComment("Depo posta kodu.");
             entity.Property(e => e.ManagerName).HasComment("Depo sorumlusu adı soyadı.");
@@ -108,6 +162,8 @@ internal static class InventoryDatabaseComments
             entity.Property(e => e.Barcode).HasComment("El terminali taraması için opsiyonel lokasyon barkodu.");
             entity.Property(e => e.IsPickable).HasComment("Sipariş/sevkiyat toplamasında bu lokasyondan ürün çekilip çekilemeyeceği.");
             entity.Property(e => e.IsActive).HasComment("Lokasyonun aktif olup olmadığı.");
+            entity.Property(e => e.Latitude).HasComment("Lokasyon coğrafi enlem koordinatı (WGS84, -90..90).");
+            entity.Property(e => e.Longitude).HasComment("Lokasyon coğrafi boylam koordinatı (WGS84, -180..180).");
         });
 
         modelBuilder.CommentTable<StockLot>(

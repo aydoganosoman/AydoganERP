@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Common;
 using BuildingBlocks.Domain.Interfaces;
 using Finance.Application.Abstractions;
 using Finance.Application.Common;
@@ -9,6 +10,7 @@ using Finance.Application.Features.CommercialReceipts.Common;
 using Finance.Application.Features.CommercialReceipts.Dtos;
 using Finance.Domain.Entities;
 using Inventory.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Shared.Contracts;
 using TenantManagement.Contracts;
 
@@ -71,7 +73,15 @@ public sealed class CreateCommercialReceiptCommandHandler
                 RoundingAmount: request.RoundingAmount,
                 IssueTime: request.IssueTime,
                 WarehouseId: request.WarehouseId,
-                ReferenceReceiptId: request.ReferenceReceiptId));
+                ReferenceReceiptId: request.ReferenceReceiptId,
+                ReceiptNumber: request.ReceiptNumber));
+        if (receipt.ReceiptNumber is not null)
+        {
+            var duplicate = await _db.CommercialReceipts.AsNoTracking()
+                .AnyAsync(r => r.ReceiptNumber == receipt.ReceiptNumber, cancellationToken);
+            Guard.Against(duplicate, $"'{receipt.ReceiptNumber}' numaralı fiş zaten mevcut.");
+        }
+
         receipt.BranchId = branchId;
 
         if (lines.Count > 0)
