@@ -7,6 +7,7 @@ using BuildingBlocks.Application.Common.Behaviours;
 using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Interfaces;
+using BuildingBlocks.Infrastructure.Email;
 using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Outbox;
 using BuildingBlocks.Infrastructure.Security;
@@ -77,6 +78,7 @@ FluentValidation.ValidatorOptions.Global.DisplayNameResolver = AydoganERP.WebAPI
 // Cross-cutting infrastructure
 builder.Services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 builder.Services.AddMinioStorage(builder.Configuration);
+builder.Services.AddEmailServices(builder.Configuration);
 builder.Services.AddMessagingRetention(builder.Configuration);
 builder.Services.AddIdempotency(builder.Configuration);
 builder.Services.AddHttpContextAccessor();

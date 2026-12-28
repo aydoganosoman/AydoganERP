@@ -164,7 +164,7 @@ function finish() {
     <Dialog v-model:visible="visible" :header="created ? 'Kiracı oluşturuldu' : 'Yeni Kiracı / Müşteri'" modal :style="{ width: '38rem' }"
         :breakpoints="{ '640px': '95vw' }" @hide="created && finish()">
         <div v-if="created" class="flex flex-col gap-4">
-            <AdminGrantResult :grant="created.admin" />
+            <AdminGrantResult :grant="created.admin" email-dispatched />
             <div class="flex justify-end">
                 <Button label="Kiracıya git" icon="pi pi-arrow-right" iconPos="right" @click="finish" />
             </div>

@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Common.Email;
 using BuildingBlocks.Application.Common.Interfaces;
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain.Common;
@@ -14,12 +15,21 @@ public class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, O
     private readonly ITenantManagementDbContext _db;
     private readonly ITenantAdminOnboarding _onboarding;
     private readonly ICurrentUserService _user;
+    private readonly ITenantWelcomeEmailBuilder _welcomeEmailBuilder;
+    private readonly ISecretProtector _secretProtector;
 
-    public CreateTenantCommandHandler(ITenantManagementDbContext db, ITenantAdminOnboarding onboarding, ICurrentUserService user)
+    public CreateTenantCommandHandler(
+        ITenantManagementDbContext db,
+        ITenantAdminOnboarding onboarding,
+        ICurrentUserService user,
+        ITenantWelcomeEmailBuilder welcomeEmailBuilder,
+        ISecretProtector secretProtector)
     {
         _db = db;
         _onboarding = onboarding;
         _user = user;
+        _welcomeEmailBuilder = welcomeEmailBuilder;
+        _secretProtector = secretProtector;
     }
 
     public async Task<OnboardedTenant?> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
@@ -73,9 +83,28 @@ public class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, O
                     adminNotes: null);
                 _db.TenantBillingProfiles.Add(profile);
             }
-
-            await _db.SaveChangesAsync(cancellationToken);
         }
+
+        var welcomeEmail = _welcomeEmailBuilder.Build(
+            newTenant.Name,
+            newTenant.Subdomain,
+            newTenant.CustomDomain,
+            newTenant.Plan,
+            created.Admin);
+
+        _db.EnqueueOutboxMessage(new SendEmailRequestedEvent(
+            welcomeEmail.To,
+            welcomeEmail.Subject,
+            _secretProtector.Protect(welcomeEmail.HtmlBody, SendEmailRequestedEvent.BodyProtectionPurpose),
+            welcomeEmail.TextBody is null
+                ? null
+                : _secretProtector.Protect(welcomeEmail.TextBody, SendEmailRequestedEvent.BodyProtectionPurpose),
+            welcomeEmail.Cc,
+            welcomeEmail.Bcc,
+            welcomeEmail.ReplyTo,
+            IsBodyProtected: true));
+
+        await _db.SaveChangesAsync(cancellationToken);
 
         return created;
     }
