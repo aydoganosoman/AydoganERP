@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue';
 import { formatDate, invitationLink, type TenantAdminGrant } from '@/lib/tenants';
 
-const props = defineProps<{ grant: TenantAdminGrant }>();
+const props = withDefaults(defineProps<{ grant: TenantAdminGrant; emailDispatched?: boolean }>(), {
+    emailDispatched: false
+});
 
 const link = computed(() => (props.grant.invitationToken ? invitationLink(props.grant.invitationToken) : ''));
 const copied = ref(false);
@@ -17,12 +19,22 @@ async function copy() {
 <template>
     <Message v-if="grant.addedExistingUser" severity="success">
         <span class="font-medium">{{ grant.email }}</span> zaten kayıtlı bir kullanıcı; kiracı yöneticisi (TenantAdmin) olarak hemen eklendi.
-        Kendi şifresiyle giriş yapıp kiracıyı seçebilir.
+        <template v-if="emailDispatched">
+            SMTP etkinse hoş geldin bilgilendirme e-postası gönderilir; kullanıcı mevcut şifresiyle giriş yapıp kiracıyı seçebilir.
+        </template>
+        <template v-else>
+            Kendi şifresiyle giriş yapıp kiracıyı seçebilir.
+        </template>
     </Message>
     <div v-else class="flex flex-col gap-3">
         <Message severity="info">
-            <span class="font-medium">{{ grant.email }}</span> için kiracı yöneticisi (TenantAdmin) daveti oluşturuldu. Sistem e-posta göndermez:
-            bağlantıyı kopyalayıp kişiye iletin. Kişi bağlantıdan şifresini belirleyerek kiracıya katılır.
+            <span class="font-medium">{{ grant.email }}</span> için kiracı yöneticisi (TenantAdmin) daveti oluşturuldu.
+            <template v-if="emailDispatched">
+                SMTP yapılandırıldıysa hoş geldin ve davet e-postası kuyruğa alındı; dilerseniz aşağıdaki bağlantıyı doğrudan da paylaşabilirsiniz.
+            </template>
+            <template v-else>
+                Sistem e-posta göndermez: bağlantıyı kopyalayıp kişiye iletin. Kişi bağlantıdan şifresini belirleyerek kiracıya katılır.
+            </template>
         </Message>
         <div class="flex gap-2">
             <InputText :value="link" readonly class="grow font-mono text-sm" aria-label="Davet bağlantısı" @focus="($event.target as HTMLInputElement).select()" />
