@@ -4,6 +4,7 @@ using MailKit.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using MimeKit.Utils;
 
 namespace BuildingBlocks.Infrastructure.Email;
 
@@ -34,11 +35,17 @@ public sealed class SmtpEmailSender : IEmailSender
         }
 
         using var mimeMessage = BuildMimeMessage(_options, message);
+        var fromDomain = mimeMessage.From.Mailboxes.FirstOrDefault()?.Domain;
         using var client = new SmtpClient
         {
             Timeout = _options.Smtp.TimeoutSeconds * 1000,
             CheckCertificateRevocation = _options.Smtp.CheckCertificateRevocation
         };
+
+        if (!string.IsNullOrWhiteSpace(fromDomain))
+        {
+            client.LocalDomain = fromDomain;
+        }
 
         var socketOptions = MapSecurity(_options.Smtp.Security);
         await client.ConnectAsync(_options.Smtp.Host, _options.Smtp.Port, socketOptions, cancellationToken);
@@ -68,7 +75,12 @@ public sealed class SmtpEmailSender : IEmailSender
         ArgumentNullException.ThrowIfNull(message);
 
         var mime = new MimeMessage();
-        mime.From.Add(new MailboxAddress(options.FromName, options.FromAddress));
+        var fromMailbox = new MailboxAddress(options.FromName, options.FromAddress);
+        mime.From.Add(fromMailbox);
+        if (!string.IsNullOrWhiteSpace(fromMailbox.Domain))
+        {
+            mime.MessageId = MimeUtils.GenerateMessageId(fromMailbox.Domain);
+        }
         mime.To.Add(MailboxAddress.Parse(message.To));
 
         if (message.Cc is not null)

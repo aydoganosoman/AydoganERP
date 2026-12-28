@@ -238,6 +238,7 @@ public class EmailServiceTests
 
         Assert.Equal("AydoganERP", mime.From.Mailboxes.Single().Name);
         Assert.Equal("noreply@aydoganerp.com", mime.From.Mailboxes.Single().Address);
+        Assert.EndsWith("@aydoganerp.com", mime.MessageId, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("to@example.com", mime.To.Mailboxes.Single().Address);
         Assert.Equal("cc@example.com", mime.Cc.Mailboxes.Single().Address);
         Assert.Equal("bcc@example.com", mime.Bcc.Mailboxes.Single().Address);
