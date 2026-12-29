@@ -1,8 +1,11 @@
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Interfaces;
 using CompanySettings.Contracts;
 using Finance.Application.Abstractions;
+using Finance.Application.Features.Accounts.Common;
 using Finance.Application.Features.Accounts.Dtos;
 using Microsoft.EntityFrameworkCore;
+using TenantManagement.Contracts;
 
 namespace Finance.Application.Features.Accounts.Queries.ListAccounts;
 
@@ -10,11 +13,19 @@ public sealed class ListAccountsQueryHandler : IQueryHandler<ListAccountsQuery, 
 {
     private readonly IFinanceDbContext _db;
     private readonly ICompanyBankAccountReader? _bankAccountReader;
+    private readonly IBranchDirectory? _branchDirectory;
+    private readonly ITenantContext? _tenantContext;
 
-    public ListAccountsQueryHandler(IFinanceDbContext db, ICompanyBankAccountReader? bankAccountReader = null)
+    public ListAccountsQueryHandler(
+        IFinanceDbContext db,
+        ICompanyBankAccountReader? bankAccountReader = null,
+        IBranchDirectory? branchDirectory = null,
+        ITenantContext? tenantContext = null)
     {
         _db = db;
         _bankAccountReader = bankAccountReader;
+        _branchDirectory = branchDirectory;
+        _tenantContext = tenantContext;
     }
 
     public async Task<IReadOnlyList<FinancialAccountDto>> Handle(ListAccountsQuery request, CancellationToken cancellationToken)
@@ -81,6 +92,13 @@ public sealed class ListAccountsQueryHandler : IQueryHandler<ListAccountsQuery, 
             }
         }
 
+        var usageMap = await FinancialAccountUsageChecker.GetUsageMapAsync(
+            _db,
+            _branchDirectory,
+            _tenantContext,
+            rows.Select(r => r.Account).ToList(),
+            cancellationToken);
+
         var dtos = rows.Select(r =>
         {
             CompanyBankAccountSummary? bank = null;
@@ -89,7 +107,14 @@ public sealed class ListAccountsQueryHandler : IQueryHandler<ListAccountsQuery, 
                 bankMap.TryGetValue(bankId, out bank);
             }
 
-            return FinancialAccountDto.From(r.Account, bank, r.BranchCode, r.BranchName);
+            usageMap.TryGetValue(r.Account.Id, out var usage);
+            return FinancialAccountDto.From(
+                r.Account,
+                bank,
+                r.BranchCode,
+                r.BranchName,
+                hasMovements: usage?.HasMovements ?? false,
+                canDelete: usage?.CanDelete ?? true);
         });
 
         var ordered = (request.SortBy?.Trim().ToLowerInvariant(), request.SortDesc) switch

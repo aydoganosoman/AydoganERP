@@ -18,7 +18,7 @@ Bu klasör, projede gün bazlı tamamlanan fazları, mimari kararları, migratio
 | [2026-12-28 (Bölüm 3)](./2026-12-28-part3.md) | Arayüz Backend Gereksinimleri — Faz 3 (Cari Bakiye Snapshot, Ana Banka Kartı, Şube–Kasa Eşleştirmesi, Ürün/Kârlılık Raporları, 3 Migration, 666 Test) | Tamamlandı |
 | [2026-12-28 (Bölüm 4)](./2026-12-28-part4.md) | Arayüz Backend Gereksinimleri — Faz 4 (Marka Kataloğu `/api/brands`, Fiyat Listeleri `/api/price-lists`, Çoklu Birim Fiyatları, `Customer.PriceListId`, 2 Migration, 670 Test) | Tamamlandı |
 | [2026-12-28 (Bölüm 5)](./2026-12-28-part5.md) | Arayüz Backend Gereksinimleri — Faz 5 (Küresel Navigasyon Modül Kataloğu, Kiracı Menü Geçersiz Kılmaları, Canlı ERP Yan Menüsü `/api/navigation/menu`, 1 Migration, 673 Test) | Tamamlandı |
-| [2026-12-29](./2026-12-29.md) | Alt Ajan Delegasyon Kuralı (`Gemini Helium`) ve Yerel E2E Test Fazları 0–4 (24/24 E2E, 673/673 Birim, 4 Üretim Düzeltmesi) | Tamamlandı |
+| [2026-12-29](./2026-12-29.md) | Alt Ajan Delegasyon Kuralı (`Gemini Helium`), Yerel E2E Test Fazları 0–4, KDV Backfill/SuperAdmin Yayılımı ve Finans Hesabı Silme (690/690 Birim) | Tamamlandı |
 
 ## Ertelenen Faz 4 Maddeleri (Notlar)
 

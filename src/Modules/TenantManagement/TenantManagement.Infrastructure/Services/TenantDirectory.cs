@@ -128,6 +128,17 @@ public class TenantDirectory : ITenantDirectory, ITenantStorageQuotaProvider, IT
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TenantCompanyRef>> GetAllActiveCompaniesAsync(CancellationToken cancellationToken = default)
+    {
+        return await (
+                from c in _db.Companies.AsNoTracking()
+                join t in _db.Tenants.AsNoTracking() on c.TenantId equals t.Id
+                where c.Status == CompanyStatus.Active && t.IsActive
+                orderby c.TenantId, c.Id
+                select new TenantCompanyRef(c.TenantId, c.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<CompanyProfile?> GetCompanyProfileAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default)
     {
         return _db.Companies.AsNoTracking()

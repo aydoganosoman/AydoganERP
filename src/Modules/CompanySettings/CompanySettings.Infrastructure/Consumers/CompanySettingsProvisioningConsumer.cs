@@ -45,12 +45,29 @@ public sealed class CompanySettingsProvisioningConsumer(
             nameof(CompanySettingsProvisioningConsumer),
             async ct =>
             {
-                if (!await db.VatRates.AnyAsync(ct))
+                var existingVatCodes = await db.VatRates
+                    .Select(v => v.Code)
+                    .ToListAsync(ct);
+                var existingVatSet = new HashSet<string>(existingVatCodes, StringComparer.OrdinalIgnoreCase);
+                var hasDefault = await db.VatRates.AnyAsync(v => v.IsDefault, ct);
+                foreach (var rate in CompanyVatRate.CreateDefaults())
                 {
-                    foreach (var rate in CompanyVatRate.CreateDefaults())
+                    if (existingVatSet.Contains(rate.Code))
                     {
-                        db.VatRates.Add(rate);
+                        continue;
                     }
+
+                    if (rate.IsDefault && hasDefault)
+                    {
+                        rate.UnsetDefault();
+                    }
+
+                    if (rate.IsDefault)
+                    {
+                        hasDefault = true;
+                    }
+
+                    db.VatRates.Add(rate);
                 }
 
                 var existingCounters = await db.CodeCounters

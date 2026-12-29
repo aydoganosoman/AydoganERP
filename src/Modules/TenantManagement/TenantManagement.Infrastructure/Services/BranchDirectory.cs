@@ -15,7 +15,7 @@ public sealed class BranchDirectory(MasterDbContext db) : IBranchDirectory
             .Where(b => b.TenantId == tenantId && b.CompanyId == companyId && b.Status == BranchStatus.Active)
             .OrderByDescending(b => b.IsDefault)
             .ThenBy(b => b.Code)
-            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true))
+            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true, b.DefaultCashAccountId))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<BranchInfo>> GetActiveBranchesForTenantAsync(
@@ -25,7 +25,7 @@ public sealed class BranchDirectory(MasterDbContext db) : IBranchDirectory
             .Where(b => b.TenantId == tenantId && b.Status == BranchStatus.Active)
             .OrderByDescending(b => b.IsDefault)
             .ThenBy(b => b.Code)
-            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true))
+            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true, b.DefaultCashAccountId))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, BranchInfo>> GetByIdsAsync(
@@ -42,7 +42,7 @@ public sealed class BranchDirectory(MasterDbContext db) : IBranchDirectory
         var ids = branchIds.Distinct().ToList();
         return await db.Branches.AsNoTracking()
             .Where(b => b.TenantId == tenantId && b.CompanyId == companyId && ids.Contains(b.Id))
-            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, b.Status == BranchStatus.Active))
+            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, b.Status == BranchStatus.Active, b.DefaultCashAccountId))
             .ToDictionaryAsync(b => b.Id, cancellationToken);
     }
 
@@ -52,6 +52,19 @@ public sealed class BranchDirectory(MasterDbContext db) : IBranchDirectory
         CancellationToken cancellationToken = default) =>
         db.Branches.AsNoTracking()
             .Where(b => b.TenantId == tenantId && b.CompanyId == companyId && b.IsDefault && b.Status == BranchStatus.Active)
-            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true))
+            .Select(b => new BranchInfo(b.Id, b.CompanyId, b.Code, b.Name, b.IsDefault, true, b.DefaultCashAccountId))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetDefaultCashAccountIdsAsync(
+        Guid tenantId,
+        Guid companyId,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = await db.Branches.AsNoTracking()
+            .Where(b => b.TenantId == tenantId && b.CompanyId == companyId && b.DefaultCashAccountId != null)
+            .Select(b => b.DefaultCashAccountId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
 }

@@ -7,6 +7,8 @@ namespace TenantManagement.Contracts;
 
 public record CompanyInfo(Guid Id, string Name, bool IsDefault);
 
+public sealed record TenantCompanyRef(Guid TenantId, Guid CompanyId);
+
 /// <summary>A company's identity as it is printed on the documents it issues.</summary>
 public record CompanyProfile(
     Guid Id,
@@ -58,6 +60,10 @@ public interface ITenantDirectory
 
     /// <summary>Returns the tenant's active companies.</summary>
     Task<IReadOnlyList<CompanyInfo>> GetActiveCompaniesAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns all active companies across all active tenants.</summary>
+    Task<IReadOnlyList<TenantCompanyRef>> GetAllActiveCompaniesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TenantCompanyRef>>([]);
 
     /// <summary>Returns null when the tenant has no such company.</summary>
     Task<CompanyProfile?> GetCompanyProfileAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken = default);

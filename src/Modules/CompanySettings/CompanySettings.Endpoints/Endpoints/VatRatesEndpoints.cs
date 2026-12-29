@@ -1,8 +1,10 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
+using CompanySettings.Application.Features.VatRates.Commands.BroadcastVatRate;
 using CompanySettings.Application.Features.VatRates.Commands.CreateVatRate;
 using CompanySettings.Application.Features.VatRates.Commands.DeleteVatRate;
+using CompanySettings.Application.Features.VatRates.Commands.SyncDefaultVatRates;
 using CompanySettings.Application.Features.VatRates.Commands.UpdateVatRate;
 using CompanySettings.Application.Features.VatRates.Queries.ListVatRates;
 using Microsoft.AspNetCore.Builder;
@@ -44,5 +46,31 @@ public sealed class VatRatesEndpoints : ICarterModule
         }).RequirePermission("company.update")
             .WithSummary("KDV oranını sil")
             .WithDescription("Belirtilen şirket KDV oranı tanımını siler. Başka aktif oran varken varsayılan KDV oranı silinemez.");
+
+        var adminVatRates = app.MapGroup("/api/admin/vat-rates")
+            .RequireSuperAdmin()
+            .WithTags("Admin - VAT Rates");
+
+        adminVatRates.MapPost("/sync-defaults", async (
+                Guid? tenantId,
+                SyncDefaultVatRatesRequest? request,
+                ISender sender,
+                CancellationToken ct) =>
+            {
+                var targetTenantId = tenantId ?? request?.TenantId;
+                return TypedResults.Ok(await sender.Send(new SyncDefaultVatRatesCommand(targetTenantId), ct));
+            })
+            .WithSummary("Varsayılan KDV oranlarını tüm şirketlere senkronize et")
+            .WithDescription("Eksik olan varsayılan KDV oranlarını (KDV0, KDV1, KDV10, KDV20) tüm aktif şirketlere veya belirtilen kiracının şirketlerine ekler. Mevcut özel oranlar ve varsayılan KDV seçimi korunur. Yalnızca SuperAdmin erişebilir.");
+
+        adminVatRates.MapPost("/broadcast", async (
+                BroadcastVatRateCommand command,
+                ISender sender,
+                CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(command, ct)))
+            .WithSummary("KDV oranını tüm şirketlere yay")
+            .WithDescription("Belirtilen KDV oranını tüm aktif şirketlere veya seçili kiracının şirketlerine toplu olarak ekler. `overwriteExisting: true` gönderilirse aynı koda sahip mevcut kayıtlar güncellenir. Yalnızca SuperAdmin erişebilir.");
     }
 }
+
+public sealed record SyncDefaultVatRatesRequest(Guid? TenantId = null);
