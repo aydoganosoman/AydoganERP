@@ -4,6 +4,7 @@ using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Security;
 using Carter;
 using Finance.Application.Features.Accounts.Commands.CreateAccount;
+using Finance.Application.Features.Accounts.Commands.DeleteAccount;
 using Finance.Application.Features.Accounts.Commands.SetAccountActive;
 using Finance.Application.Features.Accounts.Commands.SetDefaultAccount;
 using Finance.Application.Features.Accounts.Commands.UpdateAccount;
@@ -56,6 +57,15 @@ public sealed class FinancialAccountsEndpoints : ICarterModule
             .RequirePermission("finance.accounts.manage")
             .WithSummary("Finansal hesabı güncelle")
             .WithDescription("Belirtilen kasa, banka veya POS hesabının ad, şube (`branchId`), banka profili (`bankProfileId`), IBAN bağlantısı ve açıklama gibi üst verilerini günceller.");
+
+        group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteAccountCommand(id), ct);
+            return TypedResults.NoContent();
+        })
+            .RequirePermission("finance.accounts.manage")
+            .WithSummary("Finansal hesabı sil")
+            .WithDescription("Hareketi, bağlı çek/senet kaydı, alt POS/takas hesabı veya varsayılan şube bağlantısı olmayan kasa ve finans hesaplarını kalıcı olarak siler. Aksi halde açıklayıcı Türkçe mesajla 400 Bad Request döndürür.");
 
         group.MapPost("/{id:guid}/set-default", async (Guid id, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new SetDefaultAccountCommand(id), ct)))

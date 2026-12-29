@@ -42,10 +42,13 @@ public static class CompanySettingsBackfill
         const string insertVatRate = """
             INSERT INTO company_settings.vat_rates
                 ("Id", "TenantId", "CompanyId", "Code", "Name", "Rate", "OkcDepartmentNo", "IsDefault", "IsActive", "SortOrder")
-            SELECT @id, @tenantId, @companyId, @code, @name, @rate, @okcDept, @isDefault, @isActive, @sortOrder
-            WHERE NOT EXISTS (
-                SELECT 1 FROM company_settings.vat_rates
-                WHERE "TenantId" = @tenantId AND "CompanyId" = @companyId
+            VALUES (
+                @id, @tenantId, @companyId, @code, @name, @rate, @okcDept,
+                (@isDefault AND NOT EXISTS (
+                    SELECT 1 FROM company_settings.vat_rates
+                    WHERE "TenantId" = @tenantId AND "CompanyId" = @companyId AND "IsDefault" = true
+                )),
+                @isActive, @sortOrder
             )
             ON CONFLICT ("TenantId", "CompanyId", "Code") DO NOTHING;
             """;
@@ -59,32 +62,20 @@ public static class CompanySettingsBackfill
 
         foreach (var (tenantId, companyId) in companies)
         {
-            // Check once per company so partially edited companies keep their custom VAT rates untouched.
-            await using (var checkCmd = new NpgsqlCommand(
-                """SELECT EXISTS (SELECT 1 FROM company_settings.vat_rates WHERE "TenantId" = @t AND "CompanyId" = @c)""",
-                appConn))
+            foreach (var v in defaultVatRates)
             {
-                checkCmd.Parameters.AddWithValue("t", tenantId);
-                checkCmd.Parameters.AddWithValue("c", companyId);
-                var hasVatRates = checkCmd.ExecuteScalar() is true;
-                if (!hasVatRates)
-                {
-                    foreach (var v in defaultVatRates)
-                    {
-                        await using var cmd = new NpgsqlCommand(insertVatRate, appConn);
-                        cmd.Parameters.AddWithValue("id", Guid.NewGuid());
-                        cmd.Parameters.AddWithValue("tenantId", tenantId);
-                        cmd.Parameters.AddWithValue("companyId", companyId);
-                        cmd.Parameters.AddWithValue("code", v.Code);
-                        cmd.Parameters.AddWithValue("name", v.Name);
-                        cmd.Parameters.AddWithValue("rate", v.Rate);
-                        cmd.Parameters.AddWithValue("okcDept", (object?)v.OkcDepartmentNo ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("isDefault", v.IsDefault);
-                        cmd.Parameters.AddWithValue("isActive", v.IsActive);
-                        cmd.Parameters.AddWithValue("sortOrder", v.SortOrder);
-                        await cmd.ExecuteNonQueryAsync(ct);
-                    }
-                }
+                await using var cmd = new NpgsqlCommand(insertVatRate, appConn);
+                cmd.Parameters.AddWithValue("id", Guid.NewGuid());
+                cmd.Parameters.AddWithValue("tenantId", tenantId);
+                cmd.Parameters.AddWithValue("companyId", companyId);
+                cmd.Parameters.AddWithValue("code", v.Code);
+                cmd.Parameters.AddWithValue("name", v.Name);
+                cmd.Parameters.AddWithValue("rate", v.Rate);
+                cmd.Parameters.AddWithValue("okcDept", (object?)v.OkcDepartmentNo ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("isDefault", v.IsDefault);
+                cmd.Parameters.AddWithValue("isActive", v.IsActive);
+                cmd.Parameters.AddWithValue("sortOrder", v.SortOrder);
+                await cmd.ExecuteNonQueryAsync(ct);
             }
 
             foreach (var c in defaultCounters)

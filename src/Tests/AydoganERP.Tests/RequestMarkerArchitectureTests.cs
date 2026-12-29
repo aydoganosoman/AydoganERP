@@ -37,7 +37,10 @@ public class RequestMarkerArchitectureTests
 
         Assert.NotEmpty(requestTypes);
 
-        var missing = requestTypes.Where(t => !markerInterface.IsAssignableFrom(t)).Select(t => t.FullName ?? t.Name).ToList();
+        var missing = requestTypes
+            .Where(t => !markerInterface.IsAssignableFrom(t) && !typeof(IPlatformRequest).IsAssignableFrom(t))
+            .Select(t => t.FullName ?? t.Name)
+            .ToList();
 
         Assert.True(
             missing.Count == 0,

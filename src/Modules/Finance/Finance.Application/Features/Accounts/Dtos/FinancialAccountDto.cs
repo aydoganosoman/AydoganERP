@@ -30,13 +30,17 @@ public sealed record FinancialAccountDto(
     [property: ApiField(Sortable = true, Filterable = true)] bool IsDefault = false,
     Guid? BankProfileId = null,
     [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchCode = null,
-    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null)
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Eventual, Sortable = true, Filterable = true)] string? BranchName = null,
+    bool? HasMovements = null,
+    [property: ApiField(SourceModule = "TenantManagement", Freshness = DataFreshness.Realtime)] bool? CanDelete = null)
 {
     public static FinancialAccountDto From(
         FinancialAccount a,
         CompanyBankAccountSummary? bank = null,
         string? branchCode = null,
-        string? branchName = null) =>
+        string? branchName = null,
+        bool? hasMovements = null,
+        bool? canDelete = null) =>
         new(
             a.Id,
             a.Name,
@@ -61,5 +65,7 @@ public sealed record FinancialAccountDto(
             a.IsDefault,
             a.BankProfileId,
             branchCode,
-            branchName);
+            branchName,
+            hasMovements,
+            canDelete);
 }

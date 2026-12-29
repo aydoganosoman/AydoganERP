@@ -82,6 +82,6 @@ public sealed class CreateAccountCommandHandler(
             branchName = snap?.Name;
         }
 
-        return FinancialAccountDto.From(account, bank, branchCode, branchName);
+        return FinancialAccountDto.From(account, bank, branchCode, branchName, hasMovements: false, canDelete: true);
     }
 }

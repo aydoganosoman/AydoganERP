@@ -7,7 +7,8 @@ public sealed record BranchInfo(
     string Code,
     string Name,
     bool IsDefault,
-    bool IsActive);
+    bool IsActive,
+    Guid? DefaultCashAccountId = null);
 
 /// <summary>Cross-module read directory for branches owned by TenantManagement.</summary>
 public interface IBranchDirectory
@@ -31,4 +32,10 @@ public interface IBranchDirectory
         Guid tenantId,
         Guid companyId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlySet<Guid>> GetDefaultCashAccountIdsAsync(
+        Guid tenantId,
+        Guid companyId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 }
