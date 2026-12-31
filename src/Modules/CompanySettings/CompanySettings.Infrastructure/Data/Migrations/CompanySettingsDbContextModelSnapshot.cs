@@ -411,6 +411,375 @@ namespace CompanySettings.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CompanySettings.Domain.Entities.ReportTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Rapor/baskı şablonu tekil kimliği.");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasComment("Opsiyonel şube kimliği (null ise şirket geneli paylaşılan şablon).");
+
+                    b.Property<Guid?>("ClonedFromTemplateId")
+                        .HasColumnType("uuid")
+                        .HasComment("Başka bir şablondan çoğaltıldıysa kaynak report_templates.Id referansı.");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Opsiyonel şablon kısa kodu.");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasComment("Şirket kimliği — çoklu şirket RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasComment("Tasarımı oluşturan kullanıcı kimliği.");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Şablona ilişkin isteğe bağlı açıklama.");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("integer")
+                        .HasComment("Belge veya etiket türü (0..14 ReportDocumentType enum değerleri).");
+
+                    b.Property<decimal>("HeightMm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasComment("Sayfa veya etiket yüksekliği (mm).");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasComment("Şablonun aktif/kullanılabilir olup olmadığı.");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasComment("İlgili belge türü ve kapsam için varsayılan tasarım olup olmadığı.");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("boolean")
+                        .HasComment("Standart sistem kopyası olup olmadığı (true ise doğrudan düzenlenemez ve silinemez).");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Şablonun görünen adı.");
+
+                    b.Property<string>("Orientation")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasComment("Sayfa yönelimi (portrait veya landscape).");
+
+                    b.Property<string>("PaperSize")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasComment("Kağıt boyutu etiketi (örn. A4, A5, Custom).");
+
+                    b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasComment("Şablon JSON şema sürümü.");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasComment("Listeleme sıralama numarası.");
+
+                    b.Property<Guid?>("SourceSystemTemplateId")
+                        .HasColumnType("uuid")
+                        .HasComment("Sistem şablonundan üretildiyse kaynak system_report_templates.Id referansı.");
+
+                    b.Property<string>("TemplateJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasComment("@aydogan/report uyumlu tam şablon tasarım JSON içeriği (jsonb).");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasComment("Kiracı (abone organizasyon) kimliği — PostgreSQL RLS izolasyon anahtarı.");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasComment("Tasarımı son güncelleyen kullanıcı kimliği.");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasComment("İyimser eşzamanlılık (optimistic concurrency) ve revizyon sürüm numarası.");
+
+                    b.Property<decimal>("WidthMm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasComment("Sayfa veya etiket genişliği (mm).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "DocumentType")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true AND \"IsActive\" = true AND \"BranchId\" IS NULL");
+
+                    b.HasIndex("CompanyId", "SourceSystemTemplateId")
+                        .IsUnique()
+                        .HasFilter("\"SourceSystemTemplateId\" IS NOT NULL AND \"IsSystem\" = true");
+
+                    b.HasIndex("CompanyId", "BranchId", "DocumentType")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true AND \"IsActive\" = true AND \"BranchId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "DocumentType", "IsActive", "SortOrder");
+
+                    b.ToTable("report_templates", "company_settings", t =>
+                        {
+                            t.HasComment("Şirket ve opsiyonel şube bazlı baskı ve rapor tasarımları (sistem kopyaları ve özelleştirilebilir kullanıcı tasarımları).");
+                        });
+                });
+
+            modelBuilder.Entity("CompanySettings.Domain.Entities.SystemReportTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasComment("Sistem rapor şablonu tekil kimliği.");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasComment("Benzersiz büyük harf sistem şablon kodu (örn. STD_SALES_INVOICE_A4).");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın oluşturulma zamanı (UTC).");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasComment("Şablonun kullanım amacına ilişkin açıklama.");
+
+                    b.Property<int>("DocumentType")
+                        .HasColumnType("integer")
+                        .HasComment("Belge veya etiket türü (0..14 ReportDocumentType enum değerleri).");
+
+                    b.Property<decimal>("HeightMm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasComment("Sayfa veya etiket yüksekliği (mm).");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasComment("Sistem şablonunun aktif/dağıtılabilir olup olmadığı.");
+
+                    b.Property<bool>("IsDefaultForType")
+                        .HasColumnType("boolean")
+                        .HasComment("İlgili belge türü için yeni şirketlerde varsayılan olarak atanıp atanmayacağı.");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Sistem şablonunun görünen adı.");
+
+                    b.Property<string>("Orientation")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasComment("Sayfa yönelimi (portrait veya landscape).");
+
+                    b.Property<string>("PaperSize")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasComment("Kağıt boyutu etiketi (örn. A4, A5, Custom).");
+
+                    b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasComment("Şablon JSON şema sürümü.");
+
+                    b.Property<bool>("SeedOnTenantCreate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasComment("Yeni kiracı/şirket açılışında otomatik kopyalanıp kopyalanmayacağı.");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasComment("Listeleme sıralama numarası.");
+
+                    b.Property<string>("TemplateJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasComment("@aydogan/report uyumlu tam şablon tasarım JSON içeriği (jsonb).");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasComment("Kaydın son güncellenme zamanı (UTC).");
+
+                    b.Property<decimal>("WidthMm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasComment("Sayfa veya etiket genişliği (mm).");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("system_report_templates", "company_settings", t =>
+                        {
+                            t.HasComment("Tüm kiracı ve şirketlere dağıtılabilen standart baskı ve rapor şablonlarının küresel ana kataloğu.");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000001"),
+                            Code = "STD_SALES_INVOICE_A4",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A4 dikey satış faturası standart baskı tasarımı.",
+                            DocumentType = 0,
+                            HeightMm = 297m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Satış Faturası (A4)",
+                            Orientation = "portrait",
+                            PaperSize = "A4",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 10,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000001\",\"name\":\"Standart Sat\\u0131\\u015F Faturas\\u0131 (A4)\",\"version\":1,\"pageSettings\":{\"size\":\"A4\",\"widthMm\":210,\"heightMm\":297,\"orientation\":\"portrait\",\"marginsMm\":{\"top\":10,\"right\":10,\"bottom\":10,\"left\":10}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"pageHeader\",\"type\":\"pageHeader\",\"heightMm\":28,\"elements\":[{\"id\":\"title\",\"type\":\"text\",\"xMm\":0,\"yMm\":4,\"widthMm\":190,\"heightMm\":10,\"content\":\"SATI\\u015E FATURASI\",\"style\":{\"fontSize\":14,\"fontWeight\":\"bold\"}}]},{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":10,\"elements\":[]},{\"id\":\"pageFooter\",\"type\":\"pageFooter\",\"heightMm\":14,\"elements\":[]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 210m
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000002"),
+                            Code = "STD_DESPATCH_A4",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A4 dikey sevk irsaliyesi standart baskı tasarımı.",
+                            DocumentType = 2,
+                            HeightMm = 297m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Sevk İrsaliyesi (A4)",
+                            Orientation = "portrait",
+                            PaperSize = "A4",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 20,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000002\",\"name\":\"Standart Sevk \\u0130rsaliyesi (A4)\",\"version\":1,\"pageSettings\":{\"size\":\"A4\",\"widthMm\":210,\"heightMm\":297,\"orientation\":\"portrait\",\"marginsMm\":{\"top\":10,\"right\":10,\"bottom\":10,\"left\":10}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"pageHeader\",\"type\":\"pageHeader\",\"heightMm\":28,\"elements\":[{\"id\":\"title\",\"type\":\"text\",\"xMm\":0,\"yMm\":4,\"widthMm\":190,\"heightMm\":10,\"content\":\"SEVK \\u0130RSAL\\u0130YES\\u0130\",\"style\":{\"fontSize\":14,\"fontWeight\":\"bold\"}}]},{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":10,\"elements\":[]},{\"id\":\"pageFooter\",\"type\":\"pageFooter\",\"heightMm\":14,\"elements\":[]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 210m
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000003"),
+                            Code = "STD_COLLECTION_RECEIPT_A5",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A5 yatay tahsilat makbuzu standart baskı tasarımı.",
+                            DocumentType = 3,
+                            HeightMm = 148m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Tahsilat Makbuzu (A5)",
+                            Orientation = "landscape",
+                            PaperSize = "A5",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 30,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000003\",\"name\":\"Standart Tahsilat Makbuzu (A5)\",\"version\":1,\"pageSettings\":{\"size\":\"A5\",\"widthMm\":210,\"heightMm\":148,\"orientation\":\"landscape\",\"marginsMm\":{\"top\":10,\"right\":10,\"bottom\":10,\"left\":10}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"pageHeader\",\"type\":\"pageHeader\",\"heightMm\":28,\"elements\":[{\"id\":\"title\",\"type\":\"text\",\"xMm\":0,\"yMm\":4,\"widthMm\":190,\"heightMm\":10,\"content\":\"TAHS\\u0130LAT MAKBUZU\",\"style\":{\"fontSize\":14,\"fontWeight\":\"bold\"}}]},{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":10,\"elements\":[]},{\"id\":\"pageFooter\",\"type\":\"pageFooter\",\"heightMm\":14,\"elements\":[]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 210m
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000004"),
+                            Code = "STD_CUSTOMER_STATEMENT_A4",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "A4 dikey cari hesap ekstresi standart baskı tasarımı.",
+                            DocumentType = 5,
+                            HeightMm = 297m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Cari Ekstre (A4)",
+                            Orientation = "portrait",
+                            PaperSize = "A4",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 40,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000004\",\"name\":\"Standart Cari Ekstre (A4)\",\"version\":1,\"pageSettings\":{\"size\":\"A4\",\"widthMm\":210,\"heightMm\":297,\"orientation\":\"portrait\",\"marginsMm\":{\"top\":10,\"right\":10,\"bottom\":10,\"left\":10}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"pageHeader\",\"type\":\"pageHeader\",\"heightMm\":28,\"elements\":[{\"id\":\"title\",\"type\":\"text\",\"xMm\":0,\"yMm\":4,\"widthMm\":190,\"heightMm\":10,\"content\":\"CAR\\u0130 HESAP EKSTRES\\u0130\",\"style\":{\"fontSize\":14,\"fontWeight\":\"bold\"}}]},{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":10,\"elements\":[]},{\"id\":\"pageFooter\",\"type\":\"pageFooter\",\"heightMm\":14,\"elements\":[]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 210m
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000005"),
+                            Code = "STD_PRODUCT_BARCODE_60X40",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "60x40 mm yatay termal ürün barkod etiketi tasarımı.",
+                            DocumentType = 6,
+                            HeightMm = 40m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Ürün Barkod Etiketi (60x40)",
+                            Orientation = "landscape",
+                            PaperSize = "Custom",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 50,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000005\",\"name\":\"Standart \\u00DCr\\u00FCn Barkod Etiketi (60x40)\",\"version\":1,\"pageSettings\":{\"size\":\"Custom\",\"widthMm\":60,\"heightMm\":40,\"orientation\":\"landscape\",\"marginsMm\":{\"top\":2,\"right\":2,\"bottom\":2,\"left\":2}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":36,\"elements\":[{\"id\":\"productName\",\"type\":\"text\",\"xMm\":2,\"yMm\":2,\"widthMm\":52,\"heightMm\":8,\"content\":\"{{product.name}}\",\"style\":{\"fontSize\":9,\"fontWeight\":\"bold\"}},{\"id\":\"barcode\",\"type\":\"barcode\",\"xMm\":2,\"yMm\":12,\"widthMm\":52,\"heightMm\":16,\"content\":\"{{product.barcode}}\",\"barcodeType\":\"EAN13\"},{\"id\":\"price\",\"type\":\"text\",\"xMm\":2,\"yMm\":29,\"widthMm\":52,\"heightMm\":6,\"content\":\"{{product.price}}\",\"style\":{\"fontSize\":10,\"fontWeight\":\"bold\",\"align\":\"right\"}}]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 60m
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000006"),
+                            Code = "STD_SHELF_LABEL_80X40",
+                            CreatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "80x40 mm yatay raf fiyat etiketi tasarımı.",
+                            DocumentType = 7,
+                            HeightMm = 40m,
+                            IsActive = true,
+                            IsDefaultForType = true,
+                            Name = "Standart Raf Etiketi (80x40)",
+                            Orientation = "landscape",
+                            PaperSize = "Custom",
+                            SchemaVersion = 1,
+                            SeedOnTenantCreate = true,
+                            SortOrder = 60,
+                            TemplateJson = "{\"id\":\"a1000001-0000-4000-8000-000000000006\",\"name\":\"Standart Raf Etiketi (80x40)\",\"version\":1,\"pageSettings\":{\"size\":\"Custom\",\"widthMm\":80,\"heightMm\":40,\"orientation\":\"landscape\",\"marginsMm\":{\"top\":2,\"right\":2,\"bottom\":2,\"left\":2}},\"dataSources\":[],\"parameters\":[],\"bands\":[{\"id\":\"detail\",\"type\":\"detail\",\"heightMm\":36,\"elements\":[{\"id\":\"productName\",\"type\":\"text\",\"xMm\":2,\"yMm\":2,\"widthMm\":72,\"heightMm\":10,\"content\":\"{{product.name}}\",\"style\":{\"fontSize\":11,\"fontWeight\":\"bold\"}},{\"id\":\"price\",\"type\":\"text\",\"xMm\":2,\"yMm\":14,\"widthMm\":72,\"heightMm\":12,\"content\":\"{{product.price}}\",\"style\":{\"fontSize\":18,\"fontWeight\":\"bold\",\"align\":\"right\"}},{\"id\":\"barcode\",\"type\":\"barcode\",\"xMm\":2,\"yMm\":27,\"widthMm\":46,\"heightMm\":8,\"content\":\"{{product.barcode}}\",\"barcodeType\":\"EAN13\"}]}]}",
+                            UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WidthMm = 80m
+                        });
+                });
+
             modelBuilder.Entity("CompanySettings.Domain.Entities.DocumentSeriesCounter", b =>
                 {
                     b.HasOne("CompanySettings.Domain.Entities.DocumentSeries", null)

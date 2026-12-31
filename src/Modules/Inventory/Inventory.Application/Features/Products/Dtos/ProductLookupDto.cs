@@ -31,7 +31,9 @@ public record ProductLookupDto(
     decimal StockQuantity,
     IReadOnlyList<ProductUnitLookupDto> Units,
     IReadOnlyList<ProductBarcodeLookupDto> Barcodes,
-    IReadOnlyList<ProductPriceDto>? Prices = null
+    IReadOnlyList<ProductPriceDto>? Prices = null,
+    string? OriginCountryCode = null,
+    string? OriginCountryName = null
 )
 {
     /// <summary>
@@ -100,7 +102,9 @@ public record ProductLookupDto(
                     priceDtos.Where(pr => pr.UnitId is null).ToList()))
                 .ToList(),
             barcodeDtos,
-            priceDtos
+            priceDtos,
+            p.OriginCountryCode,
+            p.OriginCountryName
         );
     }
 }

@@ -33,14 +33,14 @@ public class ProductsEndpoints : ICarterModule
 
         products.MapGet("/", async (string? q, bool? isActive, bool? trackSerial, Guid? categoryId,
                 ProductType? productType, string? brand, Guid? brandId, string? unitCode, string? stockState, bool? trackLot,
-                string? sortBy, ISender sender, CancellationToken ct,
+                string? originCountryCode, string? sortBy, ISender sender, CancellationToken ct,
                 bool sortDesc = false, int page = 1, int pageSize = 20) =>
             TypedResults.Ok(await sender.Send(new ListProductsQuery(
                 q, isActive, trackSerial, page, pageSize, categoryId,
-                productType, brand, unitCode, stockState, trackLot, sortBy, sortDesc, brandId), ct)))
+                productType, brand, unitCode, stockState, trackLot, sortBy, sortDesc, brandId, originCountryCode), ct)))
             .RequirePermission("product.read")
             .WithSummary("Ürün ve hizmetleri listele")
-            .WithDescription("Ürün/hizmet kartlarını sayfalı olarak listeler. Arama metni (`q`), aktiflik, seri takibi (`trackSerial`), lot takibi (`trackLot`), kategori (`categoryId`), ürün türü (`productType`), marka (`brand` / `brandId`), birim kodu (`unitCode`) ve stok durumu (`stockState`: `instock`|`outstock`) ile filtrelenebilir; `sortBy` (`sku`, `name`, `brand`, `stockQuantity`, `salesPrice`, `purchasePrice`, `isActive`) ve `sortDesc` ile sıralanabilir.");
+            .WithDescription("Ürün/hizmet kartlarını sayfalı olarak listeler. Arama metni (`q`), aktiflik, seri takibi (`trackSerial`), lot takibi (`trackLot`), kategori (`categoryId`), ürün türü (`productType`), marka (`brand` / `brandId`), birim kodu (`unitCode`), menşei ülke kodu (`originCountryCode`) ve stok durumu (`stockState`: `instock`|`outstock`) ile filtrelenebilir; `sortBy` (`sku`, `name`, `brand`, `stockQuantity`, `salesPrice`, `purchasePrice`, `isActive`) ve `sortDesc` ile sıralanabilir.");
 
         products.MapGet("/next-code", async (ISender sender, CancellationToken ct, string? prefix = null) =>
             TypedResults.Ok(new NextProductCodeResponse(await sender.Send(new GetNextProductCodeQuery(prefix), ct))))

@@ -2,6 +2,7 @@ using BuildingBlocks.Domain.Interfaces;
 using BuildingBlocks.Infrastructure.Inbox;
 using CompanySettings.Domain.Entities;
 using CompanySettings.Infrastructure.Data;
+using CompanySettings.Infrastructure.Services;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using TenantManagement.Contracts.Events;
@@ -81,6 +82,8 @@ public sealed class CompanySettingsProvisioningConsumer(
                         db.CodeCounters.Add(counter);
                     }
                 }
+
+                await ReportTemplateSeeder.SeedMissingAsync(db, DateTime.UtcNow, ct);
             },
             cancellationToken);
     }

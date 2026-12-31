@@ -117,6 +117,8 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
             entity.Property(e => e.UnitCode).HasMaxLength(10).IsRequired();
             entity.Property(e => e.Brand).HasMaxLength(100);
             entity.Property(e => e.Gtip).HasMaxLength(12);
+            entity.Property(e => e.OriginCountryCode).HasMaxLength(2);
+            entity.Property(e => e.OriginCountryName).HasMaxLength(100);
             entity.Property(e => e.PurchasePrice).HasPrecision(18, 2).IsRequired();
             entity.Property(e => e.SalesPrice).HasPrecision(18, 2).IsRequired();
             entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
@@ -131,6 +133,7 @@ public class InventoryDbContext : TenantDbContext, IInventoryDbContext, IInboxDb
 
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.Sku }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CompanyId, e.BrandId });
+            entity.HasIndex(e => new { e.CompanyId, e.OriginCountryCode });
             entity.HasOne<Brand>().WithMany().HasForeignKey(e => e.BrandId).OnDelete(DeleteBehavior.SetNull);
             entity.Ignore(e => e.Barcode);
             entity.HasMany(e => e.Units).WithOne().HasForeignKey(u => u.ProductId).OnDelete(DeleteBehavior.Cascade);

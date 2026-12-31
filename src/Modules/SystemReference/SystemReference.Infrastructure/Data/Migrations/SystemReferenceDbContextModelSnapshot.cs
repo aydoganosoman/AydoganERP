@@ -296,6 +296,1400 @@ namespace SystemReference.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SystemReference.Domain.Entities.Country", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasComment("ISO 3166-1 alpha-2 ülke kodu (birincil anahtar; örn. TR, DE, US).");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasComment("Ülkenin seçilebilir olup olmadığı.");
+
+                    b.Property<string>("Iso3")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasComment("ISO 3166-1 alpha-3 ülke kodu (örn. TUR, DEU, USA).");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Ülkenin İngilizce adı.");
+
+                    b.Property<string>("NameTr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Ülkenin Türkçe adı.");
+
+                    b.Property<string>("NumericCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasComment("ISO 3166-1 üç haneli sayısal ülke kodu (örn. 792).");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("Iso3")
+                        .IsUnique();
+
+                    b.ToTable("countries", "system", t =>
+                        {
+                            t.HasComment("ISO 3166-1 ülke referans tablosu (tüm kiracılar tarafından ortak okunur).");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "TR",
+                            IsActive = true,
+                            Iso3 = "TUR",
+                            NameEn = "Turkey",
+                            NameTr = "Türkiye",
+                            NumericCode = "792",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Code = "DE",
+                            IsActive = true,
+                            Iso3 = "DEU",
+                            NameEn = "Germany",
+                            NameTr = "Almanya",
+                            NumericCode = "276",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Code = "CN",
+                            IsActive = true,
+                            Iso3 = "CHN",
+                            NameEn = "China",
+                            NameTr = "Çin",
+                            NumericCode = "156",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Code = "US",
+                            IsActive = true,
+                            Iso3 = "USA",
+                            NameEn = "United States",
+                            NameTr = "Amerika Birleşik Devletleri",
+                            NumericCode = "840",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Code = "GB",
+                            IsActive = true,
+                            Iso3 = "GBR",
+                            NameEn = "United Kingdom",
+                            NameTr = "Birleşik Krallık",
+                            NumericCode = "826",
+                            SortOrder = 50
+                        },
+                        new
+                        {
+                            Code = "FR",
+                            IsActive = true,
+                            Iso3 = "FRA",
+                            NameEn = "France",
+                            NameTr = "Fransa",
+                            NumericCode = "250",
+                            SortOrder = 60
+                        },
+                        new
+                        {
+                            Code = "IT",
+                            IsActive = true,
+                            Iso3 = "ITA",
+                            NameEn = "Italy",
+                            NameTr = "İtalya",
+                            NumericCode = "380",
+                            SortOrder = 70
+                        },
+                        new
+                        {
+                            Code = "ES",
+                            IsActive = true,
+                            Iso3 = "ESP",
+                            NameEn = "Spain",
+                            NameTr = "İspanya",
+                            NumericCode = "724",
+                            SortOrder = 80
+                        },
+                        new
+                        {
+                            Code = "NL",
+                            IsActive = true,
+                            Iso3 = "NLD",
+                            NameEn = "Netherlands",
+                            NameTr = "Hollanda",
+                            NumericCode = "528",
+                            SortOrder = 90
+                        },
+                        new
+                        {
+                            Code = "BE",
+                            IsActive = true,
+                            Iso3 = "BEL",
+                            NameEn = "Belgium",
+                            NameTr = "Belçika",
+                            NumericCode = "056",
+                            SortOrder = 100
+                        },
+                        new
+                        {
+                            Code = "CH",
+                            IsActive = true,
+                            Iso3 = "CHE",
+                            NameEn = "Switzerland",
+                            NameTr = "İsviçre",
+                            NumericCode = "756",
+                            SortOrder = 110
+                        },
+                        new
+                        {
+                            Code = "AT",
+                            IsActive = true,
+                            Iso3 = "AUT",
+                            NameEn = "Austria",
+                            NameTr = "Avusturya",
+                            NumericCode = "040",
+                            SortOrder = 120
+                        },
+                        new
+                        {
+                            Code = "SE",
+                            IsActive = true,
+                            Iso3 = "SWE",
+                            NameEn = "Sweden",
+                            NameTr = "İsveç",
+                            NumericCode = "752",
+                            SortOrder = 130
+                        },
+                        new
+                        {
+                            Code = "NO",
+                            IsActive = true,
+                            Iso3 = "NOR",
+                            NameEn = "Norway",
+                            NameTr = "Norveç",
+                            NumericCode = "578",
+                            SortOrder = 140
+                        },
+                        new
+                        {
+                            Code = "DK",
+                            IsActive = true,
+                            Iso3 = "DNK",
+                            NameEn = "Denmark",
+                            NameTr = "Danimarka",
+                            NumericCode = "208",
+                            SortOrder = 150
+                        },
+                        new
+                        {
+                            Code = "FI",
+                            IsActive = true,
+                            Iso3 = "FIN",
+                            NameEn = "Finland",
+                            NameTr = "Finlandiya",
+                            NumericCode = "246",
+                            SortOrder = 160
+                        },
+                        new
+                        {
+                            Code = "PL",
+                            IsActive = true,
+                            Iso3 = "POL",
+                            NameEn = "Poland",
+                            NameTr = "Polonya",
+                            NumericCode = "616",
+                            SortOrder = 170
+                        },
+                        new
+                        {
+                            Code = "RU",
+                            IsActive = true,
+                            Iso3 = "RUS",
+                            NameEn = "Russia",
+                            NameTr = "Rusya",
+                            NumericCode = "643",
+                            SortOrder = 180
+                        },
+                        new
+                        {
+                            Code = "JP",
+                            IsActive = true,
+                            Iso3 = "JPN",
+                            NameEn = "Japan",
+                            NameTr = "Japonya",
+                            NumericCode = "392",
+                            SortOrder = 190
+                        },
+                        new
+                        {
+                            Code = "KR",
+                            IsActive = true,
+                            Iso3 = "KOR",
+                            NameEn = "South Korea",
+                            NameTr = "Güney Kore",
+                            NumericCode = "410",
+                            SortOrder = 200
+                        },
+                        new
+                        {
+                            Code = "GR",
+                            IsActive = true,
+                            Iso3 = "GRC",
+                            NameEn = "Greece",
+                            NameTr = "Yunanistan",
+                            NumericCode = "300",
+                            SortOrder = 210
+                        },
+                        new
+                        {
+                            Code = "BG",
+                            IsActive = true,
+                            Iso3 = "BGR",
+                            NameEn = "Bulgaria",
+                            NameTr = "Bulgaristan",
+                            NumericCode = "100",
+                            SortOrder = 220
+                        },
+                        new
+                        {
+                            Code = "RO",
+                            IsActive = true,
+                            Iso3 = "ROU",
+                            NameEn = "Romania",
+                            NameTr = "Romanya",
+                            NumericCode = "642",
+                            SortOrder = 230
+                        },
+                        new
+                        {
+                            Code = "AZ",
+                            IsActive = true,
+                            Iso3 = "AZE",
+                            NameEn = "Azerbaijan",
+                            NameTr = "Azerbaycan",
+                            NumericCode = "031",
+                            SortOrder = 240
+                        },
+                        new
+                        {
+                            Code = "GE",
+                            IsActive = true,
+                            Iso3 = "GEO",
+                            NameEn = "Georgia",
+                            NameTr = "Gürcistan",
+                            NumericCode = "268",
+                            SortOrder = 250
+                        },
+                        new
+                        {
+                            Code = "UA",
+                            IsActive = true,
+                            Iso3 = "UKR",
+                            NameEn = "Ukraine",
+                            NameTr = "Ukrayna",
+                            NumericCode = "804",
+                            SortOrder = 260
+                        },
+                        new
+                        {
+                            Code = "AE",
+                            IsActive = true,
+                            Iso3 = "ARE",
+                            NameEn = "United Arab Emirates",
+                            NameTr = "Birleşik Arap Emirlikleri",
+                            NumericCode = "784",
+                            SortOrder = 270
+                        },
+                        new
+                        {
+                            Code = "SA",
+                            IsActive = true,
+                            Iso3 = "SAU",
+                            NameEn = "Saudi Arabia",
+                            NameTr = "Suudi Arabistan",
+                            NumericCode = "682",
+                            SortOrder = 280
+                        },
+                        new
+                        {
+                            Code = "QA",
+                            IsActive = true,
+                            Iso3 = "QAT",
+                            NameEn = "Qatar",
+                            NameTr = "Katar",
+                            NumericCode = "634",
+                            SortOrder = 290
+                        },
+                        new
+                        {
+                            Code = "KW",
+                            IsActive = true,
+                            Iso3 = "KWT",
+                            NameEn = "Kuwait",
+                            NameTr = "Kuveyt",
+                            NumericCode = "414",
+                            SortOrder = 300
+                        },
+                        new
+                        {
+                            Code = "BH",
+                            IsActive = true,
+                            Iso3 = "BHR",
+                            NameEn = "Bahrain",
+                            NameTr = "Bahreyn",
+                            NumericCode = "048",
+                            SortOrder = 310
+                        },
+                        new
+                        {
+                            Code = "OM",
+                            IsActive = true,
+                            Iso3 = "OMN",
+                            NameEn = "Oman",
+                            NameTr = "Umman",
+                            NumericCode = "512",
+                            SortOrder = 320
+                        },
+                        new
+                        {
+                            Code = "IR",
+                            IsActive = true,
+                            Iso3 = "IRN",
+                            NameEn = "Iran",
+                            NameTr = "İran",
+                            NumericCode = "364",
+                            SortOrder = 330
+                        },
+                        new
+                        {
+                            Code = "IQ",
+                            IsActive = true,
+                            Iso3 = "IRQ",
+                            NameEn = "Iraq",
+                            NameTr = "Irak",
+                            NumericCode = "368",
+                            SortOrder = 340
+                        },
+                        new
+                        {
+                            Code = "SY",
+                            IsActive = true,
+                            Iso3 = "SYR",
+                            NameEn = "Syria",
+                            NameTr = "Suriye",
+                            NumericCode = "760",
+                            SortOrder = 350
+                        },
+                        new
+                        {
+                            Code = "JO",
+                            IsActive = true,
+                            Iso3 = "JOR",
+                            NameEn = "Jordan",
+                            NameTr = "Ürdün",
+                            NumericCode = "400",
+                            SortOrder = 360
+                        },
+                        new
+                        {
+                            Code = "LB",
+                            IsActive = true,
+                            Iso3 = "LBN",
+                            NameEn = "Lebanon",
+                            NameTr = "Lübnan",
+                            NumericCode = "422",
+                            SortOrder = 370
+                        },
+                        new
+                        {
+                            Code = "IL",
+                            IsActive = true,
+                            Iso3 = "ISR",
+                            NameEn = "Israel",
+                            NameTr = "İsrail",
+                            NumericCode = "376",
+                            SortOrder = 380
+                        },
+                        new
+                        {
+                            Code = "EG",
+                            IsActive = true,
+                            Iso3 = "EGY",
+                            NameEn = "Egypt",
+                            NameTr = "Mısır",
+                            NumericCode = "818",
+                            SortOrder = 390
+                        },
+                        new
+                        {
+                            Code = "CY",
+                            IsActive = true,
+                            Iso3 = "CYP",
+                            NameEn = "Cyprus",
+                            NameTr = "Kıbrıs",
+                            NumericCode = "196",
+                            SortOrder = 400
+                        },
+                        new
+                        {
+                            Code = "IN",
+                            IsActive = true,
+                            Iso3 = "IND",
+                            NameEn = "India",
+                            NameTr = "Hindistan",
+                            NumericCode = "356",
+                            SortOrder = 410
+                        },
+                        new
+                        {
+                            Code = "TW",
+                            IsActive = true,
+                            Iso3 = "TWN",
+                            NameEn = "Taiwan",
+                            NameTr = "Tayvan",
+                            NumericCode = "158",
+                            SortOrder = 420
+                        },
+                        new
+                        {
+                            Code = "HK",
+                            IsActive = true,
+                            Iso3 = "HKG",
+                            NameEn = "Hong Kong",
+                            NameTr = "Hong Kong",
+                            NumericCode = "344",
+                            SortOrder = 430
+                        },
+                        new
+                        {
+                            Code = "MO",
+                            IsActive = true,
+                            Iso3 = "MAC",
+                            NameEn = "Macao",
+                            NameTr = "Makao",
+                            NumericCode = "446",
+                            SortOrder = 440
+                        },
+                        new
+                        {
+                            Code = "SG",
+                            IsActive = true,
+                            Iso3 = "SGP",
+                            NameEn = "Singapore",
+                            NameTr = "Singapur",
+                            NumericCode = "702",
+                            SortOrder = 450
+                        },
+                        new
+                        {
+                            Code = "MY",
+                            IsActive = true,
+                            Iso3 = "MYS",
+                            NameEn = "Malaysia",
+                            NameTr = "Malezya",
+                            NumericCode = "458",
+                            SortOrder = 460
+                        },
+                        new
+                        {
+                            Code = "TH",
+                            IsActive = true,
+                            Iso3 = "THA",
+                            NameEn = "Thailand",
+                            NameTr = "Tayland",
+                            NumericCode = "764",
+                            SortOrder = 470
+                        },
+                        new
+                        {
+                            Code = "VN",
+                            IsActive = true,
+                            Iso3 = "VNM",
+                            NameEn = "Vietnam",
+                            NameTr = "Vietnam",
+                            NumericCode = "704",
+                            SortOrder = 480
+                        },
+                        new
+                        {
+                            Code = "ID",
+                            IsActive = true,
+                            Iso3 = "IDN",
+                            NameEn = "Indonesia",
+                            NameTr = "Endonezya",
+                            NumericCode = "360",
+                            SortOrder = 490
+                        },
+                        new
+                        {
+                            Code = "PH",
+                            IsActive = true,
+                            Iso3 = "PHL",
+                            NameEn = "Philippines",
+                            NameTr = "Filipinler",
+                            NumericCode = "608",
+                            SortOrder = 500
+                        },
+                        new
+                        {
+                            Code = "PK",
+                            IsActive = true,
+                            Iso3 = "PAK",
+                            NameEn = "Pakistan",
+                            NameTr = "Pakistan",
+                            NumericCode = "586",
+                            SortOrder = 510
+                        },
+                        new
+                        {
+                            Code = "CA",
+                            IsActive = true,
+                            Iso3 = "CAN",
+                            NameEn = "Canada",
+                            NameTr = "Kanada",
+                            NumericCode = "124",
+                            SortOrder = 520
+                        },
+                        new
+                        {
+                            Code = "MX",
+                            IsActive = true,
+                            Iso3 = "MEX",
+                            NameEn = "Mexico",
+                            NameTr = "Meksika",
+                            NumericCode = "484",
+                            SortOrder = 530
+                        },
+                        new
+                        {
+                            Code = "BR",
+                            IsActive = true,
+                            Iso3 = "BRA",
+                            NameEn = "Brazil",
+                            NameTr = "Brezilya",
+                            NumericCode = "076",
+                            SortOrder = 540
+                        },
+                        new
+                        {
+                            Code = "AR",
+                            IsActive = true,
+                            Iso3 = "ARG",
+                            NameEn = "Argentina",
+                            NameTr = "Arjantin",
+                            NumericCode = "032",
+                            SortOrder = 550
+                        },
+                        new
+                        {
+                            Code = "AU",
+                            IsActive = true,
+                            Iso3 = "AUS",
+                            NameEn = "Australia",
+                            NameTr = "Avustralya",
+                            NumericCode = "036",
+                            SortOrder = 560
+                        },
+                        new
+                        {
+                            Code = "NZ",
+                            IsActive = true,
+                            Iso3 = "NZL",
+                            NameEn = "New Zealand",
+                            NameTr = "Yeni Zelanda",
+                            NumericCode = "554",
+                            SortOrder = 570
+                        },
+                        new
+                        {
+                            Code = "ZA",
+                            IsActive = true,
+                            Iso3 = "ZAF",
+                            NameEn = "South Africa",
+                            NameTr = "Güney Afrika",
+                            NumericCode = "710",
+                            SortOrder = 580
+                        },
+                        new
+                        {
+                            Code = "PT",
+                            IsActive = true,
+                            Iso3 = "PRT",
+                            NameEn = "Portugal",
+                            NameTr = "Portekiz",
+                            NumericCode = "620",
+                            SortOrder = 590
+                        },
+                        new
+                        {
+                            Code = "IE",
+                            IsActive = true,
+                            Iso3 = "IRL",
+                            NameEn = "Ireland",
+                            NameTr = "İrlanda",
+                            NumericCode = "372",
+                            SortOrder = 600
+                        },
+                        new
+                        {
+                            Code = "CZ",
+                            IsActive = true,
+                            Iso3 = "CZE",
+                            NameEn = "Czechia",
+                            NameTr = "Çekya",
+                            NumericCode = "203",
+                            SortOrder = 610
+                        },
+                        new
+                        {
+                            Code = "SK",
+                            IsActive = true,
+                            Iso3 = "SVK",
+                            NameEn = "Slovakia",
+                            NameTr = "Slovakya",
+                            NumericCode = "703",
+                            SortOrder = 620
+                        },
+                        new
+                        {
+                            Code = "HU",
+                            IsActive = true,
+                            Iso3 = "HUN",
+                            NameEn = "Hungary",
+                            NameTr = "Macaristan",
+                            NumericCode = "348",
+                            SortOrder = 630
+                        },
+                        new
+                        {
+                            Code = "SI",
+                            IsActive = true,
+                            Iso3 = "SVN",
+                            NameEn = "Slovenia",
+                            NameTr = "Slovenya",
+                            NumericCode = "705",
+                            SortOrder = 640
+                        },
+                        new
+                        {
+                            Code = "HR",
+                            IsActive = true,
+                            Iso3 = "HRV",
+                            NameEn = "Croatia",
+                            NameTr = "Hırvatistan",
+                            NumericCode = "191",
+                            SortOrder = 650
+                        },
+                        new
+                        {
+                            Code = "RS",
+                            IsActive = true,
+                            Iso3 = "SRB",
+                            NameEn = "Serbia",
+                            NameTr = "Sırbistan",
+                            NumericCode = "688",
+                            SortOrder = 660
+                        },
+                        new
+                        {
+                            Code = "BA",
+                            IsActive = true,
+                            Iso3 = "BIH",
+                            NameEn = "Bosnia and Herzegovina",
+                            NameTr = "Bosna-Hersek",
+                            NumericCode = "070",
+                            SortOrder = 670
+                        },
+                        new
+                        {
+                            Code = "ME",
+                            IsActive = true,
+                            Iso3 = "MNE",
+                            NameEn = "Montenegro",
+                            NameTr = "Karadağ",
+                            NumericCode = "499",
+                            SortOrder = 680
+                        },
+                        new
+                        {
+                            Code = "MK",
+                            IsActive = true,
+                            Iso3 = "MKD",
+                            NameEn = "North Macedonia",
+                            NameTr = "Kuzey Makedonya",
+                            NumericCode = "807",
+                            SortOrder = 690
+                        },
+                        new
+                        {
+                            Code = "AL",
+                            IsActive = true,
+                            Iso3 = "ALB",
+                            NameEn = "Albania",
+                            NameTr = "Arnavutluk",
+                            NumericCode = "008",
+                            SortOrder = 700
+                        },
+                        new
+                        {
+                            Code = "MT",
+                            IsActive = true,
+                            Iso3 = "MLT",
+                            NameEn = "Malta",
+                            NameTr = "Malta",
+                            NumericCode = "470",
+                            SortOrder = 710
+                        },
+                        new
+                        {
+                            Code = "IS",
+                            IsActive = true,
+                            Iso3 = "ISL",
+                            NameEn = "Iceland",
+                            NameTr = "İzlanda",
+                            NumericCode = "352",
+                            SortOrder = 720
+                        },
+                        new
+                        {
+                            Code = "LU",
+                            IsActive = true,
+                            Iso3 = "LUX",
+                            NameEn = "Luxembourg",
+                            NameTr = "Lüksemburg",
+                            NumericCode = "442",
+                            SortOrder = 730
+                        },
+                        new
+                        {
+                            Code = "EE",
+                            IsActive = true,
+                            Iso3 = "EST",
+                            NameEn = "Estonia",
+                            NameTr = "Estonya",
+                            NumericCode = "233",
+                            SortOrder = 740
+                        },
+                        new
+                        {
+                            Code = "LV",
+                            IsActive = true,
+                            Iso3 = "LVA",
+                            NameEn = "Latvia",
+                            NameTr = "Letonya",
+                            NumericCode = "428",
+                            SortOrder = 750
+                        },
+                        new
+                        {
+                            Code = "LT",
+                            IsActive = true,
+                            Iso3 = "LTU",
+                            NameEn = "Lithuania",
+                            NameTr = "Litvanya",
+                            NumericCode = "440",
+                            SortOrder = 760
+                        },
+                        new
+                        {
+                            Code = "BY",
+                            IsActive = true,
+                            Iso3 = "BLR",
+                            NameEn = "Belarus",
+                            NameTr = "Belarus",
+                            NumericCode = "112",
+                            SortOrder = 770
+                        },
+                        new
+                        {
+                            Code = "MD",
+                            IsActive = true,
+                            Iso3 = "MDA",
+                            NameEn = "Moldova",
+                            NameTr = "Moldova",
+                            NumericCode = "498",
+                            SortOrder = 780
+                        },
+                        new
+                        {
+                            Code = "AM",
+                            IsActive = true,
+                            Iso3 = "ARM",
+                            NameEn = "Armenia",
+                            NameTr = "Ermenistan",
+                            NumericCode = "051",
+                            SortOrder = 790
+                        },
+                        new
+                        {
+                            Code = "KZ",
+                            IsActive = true,
+                            Iso3 = "KAZ",
+                            NameEn = "Kazakhstan",
+                            NameTr = "Kazakistan",
+                            NumericCode = "398",
+                            SortOrder = 800
+                        },
+                        new
+                        {
+                            Code = "UZ",
+                            IsActive = true,
+                            Iso3 = "UZB",
+                            NameEn = "Uzbekistan",
+                            NameTr = "Özbekistan",
+                            NumericCode = "860",
+                            SortOrder = 810
+                        },
+                        new
+                        {
+                            Code = "TM",
+                            IsActive = true,
+                            Iso3 = "TKM",
+                            NameEn = "Turkmenistan",
+                            NameTr = "Türkmenistan",
+                            NumericCode = "795",
+                            SortOrder = 820
+                        },
+                        new
+                        {
+                            Code = "KG",
+                            IsActive = true,
+                            Iso3 = "KGZ",
+                            NameEn = "Kyrgyzstan",
+                            NameTr = "Kırgızistan",
+                            NumericCode = "417",
+                            SortOrder = 830
+                        },
+                        new
+                        {
+                            Code = "TJ",
+                            IsActive = true,
+                            Iso3 = "TJK",
+                            NameEn = "Tajikistan",
+                            NameTr = "Tacikistan",
+                            NumericCode = "762",
+                            SortOrder = 840
+                        },
+                        new
+                        {
+                            Code = "MN",
+                            IsActive = true,
+                            Iso3 = "MNG",
+                            NameEn = "Mongolia",
+                            NameTr = "Moğolistan",
+                            NumericCode = "496",
+                            SortOrder = 850
+                        },
+                        new
+                        {
+                            Code = "KP",
+                            IsActive = true,
+                            Iso3 = "PRK",
+                            NameEn = "North Korea",
+                            NameTr = "Kuzey Kore",
+                            NumericCode = "408",
+                            SortOrder = 860
+                        },
+                        new
+                        {
+                            Code = "LK",
+                            IsActive = true,
+                            Iso3 = "LKA",
+                            NameEn = "Sri Lanka",
+                            NameTr = "Sri Lanka",
+                            NumericCode = "144",
+                            SortOrder = 870
+                        },
+                        new
+                        {
+                            Code = "BD",
+                            IsActive = true,
+                            Iso3 = "BGD",
+                            NameEn = "Bangladesh",
+                            NameTr = "Bangladeş",
+                            NumericCode = "050",
+                            SortOrder = 880
+                        },
+                        new
+                        {
+                            Code = "NP",
+                            IsActive = true,
+                            Iso3 = "NPL",
+                            NameEn = "Nepal",
+                            NameTr = "Nepal",
+                            NumericCode = "524",
+                            SortOrder = 890
+                        },
+                        new
+                        {
+                            Code = "AF",
+                            IsActive = true,
+                            Iso3 = "AFG",
+                            NameEn = "Afghanistan",
+                            NameTr = "Afganistan",
+                            NumericCode = "004",
+                            SortOrder = 900
+                        },
+                        new
+                        {
+                            Code = "MM",
+                            IsActive = true,
+                            Iso3 = "MMR",
+                            NameEn = "Myanmar",
+                            NameTr = "Myanmar",
+                            NumericCode = "104",
+                            SortOrder = 910
+                        },
+                        new
+                        {
+                            Code = "KH",
+                            IsActive = true,
+                            Iso3 = "KHM",
+                            NameEn = "Cambodia",
+                            NameTr = "Kamboçya",
+                            NumericCode = "116",
+                            SortOrder = 920
+                        },
+                        new
+                        {
+                            Code = "BN",
+                            IsActive = true,
+                            Iso3 = "BRN",
+                            NameEn = "Brunei",
+                            NameTr = "Brunei",
+                            NumericCode = "096",
+                            SortOrder = 930
+                        },
+                        new
+                        {
+                            Code = "LA",
+                            IsActive = true,
+                            Iso3 = "LAO",
+                            NameEn = "Laos",
+                            NameTr = "Laos",
+                            NumericCode = "418",
+                            SortOrder = 940
+                        },
+                        new
+                        {
+                            Code = "MA",
+                            IsActive = true,
+                            Iso3 = "MAR",
+                            NameEn = "Morocco",
+                            NameTr = "Fas",
+                            NumericCode = "504",
+                            SortOrder = 950
+                        },
+                        new
+                        {
+                            Code = "DZ",
+                            IsActive = true,
+                            Iso3 = "DZA",
+                            NameEn = "Algeria",
+                            NameTr = "Cezayir",
+                            NumericCode = "012",
+                            SortOrder = 960
+                        },
+                        new
+                        {
+                            Code = "TN",
+                            IsActive = true,
+                            Iso3 = "TUN",
+                            NameEn = "Tunisia",
+                            NameTr = "Tunus",
+                            NumericCode = "788",
+                            SortOrder = 970
+                        },
+                        new
+                        {
+                            Code = "LY",
+                            IsActive = true,
+                            Iso3 = "LBY",
+                            NameEn = "Libya",
+                            NameTr = "Libya",
+                            NumericCode = "434",
+                            SortOrder = 980
+                        },
+                        new
+                        {
+                            Code = "SD",
+                            IsActive = true,
+                            Iso3 = "SDN",
+                            NameEn = "Sudan",
+                            NameTr = "Sudan",
+                            NumericCode = "729",
+                            SortOrder = 990
+                        },
+                        new
+                        {
+                            Code = "ET",
+                            IsActive = true,
+                            Iso3 = "ETH",
+                            NameEn = "Ethiopia",
+                            NameTr = "Etiyopya",
+                            NumericCode = "231",
+                            SortOrder = 1000
+                        },
+                        new
+                        {
+                            Code = "KE",
+                            IsActive = true,
+                            Iso3 = "KEN",
+                            NameEn = "Kenya",
+                            NameTr = "Kenya",
+                            NumericCode = "404",
+                            SortOrder = 1010
+                        },
+                        new
+                        {
+                            Code = "TZ",
+                            IsActive = true,
+                            Iso3 = "TZA",
+                            NameEn = "Tanzania",
+                            NameTr = "Tanzanya",
+                            NumericCode = "834",
+                            SortOrder = 1020
+                        },
+                        new
+                        {
+                            Code = "UG",
+                            IsActive = true,
+                            Iso3 = "UGA",
+                            NameEn = "Uganda",
+                            NameTr = "Uganda",
+                            NumericCode = "800",
+                            SortOrder = 1030
+                        },
+                        new
+                        {
+                            Code = "NG",
+                            IsActive = true,
+                            Iso3 = "NGA",
+                            NameEn = "Nigeria",
+                            NameTr = "Nijerya",
+                            NumericCode = "566",
+                            SortOrder = 1040
+                        },
+                        new
+                        {
+                            Code = "GH",
+                            IsActive = true,
+                            Iso3 = "GHA",
+                            NameEn = "Ghana",
+                            NameTr = "Gana",
+                            NumericCode = "288",
+                            SortOrder = 1050
+                        },
+                        new
+                        {
+                            Code = "SN",
+                            IsActive = true,
+                            Iso3 = "SEN",
+                            NameEn = "Senegal",
+                            NameTr = "Senegal",
+                            NumericCode = "686",
+                            SortOrder = 1060
+                        },
+                        new
+                        {
+                            Code = "CM",
+                            IsActive = true,
+                            Iso3 = "CMR",
+                            NameEn = "Cameroon",
+                            NameTr = "Kamerun",
+                            NumericCode = "120",
+                            SortOrder = 1070
+                        },
+                        new
+                        {
+                            Code = "CI",
+                            IsActive = true,
+                            Iso3 = "CIV",
+                            NameEn = "Côte d'Ivoire",
+                            NameTr = "Fildişi Sahili",
+                            NumericCode = "384",
+                            SortOrder = 1080
+                        },
+                        new
+                        {
+                            Code = "AO",
+                            IsActive = true,
+                            Iso3 = "AGO",
+                            NameEn = "Angola",
+                            NameTr = "Angola",
+                            NumericCode = "024",
+                            SortOrder = 1090
+                        },
+                        new
+                        {
+                            Code = "NA",
+                            IsActive = true,
+                            Iso3 = "NAM",
+                            NameEn = "Namibia",
+                            NameTr = "Namibya",
+                            NumericCode = "516",
+                            SortOrder = 1100
+                        },
+                        new
+                        {
+                            Code = "MU",
+                            IsActive = true,
+                            Iso3 = "MUS",
+                            NameEn = "Mauritius",
+                            NameTr = "Mauritius",
+                            NumericCode = "480",
+                            SortOrder = 1110
+                        },
+                        new
+                        {
+                            Code = "CL",
+                            IsActive = true,
+                            Iso3 = "CHL",
+                            NameEn = "Chile",
+                            NameTr = "Şili",
+                            NumericCode = "152",
+                            SortOrder = 1120
+                        },
+                        new
+                        {
+                            Code = "CO",
+                            IsActive = true,
+                            Iso3 = "COL",
+                            NameEn = "Colombia",
+                            NameTr = "Kolombiya",
+                            NumericCode = "170",
+                            SortOrder = 1130
+                        },
+                        new
+                        {
+                            Code = "PE",
+                            IsActive = true,
+                            Iso3 = "PER",
+                            NameEn = "Peru",
+                            NameTr = "Peru",
+                            NumericCode = "604",
+                            SortOrder = 1140
+                        },
+                        new
+                        {
+                            Code = "VE",
+                            IsActive = true,
+                            Iso3 = "VEN",
+                            NameEn = "Venezuela",
+                            NameTr = "Venezuela",
+                            NumericCode = "862",
+                            SortOrder = 1150
+                        },
+                        new
+                        {
+                            Code = "EC",
+                            IsActive = true,
+                            Iso3 = "ECU",
+                            NameEn = "Ecuador",
+                            NameTr = "Ekvador",
+                            NumericCode = "218",
+                            SortOrder = 1160
+                        },
+                        new
+                        {
+                            Code = "BO",
+                            IsActive = true,
+                            Iso3 = "BOL",
+                            NameEn = "Bolivia",
+                            NameTr = "Bolivya",
+                            NumericCode = "068",
+                            SortOrder = 1170
+                        },
+                        new
+                        {
+                            Code = "PY",
+                            IsActive = true,
+                            Iso3 = "PRY",
+                            NameEn = "Paraguay",
+                            NameTr = "Paraguay",
+                            NumericCode = "600",
+                            SortOrder = 1180
+                        },
+                        new
+                        {
+                            Code = "UY",
+                            IsActive = true,
+                            Iso3 = "URY",
+                            NameEn = "Uruguay",
+                            NameTr = "Uruguay",
+                            NumericCode = "858",
+                            SortOrder = 1190
+                        },
+                        new
+                        {
+                            Code = "GT",
+                            IsActive = true,
+                            Iso3 = "GTM",
+                            NameEn = "Guatemala",
+                            NameTr = "Guatemala",
+                            NumericCode = "320",
+                            SortOrder = 1200
+                        },
+                        new
+                        {
+                            Code = "SV",
+                            IsActive = true,
+                            Iso3 = "SLV",
+                            NameEn = "El Salvador",
+                            NameTr = "El Salvador",
+                            NumericCode = "222",
+                            SortOrder = 1210
+                        },
+                        new
+                        {
+                            Code = "HN",
+                            IsActive = true,
+                            Iso3 = "HND",
+                            NameEn = "Honduras",
+                            NameTr = "Honduras",
+                            NumericCode = "340",
+                            SortOrder = 1220
+                        },
+                        new
+                        {
+                            Code = "NI",
+                            IsActive = true,
+                            Iso3 = "NIC",
+                            NameEn = "Nicaragua",
+                            NameTr = "Nikaragua",
+                            NumericCode = "558",
+                            SortOrder = 1230
+                        },
+                        new
+                        {
+                            Code = "CR",
+                            IsActive = true,
+                            Iso3 = "CRI",
+                            NameEn = "Costa Rica",
+                            NameTr = "Kosta Rika",
+                            NumericCode = "188",
+                            SortOrder = 1240
+                        },
+                        new
+                        {
+                            Code = "PA",
+                            IsActive = true,
+                            Iso3 = "PAN",
+                            NameEn = "Panama",
+                            NameTr = "Panama",
+                            NumericCode = "591",
+                            SortOrder = 1250
+                        },
+                        new
+                        {
+                            Code = "DO",
+                            IsActive = true,
+                            Iso3 = "DOM",
+                            NameEn = "Dominican Republic",
+                            NameTr = "Dominik Cumhuriyeti",
+                            NumericCode = "214",
+                            SortOrder = 1260
+                        },
+                        new
+                        {
+                            Code = "CU",
+                            IsActive = true,
+                            Iso3 = "CUB",
+                            NameEn = "Cuba",
+                            NameTr = "Küba",
+                            NumericCode = "192",
+                            SortOrder = 1270
+                        },
+                        new
+                        {
+                            Code = "YE",
+                            IsActive = true,
+                            Iso3 = "YEM",
+                            NameEn = "Yemen",
+                            NameTr = "Yemen",
+                            NumericCode = "887",
+                            SortOrder = 1280
+                        },
+                        new
+                        {
+                            Code = "PS",
+                            IsActive = true,
+                            Iso3 = "PSE",
+                            NameEn = "Palestine",
+                            NameTr = "Filistin",
+                            NumericCode = "275",
+                            SortOrder = 1290
+                        },
+                        new
+                        {
+                            Code = "AD",
+                            IsActive = true,
+                            Iso3 = "AND",
+                            NameEn = "Andorra",
+                            NameTr = "Andorra",
+                            NumericCode = "020",
+                            SortOrder = 1300
+                        },
+                        new
+                        {
+                            Code = "MC",
+                            IsActive = true,
+                            Iso3 = "MCO",
+                            NameEn = "Monaco",
+                            NameTr = "Monako",
+                            NumericCode = "492",
+                            SortOrder = 1310
+                        },
+                        new
+                        {
+                            Code = "LI",
+                            IsActive = true,
+                            Iso3 = "LIE",
+                            NameEn = "Liechtenstein",
+                            NameTr = "Lihtenştayn",
+                            NumericCode = "438",
+                            SortOrder = 1320
+                        },
+                        new
+                        {
+                            Code = "SM",
+                            IsActive = true,
+                            Iso3 = "SMR",
+                            NameEn = "San Marino",
+                            NameTr = "San Marino",
+                            NumericCode = "674",
+                            SortOrder = 1330
+                        },
+                        new
+                        {
+                            Code = "VA",
+                            IsActive = true,
+                            Iso3 = "VAT",
+                            NameEn = "Vatican City",
+                            NameTr = "Vatikan",
+                            NumericCode = "336",
+                            SortOrder = 1340
+                        });
+                });
+
             modelBuilder.Entity("SystemReference.Domain.Entities.Currency", b =>
                 {
                     b.Property<string>("Code")
@@ -778,6 +2172,782 @@ namespace SystemReference.Infrastructure.Data.Migrations
                     b.ToTable("exchange_rates", "system", t =>
                         {
                             t.HasComment("Günlük döviz kurları tablosu (varsayılan kaynak TCMB); fatura, cari ve finans çevrimlerinde kullanılır.");
+                        });
+                });
+
+            modelBuilder.Entity("SystemReference.Domain.Entities.Gs1CountryPrefix", b =>
+                {
+                    b.Property<int>("PrefixStart")
+                        .HasColumnType("integer")
+                        .HasComment("GS1 3 haneli önek aralığı başlangıcı (0-999).");
+
+                    b.Property<int>("PrefixEnd")
+                        .HasColumnType("integer")
+                        .HasComment("GS1 3 haneli önek aralığı bitişi (0-999, >= PrefixStart).");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasComment("Eşleşen ülkenin ISO 3166-1 alpha-2 kodu (system.countries.Code referansı).");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasComment("Önek aralığına ilişkin isteğe bağlı açıklama.");
+
+                    b.HasKey("PrefixStart", "PrefixEnd");
+
+                    b.HasIndex("CountryCode");
+
+                    b.HasIndex("PrefixStart", "PrefixEnd");
+
+                    b.ToTable("gs1_country_prefixes", "system", t =>
+                        {
+                            t.HasComment("GS1 barkod ülke önek aralıkları (000-999) ve ISO 3166-1 ülke eşleşme tablosu.");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            PrefixStart = 0,
+                            PrefixEnd = 19,
+                            CountryCode = "US",
+                            Description = "UPC-A compatible"
+                        },
+                        new
+                        {
+                            PrefixStart = 30,
+                            PrefixEnd = 39,
+                            CountryCode = "US",
+                            Description = "US drugs (NDC)"
+                        },
+                        new
+                        {
+                            PrefixStart = 60,
+                            PrefixEnd = 139,
+                            CountryCode = "US"
+                        },
+                        new
+                        {
+                            PrefixStart = 300,
+                            PrefixEnd = 379,
+                            CountryCode = "FR"
+                        },
+                        new
+                        {
+                            PrefixStart = 380,
+                            PrefixEnd = 380,
+                            CountryCode = "BG"
+                        },
+                        new
+                        {
+                            PrefixStart = 383,
+                            PrefixEnd = 383,
+                            CountryCode = "SI"
+                        },
+                        new
+                        {
+                            PrefixStart = 385,
+                            PrefixEnd = 385,
+                            CountryCode = "HR"
+                        },
+                        new
+                        {
+                            PrefixStart = 387,
+                            PrefixEnd = 387,
+                            CountryCode = "BA"
+                        },
+                        new
+                        {
+                            PrefixStart = 389,
+                            PrefixEnd = 389,
+                            CountryCode = "ME"
+                        },
+                        new
+                        {
+                            PrefixStart = 400,
+                            PrefixEnd = 440,
+                            CountryCode = "DE"
+                        },
+                        new
+                        {
+                            PrefixStart = 450,
+                            PrefixEnd = 459,
+                            CountryCode = "JP"
+                        },
+                        new
+                        {
+                            PrefixStart = 460,
+                            PrefixEnd = 469,
+                            CountryCode = "RU"
+                        },
+                        new
+                        {
+                            PrefixStart = 470,
+                            PrefixEnd = 470,
+                            CountryCode = "KG"
+                        },
+                        new
+                        {
+                            PrefixStart = 471,
+                            PrefixEnd = 471,
+                            CountryCode = "TW"
+                        },
+                        new
+                        {
+                            PrefixStart = 474,
+                            PrefixEnd = 474,
+                            CountryCode = "EE"
+                        },
+                        new
+                        {
+                            PrefixStart = 475,
+                            PrefixEnd = 475,
+                            CountryCode = "LV"
+                        },
+                        new
+                        {
+                            PrefixStart = 476,
+                            PrefixEnd = 476,
+                            CountryCode = "AZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 477,
+                            PrefixEnd = 477,
+                            CountryCode = "LT"
+                        },
+                        new
+                        {
+                            PrefixStart = 478,
+                            PrefixEnd = 478,
+                            CountryCode = "UZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 479,
+                            PrefixEnd = 479,
+                            CountryCode = "LK"
+                        },
+                        new
+                        {
+                            PrefixStart = 480,
+                            PrefixEnd = 480,
+                            CountryCode = "PH"
+                        },
+                        new
+                        {
+                            PrefixStart = 481,
+                            PrefixEnd = 481,
+                            CountryCode = "BY"
+                        },
+                        new
+                        {
+                            PrefixStart = 482,
+                            PrefixEnd = 482,
+                            CountryCode = "UA"
+                        },
+                        new
+                        {
+                            PrefixStart = 483,
+                            PrefixEnd = 483,
+                            CountryCode = "TM"
+                        },
+                        new
+                        {
+                            PrefixStart = 484,
+                            PrefixEnd = 484,
+                            CountryCode = "MD"
+                        },
+                        new
+                        {
+                            PrefixStart = 485,
+                            PrefixEnd = 485,
+                            CountryCode = "AM"
+                        },
+                        new
+                        {
+                            PrefixStart = 486,
+                            PrefixEnd = 486,
+                            CountryCode = "GE"
+                        },
+                        new
+                        {
+                            PrefixStart = 487,
+                            PrefixEnd = 487,
+                            CountryCode = "KZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 488,
+                            PrefixEnd = 488,
+                            CountryCode = "TJ"
+                        },
+                        new
+                        {
+                            PrefixStart = 489,
+                            PrefixEnd = 489,
+                            CountryCode = "HK"
+                        },
+                        new
+                        {
+                            PrefixStart = 490,
+                            PrefixEnd = 499,
+                            CountryCode = "JP"
+                        },
+                        new
+                        {
+                            PrefixStart = 500,
+                            PrefixEnd = 509,
+                            CountryCode = "GB"
+                        },
+                        new
+                        {
+                            PrefixStart = 520,
+                            PrefixEnd = 521,
+                            CountryCode = "GR"
+                        },
+                        new
+                        {
+                            PrefixStart = 528,
+                            PrefixEnd = 528,
+                            CountryCode = "LB"
+                        },
+                        new
+                        {
+                            PrefixStart = 529,
+                            PrefixEnd = 529,
+                            CountryCode = "CY"
+                        },
+                        new
+                        {
+                            PrefixStart = 530,
+                            PrefixEnd = 530,
+                            CountryCode = "AL"
+                        },
+                        new
+                        {
+                            PrefixStart = 531,
+                            PrefixEnd = 531,
+                            CountryCode = "MK"
+                        },
+                        new
+                        {
+                            PrefixStart = 535,
+                            PrefixEnd = 535,
+                            CountryCode = "MT"
+                        },
+                        new
+                        {
+                            PrefixStart = 539,
+                            PrefixEnd = 539,
+                            CountryCode = "IE"
+                        },
+                        new
+                        {
+                            PrefixStart = 540,
+                            PrefixEnd = 549,
+                            CountryCode = "BE",
+                            Description = "Belgium and Luxembourg"
+                        },
+                        new
+                        {
+                            PrefixStart = 560,
+                            PrefixEnd = 560,
+                            CountryCode = "PT"
+                        },
+                        new
+                        {
+                            PrefixStart = 569,
+                            PrefixEnd = 569,
+                            CountryCode = "IS"
+                        },
+                        new
+                        {
+                            PrefixStart = 570,
+                            PrefixEnd = 579,
+                            CountryCode = "DK"
+                        },
+                        new
+                        {
+                            PrefixStart = 590,
+                            PrefixEnd = 590,
+                            CountryCode = "PL"
+                        },
+                        new
+                        {
+                            PrefixStart = 594,
+                            PrefixEnd = 594,
+                            CountryCode = "RO"
+                        },
+                        new
+                        {
+                            PrefixStart = 599,
+                            PrefixEnd = 599,
+                            CountryCode = "HU"
+                        },
+                        new
+                        {
+                            PrefixStart = 600,
+                            PrefixEnd = 601,
+                            CountryCode = "ZA"
+                        },
+                        new
+                        {
+                            PrefixStart = 603,
+                            PrefixEnd = 603,
+                            CountryCode = "GH"
+                        },
+                        new
+                        {
+                            PrefixStart = 604,
+                            PrefixEnd = 604,
+                            CountryCode = "SN"
+                        },
+                        new
+                        {
+                            PrefixStart = 605,
+                            PrefixEnd = 605,
+                            CountryCode = "UG"
+                        },
+                        new
+                        {
+                            PrefixStart = 606,
+                            PrefixEnd = 606,
+                            CountryCode = "AO"
+                        },
+                        new
+                        {
+                            PrefixStart = 607,
+                            PrefixEnd = 607,
+                            CountryCode = "OM"
+                        },
+                        new
+                        {
+                            PrefixStart = 608,
+                            PrefixEnd = 608,
+                            CountryCode = "BH"
+                        },
+                        new
+                        {
+                            PrefixStart = 609,
+                            PrefixEnd = 609,
+                            CountryCode = "MU"
+                        },
+                        new
+                        {
+                            PrefixStart = 611,
+                            PrefixEnd = 611,
+                            CountryCode = "MA"
+                        },
+                        new
+                        {
+                            PrefixStart = 613,
+                            PrefixEnd = 613,
+                            CountryCode = "DZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 615,
+                            PrefixEnd = 615,
+                            CountryCode = "NG"
+                        },
+                        new
+                        {
+                            PrefixStart = 616,
+                            PrefixEnd = 616,
+                            CountryCode = "KE"
+                        },
+                        new
+                        {
+                            PrefixStart = 617,
+                            PrefixEnd = 617,
+                            CountryCode = "CM"
+                        },
+                        new
+                        {
+                            PrefixStart = 618,
+                            PrefixEnd = 618,
+                            CountryCode = "CI"
+                        },
+                        new
+                        {
+                            PrefixStart = 619,
+                            PrefixEnd = 619,
+                            CountryCode = "TN"
+                        },
+                        new
+                        {
+                            PrefixStart = 620,
+                            PrefixEnd = 620,
+                            CountryCode = "TZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 621,
+                            PrefixEnd = 621,
+                            CountryCode = "SY"
+                        },
+                        new
+                        {
+                            PrefixStart = 622,
+                            PrefixEnd = 622,
+                            CountryCode = "EG"
+                        },
+                        new
+                        {
+                            PrefixStart = 623,
+                            PrefixEnd = 623,
+                            CountryCode = "BN"
+                        },
+                        new
+                        {
+                            PrefixStart = 624,
+                            PrefixEnd = 624,
+                            CountryCode = "LY"
+                        },
+                        new
+                        {
+                            PrefixStart = 625,
+                            PrefixEnd = 625,
+                            CountryCode = "JO"
+                        },
+                        new
+                        {
+                            PrefixStart = 626,
+                            PrefixEnd = 626,
+                            CountryCode = "IR"
+                        },
+                        new
+                        {
+                            PrefixStart = 627,
+                            PrefixEnd = 627,
+                            CountryCode = "KW"
+                        },
+                        new
+                        {
+                            PrefixStart = 628,
+                            PrefixEnd = 628,
+                            CountryCode = "SA"
+                        },
+                        new
+                        {
+                            PrefixStart = 629,
+                            PrefixEnd = 629,
+                            CountryCode = "AE"
+                        },
+                        new
+                        {
+                            PrefixStart = 630,
+                            PrefixEnd = 630,
+                            CountryCode = "QA"
+                        },
+                        new
+                        {
+                            PrefixStart = 631,
+                            PrefixEnd = 631,
+                            CountryCode = "NA"
+                        },
+                        new
+                        {
+                            PrefixStart = 640,
+                            PrefixEnd = 649,
+                            CountryCode = "FI"
+                        },
+                        new
+                        {
+                            PrefixStart = 680,
+                            PrefixEnd = 681,
+                            CountryCode = "CN"
+                        },
+                        new
+                        {
+                            PrefixStart = 690,
+                            PrefixEnd = 699,
+                            CountryCode = "CN"
+                        },
+                        new
+                        {
+                            PrefixStart = 700,
+                            PrefixEnd = 709,
+                            CountryCode = "NO"
+                        },
+                        new
+                        {
+                            PrefixStart = 729,
+                            PrefixEnd = 729,
+                            CountryCode = "IL"
+                        },
+                        new
+                        {
+                            PrefixStart = 730,
+                            PrefixEnd = 739,
+                            CountryCode = "SE"
+                        },
+                        new
+                        {
+                            PrefixStart = 740,
+                            PrefixEnd = 740,
+                            CountryCode = "GT"
+                        },
+                        new
+                        {
+                            PrefixStart = 741,
+                            PrefixEnd = 741,
+                            CountryCode = "SV"
+                        },
+                        new
+                        {
+                            PrefixStart = 742,
+                            PrefixEnd = 742,
+                            CountryCode = "HN"
+                        },
+                        new
+                        {
+                            PrefixStart = 743,
+                            PrefixEnd = 743,
+                            CountryCode = "NI"
+                        },
+                        new
+                        {
+                            PrefixStart = 744,
+                            PrefixEnd = 744,
+                            CountryCode = "CR"
+                        },
+                        new
+                        {
+                            PrefixStart = 745,
+                            PrefixEnd = 745,
+                            CountryCode = "PA"
+                        },
+                        new
+                        {
+                            PrefixStart = 746,
+                            PrefixEnd = 746,
+                            CountryCode = "DO"
+                        },
+                        new
+                        {
+                            PrefixStart = 750,
+                            PrefixEnd = 750,
+                            CountryCode = "MX"
+                        },
+                        new
+                        {
+                            PrefixStart = 754,
+                            PrefixEnd = 755,
+                            CountryCode = "CA"
+                        },
+                        new
+                        {
+                            PrefixStart = 759,
+                            PrefixEnd = 759,
+                            CountryCode = "VE"
+                        },
+                        new
+                        {
+                            PrefixStart = 760,
+                            PrefixEnd = 769,
+                            CountryCode = "CH"
+                        },
+                        new
+                        {
+                            PrefixStart = 770,
+                            PrefixEnd = 771,
+                            CountryCode = "CO"
+                        },
+                        new
+                        {
+                            PrefixStart = 773,
+                            PrefixEnd = 773,
+                            CountryCode = "UY"
+                        },
+                        new
+                        {
+                            PrefixStart = 775,
+                            PrefixEnd = 775,
+                            CountryCode = "PE"
+                        },
+                        new
+                        {
+                            PrefixStart = 777,
+                            PrefixEnd = 777,
+                            CountryCode = "BO"
+                        },
+                        new
+                        {
+                            PrefixStart = 778,
+                            PrefixEnd = 779,
+                            CountryCode = "AR"
+                        },
+                        new
+                        {
+                            PrefixStart = 780,
+                            PrefixEnd = 780,
+                            CountryCode = "CL"
+                        },
+                        new
+                        {
+                            PrefixStart = 784,
+                            PrefixEnd = 784,
+                            CountryCode = "PY"
+                        },
+                        new
+                        {
+                            PrefixStart = 786,
+                            PrefixEnd = 786,
+                            CountryCode = "EC"
+                        },
+                        new
+                        {
+                            PrefixStart = 789,
+                            PrefixEnd = 790,
+                            CountryCode = "BR"
+                        },
+                        new
+                        {
+                            PrefixStart = 800,
+                            PrefixEnd = 839,
+                            CountryCode = "IT"
+                        },
+                        new
+                        {
+                            PrefixStart = 840,
+                            PrefixEnd = 849,
+                            CountryCode = "ES"
+                        },
+                        new
+                        {
+                            PrefixStart = 850,
+                            PrefixEnd = 850,
+                            CountryCode = "CU"
+                        },
+                        new
+                        {
+                            PrefixStart = 858,
+                            PrefixEnd = 858,
+                            CountryCode = "SK"
+                        },
+                        new
+                        {
+                            PrefixStart = 859,
+                            PrefixEnd = 859,
+                            CountryCode = "CZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 860,
+                            PrefixEnd = 860,
+                            CountryCode = "RS"
+                        },
+                        new
+                        {
+                            PrefixStart = 865,
+                            PrefixEnd = 865,
+                            CountryCode = "MN"
+                        },
+                        new
+                        {
+                            PrefixStart = 867,
+                            PrefixEnd = 867,
+                            CountryCode = "KP"
+                        },
+                        new
+                        {
+                            PrefixStart = 868,
+                            PrefixEnd = 869,
+                            CountryCode = "TR"
+                        },
+                        new
+                        {
+                            PrefixStart = 870,
+                            PrefixEnd = 879,
+                            CountryCode = "NL"
+                        },
+                        new
+                        {
+                            PrefixStart = 880,
+                            PrefixEnd = 880,
+                            CountryCode = "KR"
+                        },
+                        new
+                        {
+                            PrefixStart = 883,
+                            PrefixEnd = 883,
+                            CountryCode = "MM"
+                        },
+                        new
+                        {
+                            PrefixStart = 884,
+                            PrefixEnd = 884,
+                            CountryCode = "KH"
+                        },
+                        new
+                        {
+                            PrefixStart = 885,
+                            PrefixEnd = 885,
+                            CountryCode = "TH"
+                        },
+                        new
+                        {
+                            PrefixStart = 888,
+                            PrefixEnd = 888,
+                            CountryCode = "SG"
+                        },
+                        new
+                        {
+                            PrefixStart = 890,
+                            PrefixEnd = 890,
+                            CountryCode = "IN"
+                        },
+                        new
+                        {
+                            PrefixStart = 893,
+                            PrefixEnd = 893,
+                            CountryCode = "VN"
+                        },
+                        new
+                        {
+                            PrefixStart = 896,
+                            PrefixEnd = 896,
+                            CountryCode = "PK"
+                        },
+                        new
+                        {
+                            PrefixStart = 899,
+                            PrefixEnd = 899,
+                            CountryCode = "ID"
+                        },
+                        new
+                        {
+                            PrefixStart = 900,
+                            PrefixEnd = 919,
+                            CountryCode = "AT"
+                        },
+                        new
+                        {
+                            PrefixStart = 930,
+                            PrefixEnd = 939,
+                            CountryCode = "AU"
+                        },
+                        new
+                        {
+                            PrefixStart = 940,
+                            PrefixEnd = 949,
+                            CountryCode = "NZ"
+                        },
+                        new
+                        {
+                            PrefixStart = 955,
+                            PrefixEnd = 955,
+                            CountryCode = "MY"
+                        },
+                        new
+                        {
+                            PrefixStart = 958,
+                            PrefixEnd = 958,
+                            CountryCode = "MO"
                         });
                 });
 
@@ -8473,6 +10643,17 @@ namespace SystemReference.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("City");
+                });
+
+            modelBuilder.Entity("SystemReference.Domain.Entities.Gs1CountryPrefix", b =>
+                {
+                    b.HasOne("SystemReference.Domain.Entities.Country", "Country")
+                        .WithMany()
+                        .HasForeignKey("CountryCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Country");
                 });
 #pragma warning restore 612, 618
         }

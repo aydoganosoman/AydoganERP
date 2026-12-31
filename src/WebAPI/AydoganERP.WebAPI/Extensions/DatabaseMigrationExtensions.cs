@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Approvals.Infrastructure.Data;
+using Orders.Infrastructure.Data;
 using BuildingBlocks.Infrastructure.Idempotency;
 using BuildingBlocks.Infrastructure.Storage;
 using CompanySettings.Infrastructure.Data;
@@ -30,6 +32,8 @@ public static partial class DatabaseMigrationExtensions
         "customers",
         "company_settings",
         "shared",
+        "approvals",
+        "orders",
         "einvoice",
         "system"
     ];
@@ -72,6 +76,8 @@ public static partial class DatabaseMigrationExtensions
             Migrate<InventoryDbContext>(services, appMigrationsConnection);
             Migrate<FinanceDbContext>(services, appMigrationsConnection);
             Migrate<SharedDbContext>(services, appMigrationsConnection);
+            Migrate<ApprovalsDbContext>(services, appMigrationsConnection);
+            Migrate<OrdersDbContext>(services, appMigrationsConnection);
             Migrate<EInvoiceDbContext>(services, appMigrationsConnection);
             Migrate<IdempotencyDbContext>(services, appMigrationsConnection);
         }

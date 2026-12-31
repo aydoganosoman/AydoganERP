@@ -12,6 +12,7 @@ public interface IProductFields
     string? UnitCode { get; }
     string? Brand { get; }
     string? Gtip { get; }
+    string? OriginCountryCode { get; }
     decimal PurchasePrice { get; }
     decimal SalesPrice { get; }
     decimal PurchaseVatRate { get; }
@@ -32,6 +33,7 @@ internal class ProductFieldsValidator : AbstractValidator<IProductFields>
         RuleFor(c => c.UnitCode).MaximumLength(10);
         RuleFor(c => c.Brand).MaximumLength(100);
         RuleFor(c => c.Gtip).MaximumLength(20);
+        RuleFor(c => c.OriginCountryCode).MaximumLength(10);
         RuleFor(c => c.PurchasePrice).GreaterThanOrEqualTo(0);
         RuleFor(c => c.SalesPrice).GreaterThanOrEqualTo(0);
         RuleFor(c => c.PurchaseVatRate).InclusiveBetween(0, 100);

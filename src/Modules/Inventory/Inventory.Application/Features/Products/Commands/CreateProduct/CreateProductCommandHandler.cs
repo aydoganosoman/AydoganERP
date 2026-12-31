@@ -17,6 +17,7 @@ namespace Inventory.Application.Features.Products.Commands.CreateProduct;
 public class CreateProductCommandHandler(
     IInventoryDbContext db,
     ITaxCodeDirectory taxCodes,
+    ICountryDirectory countryDirectory,
     ICodeCounterService? codeCounters = null)
     : ICommandHandler<CreateProductCommand, ProductDto>
 {
@@ -26,7 +27,7 @@ public class CreateProductCommandHandler(
         Guard.Against(problem is not null, problem!);
 
         var sku = await ResolveSkuAsync(request.Sku, cancellationToken);
-        var data = request.ToData();
+        var data = request.ToData() with { OriginCountryCode = null, OriginCountryName = null };
         if (request.BrandId is { } brandId && brandId != Guid.Empty)
         {
             var brand = await db.Brands.AsNoTracking().FirstOrDefaultAsync(b => b.Id == brandId, cancellationToken);
@@ -39,6 +40,14 @@ public class CreateProductCommandHandler(
 
         var product = new Product(Guid.NewGuid(), sku, data, request.StockQuantity);
         product.ApplyUnitsAndBarcodes(request.Units, request.Barcodes, request.Barcode);
+        var (originCode, originName) = await OriginCountryResolver.ResolveAsync(
+            countryDirectory,
+            product.ProductType,
+            request.OriginCountryCode,
+            product.Barcodes,
+            cancellationToken
+        );
+        product.SetOriginCountry(originCode, originName);
         if (request.Prices is not null)
         {
             var plIds = request.Prices.Where(p => p.PriceListId.HasValue).Select(p => p.PriceListId!.Value).Distinct().ToList();

@@ -44,6 +44,11 @@ public class ListProductsQueryHandler(IInventoryDbContext db) : IQueryHandler<Li
         }
         if (request.TrackLot.HasValue)
             query = query.Where(p => p.TrackLot == request.TrackLot.Value);
+        if (!string.IsNullOrWhiteSpace(request.OriginCountryCode))
+        {
+            var originCountryCode = request.OriginCountryCode.Trim().ToUpperInvariant();
+            query = query.Where(p => p.OriginCountryCode == originCountryCode);
+        }
 
         var total = await query.CountAsync(cancellationToken);
         var ordered = ApplySorting(query, request.SortBy, request.SortDesc);

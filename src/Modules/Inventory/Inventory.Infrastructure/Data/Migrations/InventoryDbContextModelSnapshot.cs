@@ -387,6 +387,16 @@ namespace Inventory.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(150)")
                         .HasComment("İkinci ad (alternatif dil, kısa ad veya teknik tanım).");
 
+                    b.Property<string>("OriginCountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasComment("Ürünün menşei ülke ISO 3166-1 alpha-2 kodu (system.countries.Code referansı; hizmetlerde NULL).");
+
+                    b.Property<string>("OriginCountryName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasComment("Ürünün menşei ülke Türkçe adı anlık kopyası (hizmetlerde NULL).");
+
                     b.Property<bool>("PriceIncludesVat")
                         .HasColumnType("boolean")
                         .HasComment("Tanımlı fiyatların KDV dahil olup olmadığı.");
@@ -457,6 +467,8 @@ namespace Inventory.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BrandId");
+
+                    b.HasIndex("CompanyId", "OriginCountryCode");
 
                     b.HasIndex("TenantId", "CompanyId", "BrandId");
 

@@ -12,6 +12,8 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
     public DbSet<District> Districts => Set<District>();
     public DbSet<UnitCode> UnitCodes => Set<UnitCode>();
     public DbSet<Currency> Currencies => Set<Currency>();
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<Gs1CountryPrefix> Gs1CountryPrefixes => Set<Gs1CountryPrefix>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Bank> Banks => Set<Bank>();
     public DbSet<TaxOffice> TaxOffices => Set<TaxOffice>();
@@ -71,6 +73,35 @@ public class SystemReferenceDbContext : DbContext, ISystemReferenceDbContext
             entity.Property(e => e.Symbol).HasMaxLength(10).IsRequired();
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.HasData(CurrencySeed.All());
+        });
+
+        modelBuilder.Entity<Country>(entity =>
+        {
+            entity.ToTable("countries", schema);
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(2);
+            entity.Property(e => e.Iso3).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.NumericCode).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.NameTr).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.NameEn).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.HasIndex(e => e.Iso3).IsUnique();
+            entity.HasData(CountrySeed.All());
+        });
+
+        modelBuilder.Entity<Gs1CountryPrefix>(entity =>
+        {
+            entity.ToTable("gs1_country_prefixes", schema);
+            entity.HasKey(e => new { e.PrefixStart, e.PrefixEnd });
+            entity.Property(e => e.CountryCode).HasMaxLength(2).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(150);
+            entity.HasOne(e => e.Country)
+                .WithMany()
+                .HasForeignKey(e => e.CountryCode)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.PrefixStart, e.PrefixEnd });
+            entity.HasIndex(e => e.CountryCode);
+            entity.HasData(Gs1CountryPrefixSeed.All());
         });
 
         modelBuilder.Entity<ExchangeRate>(entity =>

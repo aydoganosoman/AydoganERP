@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IInvoiceDocumentReader, InvoiceDocumentReader>();
         services.AddScoped<IPurchaseInvoiceImporter, PurchaseInvoiceImporter>();
         services.AddScoped<IDespatchDocumentReader, DespatchDocumentReader>();
+        services.AddScoped<IOrderDocumentConverter, OrderDocumentConverter>();
         services.AddScoped<IDocumentPartyDirectory, DocumentPartyDirectory>();
         services.AddScoped<IFinanceDashboardReader, FinanceDashboardReader>();
 

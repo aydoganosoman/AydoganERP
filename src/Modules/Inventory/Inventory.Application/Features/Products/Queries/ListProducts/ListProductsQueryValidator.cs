@@ -29,6 +29,7 @@ public class ListProductsQueryValidator : AbstractValidator<ListProductsQuery>
         RuleFor(q => q.ProductType).IsInEnum().When(q => q.ProductType.HasValue);
         RuleFor(q => q.Brand).MaximumLength(100);
         RuleFor(q => q.UnitCode).MaximumLength(10);
+        RuleFor(q => q.OriginCountryCode).MaximumLength(2).When(q => !string.IsNullOrWhiteSpace(q.OriginCountryCode));
         RuleFor(q => q.StockState)
             .Must(s => AllowedStockStates.Contains(s!.Trim()))
             .When(q => !string.IsNullOrWhiteSpace(q.StockState))

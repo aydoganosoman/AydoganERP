@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Enums;
 using BuildingBlocks.Application.OpenApi;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
@@ -31,7 +32,11 @@ public record ProductDto(
     IReadOnlyList<ProductUnitDto> Units,
     IReadOnlyList<ProductBarcodeDto> Barcodes,
     [property: ApiField(Filterable = true)] Guid? BrandId = null,
-    IReadOnlyList<ProductPriceDto>? Prices = null
+    IReadOnlyList<ProductPriceDto>? Prices = null,
+    [property: ApiField(SourceModule = "SystemReference", Freshness = DataFreshness.Realtime, Filterable = true)]
+        string? OriginCountryCode = null,
+    [property: ApiField(SourceModule = "SystemReference", Freshness = DataFreshness.Realtime)]
+        string? OriginCountryName = null
 )
 {
     public static ProductDto From(Product p)
@@ -81,7 +86,9 @@ public record ProductDto(
                 .Select(b => new ProductBarcodeDto(b.Id, b.ProductUnitId, b.Value, b.Symbology, b.IsPrimary))
                 .ToList(),
             p.BrandId,
-            orderedPrices
+            orderedPrices,
+            p.OriginCountryCode,
+            p.OriginCountryName
         );
     }
 }

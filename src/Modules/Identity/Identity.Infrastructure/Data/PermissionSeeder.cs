@@ -66,7 +66,18 @@ public static class PermissionSeeder
         ("shared.groups.read", "Allows reading groups"),
         ("shared.groups.write", "Allows managing groups"),
         ("shared.tags.read", "Allows reading tags and tag groups"),
-        ("shared.tags.write", "Allows managing tags and tag groups")
+        ("shared.tags.write", "Allows managing tags and tag groups"),
+        ("approvals.read", "Allows reading approval requests and decision history"),
+        ("approvals.decide", "Allows approving, rejecting and cancelling approval requests"),
+        ("approvals.policies.read", "Allows reading approval policies"),
+        ("approvals.policies.manage", "Allows creating, updating and deleting approval policies"),
+        ("quotes.read", "Allows reading quotes"),
+        ("quotes.manage", "Allows creating, updating, submitting and cancelling quotes"),
+        ("orders.read", "Allows reading orders"),
+        ("orders.manage", "Allows creating, updating, submitting and cancelling orders"),
+        ("orders.convert", "Allows converting approved orders into despatches or invoices"),
+        ("reports.templates.read", "Allows reading report and print templates"),
+        ("reports.templates.manage", "Allows creating, editing, cloning and managing report and print templates")
     };
 
     /// <summary>

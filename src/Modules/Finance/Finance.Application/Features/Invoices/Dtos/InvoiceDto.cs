@@ -1,5 +1,8 @@
+using BuildingBlocks.Application.Enums;
+using BuildingBlocks.Application.OpenApi;
 using Finance.Domain.Entities;
 using Finance.Domain.Enums;
+using Orders.Contracts;
 
 namespace Finance.Application.Features.Invoices.Dtos;
 
@@ -51,10 +54,12 @@ public record InvoiceDto(
     decimal PaidAmount = 0m,
     decimal RemainingAmount = 0m,
     InvoicePaymentStatus PaymentStatus = InvoicePaymentStatus.Unpaid,
-    Guid? WarehouseId = null)
+    Guid? WarehouseId = null,
+    [property: ApiField(SourceModule = "Orders", Freshness = DataFreshness.Realtime)]
+    IReadOnlyList<LinkedOrderSummary>? LinkedOrders = null)
 {
     /// <summary>IssueProblems lets the screen show, before issuing, what a draft still lacks.</summary>
-    public static InvoiceDto From(Invoice invoice) =>
+    public static InvoiceDto From(Invoice invoice, IReadOnlyList<LinkedOrderSummary>? linkedOrders = null) =>
         new(invoice.Id, invoice.DocumentNumber, invoice.InvoiceType, invoice.Status, invoice.DocumentType,
             invoice.Scenario, invoice.Kind, invoice.Ettn, invoice.CustomerId, invoice.CustomerName,
             InvoicePartyDto.From(invoice.Party), invoice.InvoiceDate, invoice.DueDate, invoice.Currency,
@@ -67,5 +72,5 @@ public record InvoiceDto(
             invoice.PaymentNote, invoice.DespatchReferences.Select(r => new DocumentReferenceDto(r.Number, r.Date)).ToList(),
             invoice.OrderNumber, invoice.OrderDate, invoice.CategoryId, invoice.FolderId, invoice.TagIds.ToList(),
             invoice.IncotermsCode, invoice.TransportModeCode,
-            invoice.PaidAmount, invoice.RemainingAmount, invoice.PaymentStatus, invoice.WarehouseId);
+            invoice.PaidAmount, invoice.RemainingAmount, invoice.PaymentStatus, invoice.WarehouseId, linkedOrders);
 }

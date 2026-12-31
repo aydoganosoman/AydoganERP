@@ -33,7 +33,8 @@ public record UpdateProductCommand(
     IReadOnlyList<ProductUnitInput>? Units = null,
     IReadOnlyList<ProductBarcodeInput>? Barcodes = null,
     Guid? BrandId = null,
-    IReadOnlyList<ProductPriceInput>? Prices = null
+    IReadOnlyList<ProductPriceInput>? Prices = null,
+    string? OriginCountryCode = null
 ) : ICommand<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -56,6 +57,7 @@ public record UpdateProductCommand(
             CategoryId,
             TrackSerial,
             TrackLot,
-            BrandId
+            BrandId,
+            OriginCountryCode
         );
 }

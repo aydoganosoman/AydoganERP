@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IProductSalesTerms, ProductSalesTerms>();
         services.AddScoped<IWarehouseDirectory, WarehouseDirectory>();
         services.AddScoped<IStockAvailabilityReader, StockAvailabilityReader>();
+        services.AddScoped<IStockReservationService, StockReservationService>();
         services.AddScoped<IStockReceiptImporter, StockReceiptImporter>();
         services.AddScoped<IBarcodeSequences, BarcodeSequences>();
         services.AddScoped<IProductCostReader, ProductCostReader>();

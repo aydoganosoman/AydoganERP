@@ -23,6 +23,7 @@ public static class DependencyInjection
 
         services.AddScoped<ISystemReferenceDbContext>(provider => provider.GetRequiredService<SystemReferenceDbContext>());
         services.AddScoped<IPlaceDirectory, PlaceDirectory>();
+        services.AddScoped<ICountryDirectory, CountryDirectory>();
         services.AddScoped<ITaxCodeDirectory, TaxCodeDirectory>();
         services.AddScoped<IExchangeRateProvider, ExchangeRateProvider>();
         services.AddScoped<ITcmbRateSyncService, TcmbRateSyncService>();

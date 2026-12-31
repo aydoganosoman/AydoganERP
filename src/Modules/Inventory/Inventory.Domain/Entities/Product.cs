@@ -25,7 +25,9 @@ public sealed record ProductData(
     Guid? CategoryId = null,
     bool TrackSerial = false,
     bool TrackLot = false,
-    Guid? BrandId = null
+    Guid? BrandId = null,
+    string? OriginCountryCode = null,
+    string? OriginCountryName = null
 );
 
 public partial class Product : ICompanyEntity
@@ -55,6 +57,12 @@ public partial class Product : ICompanyEntity
 
     /// <summary>Gümrük tarife istatistik pozisyonu, up to 12 digits without separators.</summary>
     public string? Gtip { get; private set; }
+
+    /// <summary>ISO 3166-1 alpha-2 origin country code (e.g. TR, DE, CN); null for services.</summary>
+    public string? OriginCountryCode { get; private set; }
+
+    /// <summary>Turkish display name snapshot of the origin country; null for services.</summary>
+    public string? OriginCountryName { get; private set; }
     public decimal PurchasePrice { get; private set; }
     public decimal SalesPrice { get; private set; }
     public string Currency { get; private set; } = CurrencyCodes.Default;
@@ -98,6 +106,26 @@ public partial class Product : ICompanyEntity
     public void SetActive(bool isActive) => IsActive = isActive;
 
     public void ClearBrandId() => BrandId = null;
+
+    /// <summary>Sets the origin country code and name snapshot, clearing both for service cards.</summary>
+    public void SetOriginCountry(string? code, string? name)
+    {
+        if (ProductType == ProductType.Service)
+        {
+            OriginCountryCode = null;
+            OriginCountryName = null;
+            return;
+        }
+
+        var normalized = Clean(code)?.ToUpperInvariant();
+        Guard.Against(
+            normalized is not null && !OriginCountryCodePattern().IsMatch(normalized),
+            "Menşei ülke kodu 2 harfli ISO kodu olmalıdır (ör. TR)."
+        );
+
+        OriginCountryCode = normalized;
+        OriginCountryName = normalized is null ? null : Clean(name);
+    }
 
     public void UpdatePrice(decimal newPrice)
     {
@@ -156,8 +184,9 @@ public partial class Product : ICompanyEntity
         CategoryId = data.CategoryId;
         BrandId = data.BrandId == Guid.Empty ? null : data.BrandId;
         Brand = Clean(data.Brand);
-        // A service does not cross customs, so it carries no tariff code.
+        // A service does not cross customs, so it carries no tariff code or origin country.
         Gtip = data.ProductType == ProductType.Service ? null : gtip;
+        SetOriginCountry(data.OriginCountryCode, data.OriginCountryName);
         PurchasePrice = data.PurchasePrice;
         SalesPrice = data.SalesPrice;
         Currency = currency;
@@ -180,4 +209,7 @@ public partial class Product : ICompanyEntity
 
     [GeneratedRegex("^[0-9]{1,12}$")]
     private static partial Regex GtipPattern();
+
+    [GeneratedRegex("^[A-Z]{2}$")]
+    private static partial Regex OriginCountryCodePattern();
 }
