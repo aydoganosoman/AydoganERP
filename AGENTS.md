@@ -32,6 +32,8 @@ Detailed binding rules are split into focused documents (all `.md` files must st
 - **Cross-Module Queries & Read Models:** [docs/rules/cross-module-queries.md](docs/rules/cross-module-queries.md)
   - Use an Outbox/Inbox-fed RLS read-model snapshot for sortable/filterable cross-module list data; use batch `<Module>.Contracts` readers for real-time lookups (never cross-module `DbContext`/schema joins or N+1 calls).
   - Annotate cross-module, sortable, or filterable DTO properties with `[ApiField(...)]` so OpenAPI emits `x-source-module`, `x-freshness`, `x-sortable`, `x-sort-key`, and `x-filterable`.
+- **Backend-Driven & Thin Frontend:** [docs/rules/backend-driven-thin-frontend.md](docs/rules/backend-driven-thin-frontend.md)
+  - Backend is the single source of truth for all business logic, calculations, state transitions (`canEdit`/`allowedActions`), server-side paging/filtering, reference data, and validation; never trust client-computed totals or duplicate domain rules/joins in the UI.
 - **HTTP Idempotency-Key:** [docs/rules/http-idempotency.md](docs/rules/http-idempotency.md)
   - All new side-effecting `POST`/`PATCH` endpoints must support `Idempotency-Key` via `IdempotencyMiddleware`; critical financial, monetary, and stock-mutating `POST` endpoints must chain `.RequireIdempotencyKey()`.
   - Only stateless/read-like `POST` endpoints may opt out via `.DisableIdempotency()`.
