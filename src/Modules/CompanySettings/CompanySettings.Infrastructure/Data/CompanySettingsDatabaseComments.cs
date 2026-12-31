@@ -89,5 +89,59 @@ internal static class CompanySettingsDatabaseComments
             entity.Property(e => e.LastNumber).HasComment("Son kullanılan veya başlangıç öncesi son sıra numarası.");
             entity.Property(e => e.AutoGenerate).HasComment("Yeni kayıtlarda kod boş bırakıldığında otomatik üretilip üretilmeyeceği.");
         });
+
+        modelBuilder.CommentTable<SystemReportTemplate>(
+            "Tüm kiracı ve şirketlere dağıtılabilen standart baskı ve rapor şablonlarının küresel ana kataloğu."
+        );
+        modelBuilder.Entity<SystemReportTemplate>(entity =>
+        {
+            entity.Property(e => e.Id).HasComment("Sistem rapor şablonu tekil kimliği.");
+            entity.Property(e => e.Code).HasComment("Benzersiz büyük harf sistem şablon kodu (örn. STD_SALES_INVOICE_A4).");
+            entity.Property(e => e.Name).HasComment("Sistem şablonunun görünen adı.");
+            entity.Property(e => e.Description).HasComment("Şablonun kullanım amacına ilişkin açıklama.");
+            entity.Property(e => e.DocumentType).HasComment("Belge veya etiket türü (0..14 ReportDocumentType enum değerleri).");
+            entity.Property(e => e.PaperSize).HasComment("Kağıt boyutu etiketi (örn. A4, A5, Custom).");
+            entity.Property(e => e.WidthMm).HasComment("Sayfa veya etiket genişliği (mm).");
+            entity.Property(e => e.HeightMm).HasComment("Sayfa veya etiket yüksekliği (mm).");
+            entity.Property(e => e.Orientation).HasComment("Sayfa yönelimi (portrait veya landscape).");
+            entity.Property(e => e.SchemaVersion).HasComment("Şablon JSON şema sürümü.");
+            entity.Property(e => e.TemplateJson).HasComment("@aydogan/report uyumlu tam şablon tasarım JSON içeriği (jsonb).");
+            entity.Property(e => e.IsDefaultForType).HasComment("İlgili belge türü için yeni şirketlerde varsayılan olarak atanıp atanmayacağı.");
+            entity.Property(e => e.SeedOnTenantCreate).HasComment("Yeni kiracı/şirket açılışında otomatik kopyalanıp kopyalanmayacağı.");
+            entity.Property(e => e.IsActive).HasComment("Sistem şablonunun aktif/dağıtılabilir olup olmadığı.");
+            entity.Property(e => e.SortOrder).HasComment("Listeleme sıralama numarası.");
+            entity.Property(e => e.CreatedAtUtc).HasComment("Kaydın oluşturulma zamanı (UTC).");
+            entity.Property(e => e.UpdatedAtUtc).HasComment("Kaydın son güncellenme zamanı (UTC).");
+        });
+
+        modelBuilder.CommentTable<ReportTemplate>(
+            "Şirket ve opsiyonel şube bazlı baskı ve rapor tasarımları (sistem kopyaları ve özelleştirilebilir kullanıcı tasarımları)."
+        );
+        modelBuilder.Entity<ReportTemplate>(entity =>
+        {
+            entity.Property(e => e.Id).HasComment("Rapor/baskı şablonu tekil kimliği.");
+            entity.Property(e => e.BranchId).HasComment("Opsiyonel şube kimliği (null ise şirket geneli paylaşılan şablon).");
+            entity.Property(e => e.Code).HasComment("Opsiyonel şablon kısa kodu.");
+            entity.Property(e => e.Name).HasComment("Şablonun görünen adı.");
+            entity.Property(e => e.Description).HasComment("Şablona ilişkin isteğe bağlı açıklama.");
+            entity.Property(e => e.DocumentType).HasComment("Belge veya etiket türü (0..14 ReportDocumentType enum değerleri).");
+            entity.Property(e => e.PaperSize).HasComment("Kağıt boyutu etiketi (örn. A4, A5, Custom).");
+            entity.Property(e => e.WidthMm).HasComment("Sayfa veya etiket genişliği (mm).");
+            entity.Property(e => e.HeightMm).HasComment("Sayfa veya etiket yüksekliği (mm).");
+            entity.Property(e => e.Orientation).HasComment("Sayfa yönelimi (portrait veya landscape).");
+            entity.Property(e => e.SchemaVersion).HasComment("Şablon JSON şema sürümü.");
+            entity.Property(e => e.TemplateJson).HasComment("@aydogan/report uyumlu tam şablon tasarım JSON içeriği (jsonb).");
+            entity.Property(e => e.IsSystem).HasComment("Standart sistem kopyası olup olmadığı (true ise doğrudan düzenlenemez ve silinemez).");
+            entity.Property(e => e.SourceSystemTemplateId).HasComment("Sistem şablonundan üretildiyse kaynak system_report_templates.Id referansı.");
+            entity.Property(e => e.ClonedFromTemplateId).HasComment("Başka bir şablondan çoğaltıldıysa kaynak report_templates.Id referansı.");
+            entity.Property(e => e.IsDefault).HasComment("İlgili belge türü ve kapsam için varsayılan tasarım olup olmadığı.");
+            entity.Property(e => e.IsActive).HasComment("Şablonun aktif/kullanılabilir olup olmadığı.");
+            entity.Property(e => e.SortOrder).HasComment("Listeleme sıralama numarası.");
+            entity.Property(e => e.Version).HasComment("İyimser eşzamanlılık (optimistic concurrency) ve revizyon sürüm numarası.");
+            entity.Property(e => e.CreatedByUserId).HasComment("Tasarımı oluşturan kullanıcı kimliği.");
+            entity.Property(e => e.UpdatedByUserId).HasComment("Tasarımı son güncelleyen kullanıcı kimliği.");
+            entity.Property(e => e.CreatedAtUtc).HasComment("Kaydın oluşturulma zamanı (UTC).");
+            entity.Property(e => e.UpdatedAtUtc).HasComment("Kaydın son güncellenme zamanı (UTC).");
+        });
     }
 }

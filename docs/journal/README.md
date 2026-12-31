@@ -19,6 +19,9 @@ Bu klasör, projede gün bazlı tamamlanan fazları, mimari kararları, migratio
 | [2026-12-28 (Bölüm 4)](./2026-12-28-part4.md) | Arayüz Backend Gereksinimleri — Faz 4 (Marka Kataloğu `/api/brands`, Fiyat Listeleri `/api/price-lists`, Çoklu Birim Fiyatları, `Customer.PriceListId`, 2 Migration, 670 Test) | Tamamlandı |
 | [2026-12-28 (Bölüm 5)](./2026-12-28-part5.md) | Arayüz Backend Gereksinimleri — Faz 5 (Küresel Navigasyon Modül Kataloğu, Kiracı Menü Geçersiz Kılmaları, Canlı ERP Yan Menüsü `/api/navigation/menu`, 1 Migration, 673 Test) | Tamamlandı |
 | [2026-12-29](./2026-12-29.md) | Alt Ajan Delegasyon Kuralı (`Gemini Helium`), Yerel E2E Test Fazları 0–4, KDV Backfill/SuperAdmin Yayılımı ve Finans Hesabı Silme (690/690 Birim) | Tamamlandı |
+| [2026-12-31](./2026-12-31.md) | GS1 Ülke Kodları (`SystemReference`), Stok Menşei Zorunluluğu ve Otomatik Barkod Backfill Migration'ı (Faz 1, 2 Migration, 732 Test) | Tamamlandı |
+| [2026-12-31 (Bölüm 2)](./2026-12-31-part2.md) | Merkezi Onay (`Approvals`) ve Sipariş/Teklif (`Orders`) Modülleri, Stok Rezervasyonu ve Fatura/İrsaliye Dönüşüm & İzlenebilirlik (Faz 2, 2 Migration, 749 Test) | Tamamlandı |
+| [2026-12-31 (Bölüm 3)](./2026-12-31-part3.md) | Rapor & Baskı Şablonu Yönetimi (`SystemReportTemplates` + `ReportTemplates`, 6 Standart Seed, Otomatik Kiracı Dağıtımı, ERP/Admin API, 1 Migration, 758 Test) | Tamamlandı |
 
 ## Ertelenen Faz 4 Maddeleri (Notlar)
 

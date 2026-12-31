@@ -1,4 +1,6 @@
 using System.Reflection;
+using Approvals.Application.Abstractions;
+using Orders.Application.Abstractions;
 using BuildingBlocks.Application.Messaging;
 using CompanySettings.Application.Abstractions;
 using Customers.Application.Abstractions;
@@ -17,7 +19,9 @@ public class RequestMarkerArchitectureTests
             { "Inventory.Application", typeof(IInventoryRequest).Assembly, typeof(IInventoryRequest) },
             { "Customers.Application", typeof(ICustomerRequest).Assembly, typeof(ICustomerRequest) },
             { "CompanySettings.Application", typeof(ICompanySettingsRequest).Assembly, typeof(ICompanySettingsRequest) },
-            { "Shared.Application", typeof(ISharedRequest).Assembly, typeof(ISharedRequest) }
+            { "Shared.Application", typeof(ISharedRequest).Assembly, typeof(ISharedRequest) },
+            { "Approvals.Application", typeof(IApprovalsRequest).Assembly, typeof(IApprovalsRequest) },
+            { "Orders.Application", typeof(IOrdersRequest).Assembly, typeof(IOrdersRequest) }
         };
 
     [Theory]

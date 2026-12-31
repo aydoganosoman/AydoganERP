@@ -1,0 +1,20 @@
+using BuildingBlocks.Application.Messaging;
+using Orders.Application.Abstractions;
+using Orders.Application.Features.Quotes.Dtos;
+
+namespace Orders.Application.Features.Quotes.Commands.UpdateQuote;
+
+public sealed record UpdateQuoteCommand(
+    Guid Id,
+    DateTime QuoteDate,
+    DateTime? ValidUntil,
+    Guid? CustomerId,
+    string? ProspectName,
+    string? ProspectTaxNumber,
+    string? ProspectPhone,
+    string? ProspectEmail,
+    string? ProspectAddress,
+    string Currency,
+    decimal ExchangeRate,
+    string? Notes,
+    IReadOnlyList<QuoteLineInput> Lines) : ICommand<QuoteDetailDto>, IOrdersRequest;

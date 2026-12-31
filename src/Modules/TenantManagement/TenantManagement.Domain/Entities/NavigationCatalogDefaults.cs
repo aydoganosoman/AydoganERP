@@ -55,6 +55,7 @@ public static class NavigationCatalogDefaults
         // Ayarlar & Yönetim
         NavigationModule.Create("settings.company", "settings", "Firma Ayarları", "/app/settings/company", "building", 10, true, null, "company.read", "system"),
         NavigationModule.Create("settings.branches", "settings", "Şubeler", "/app/settings/branches", "git-branch", 20, true, FeatureKeys.MultiBranch, "branch.read", "system"),
-        NavigationModule.Create("settings.users", "settings", "Kullanıcılar & Roller", "/app/settings/users", "shield", 30, true, null, "user.read", "system")
+        NavigationModule.Create("settings.users", "settings", "Kullanıcılar & Roller", "/app/settings/users", "shield", 30, true, null, "user.read", "system"),
+        NavigationModule.Create("settings.report_templates", "settings", "Baskı & Rapor Tasarımları", "/app/settings/report-templates", "printer", 40, true, null, "reports.templates.read", "system")
     ];
 }

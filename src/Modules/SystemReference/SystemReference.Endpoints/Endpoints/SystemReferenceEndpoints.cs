@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using SystemReference.Application.Features.Banks.Queries.ListBanks;
+using SystemReference.Application.Features.Countries.Queries.ListCountries;
+using SystemReference.Application.Features.Countries.Queries.ResolveGs1Country;
 using SystemReference.Application.Features.Currencies.Queries.ListCurrencies;
 using SystemReference.Application.Features.ExchangeRates.Commands.SyncTcmbRates;
 using SystemReference.Application.Features.ExchangeRates.Dtos;
@@ -54,6 +56,17 @@ public class SystemReferenceEndpoints : ICarterModule
             .AddEndpointFilter(CacheFor(1800))
             .WithSummary("Para birimlerini listele")
             .WithDescription("Belgelerde ve finansal hesaplarda desteklenen ISO para birimi tanımlarını döndürür.");
+
+        group.MapGet("/countries", async (string? q, bool? isActive, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ListCountriesQuery(q, isActive), ct)))
+            .AddEndpointFilter(CacheFor(1800))
+            .WithSummary("Ülkeleri listele")
+            .WithDescription("ISO 3166-1 ülke referans listesini döndürür. İsteğe bağlı olarak kod/ad araması (`q`) ve aktiflik (`isActive`) ile filtrelenebilir.");
+
+        group.MapGet("/gs1/resolve", async (string? barcode, ISender sender, CancellationToken ct) =>
+            TypedResults.Ok(await sender.Send(new ResolveGs1CountryQuery(barcode), ct)))
+            .WithSummary("Barkoddan GS1 ülke bilgisi çöz")
+            .WithDescription("EAN-8, UPC-A, EAN-13 veya GTIN-14 barkodunun 3 haneli GS1 önekini ülke referans tablosuyla eşleştirerek menşe ülke bilgisini döndürür.");
 
         group.MapGet("/exchange-rates", async (DateOnly? date, string? currency, ISender sender, CancellationToken ct) =>
             TypedResults.Ok(await sender.Send(new ListExchangeRatesQuery(date, currency), ct)))

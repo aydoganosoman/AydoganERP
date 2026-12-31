@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<ICompanyBankAccountReader, CompanyBankAccountReader>();
         services.AddScoped<ICodeCounterService, CodeCounterService>();
         services.AddScoped<ICompanyVatRateBroadcaster, CompanyVatRateBroadcaster>();
+        services.AddScoped<IReportTemplateSeeder, ReportTemplateSeeder>();
+        services.AddScoped<IReportTemplateBroadcaster, ReportTemplateBroadcaster>();
         services.AddModuleInbox<CompanySettingsDbContext>();
 
         return services;

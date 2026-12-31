@@ -9,6 +9,8 @@ public interface ISystemReferenceDbContext
     DbSet<District> Districts { get; }
     DbSet<UnitCode> UnitCodes { get; }
     DbSet<Currency> Currencies { get; }
+    DbSet<Country> Countries { get; }
+    DbSet<Gs1CountryPrefix> Gs1CountryPrefixes { get; }
     DbSet<ExchangeRate> ExchangeRates { get; }
     DbSet<Bank> Banks { get; }
     DbSet<TaxOffice> TaxOffices { get; }

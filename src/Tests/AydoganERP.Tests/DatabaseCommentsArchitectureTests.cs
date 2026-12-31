@@ -1,4 +1,6 @@
 using BuildingBlocks.Domain.Interfaces;
+using Approvals.Infrastructure.Data;
+using Orders.Infrastructure.Data;
 using BuildingBlocks.Infrastructure.Idempotency;
 using CompanySettings.Infrastructure.Data;
 using Customers.Infrastructure.Data;
@@ -47,6 +49,14 @@ public class DatabaseCommentsArchitectureTests
             {
                 nameof(SharedDbContext),
                 () => new SharedDbContext(BuildOptions<SharedDbContext>(), new StubTenantContext())
+            },
+            {
+                nameof(ApprovalsDbContext),
+                () => new ApprovalsDbContext(BuildOptions<ApprovalsDbContext>(), new StubTenantContext())
+            },
+            {
+                nameof(OrdersDbContext),
+                () => new OrdersDbContext(BuildOptions<OrdersDbContext>(), new StubTenantContext())
             },
             {
                 nameof(EInvoiceDbContext),

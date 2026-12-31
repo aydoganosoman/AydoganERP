@@ -22,6 +22,9 @@ using Inventory.Domain.Enums;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using SystemReference.Contracts;
+using SystemReference.Infrastructure.Data;
+using SystemReference.Infrastructure.Data.Seed;
+using SystemReference.Infrastructure.Services;
 
 namespace AydoganERP.Tests;
 
@@ -108,11 +111,14 @@ public class Phase4RequirementsTests
         Assert.Equal("TPT", byNameDesc[0].Code);
 
         // Attach a product price pointing to wholesale, then delete wholesale -> price row stays with PriceListId = null.
-        var prodHandler = new CreateProductCommandHandler(db, new StubTaxCodeDirectory());
+        await using var sysDb = CreateSystemReferenceDb();
+        var countryDirectory = new CountryDirectory(sysDb);
+        var prodHandler = new CreateProductCommandHandler(db, new StubTaxCodeDirectory(), countryDirectory);
         var product = await prodHandler.Handle(new CreateProductCommand(
             "Ürün 1",
             Sku: "SKU-PL-1",
-            Prices: [new ProductPriceInput(null, null, null, wholesale.Id, null, Amount: 120m, IsDefault: true)]),
+            Prices: [new ProductPriceInput(null, null, null, wholesale.Id, null, Amount: 120m, IsDefault: true)],
+            OriginCountryCode: "TR"),
             CancellationToken.None);
         Assert.NotNull(product.Prices);
         var priceId = Assert.Single(product.Prices!).Id;
@@ -143,7 +149,9 @@ public class Phase4RequirementsTests
         await db.SaveChangesAsync();
 
         var boxUnitId = Guid.NewGuid();
-        var create = new CreateProductCommandHandler(db, taxCodes);
+        await using var sysDb = CreateSystemReferenceDb();
+        var countryDirectory = new CountryDirectory(sysDb);
+        var create = new CreateProductCommandHandler(db, taxCodes, countryDirectory);
         var created = await create.Handle(new CreateProductCommand(
             "Matkap",
             Sku: "SKU-M1",
@@ -191,7 +199,7 @@ public class Phase4RequirementsTests
         Assert.Equal(4, scanned.Prices!.Count);
 
         // Validation guards: duplicate default per (UnitCode, Direction, Currency) and ValidTo < ValidFrom.
-        var update = new UpdateProductCommandHandler(db, taxCodes);
+        var update = new UpdateProductCommandHandler(db, taxCodes, countryDirectory);
         await Assert.ThrowsAsync<DomainException>(() => update.Handle(new UpdateProductCommand(
             created.Id,
             "Matkap",
@@ -208,6 +216,9 @@ public class Phase4RequirementsTests
             [
                 new ProductPriceInput(null, null, "C62", null, "Tarih Hatası", Amount: 100m, ValidFrom: new DateOnly(2026, 12, 31), ValidTo: new DateOnly(2026, 12, 1))
             ]), CancellationToken.None));
+
+        // Simulate transaction rollback for the rejected updates above (InMemory keeps tracked mutations).
+        db.ChangeTracker.Clear();
 
         // Removing the BX unit cascades removal of BX prices.
         var updated = await update.Handle(new UpdateProductCommand(
@@ -247,6 +258,16 @@ public class Phase4RequirementsTests
 
     private static InventoryDbContext CreateInventoryDb(ITenantContext tenant) =>
         new(new DbContextOptionsBuilder<InventoryDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, tenant);
+
+    private static SystemReferenceDbContext CreateSystemReferenceDb()
+    {
+        var db = new SystemReferenceDbContext(
+            new DbContextOptionsBuilder<SystemReferenceDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Countries.AddRange(CountrySeed.All());
+        db.Gs1CountryPrefixes.AddRange(Gs1CountryPrefixSeed.All());
+        db.SaveChanges();
+        return db;
+    }
 
     private sealed class FixedTenantContext : ITenantContext
     {

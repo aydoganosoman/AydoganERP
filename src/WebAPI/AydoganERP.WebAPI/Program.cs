@@ -1,4 +1,10 @@
 using System.Text;
+using Approvals.Application;
+using Approvals.Application.Behaviours;
+using Approvals.Infrastructure;
+using Orders.Application;
+using Orders.Application.Behaviours;
+using Orders.Infrastructure;
 using AydoganERP.WebAPI.Extensions;
 using AydoganERP.WebAPI.Middleware;
 using AydoganERP.WebAPI.Observability;
@@ -71,6 +77,8 @@ builder.Services.AddRequestPipeline(
     typeof(CompanySettingsTransactionBehaviour<,>),
     typeof(FinanceTransactionBehaviour<,>),
     typeof(SharedTransactionBehaviour<,>),
+    typeof(ApprovalsTransactionBehaviour<,>),
+    typeof(OrdersTransactionBehaviour<,>),
     typeof(EInvoiceTransactionBehaviour<,>));
 
 // Users read the validation messages; FluentValidation ships Turkish ones.
@@ -101,6 +109,8 @@ builder.Services
     .AddSystemReferenceApplication().AddSystemReferenceInfrastructure(builder.Configuration)
     .AddFinanceApplication().AddFinanceInfrastructure(builder.Configuration)
     .AddSharedApplication().AddSharedInfrastructure(builder.Configuration)
+    .AddApprovalsApplication().AddApprovalsInfrastructure(builder.Configuration)
+    .AddOrdersApplication().AddOrdersInfrastructure(builder.Configuration)
     .AddEInvoiceApplication().AddEInvoiceInfrastructure(builder.Configuration)
     .AddMySoftIntegrator(builder.Configuration)
     .AddBienIntegrator(builder.Configuration)
@@ -120,6 +130,7 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumers(typeof(Inventory.Infrastructure.Consumers.StockDocumentConsumer).Assembly);
     x.AddConsumers(typeof(Finance.Infrastructure.Consumers.BranchSnapshotConsumer).Assembly);
     x.AddConsumers(typeof(TenantManagement.Infrastructure.Consumers.TenantStorageProvisioningConsumer).Assembly);
+    x.AddConsumers(typeof(Orders.Infrastructure.Consumers.ApprovalCompletedConsumer).Assembly);
     x.AddConsumers(typeof(BuildingBlocks.Infrastructure.Storage.FileDeletionConsumer).Assembly);
 
     x.UsingRabbitMq((context, cfg) =>

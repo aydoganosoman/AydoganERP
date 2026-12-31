@@ -48,6 +48,31 @@ internal static class SystemReferenceDatabaseComments
             entity.Property(e => e.IsActive).HasComment("Para biriminin seçilebilir olup olmadığı.");
         });
 
+        modelBuilder.CommentTable<Country>(
+            "ISO 3166-1 ülke referans tablosu (tüm kiracılar tarafından ortak okunur)."
+        );
+        modelBuilder.Entity<Country>(entity =>
+        {
+            entity.Property(e => e.Code).HasComment("ISO 3166-1 alpha-2 ülke kodu (birincil anahtar; örn. TR, DE, US).");
+            entity.Property(e => e.Iso3).HasComment("ISO 3166-1 alpha-3 ülke kodu (örn. TUR, DEU, USA).");
+            entity.Property(e => e.NumericCode).HasComment("ISO 3166-1 üç haneli sayısal ülke kodu (örn. 792).");
+            entity.Property(e => e.NameTr).HasComment("Ülkenin Türkçe adı.");
+            entity.Property(e => e.NameEn).HasComment("Ülkenin İngilizce adı.");
+            entity.Property(e => e.SortOrder).HasComment("Listeleme ekranlarındaki görüntüleme sırası.");
+            entity.Property(e => e.IsActive).HasComment("Ülkenin seçilebilir olup olmadığı.");
+        });
+
+        modelBuilder.CommentTable<Gs1CountryPrefix>(
+            "GS1 barkod ülke önek aralıkları (000-999) ve ISO 3166-1 ülke eşleşme tablosu."
+        );
+        modelBuilder.Entity<Gs1CountryPrefix>(entity =>
+        {
+            entity.Property(e => e.PrefixStart).HasComment("GS1 3 haneli önek aralığı başlangıcı (0-999).");
+            entity.Property(e => e.PrefixEnd).HasComment("GS1 3 haneli önek aralığı bitişi (0-999, >= PrefixStart).");
+            entity.Property(e => e.CountryCode).HasComment("Eşleşen ülkenin ISO 3166-1 alpha-2 kodu (system.countries.Code referansı).");
+            entity.Property(e => e.Description).HasComment("Önek aralığına ilişkin isteğe bağlı açıklama.");
+        });
+
         modelBuilder.CommentTable<ExchangeRate>(
             "Günlük döviz kurları tablosu (varsayılan kaynak TCMB); fatura, cari ve finans çevrimlerinde kullanılır."
         );

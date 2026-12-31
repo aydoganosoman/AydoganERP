@@ -53,6 +53,10 @@
     <ProjectReference Include="..\..\Modules\Finance\Finance.Endpoints\Finance.Endpoints.csproj" />
     <ProjectReference Include="..\..\Modules\Shared\Shared.Infrastructure\Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Shared\Shared.Endpoints\Shared.Endpoints.csproj" />
+    <ProjectReference Include="..\..\Modules\Approvals\Approvals.Infrastructure\Approvals.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Approvals\Approvals.Endpoints\Approvals.Endpoints.csproj" />
+    <ProjectReference Include="..\..\Modules\Orders\Orders.Infrastructure\Orders.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Orders\Orders.Endpoints\Orders.Endpoints.csproj" />
     <ProjectReference Include="..\..\Modules\EInvoice\EInvoice.Infrastructure\EInvoice.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\EInvoice\EInvoice.Endpoints\EInvoice.Endpoints.csproj" />
     <ProjectReference Include="..\..\Modules\EInvoice\EInvoice.Integrators.MySoft\EInvoice.Integrators.MySoft.csproj" />

@@ -20,5 +20,6 @@ public record ListProductsQuery(
     bool? TrackLot = null,
     string? SortBy = null,
     bool SortDesc = false,
-    Guid? BrandId = null
+    Guid? BrandId = null,
+    string? OriginCountryCode = null
 ) : IQuery<PagedResult<ProductDto>>, IInventoryRequest;

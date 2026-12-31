@@ -13,6 +13,8 @@ public interface ICompanySettingsDbContext
     DbSet<CompanyDefaults> CompanyDefaults { get; }
     DbSet<CompanyVatRate> VatRates { get; }
     DbSet<CodeCounter> CodeCounters { get; }
+    DbSet<SystemReportTemplate> SystemReportTemplates { get; }
+    DbSet<ReportTemplate> ReportTemplates { get; }
     DatabaseFacade Database { get; }
     DbTransaction? CurrentDbTransaction { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

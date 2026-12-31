@@ -35,7 +35,8 @@ public record CreateProductCommand(
     IReadOnlyList<string>? SerialNumbers = null,
     Guid? WarehouseId = null,
     Guid? BrandId = null,
-    IReadOnlyList<ProductPriceInput>? Prices = null
+    IReadOnlyList<ProductPriceInput>? Prices = null,
+    string? OriginCountryCode = null
 ) : ICommand<ProductDto>, IInventoryRequest, IProductFields
 {
     public ProductData ToData() =>
@@ -58,6 +59,7 @@ public record CreateProductCommand(
             CategoryId,
             TrackSerial,
             TrackLot,
-            BrandId
+            BrandId,
+            OriginCountryCode
         );
 }

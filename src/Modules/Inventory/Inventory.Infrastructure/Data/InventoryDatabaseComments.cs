@@ -22,6 +22,8 @@ internal static class InventoryDatabaseComments
             entity.Property(e => e.BrandId).HasComment("Bağlı merkezi marka kataloğu kimliği (inventory.brands.Id referansı).");
             entity.Property(e => e.Brand).HasComment("Ürün markası.");
             entity.Property(e => e.Gtip).HasComment("Gümrük Tarife İstatistik Pozisyonu (GTİP) kodu.");
+            entity.Property(e => e.OriginCountryCode).HasComment("Ürünün menşei ülke ISO 3166-1 alpha-2 kodu (system.countries.Code referansı; hizmetlerde NULL).");
+            entity.Property(e => e.OriginCountryName).HasComment("Ürünün menşei ülke Türkçe adı anlık kopyası (hizmetlerde NULL).");
             entity.Property(e => e.CategoryId).HasComment("Ürün kategorisi kimliği (shared.categories.Id referansı; modüller arası gevşek bağlı).");
             entity.Property(e => e.Currency).HasComment("Alış/satış fiyatı para birimi ISO 4217 kodu (örn. TRY, USD, EUR).");
             entity.Property(e => e.PurchasePrice).HasComment("Varsayılan alış birim fiyatı.");
